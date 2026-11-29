@@ -63,6 +63,9 @@ jobs:
           echo "$out"
           echo "$out" | grep -q "english left: 0"
 
+      - name: Deploy idle guard
+        run: python3 scripts/deploy-idle-gate.py
+
   deploy:
     needs: [check]
     if: always() && (needs.check.result == 'success' || (needs.check.result == 'skipped' && inputs.skip_tests == true))
@@ -72,19 +75,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-
-      - name: Wait for idle polls on 1.15.46.212
-        run: |
-          for i in $(seq 1 18); do
-            status_out=$(ssh -o BatchMode=yes -o ConnectTimeout=10 1.15.46.212 "cd /opt/huntdeck && sudo docker compose exec -T huntdeck /huntdeck status 2>/dev/null" || true)
-            if printf '%s\n' "$status_out" | grep -q ' running '; then
-              echo "Poll active on 1.15.46.212 (attempt $i/18), waiting 5s..."
-              sleep 5
-            else
-              echo "No active poll running; proceeding with deploy."
-              break
-            fi
-          done
 
       - name: Deploy to 1.15.46.212
         run: |

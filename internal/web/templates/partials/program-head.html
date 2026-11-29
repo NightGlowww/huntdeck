@@ -8,6 +8,7 @@
 {{with .SignalCheck}}{{if not .Meets}}<div class="state-banner paused signal-caution" role="status"><b>{{T "Caution: Signal Requirement"}}</b><div class="signal-caution-body"><span>{{TF "%s enforces a Signal Requirement that you do not currently meet. Submitting now consumes a trial report." $p.Name}}</span><div class="signal-caution-meta"><span>{{T "Signal Required"}}: <b>{{.RequiredStr}}</b></span><span class="sep">·</span><span>{{T "Your past-year Signal"}}: <b>{{if .HasPastYear}}{{.YoursStr}}{{else}}{{T "Not yet calculated"}}{{end}}</b></span></div></div></div>{{end}}{{end}}
 <header class="ph">
   <div class="ph-main">
+    {{with .BackURL}}<a class="link decision-back" href="{{.}}">← {{T "Back to selection"}}</a>{{end}}
     <div class="title-row">
       <h1>{{$p.Name}}</h1>
       <span class="chips">{{template "kind" $p}}{{with .SignalCheck}}{{if not .Meets}}<span class="chip signal-warn" title="{{T "Your past-year Signal is below this program's requirement"}}">{{T "Signal Requirement"}}</span>{{end}}{{end}}{{if $p.Ignored}}<span class="chip ignored" title="{{T "Left out of lists, exports, picks and alerts"}}">{{T "ignored"}}</span>{{end}}{{range $p.Tags}}<a class="chip tag" href="/programs?tag={{.}}">{{.}}</a>{{end}}</span>
@@ -28,6 +29,7 @@
       </details>
     </div>
   </div>
+  {{template "program-readiness" .}}
   <div class="ph-actions">
     <a class="button secondary" href="/disclosed?q={{$p.Handle}}" title="{{T "Reports others have had paid here: the disclosed list, filtered to this program"}}">{{T "Disclosed"}}{{with .DisclosedSum}} <em>{{num .Total}}</em>{{end}}</a>
     <button type="button" class="button secondary" data-watch="{{$p.Platform}}/{{$p.Handle}}" aria-pressed="false" title="{{T "Keep it on your watchlist, saved in this browser: Programs and Changes can then show only the programs you watch"}}" hidden><svg class="i" aria-hidden="true"><use href="#i-star"/></svg><span class="label">{{T "Watch"}}</span></button>
@@ -105,6 +107,6 @@
 {{/* The tabs; each is a link, so the page works without scripts. */}}
 {{define "program-tabs"}}{{with .Data}}
 <nav class="ptabs" aria-label="{{T "Program sections"}}">
-  {{range .Tabs}}<a{{if .On}} class="on" aria-current="page"{{end}} href="?{{if ne .Key "overview"}}tab={{.Key}}{{end}}"{{if .Notes}} data-notes-tab="{{$.Data.P.Platform}}/{{$.Data.P.Handle}}" title="{{T "Your notes on this program, kept in this browser (n)"}}"{{end}}>{{T .Label}}{{if .Counted}} <span class="count">{{num .Count}}</span>{{end}}</a>{{end}}
+  {{range .Tabs}}<a{{if .On}} class="on" aria-current="page"{{end}} href="?{{if ne .Key "overview"}}tab={{.Key}}{{end}}{{with $.Data.BackURL}}&amp;from={{.}}{{end}}"{{if .Notes}} data-notes-tab="{{$.Data.P.Platform}}/{{$.Data.P.Handle}}" title="{{T "Your notes on this program, kept in this browser (n)"}}"{{end}}>{{T .Label}}{{if .Counted}} <span class="count">{{num .Count}}</span>{{end}}</a>{{end}}
 </nav>
 {{end}}{{end}}

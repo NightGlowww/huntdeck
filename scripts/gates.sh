@@ -79,6 +79,14 @@ else
   say "deploy --expect" "skipped (set HUNTDECK_DEPLOY_HOST to a reachable host)"
 fi
 
+# Run the actual deploy entry points against a loopback API, real SQLite
+# fixtures, and fake SSH/Docker commands. Failures must never reach compose up.
+if python3 "$root/scripts/deploy-idle-gate.py"; then
+  say "deploy idle guard" "both modes fail closed; idle deploys pass"
+else
+  blind "deploy idle guard"
+fi
+
 echo
 if [ "$fails" -gt 0 ]; then
   echo "$fails gate(s) did not fail when they should" >&2

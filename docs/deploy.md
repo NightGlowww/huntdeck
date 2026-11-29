@@ -59,6 +59,49 @@ services:
 `--mode full` instead rsyncs the whole checkout and lets the host build
 (`docker compose build`). `--dry-run` prints every command without running it.
 
+### Recreate only after polls finish
+
+Both deploy modes finish building first, then run `scripts/deploy-idle.py`
+immediately before `docker compose up`, in the same remote shell. The guard
+requires the existing container to be running, host Python 3, and the same sudo
+access already used for Docker. It reads the running container's access password
+in memory and authenticates against `http://127.0.0.1:8080/api/v1/status`; it does
+not print the password, cookies or response body, or send requests elsewhere.
+
+The API's `last_polls` is **not** a complete active-poll census: it selects the
+latest row per platform/mode, while a normal poll and a single-program refresh
+have separate leases. A newer finished refresh can hide a still-running poll.
+The guard therefore also locates the container's mounted database through Docker
+and opens it read-only, including its live WAL. It counts **all** rows with
+`status='running'` or no `finished_at`, without a history limit. This works with
+the already-running v1.10.7 binary; no new endpoint is required.
+The query belongs to `internal/store/deploy_active_polls.sql`; both deploy modes
+ship that resource, and the Python helper only loads and executes it read-only.
+
+The default URL remains `http://127.0.0.1:8080`. If `HUNTDECK_PUBLISH` selects a
+different loopback port, pass the same origin to `--url`, for example
+`--url http://127.0.0.1:8081` for `HUNTDECK_PUBLISH=127.0.0.1:8081`. The guard,
+health checks, smoke and performance records all use this URL. Only an HTTP
+loopback origin is accepted; the guard never sends the password to a public URL.
+
+Active polls are checked every five seconds for up to 300 seconds. Change the
+deadline with `--idle-timeout SECONDS`; `0` performs one check and refuses if busy.
+Container discovery, authentication, HTTP/JSON or database read failure refuses
+recreation immediately. A timeout also exits non-zero; it never falls through
+to `compose up`. No polling settings are changed, and a refused deploy can be
+retried after the polls finish. Initial installation, with no running container,
+still uses the Compose installation flow above.
+
+CI uses this same guard rather than a separate waiting loop. Do not run a manual
+deploy alongside CI: workflow concurrency serializes CI, but the script's lock
+belongs to the machine invoking it, not to every possible deploy client.
+
+`python3 scripts/deploy-idle-gate.py` exercises the real deployment script in
+both modes using a loopback HTTP fixture, SQLite files and fake SSH/Docker tools.
+An idle case must finish the script successfully and call `compose up` once;
+active, hidden-active and failed-observation cases must never call it. The gate
+also rejects credential/cookie output. It runs in CI and through `make gates`.
+
 ## Before calling a build a release
 
 The order matters: each step can fail the one after it, and the cheap ones
@@ -138,6 +181,9 @@ The database upgrades itself on start, writing a copy to `backups/` first.
 **Rollback**: remove `docker-compose.override.yml` (or point `image:` back) and
 `docker compose up -d --pull never`. The previous image is still on the host
 until `docker image prune` reclaims it.
+After a schema upgrade, also restore a matching pre-upgrade database backup:
+an older image cannot safely open the newer schema. Keep the pre-migration
+backup and previous image until the upgraded service has been verified.
 
 **Updating**: rebuild the same way — `scripts/deploy.sh` or
 `docker compose up -d --build` — and the container is replaced; the data volume
@@ -436,7 +482,7 @@ listed with the way it goes red, and the way it was proved.
 | `make check` | gofmt, vet, a test, govulncheck or i18n lint fails | the suite itself |
 | `scripts/smoke.sh` | a route answers with the wrong status, or a page answers 200 without its own `data-page` (a login page for every route, an empty shell) | a marker typo, and the Linux SIGPIPE bug it exposed |
 | `scripts/bench.sh --check` | a route is slower than its budget, or does not answer at all | run against a stopped instance: `26 route(s) did not answer` |
-| `scripts/deploy.sh` | the container does not run the version this run built, healthz never comes up, or smoke fails | a deploy that shipped nothing used to pass; the version is now waited for and asserted, and gates.sh proves the comparison with --check --expect v0.0.0 |
+| `scripts/deploy.sh` | polls remain active, the authenticated status/full database census cannot be verified, the container does not run the built version, healthz fails, or smoke fails | `deploy-idle-gate.py` runs both real script paths and proves refusal before `compose up`; gates.sh also checks --expect v0.0.0 |
 | `huntdeck doctor` | the data directory is unwritable, integrity or foreign keys fail, a backup is stale, the proxy is unreachable, polls or the queue are stale | `FAIL` lines and a non-zero exit |
 | `scripts/verify-backup.sh` | a backup does not open, or its counts differ from the live database | a truncated archive |
 | `TestAPIRoutesAreDeclaredOnce` | an API route is registered on the mux instead of in `apiRoutes` | a one-line rogue route |

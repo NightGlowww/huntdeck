@@ -1,0 +1,1 @@
+{{define "test-rule-text"}}{{if eq Lang "zh"}}{{with ruleMessage .}}{{if eq .Args 2}}{{TF .Key .A .B}}{{else if eq .Args 1}}{{TF .Key .A}}{{else}}{{T .Key}}{{end}}{{end}}{{else}}{{.}}{{end}}{{end}}

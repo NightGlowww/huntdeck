@@ -8,6 +8,7 @@ import (
 
 func base() Inputs {
 	return Inputs{
+		ProgramKnown: true, PayoutKnown: true, SpeedKnown: true, DisclosuresKnown: true, BountyKnown: true, BountyEligible: true, AccessKnown: true,
 		ProgramValue: 70,
 		PayoutUSD:    5000,
 		MedianDays:   12,

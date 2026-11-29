@@ -17,11 +17,11 @@ import (
 // whatever the platform shares, and what that is.
 func volume(p store.ScoreProgram) (float64, string, bool) {
 	switch {
-	case p.Reports90d != nil:
+	case p.Reports90d != nil && *p.Reports90d >= 0:
 		return float64(*p.Reports90d), strconv.Itoa(*p.Reports90d) + " reports in 90 days", true
-	case p.Accepted90d != nil:
+	case p.Accepted90d != nil && *p.Accepted90d >= 0:
 		return float64(*p.Accepted90d), strconv.Itoa(*p.Accepted90d) + " accepted reports in 90 days", true
-	case p.Rewarded90d != nil:
+	case p.Rewarded90d != nil && nonnegative(*p.Rewarded90d):
 		// A program keeping CrowdStream private: the rise in its count of
 		// rewarded reports, the nearest to accepted reports it shares.
 		n := strconv.Itoa(int(math.Round(*p.Rewarded90d)))
@@ -29,9 +29,9 @@ func volume(p store.ScoreProgram) (float64, string, bool) {
 			return *p.Rewarded90d, "≈" + n + " rewarded reports in 90 days (from " + strconv.Itoa(*p.RewardedDays) + " days of saved counts)", true
 		}
 		return *p.Rewarded90d, n + " rewarded reports in 90 days", true
-	case p.Reports7d != nil:
+	case p.Reports7d != nil && *p.Reports7d >= 0:
 		return float64(*p.Reports7d) * 90 / 7, strconv.Itoa(*p.Reports7d) + " reports in the last 7 days", true
-	case p.ReportsMonth != nil:
+	case p.ReportsMonth != nil && *p.ReportsMonth >= 0:
 		return float64(*p.ReportsMonth) * 3, strconv.Itoa(*p.ReportsMonth) + " reports this month", true
 	}
 	return 0, "", false
@@ -44,7 +44,7 @@ func crowding(p store.ScoreProgram) (float64, bool) {
 	if !ok {
 		return 0, false
 	}
-	surface := 1 + 4*float64(p.Wildcards) + float64(p.Domains) + 0.5*float64(p.URLs) + float64(p.IPs) + 2*float64(p.CIDRs)
+	surface := 1 + 4*float64(max(0, p.Wildcards)) + float64(max(0, p.Domains)) + 0.5*float64(max(0, p.URLs)) + float64(max(0, p.IPs)) + 2*float64(max(0, p.CIDRs))
 	return v / math.Log(math.E+surface), true
 }
 
@@ -52,6 +52,7 @@ func competition(p store.ScoreProgram, r ranks, now time.Time) store.HuntPart {
 	part := store.HuntPart{Key: Competition, Score: unknownScore}
 	if pct, ok := r.pct("crowding", p); ok {
 		part.Known = true
+		part.Comparisons = []store.HuntComparison{r.comparison("crowding", p)}
 		part.Score = 100 * (1 - pct)
 		_, what, _ := volume(p)
 		cmp := fmt.Sprintf("busier than %d%%", int(math.Round(pct*100)))
@@ -67,7 +68,7 @@ func competition(p store.ScoreProgram, r ranks, now time.Time) store.HuntPart {
 		part.Score += 30
 		part.Reasons = append(part.Reasons, "Private: invite-only, far fewer hunters")
 	}
-	if p.StartedAt != nil {
+	if p.StartedAt != nil && !p.StartedAt.IsZero() && !p.StartedAt.After(now) {
 		switch age := now.Sub(*p.StartedAt); {
 		case age < 180*24*time.Hour:
 			part.Score += 10
@@ -86,9 +87,13 @@ func competition(p store.ScoreProgram, r ranks, now time.Time) store.HuntPart {
 func topAmount(rows []platform.RewardRow) float64 {
 	var crit, anyMax float64
 	for _, r := range rows {
-		crit = math.Max(crit, r.Critical.Max)
+		if nonnegative(r.Critical.Max) {
+			crit = math.Max(crit, r.Critical.Max)
+		}
 		for _, v := range []float64{r.Low.Max, r.Medium.Max, r.High.Max, r.Critical.Max} {
-			anyMax = math.Max(anyMax, v)
+			if nonnegative(v) {
+				anyMax = math.Max(anyMax, v)
+			}
 		}
 	}
 	if crit > 0 {
@@ -105,27 +110,33 @@ func payout(p store.ScoreProgram, r ranks) store.HuntPart {
 		return part
 	}
 	var sum, weight float64
-	add := func(metric string, w float64, reason func(v float64) string) {
+	add := func(metric string, w float64, reason func(v float64, currency string) string) {
 		pct, ok := r.pct(metric, p)
 		if !ok {
 			return
 		}
 		sum += w * pct
 		weight += w
+		part.Comparisons = append(part.Comparisons, r.comparison(metric, p))
 		v, _ := metricValue(metric, p)
-		part.Reasons = append(part.Reasons, fmt.Sprintf("%s (top %d%% on %s)", reason(v), max(1, int(math.Round((1-pct)*100))), platformLabel(p.Platform)))
+		part.Reasons = append(part.Reasons, fmt.Sprintf("%s (top %d%% on %s)", reason(v, metricCurrency(metric, p)), max(1, int(math.Round((1-pct)*100))), platformLabel(p.Platform)))
 	}
-	add("top", 0.5, func(v float64) string {
+	add("top", 0.5, func(v float64, currency string) string {
 		if v > topAmount(p.Rewards) {
-			return "Top bounty " + humanize.Money(v, p.Currency) // from its stats or listing, past its table
+			return "Top bounty " + humanize.Money(v, currency) // from its stats or listing, past its table
 		}
-		return "Bounties up to " + humanize.Money(v, p.Currency)
+		return "Bounties up to " + humanize.Money(v, currency)
 	})
-	add("paid90", 0.3, func(v float64) string { return humanize.Money(v, p.Currency) + " paid in the last 90 days" })
-	add("avg", 0.2, func(v float64) string { return "Average bounty " + humanize.Money(v, p.Currency) })
+	add("paid90", 0.3, func(v float64, currency string) string {
+		return humanize.Money(v, currency) + " paid in the last 90 days"
+	})
+	add("avg", 0.2, func(v float64, currency string) string { return "Average bounty " + humanize.Money(v, currency) })
 	if weight == 0 {
 		part.Score = unknownScore
 		part.Reasons = []string{"Pays bounties; " + platformLabel(p.Platform) + " doesn't publish the amounts"}
+		if p.Currency == "" && p.StatsCurrency == "" {
+			part.Reasons = []string{unknownCurrencyReason}
+		}
 		return part
 	}
 	part.Known = true
@@ -140,6 +151,7 @@ func response(p store.ScoreProgram, r ranks) store.HuntPart {
 		if pct, ok := r.pct(metric, p); ok {
 			sum += pct
 			n++
+			part.Comparisons = append(part.Comparisons, r.comparison(metric, p))
 			part.Reasons = append(part.Reasons, reason)
 		}
 	}
@@ -164,12 +176,6 @@ func response(p store.ScoreProgram, r ranks) store.HuntPart {
 // metricValue is a program's raw value for a ranked metric; lower-is-better
 // metrics are negated so that higher always ranks better.
 func metricValue(metric string, p store.ScoreProgram) (float64, bool) {
-	f := func(v *float64) (float64, bool) {
-		if v == nil {
-			return 0, false
-		}
-		return *v, true
-	}
 	switch metric {
 	case "crowding":
 		return crowding(p)
@@ -177,31 +183,28 @@ func metricValue(metric string, p store.ScoreProgram) (float64, bool) {
 		if !p.OffersBounty {
 			return 0, false
 		}
-		top := topAmount(p.Rewards)
-		if p.TopBounty != nil {
-			top = math.Max(top, *p.TopBounty)
-		}
-		return top, top > 0
+		v, _, ok := topMetric(p)
+		return v, ok
 	case "paid90":
-		if !p.OffersBounty {
+		if !p.OffersBounty || metricCurrency(metric, p) == "" {
 			return 0, false
 		}
-		return f(p.Paid90d)
+		return finiteValue(p.Paid90d, false)
 	case "avg":
-		if !p.OffersBounty {
+		if !p.OffersBounty || metricCurrency(metric, p) == "" {
 			return 0, false
 		}
-		return f(p.AvgBounty)
+		return finiteValue(p.AvgBounty, true)
 	case "efficiency":
-		if p.Efficiency == nil {
+		if p.Efficiency == nil || *p.Efficiency < 0 || *p.Efficiency > 100 {
 			return 0, false
 		}
 		return float64(*p.Efficiency), true
 	case "firstResponse":
-		v, ok := f(p.FirstResponseHours)
+		v, ok := finiteValue(p.FirstResponseHours, true)
 		return -v, ok
 	case "validation":
-		v, ok := f(p.ValidationHours)
+		v, ok := finiteValue(p.ValidationHours, true)
 		return -v, ok
 	}
 	return 0, false
@@ -209,19 +212,28 @@ func metricValue(metric string, p store.ScoreProgram) (float64, bool) {
 
 var rankedMetrics = []string{"crowding", "top", "paid90", "avg", "efficiency", "firstResponse", "validation"}
 
-// ranks holds, per metric and platform, each program's percentile: the
+// ranks holds, per metric, platform and (for money) currency, each program's percentile: the
 // share of the platform's programs with that metric that it beats (ties
 // count half).
-type ranks map[string]map[int64]float64
+type rankValue struct {
+	percentile float64
+	peers      int
+	currency   string
+}
+type ranks map[string]map[int64]rankValue
 
 func newRanks(programs []store.ScoreProgram) ranks {
 	r := ranks{}
 	for _, m := range rankedMetrics {
-		r[m] = map[int64]float64{}
+		r[m] = map[int64]rankValue{}
 		byPlatform := map[string][]store.ScoreProgram{}
 		for _, p := range programs {
 			if _, ok := metricValue(m, p); ok {
-				byPlatform[p.Platform] = append(byPlatform[p.Platform], p)
+				key := p.Platform
+				if moneyMetric(m) {
+					key += "\x00" + metricCurrency(m, p)
+				}
+				byPlatform[key] = append(byPlatform[key], p)
 			}
 		}
 		for _, ps := range byPlatform {
@@ -234,7 +246,7 @@ func newRanks(programs []store.ScoreProgram) ranks {
 			for i, p := range ps {
 				below := sort.SearchFloat64s(sorted, vals[i])
 				equal := sort.SearchFloat64s(sorted, math.Nextafter(vals[i], math.Inf(1))) - below
-				r[m][p.ID] = (float64(below) + float64(equal)/2) / float64(len(sorted))
+				r[m][p.ID] = rankValue{percentile: (float64(below) + float64(equal)/2) / float64(len(sorted)), peers: len(sorted), currency: metricCurrency(m, p)}
 			}
 		}
 	}
@@ -243,5 +255,10 @@ func newRanks(programs []store.ScoreProgram) ranks {
 
 func (r ranks) pct(metric string, p store.ScoreProgram) (float64, bool) {
 	v, ok := r[metric][p.ID]
-	return v, ok
+	return v.percentile, ok
+}
+
+func (r ranks) comparison(metric string, p store.ScoreProgram) store.HuntComparison {
+	v := r[metric][p.ID]
+	return store.HuntComparison{Metric: metric, Platform: p.Platform, Currency: v.currency, Peers: v.peers}
 }

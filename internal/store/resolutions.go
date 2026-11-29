@@ -144,11 +144,10 @@ func (s *Store) ProgramResolutions(ctx context.Context, programID int64, now tim
 		return sum, err
 	}
 	sum.HistoryFetch = parseTSPtr(synced)
-	hidden, err := s.hiddenBountyAverages(ctx, `p.id = ?`, programID)
+	avg, hides, err := s.hiddenBountyAverage(ctx, programID)
 	if err != nil {
 		return sum, err
 	}
-	avg, hides := hidden[programID]
 	if hides {
 		sum.BountyAverage = &avg
 	}

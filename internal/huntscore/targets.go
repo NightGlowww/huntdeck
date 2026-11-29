@@ -28,7 +28,7 @@ func ComputeTargets(d store.ScoreData, scores []store.HuntScore, now time.Time) 
 	for _, e := range slices.Concat(d.Recent, d.Joined) {
 		p, ok := progs[e.ProgramID]
 		det, scored := details[e.ProgramID]
-		if !ok || !scored || det.Gate != "" {
+		if !ok || !scored || det.Gate != "" || e.AddedAt.IsZero() || e.AddedAt.After(now) {
 			continue
 		}
 		pv, pReason := programValue(det)
@@ -64,7 +64,7 @@ func targetScore(p store.ScoreProgram, e store.ScoreEntry, t store.ScoreTarget, 
 	default:
 		reasons = append(reasons, "Bounty-eligible")
 	}
-	if e.NewRoot {
+	if e.NewRoot && (len(e.NewRoots) == 0 || slices.Contains(e.NewRoots, t.Apex)) {
 		asset *= 1.3
 		reasons = append(reasons, "Root domain new to the program")
 	}

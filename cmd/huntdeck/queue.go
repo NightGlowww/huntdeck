@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"sort"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -16,25 +15,62 @@ import (
 	"github.com/mdpsec/huntdeck/internal/store"
 )
 
-// queueCmd prints HuntQueue: the targets ranked by "can I start today, and what
-// is it worth per hour", with a hard gate for what cannot be started at all.
+// queueCmd prints evidence-based target priorities, preserving filters and the
+// distinction between a saved ranking and an explicit fresh computation.
 func queueCmd(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("queue", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	data := fs.String("data", "", "data directory (default $HUNTDECK_DATA_DIR, else ./data)")
 	limit := fs.Int("limit", 20, "how many to print")
-	candidates := fs.Int("candidates", 2000, "how many targets to rank (by target score) before taking the top")
+	candidates := fs.Int("candidates", 2000, "maximum ranked targets to retain after scoring all eligible targets")
 	platform := fs.String("platform", "", "only this platform")
+	var program string
+	programSet := false
+	fs.Func("program", "only this program (one non-empty platform/handle)", func(value string) error {
+		if programSet || value == "" {
+			return fmt.Errorf("program must be one non-empty platform/handle reference")
+		}
+		programSet = true
+		p, h, ok := strings.Cut(value, "/")
+		if !ok || p == "" || h == "" || strings.ContainsAny(p+h, "/\\?#\x00\r\n") {
+			return fmt.Errorf("program must be platform/handle")
+		}
+		program = value
+		return nil
+	})
+	one := fs.Bool("one", false, "keep each program's best matching target")
+	scanned := fs.String("scanned", "", "only targets already handed off (yes) or not handed off (no)")
 	kind := fs.String("kind", "", "only this kind of asset (domain, wildcard, url, ip, cidr)")
-	paying := fs.Bool("paying", false, "only programs that pay bounties")
+	paying := fs.Bool("paying", false, "only targets on programs that pay bounties")
+	bounty := fs.Bool("bounty", false, "only bounty-eligible targets on paying programs")
+	added := fs.String("added", "", "only targets added within this many days (e.g. 7d)")
 	fresh := fs.Bool("fresh", false, "skip the materialised table and compute now (for timing)")
-	explain := fs.Bool("explain", false, "show what each factor did to the score (computes now: the saved table has no factors)")
+	explain := fs.Bool("explain", false, "show the saved factor breakdown; use --fresh to recompute")
 	if err := fs.Parse(args); err != nil {
 		if err != nil && args != nil && len(args) > 0 && args[0] == "-h" {
 			return 0
 		}
 		return 2
 	}
+	if *limit <= 0 || *candidates <= 0 {
+		fmt.Fprintln(stderr, "huntdeck queue: limit and candidates must be positive")
+		return 2
+	}
+	if *scanned != "" && *scanned != "yes" && *scanned != "no" {
+		fmt.Fprintln(stderr, "huntdeck queue: scanned must be yes or no")
+		return 2
+	}
+	if fs.NArg() != 0 {
+		fmt.Fprintln(stderr, "huntdeck queue: unexpected positional arguments; use --added=7d for an age window")
+		return 2
+	}
+	if *added != "" {
+		if _, ok := store.AddedDays(*added); !ok {
+			fmt.Fprintln(stderr, "huntdeck queue: added must be a number of days, like 7d")
+			return 2
+		}
+	}
+
 	dir := *data
 	if dir == "" {
 		dir = os.Getenv("HUNTDECK_DATA_DIR")
@@ -52,46 +88,46 @@ func queueCmd(args []string, stdout, stderr io.Writer) int {
 	}
 	defer func() { _ = d.Close() }()
 
-	s := store.New(d, time.Now)
-	// The table first: it is what the app keeps up to date, and reading it is one
-	// query instead of the candidate joins.
-	// The materialised table carries scores, not the factors that made them, so
-	// an explanation has to be computed: --explain implies the same path as
-	// --fresh. Without this the flags parsed, the shortcut returned first, and
-	// "huntdeck queue --explain" printed the plain table.
-	if !*fresh && !*explain {
-		if top, computed, err := s.HuntQueueTop(ctx, store.QueueFilter{Platform: *platform, Kind: *kind, Paying: *paying}, *limit, 0); err == nil && len(top) > 0 && time.Since(computed) < 48*time.Hour {
-			// Say how to refresh it: `queue` reads the table and does not rebuild it,
-			// which cost an evening of "the reason never changes" when the build was
-			// half an hour old and nobody knew.
-			fmt.Fprintf(stdout, "materialised %s ago (rebuild: huntdeck score)\n", time.Since(computed).Round(time.Minute))
-			printMaterialised(stdout, top)
+	now := time.Now()
+	s := store.New(d, func() time.Time { return now })
+	filter := store.QueueFilter{Platform: *platform, Program: program, Kind: *kind, Paying: *paying, BountyOnly: *bounty, OnePerProgram: *one, Scanned: *scanned, Added: *added}
+	if !*fresh {
+		rows, computed, err := s.HuntQueueTop(ctx, filter, *limit, 0)
+		if err != nil {
+			fmt.Fprintf(stderr, "huntdeck queue: %v\n", err)
+			return 1
+		}
+		if computed.IsZero() {
+			fmt.Fprintln(stdout, "queue is not built yet: run huntdeck score, or use --fresh")
 			return 0
 		}
+		fmt.Fprintf(stdout, "materialised %s ago (rebuild: huntdeck score)\n", time.Since(computed).Round(time.Minute))
+		if len(rows) == 0 {
+			fmt.Fprintln(stdout, "no targets match these filters")
+			return 0
+		}
+		if *explain {
+			printMaterialisedExplain(stdout, rows)
+		} else {
+			printMaterialised(stdout, rows)
+		}
+		return 0
 	}
-	rows, err := s.QueueCandidates(ctx, *candidates)
+	rows, err := s.QueueCandidatesFiltered(ctx, filter, *candidates)
 	if err != nil {
 		fmt.Fprintf(stderr, "huntdeck queue: %v\n", err)
 		return 1
 	}
+	if len(rows) == 0 {
+		fmt.Fprintln(stdout, "no targets match these filters")
+		return 0
+	}
 
-	now := time.Now()
 	all := make([]queueRow, 0, len(rows))
 	for _, in := range rows {
-		res := huntqueue.Score(huntqueue.Inputs{
-			ProgramValue: in.ProgramValue,
-			PayoutUSD:    in.PayoutUSD,
-			MedianDays:   in.SpeedDays,
-			Disclosed365: in.Disclosed365,
-			InScope:      in.InScope,
-			AddedAt:      in.AddedAt,
-			Now:          now,
-			Flips:        in.Flips,
-			NeedsCreds:   in.NeedsCreds,
-		})
+		res := huntqueue.Score(in.ScoringInputs(now))
 		all = append(all, queueRow{in, res})
 	}
-	sort.SliceStable(all, func(i, j int) bool { return all[i].res.Score > all[j].res.Score })
 
 	n := min(*limit, len(all))
 	if *explain {
@@ -141,13 +177,23 @@ func printMaterialised(w io.Writer, rows []store.HuntQueueRow) {
 func printExplain(w io.Writer, rows []queueRow, now time.Time) {
 	for i, r := range rows {
 		fmt.Fprintf(w, "%d  %.1f  %s/%s  %s %s\n", i+1, r.res.Score, r.in.Platform, r.in.Handle, r.in.Kind, r.in.Value)
-		_, factors := huntqueue.Explain(huntqueue.Inputs{
-			ProgramValue: r.in.ProgramValue, PayoutUSD: r.in.PayoutUSD, MedianDays: r.in.SpeedDays,
-			Disclosed365: r.in.Disclosed365, InScope: r.in.InScope, AddedAt: r.in.AddedAt, Now: now,
-			Flips: r.in.Flips, NeedsCreds: r.in.NeedsCreds,
-		})
+		_, factors := huntqueue.Explain(r.in.ScoringInputs(now))
 		for _, f := range factors {
 			fmt.Fprintf(w, "    %-11s value %.2f × weight %.2f → × %.2f  (−%d%%)\n", f.Name, f.Value, f.Weight, f.Effect, int((1-f.Effect)*100+0.5))
 		}
+	}
+}
+
+func printMaterialisedExplain(w io.Writer, rows []store.HuntQueueRow) {
+	for i, r := range rows {
+		fmt.Fprintf(w, "%d  %.1f  %s/%s  %s %s\n", i+1, r.Score, r.Platform, r.Handle, r.Kind, r.Value)
+		if len(r.Factors) == 0 {
+			fmt.Fprintln(w, "  saved factors unavailable: use --fresh --explain")
+			continue
+		}
+		for _, f := range r.Factors {
+			fmt.Fprintf(w, "  %-12s value=%.3f weight=%.2f effect=%.3f known=%t samples=%d\n", f.Name, f.Value, f.Weight, f.Effect, f.Known, f.Samples)
+		}
+		fmt.Fprintln(w)
 	}
 }

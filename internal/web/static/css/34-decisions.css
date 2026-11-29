@@ -1,0 +1,61 @@
+/* Decision context belongs ahead of target actions, including on narrow pages. */
+.program-readiness { flex: 1 0 100%; min-width: 0; padding: 10px 12px; border: 1px solid var(--border);
+  border-radius: var(--radius); background: var(--surface); }
+.readiness-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 16px; }
+.readiness-heading strong { color: var(--text); font-size: calc(13px * var(--fs, 1)); }
+.readiness-heading a { margin-left: auto; font-size: calc(12px * var(--fs, 1)); }
+.readiness-items { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-top: 6px; }
+.readiness-item { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; min-width: 0;
+  color: var(--text-2); font-size: calc(12px * var(--fs, 1)); }
+.readiness-item.alert { color: var(--bad); font-weight: 600; }
+.readiness-item code { max-width: 100%; overflow-wrap: anywhere; }
+#before-test { scroll-margin-top: 84px; }
+@media (max-width: 700px) {
+  .readiness-heading a { min-height: 32px; display: inline-flex; align-items: center; }
+}
+
+.decision-back { display: inline-block; margin-bottom: 6px; font-size: calc(12px * var(--fs, 1)); }
+.decision-selection { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 16px; }
+.decision-selection code { overflow-wrap: anywhere; }
+.ranking-evidence { margin: 12px 0 16px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.ranking-evidence > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; cursor: pointer; }
+.ranking-evidence > summary::before { content: "+"; color: var(--accent); font-weight: 650; }
+.ranking-evidence[open] > summary::before { content: "−"; }
+.ranking-evidence p { margin: 10px 0 0; color: var(--text-2); }
+.score-meaning { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 12px 0; }
+.score-meaning dt { font-weight: 650; color: var(--text); }
+.score-meaning dd { margin: 4px 0 0; color: var(--muted); }
+.qlist .qtarget-link { min-width: 0; overflow-wrap: anywhere; }
+.qlist .q-prepare { display: inline-flex; align-items: center; min-height: 32px; margin-top: 4px; }
+.factors .fval small { display: block; white-space: normal; font-size: calc(10.5px * var(--fs, 1)); }
+.factors .fname small { display: block; color: var(--muted); font-size: calc(10.5px * var(--fs, 1)); }
+.score-evidence { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 10px 16px; border-bottom: 1px solid var(--border); color: var(--text-2); font-size: calc(12px * var(--fs, 1)); }
+.score-evidence p { flex-basis: 100%; margin: 0; color: var(--muted); }
+.score-cohorts { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 0; margin: 6px 0 0; list-style: none; color: var(--muted); font-size: calc(11px * var(--fs, 1)); }
+.qstrip .qtarget-link { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 700px) {
+  .score-meaning { grid-template-columns: minmax(0, 1fr); }
+  .ranking-evidence > summary, .qlist .q-prepare { min-height: 44px; }
+}
+
+.decision-selection > span { min-width: 0; overflow-wrap: anywhere; }
+
+/* Explanations belong in the full-width reason area, never in the score cell. */
+table.qlist th.c-qscore { width: 140px; }
+table.qlist td { vertical-align: top; }
+.qlist .queue-reasons { margin: 0; }
+.qlist .why-score { margin-top: 6px; max-width: 100%; }
+.qlist .why-score > summary { color: var(--accent); }
+table.qlist .why-score .factors { min-width: 0; gap: 10px; }
+table.qlist .why-score .factors li { grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 5px 10px; white-space: normal; }
+table.qlist .why-score .factors .fname { min-width: 0; overflow-wrap: anywhere; }
+table.qlist .why-score .factors .fval { grid-column: 2; grid-row: 1; max-width: 140px; }
+table.qlist .why-score .factors .fbar { grid-column: 1 / -1; grid-row: 2; }
+.qlist .qtarget-link code, .qstrip .qtarget-link code { display: block; max-width: 100%; }
+@media (max-width: 900px) {
+  table.cards.qlist td.c-wide[data-label] { display: block; min-width: 0; flex-basis: 100%; }
+  table.cards.qlist td.c-wide[data-label]::before { display: block; margin-bottom: 4px; }
+  .qlist .why-score > summary { min-height: 44px; }
+}
+
+.mw-75 { width: 75%; }

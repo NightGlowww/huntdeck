@@ -3,6 +3,7 @@ package web
 import (
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -19,19 +20,16 @@ import (
 const QueueCutsNeeded = store.SnapshotGoal
 
 type queueData struct {
-	Rows       []queueRowView
-	Gated      []queueRowView
-	ComputedAt time.Time
-	Stale      bool
-	Filter     store.QueueFilter
-	Platforms  []string
-	// Cuts is how many days of HuntScore history exist; the backtest needs
-	// QueueCutsNeeded before it can judge the ranking.
-	Goal int
-	Cuts int
-	// CutsUnknown says the history could not be read: the page then does
-	// not print "0 of 8 snapshots", which would be a claim about the data.
-	CutsUnknown bool
+	Rows                []queueRowView
+	Gated               []queueRowView
+	ComputedAt          time.Time
+	Stale               bool
+	Filter              store.QueueFilter
+	Platforms           []string
+	ProgramClearURL     string
+	Evidence            store.RankingEvaluation
+	EvidenceUnavailable bool
+	Coverage            store.QueueCoverage
 	// BelowFloor is how many targets the rebuild left out for scoring under
 	// the floor: the page says so, so a short list does not read as complete.
 	BelowFloor int
@@ -65,12 +63,15 @@ type queueData struct {
 }
 
 type queueRowView struct {
-	Platform string
-	Handle   string
-	Kind     string
-	Value    string
-	Score    float64
-	Reasons  []string
+	Platform                      string
+	Handle                        string
+	Name                          string
+	ProgramURL, ScopeURL, ScanURL string
+	ManualOnly, CanHandoff        bool
+	Kind                          string
+	Value                         string
+	Score                         float64
+	Reasons                       []string
 	// Factors is the score breakdown: what each input did to it. LossName and
 	// LossPct name the factor that cost the most, for one line above the list.
 	Factors  []huntqueue.Factor
@@ -79,8 +80,8 @@ type queueRowView struct {
 	Gate     string // rendered reason for a gated row
 }
 
-// queuePage shows HuntQueue: targets ranked by whether they can be started
-// today and what the work is worth per hour. It is derived data, rebuilt every
+// queuePage shows evidence-based target priorities, not a return forecast.
+// It is derived data, rebuilt every
 // half hour, so the page says when it was last built.
 func (s *server) queuePage(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
@@ -93,77 +94,57 @@ func (s *server) queuePage(w http.ResponseWriter, r *http.Request) {
 			ignored, addedWindow = addedWindow, ""
 		}
 	}
-	filter := store.QueueFilter{
-		Platform:      q.Get("platform"),
-		Kind:          q.Get("kind"),
-		Paying:        q.Get("paying") == "1",
-		Added:         addedWindow,
-		OnePerProgram: q.Get("one") == "1",
-		Scanned:       q.Get("scanned"),
+	normalized, _ := url.ParseQuery(q.Encode())
+	normalized.Set("added", addedWindow)
+	filter, err := queueFilterFromQuery(normalized)
+	if err != nil {
+		s.renderError(w, r, http.StatusBadRequest, "Invalid queue filters.")
+		return
 	}
 	const perPage = 50
 	page := pageFrom(r)
 	// The build time comes from the table itself, not from the rows: a filter
 	// that matches nothing must not look like a queue that was never built.
-	total, _, err := s.Store.HuntQueueCount(ctx, filter)
+	view, err := s.Store.HuntQueueSnapshot(ctx, filter, perPage, (page-1)*perPage, 20)
 	if err != nil {
 		s.serverError(w, r, err)
 		return
 	}
-	computed, err := s.Store.HuntQueueBuiltAt(ctx)
-	if err != nil {
-		s.serverError(w, r, err)
-		return
-	}
-	rows, _, err := s.Store.HuntQueueTop(ctx, filter, perPage, (page-1)*perPage)
-	if err != nil {
-		s.serverError(w, r, err)
-		return
-	}
-	gated, err := s.Store.HuntQueueGated(ctx, filter, 20)
-	if err != nil {
-		s.serverError(w, r, err)
-		return
-	}
-	d := queueData{ComputedAt: computed, Stale: time.Since(computed) > 2*time.Hour, Filter: filter, Platforms: s.platformNames()}
-	// How the queue splits between targets the scanner already has and ones it
-	// does not, under the filters in force: the chips filter by it, and a chip that
-	// says nothing about how much it would show is a click into the dark.
-	for _, f2 := range []struct {
-		scanned string
-		dst     *int
-	}{{"yes", &d.ScanYes}, {"no", &d.ScanNo}} {
-		f2 := f2
-		f := filter
-		f.Scanned = f2.scanned
-		if n, _, err := s.Store.HuntQueueCount(ctx, f); err == nil {
-			*f2.dst = n
-		}
+	facets, computed := view.Facets, view.ComputedAt
+	d := queueData{ComputedAt: computed, Stale: time.Since(computed) > 2*time.Hour, Filter: filter, Platforms: s.platformNames(), ScanYes: facets.ScannedYes, ScanNo: facets.ScannedNo}
+	clearProgram, _ := url.ParseQuery(q.Encode())
+	clearProgram.Del("program")
+	clearProgram.Del("page")
+	d.ProgramClearURL = decisionURL("/queue", clearProgram, "")
+	if view.CoverageError == nil {
+		d.Coverage = view.Coverage
+	} else {
+		s.Log.WarnContext(ctx, "queue: cannot read candidate coverage", "error", view.CoverageError)
 	}
 	d.Chips = queueChips(q, filter, s.platformNames(), d.ScanYes, d.ScanNo)
 	d.IgnoredWindow = ignored
-	if days, err := s.Store.ScoreDays(ctx); err == nil {
-		d.Cuts = len(days)
-		d.Goal = QueueCutsNeeded
+	if evidence, err := s.rankingEvidence(ctx, s.now(ctx)); err == nil {
+		d.Evidence = evidence
 	} else {
-		// "0 of 8 snapshots" is a claim about the data; a failed read is not.
-		s.Log.WarnContext(ctx, "queue: cannot read the score history", "error", err)
-		d.CutsUnknown = true
+		s.Log.WarnContext(ctx, "queue: cannot read ranking evidence", "error", err)
+		d.EvidenceUnavailable = true
 	}
-	d.Pager = newPager(r, perPage, total)
-	d.Total = total
-	if n, err := s.Store.HuntQueueGatedCount(ctx, filter); err == nil {
-		d.GatedTotal = n
-	} else {
-		s.Log.WarnContext(ctx, "queue: cannot read the blocked count", "error", err)
-		d.GatedUnknown = true
+	d.Pager = newPager(r, perPage, facets.Total)
+	d.Total = facets.Total
+	d.NoFilter = filter.Platform == "" && filter.Program == "" && filter.Kind == "" && !filter.Paying && !filter.BountyOnly && filter.Added == "" && !filter.OnePerProgram && filter.Scanned == ""
+	d.GatedTotal = facets.GatedTotal
+	for gate, n := range facets.GateCounts {
+		d.GatedBy = append(d.GatedBy, store.QueueGate{Gate: gate, Count: n})
 	}
-	d.NoFilter = q.Get("platform") == "" && q.Get("kind") == "" && q.Get("paying") == "" && q.Get("added") == "" && q.Get("one") == ""
-	if counts, err := s.Store.HuntQueueGateCounts(ctx, filter); err == nil {
-		for gate, n := range counts {
-			d.GatedBy = append(d.GatedBy, store.QueueGate{Gate: gate, Count: n})
+	sort.Slice(d.GatedBy, func(i, j int) bool {
+		if d.GatedBy[i].Count != d.GatedBy[j].Count {
+			return d.GatedBy[i].Count > d.GatedBy[j].Count
 		}
-		sort.Slice(d.GatedBy, func(i, j int) bool { return d.GatedBy[i].Count > d.GatedBy[j].Count })
+		return d.GatedBy[i].Gate < d.GatedBy[j].Gate
+	})
+	if view.GatedError != nil {
+		s.Log.WarnContext(ctx, "queue: cannot read blocked targets", "error", view.GatedError)
+		d.GatedUnknown = true
 	}
 	// The reasons arrive as message keys; the page renders them in its language.
 	t := func(msg string, args ...string) string {
@@ -173,8 +154,8 @@ func (s *server) queuePage(w http.ResponseWriter, r *http.Request) {
 		}
 		return out
 	}
-	d.Rows = s.queueViews(r, rows)
-	for _, row := range gated {
+	d.Rows = s.queueViews(r, view.Rows)
+	for _, row := range view.Gated {
 		// A gated row carries its gate reason, but indexing a slice that could
 		// be empty is not worth a panic in a page.
 		rendered := huntqueue.Render(row.Reasons, t)
@@ -187,11 +168,11 @@ func (s *server) queuePage(w http.ResponseWriter, r *http.Request) {
 			Gate: gate,
 		})
 	}
-	if n, err := s.Store.QueueDropped(ctx); err == nil {
-		d.BelowFloor = n
+	if view.DroppedError == nil {
+		d.BelowFloor = view.Dropped
 	} else {
-		// The line is absent either way; the log tells the two apart.
-		s.Log.WarnContext(ctx, "queue: cannot read the left-out count", "error", err)
+		// Keep an unreadable exclusion count distinct from a measured zero.
+		s.Log.WarnContext(ctx, "queue: cannot read the left-out count", "error", view.DroppedError)
 		d.BelowFloorUnknown = true
 	}
 	s.render(w, r, http.StatusOK, "queue", pageData{Title: "Hunt queue", Nav: "queue", Data: d})
@@ -209,6 +190,7 @@ func (s *server) queueViews(r *http.Request, rows []store.HuntQueueRow) []queueR
 	}
 	out := make([]queueRowView, 0, len(rows))
 	for _, row := range rows {
+		manualOnly := slices.ContainsFunc(row.Reasons, func(reason huntqueue.Reason) bool { return reason.Key == "automation banned: hand testing only" })
 		kept := make([]huntqueue.Reason, 0, len(row.Reasons))
 		for _, reason := range row.Reasons {
 			if reason.Key != "nothing to arrange: start now" {
@@ -217,8 +199,12 @@ func (s *server) queueViews(r *http.Request, rows []store.HuntQueueRow) []queueR
 		}
 		loss := biggestLoss(row.Factors)
 		out = append(out, queueRowView{
-			Platform: row.Platform, Handle: row.Handle, Kind: row.Kind, Value: row.Value,
-			Score: row.Score, Reasons: huntqueue.Render(kept, t), Factors: row.Factors, LossName: loss.Name, LossPct: loss.Pct,
+			Platform: row.Platform, Handle: row.Handle, Name: row.Name, Kind: row.Kind, Value: row.Value,
+			ProgramURL: decisionURL("/programs/"+url.PathEscape(row.Platform)+"/"+url.PathEscape(row.Handle), url.Values{}, r.URL.RequestURI()),
+			ScopeURL:   decisionURL("/programs/"+url.PathEscape(row.Platform)+"/"+url.PathEscape(row.Handle), url.Values{"tab": {"scope"}, "target": {row.Value}, "target_kind": {row.Kind}}, r.URL.RequestURI()) + "#scope",
+			ScanURL:    decisionURL("/scan", url.Values{"program": {row.Platform + "/" + row.Handle}, "target": {row.Value}}, r.URL.RequestURI()),
+			Score:      row.Score, Reasons: huntqueue.Render(kept, t), Factors: row.Factors, LossName: loss.Name, LossPct: loss.Pct,
+			ManualOnly: manualOnly, CanHandoff: !manualOnly && slices.Contains([]string{"wildcard", "domain", "url", "ip", "cidr"}, row.Kind),
 		})
 	}
 	return out
@@ -262,22 +248,28 @@ func queueChips(q url.Values, f store.QueueFilter, platforms []string, scanYes, 
 		}
 		return with(key, on)
 	}
-	chips := []queueChip{
-		{Label: "All platforms", Href: with("platform", ""), On: f.Platform == ""},
-		{Label: "Paying only", Href: toggle("paying", boolParam(f.Paying), "1", ""), On: f.Paying},
+	var chips []queueChip
+	if f.Program == "" {
+		chips = append(chips, queueChip{Label: "All platforms", Href: with("platform", ""), On: f.Platform == ""})
+	}
+	chips = append(chips, []queueChip{
+		{Label: "Paying programs", Href: toggle("paying", boolParam(f.Paying), "1", ""), On: f.Paying},
+		{Label: "Bounty-eligible targets", Href: toggle("bounty", boolParam(f.BountyOnly), "1", ""), On: f.BountyOnly},
 		{Label: "Added in 7 days", Href: toggle("added", f.Added, "7d", ""), On: f.Added == "7d"},
 		{Label: "One per program", Href: toggle("one", boolParam(f.OnePerProgram), "1", ""), On: f.OnePerProgram},
 		// The scanner's side of the queue: with hundreds handed over, "which of
 		// these has it already taken" has to be answerable from the page.
 		{Label: "Already handed over", Href: toggle("scanned", f.Scanned, "yes", ""), On: f.Scanned == "yes", Count: scanYes, HasCount: true},
 		{Label: "Not handed over yet", Href: toggle("scanned", f.Scanned, "no", ""), On: f.Scanned == "no", Count: scanNo, HasCount: true},
-	}
-	for _, p := range platforms {
-		chips = append(chips, queueChip{Label: p, Href: with("platform", p), On: f.Platform == p})
+	}...)
+	if f.Program == "" {
+		for _, p := range platforms {
+			chips = append(chips, queueChip{Label: p, Href: with("platform", p), On: f.Platform == p})
+		}
 	}
 	// One way back out: several chips can be on at once, and turning each off to
 	// clear the page is the kind of small chore that makes filters feel heavy.
-	if f.Platform != "" || f.Paying || f.Added != "" || f.OnePerProgram {
+	if f.Platform != "" || f.Program != "" || f.Kind != "" || f.Scanned != "" || f.Paying || f.BountyOnly || f.Added != "" || f.OnePerProgram {
 		chips = append(chips, queueChip{Label: "Clear filters", Href: "/queue", Clear: true})
 	}
 	return chips
@@ -316,12 +308,13 @@ func biggestLoss(factors []huntqueue.Factor) queueLoss {
 // a chip added later fell through to the platform label and printed in English -
 // which is what happened to the two scanned chips.
 var queueChipLabels = map[string]bool{
-	"All platforms":       true,
-	"Paying only":         true,
-	"Added in 7 days":     true,
-	"One per program":     true,
-	"Already handed over": true,
-	"Not handed over yet": true,
+	"All platforms":           true,
+	"Paying programs":         true,
+	"Bounty-eligible targets": true,
+	"Added in 7 days":         true,
+	"One per program":         true,
+	"Already handed over":     true,
+	"Not handed over yet":     true,
 	// Clear filters renders through its own branch in the template, but it is copy
 	// the catalog carries all the same: listing it keeps the guard honest about
 	// what a fixed chip label is.

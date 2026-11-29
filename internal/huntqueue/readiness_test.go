@@ -8,7 +8,7 @@ import (
 // Readiness falls with what makes a target hard to start today: credentials to
 // request, hand testing, and a program that keeps flipping.
 func TestReadinessFollowsTheFlags(t *testing.T) {
-	base := Inputs{ProgramValue: 60, PayoutUSD: 5000, MedianDays: 20, InScope: 50, Disclosed365: 5}
+	base := Inputs{AccessKnown: true, ProgramValue: 60, PayoutUSD: 5000, MedianDays: 20, InScope: 50, Disclosed365: 5}
 	open := Score(base)
 	creds := base
 	creds.NeedsCreds = true

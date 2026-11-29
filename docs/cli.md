@@ -14,11 +14,14 @@ and the ones that can take `--data` say so.
   (titles, states, severities, dates and bounties; never write-ups or comments),
   the same reading the Polling tab switches on.
 - **`huntdeck score [-n 25]`** — recompute HuntsScores now and print the best.
-- **`huntdeck queue [-limit 40] [-explain] [-candidates 2000] [-platform P] [-kind K] [-paying] [-fresh]`** —
-  the HuntQueue ranking: which targets can start today and what the work is
-  worth. `-explain` prints each factor, computing rather than reading the
-  saved table (which carries scores, not factors); `-fresh` does the same
-  for timing; `-kind` and `-paying` narrow the candidates.
+- **`huntdeck queue [--limit 40] [--explain] [--candidates 2000] [--platform P] [--program PLATFORM/HANDLE] [--kind K] [--paying] [--bounty] [--added Nd] [--one] [--scanned yes|no] [--fresh]`** —
+  evidence-based target priority. Saved rows and `--fresh` use the same filters;
+  an empty result never falls back to the entire queue. `--explain` reads saved
+  factor evidence unless `--fresh` explicitly requests recomputation. `--candidates`
+  limits retention after all eligible candidates have been scored, not a differently
+  ranked preselection. `--one` chooses each program's best matching target.
+  `--paying` retains its program-level meaning; `--bounty` requires target-level reward eligibility. Invalid/empty/repeated program
+  selectors, invalid windows and extra positional arguments are rejected.
 - **`huntdeck audit-texts [-limit 10] [-json]`** - ask the decision model whether
   the sentences it writes about a target are supported by the numbers behind
   them. The claims come from the renderer and the evidence from the stored
@@ -38,9 +41,22 @@ and the ones that can take `--data` say so.
   the first and low on the second. It also rates the finding's severity on a
   five-level scale (0 informational to 4 critical), which is a Score rather
   than a choice: the answer can sit between two levels. Needs `HUNTDECK_JEV_KEY`.
-- **`huntdeck backtest [-top 10] [-horizon 4320h]`** — what the top ten by
-  HuntScore, and by the queue, would have captured at each past cut. Needs a few
-  days of history: it says how many cuts it has.
+- **`huntdeck backtest [-top 10] [-horizon 2160h]`** — descriptive comparisons
+  on shared, versioned daily snapshots after the full outcome window completes
+  (90 days by default). `-top` accepts 1–100; `-horizon` must be a positive whole
+  number of UTC days, respecting day-level acceptance dates. A day's latest
+  snapshot is evaluated from the following UTC day, so same-day outcomes do not
+  leak into their own ranking. Legacy, unpaired, incompatible and immature days
+  are reported separately, never silently combined.
+
+  Accepted and resolved/bounty-activity feeds are deduplicated by program and
+  report before choosing the window. Latest displayed totals are observed-value
+  proxies, not a dated payout ledger; bound-only events and unsupported currencies
+  are counted rather than treated as known zero. Precision retains an unknown
+  interval, and capture/NDCG are unknown when no convertible amounts exist.
+  Per-platform coverage explains what was observed. Sync markers cannot prove
+  continuous complete negative labels, so neither eight snapshots nor a favourable
+  descriptive comparison establishes that the current ranking improves returns.
 
 ## Getting data out
 
@@ -78,10 +94,7 @@ and the ones that can take `--data` say so.
   and the score history are. `FAIL` lines mean something is wrong. `--short`
   prints only the failures and warnings, for a cron job that should stay quiet
   until there is something to say; the exit status is the same either way.
-- **`huntdeck scan-handoff [--targets a.example.com,b.example.com]`** - send named
-  targets to the scanner instead of the next batch off the top of the list: one
-  task per program, named after it, recorded so a re-handoff does not queue it
-  again.
+- **`huntdeck scan-handoff [--program platform/handle] [--targets a.example.com,b.example.com]`** — hand over the selected program and/or named targets through the same guarded path as the page. The filters combine before the candidate limit, so a host shared by two programs stays within the selected program. With neither flag, the command sends the next global FIFO batch; this is still a one-off manual run even when scheduled handoff is off. Explicitly empty or invalid selectors, including empty comma-separated target members, exit 2 before opening the data directory. A valid selection with no currently eligible targets exits 1 and never falls back to the global backlog. Capacity, node, second-opinion and record-before-start checks still apply; choosing a program alone does not approve a confirm-first opinion.
 - **`huntdeck scan-reconcile [-limit 50] [-tasks]`** — read what the scanner says about the
   tasks HuntDeck created (its `get_task`: status, progress, end time) and keep
   the outcome, so a finished or failed handoff is no longer known to the scanner

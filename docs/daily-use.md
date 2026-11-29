@@ -5,8 +5,7 @@ they say. It assumes nothing beyond the install in the README.
 
 ## 1. The board (/, first thing)
 
-- **Hunt queue** at the top: five targets ranked by "can I start today, and what
-  is it worth per hour". If one of them looks like your kind of work, click it.
+- **Hunt queue** at the top: five program-diverse target priorities with recorded evidence. If one of them looks like your kind of work, click it.
 - **Platforms last checked**: if a platform says hours rather than minutes, a
   poll is failing — `/settings` shows why (a refused credential, a blocked
   address).
@@ -20,23 +19,28 @@ The board's five rows are the head of this page. What the controls mean:
 | Control | What it does |
 |---|---|
 | Each platform | Only that platform's targets |
-| Paying only | Only programs that pay bounties |
+| Paying programs | Only programs that pay bounties |
+| Bounty-eligible targets | Only targets currently eligible for a reward |
 | Added in 7 days | Only targets added (or new to you) in the last week |
 | One per program | A program's best target only — a plan for the day, not five rows from one company |
-| Score | Click it to unfold the factors: what each input did to the number |
+| Scoring breakdown | Unfold the evidence, defaults, weights and effects in the reason area |
 
 The filters combine: two chips set means both apply, and the count in the
 heading is the number that match, not the number on screen.
 
-The page says **"N of 8 snapshots"** at the bottom, and N grows by one a day:
-the server writes a snapshot within half an hour of every UTC midnight, with no
-one running a command. That is the queue's own honesty — it is not judged
-against what the platforms actually paid until there are eight days of history
-to judge it on — and it is why the number is not written down here: it changes.
+**Ranking evidence** separates available history from actual validation. Only
+compatible paired snapshots with complete 90-day observation windows can be
+compared. Even then, reports missing from public feeds are unknown rather than
+failed opportunities; eight snapshots do not prove better returns. The coverage
+summary says how many candidates were evaluated and retained.
+
+Clicking a target preserves the filtered queue while showing its exact current
+scope. **Prepare handoff** previews only the selected program/targets, and a missing
+or changed selection never falls back to all waiting work.
 
 ## 3. A program page
 
-Read **Before you test** first — it is the part that costs money to ignore:
+Read **Before you test** first — its summary now sits before target actions:
 
 - requirements the platform states (Signal, residence, application)
 - what only the policy text says: a header to send, a User-Agent, a rate, the

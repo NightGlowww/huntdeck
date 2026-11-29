@@ -38,10 +38,41 @@ func TestAddedColumnAndFilter(t *testing.T) {
 	e := newTestEnv(t)
 	c := e.client()
 	_, body := e.do(c, http.MethodGet, "/programs/fake/acme?tab=scope&order=added", nil, nil)
-	for _, want := range []string{`<th class="sc-added">Added</th>`, `<a class="link small" href="?tab=scope" title="Switch the order">newest first</a>`,
+	for _, want := range []string{`<th class="sc-added">Added</th>`,
 		`or when HuntDeck saw it appear)`, `<input type="hidden" name="order" value="added">`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("program page lacks %q", want)
+		}
+	}
+	// Attribute additions (such as live-query synchronization) must not make
+	// this a markup snapshot: follow the real sorting link in both directions.
+	for _, query := range []string{"order=added", ""} {
+		_, page := e.do(c, http.MethodGet, "/programs/fake/acme?tab=scope&"+query+"&type=url&q=api&since=7d", nil, nil)
+		var orderLinks int
+		for _, a := range contractElements(parseContractHTML(t, page), "a", "") {
+			if attrVal(a, "title") != "Switch the order" {
+				continue
+			}
+			orderLinks++
+			u, err := url.Parse(attrVal(a, "href"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			wantOrder, wantLabel := "added", "platform order"
+			if query != "" {
+				wantOrder, wantLabel = "", "newest first"
+			}
+			q := u.Query()
+			if contractText(a) != wantLabel || q.Get("order") != wantOrder || q.Get("tab") != "scope" || q.Get("type") != "url" || q.Get("q") != "api" || q.Get("since") != "7d" {
+				t.Errorf("scope sorting link lost its label, reverse order or active filters: %q", attrVal(a, "href"))
+			}
+			res, sorted := e.do(c, http.MethodGet, "/programs/fake/acme"+u.String(), nil, nil)
+			if res.StatusCode != http.StatusOK || !strings.Contains(sorted, "https://api.acme.example/v2") {
+				t.Error("following the scope sorting link lost the matching target")
+			}
+		}
+		if orderLinks != 1 {
+			t.Errorf("scope has %d order links, want one", orderLinks)
 		}
 	}
 	_, body = e.do(c, http.MethodGet, "/targets?kind=urls&added=7d", nil, nil)

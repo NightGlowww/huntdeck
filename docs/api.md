@@ -107,33 +107,55 @@ not an account, and there are no scopes or roles.
 
 ## The hunt queue (`/api/v1/queue`)
 
-HuntQueue ranks targets by "can I start today, and what is it worth per hour":
-the server rebuilds it every half hour from the polls. This is the same list the
-board shows five of and `/queue` shows fifty of.
+HuntQueue is a relative target-priority score, not an hourly earnings estimate or
+proof that entry requirements have been met. The server scores every eligible
+candidate before keeping a bounded, program-diverse head. Current program/scope
+eligibility is checked again when reading rows and counts.
 
 ```sh
-curl -s "http://127.0.0.1:8080/api/v1/queue?limit=5"
-curl -s "http://127.0.0.1:8080/api/v1/queue?limit=1&explain=1"   # with the score breakdown
+curl -s "http://127.0.0.1:8080/api/v1/queue?limit=5&one=1"
+curl -s "http://127.0.0.1:8080/api/v1/queue?program=bugcrowd/example&scanned=no&explain=1"
+curl -s "http://127.0.0.1:8080/api/v1/queue?limit=50&offset=50"
 ```
 
 | Parameter | Meaning |
 |---|---|
-| `limit` | rows, default 20, at most 100 |
-| `platform`, `kind`, `added`, `paying`, `one` | the same filters the page's chips set: one platform, one kind of asset, a window like `7d`, only programs that pay, and one row per program. `paying` and `one` accept `1`, `true` or `yes` |
-| `explain=1` | each row also carries `factors`: the value every input took and the multiplier it applied. The multipliers of a row multiply back to its score, so `1 - effect` is what that factor cost |
+| `limit`, `offset` | 1–100 rows (default 20), and rows to skip after filtering and optional per-program selection |
+| `program` | one non-empty `platform/handle` reference; malformed or repeated references are rejected |
+| `platform`, `kind`, `added` | one platform, one asset kind, or a window such as `7d`; invalid windows return 400 |
+| `paying` | only targets on programs that pay bounties (the existing program-level filter) |
+| `bounty` | only currently bounty-eligible targets on paying programs |
+| `one` | each program's best matching target, selected before pagination |
+| `scanned` | `yes` for already handed over, `no` for not handed over; other values return 400 |
+| `explain=1` | factor `value`, `weight`, `effect`, `known` and optional `samples`; public-factor samples count comparison programs, personal samples count reports |
 
-A row has `platform`, `handle`, `kind`, `value`, `score`, `reasons` (plain
-sentences: what the payout is, how fast the program accepts, how fresh the
-target is) and `computed_at` for the whole answer. `gated` lists what the queue
-keeps out and why — a target whose program is paused or waiting on an invite is
-not ranked, it is explained.
+`paying`, `bounty` and `one` accept `1`, `true` or `yes`. Rows include `name`, `platform`,
+`handle`, `kind`, `value`, bounded `score` and explanations. `computed_at` dates the
+saved score; `total`, `limit`, `offset` and `has_more` describe the filtered list.
+All factor effects multiply back to `score / 100` (within rounding); personal
+history is a separate multiplier, not an extra percentage of the six weights.
 
-The same numbers from the command line, for scripting or a quick look:
+`gated` and `gated_total` use the same filters. `gated_available=false` means this
+additional evidence could not be read, not that there are no blockers. They
+explain known blockers among stored candidates, not every inaccessible program.
+`coverage_available` and `coverage` describe the last build: candidates considered,
+programs represented, retained rows, below-floor exclusions and capacity truncation.
+When available, `coverage.source` identifies the exact HuntScore day, model,
+preset, capture time and generation used by the queue build. Rows, pagination,
+blockers and coverage are read from one database snapshot, so a concurrent rebuild
+cannot mix their results. A rebuild whose source changes retries a bounded number
+of times and preserves the previous complete queue if the source does not settle.
+
+`evaluation` distinguishes unavailable metadata from unvalidated evidence. It
+reports current model/preset, raw and paired history days, incompatible/legacy
+days and completed versus still-maturing 90-day windows. A mature window is not a
+validation pass: outcome feeds lack complete negative labels, and available
+amounts are observed-data proxies rather than a cash ledger. The CLI backtest
+reports those coverage limits explicitly.
 
 ```sh
-huntdeck queue --limit 5
-huntdeck queue --explain --limit 3    # the factor breakdown, as text
-huntdeck queue --platform intigriti --paying --fresh 7d
+huntdeck queue --program bugcrowd/example --one --scanned no --explain
+huntdeck queue --platform intigriti --bounty --added 7d --fresh
 ```
 
 ## Metrics (`/metrics`)

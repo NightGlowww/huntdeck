@@ -1,6 +1,6 @@
 // Package huntqueue answers a different question from HuntScore: not "is this
-// program worth it?" but "can I start on this target today, and how much is it
-// worth per hour of effort?".
+// program worth it?" but "which eligible target deserves attention next?".
+// It is an evidence-based priority, not an estimate of money earned per hour.
 //
 // It is deterministic and offline on purpose (docs/design/ai-layer.md §3): the
 // inputs are numbers HuntDeck already stores, the formula is written down, and
@@ -28,6 +28,9 @@ const (
 	wReadiness = 0.05
 )
 
+// ModelVersion identifies the evidence and normalization contract of this ranking.
+const ModelVersion = "huntqueue-v2"
+
 // PayoutCapUSD is where the money factor saturates: $10,000 scores 1.0.
 const PayoutCapUSD = 10000
 
@@ -46,23 +49,37 @@ const (
 
 // Inputs is one target on one program, as the store already has it.
 type Inputs struct {
-	ProgramValue float64 // HuntScore without the freshness part, 0..100
-	PayoutUSD    float64 // best case for this target, in USD
-	MedianDays   float64 // median days to accept; 0 when unknown
-	Disclosed365 int     // disclosed reports in the last year
-	InScope      int     // assets in scope in this program
-	AddedAt      time.Time
-	Now          time.Time
-	Flips        int    // pause/reopen flips in the window
-	NeedsCreds   bool   // credentials must be requested
-	NoAutomation bool   // automation banned: hand testing only
-	HandedOff    bool   // the scanner already has this target
-	ScanState    string // what it said last: running, done, failed, gone, or "" unread
+	ProgramValue      float64 // HuntScore without the freshness part, 0..100
+	PayoutUSD         float64 // supported best case for this target, in USD
+	ProgramKnown      bool
+	PayoutKnown       bool // true includes a documented zero payout
+	BountyKnown       bool
+	BountyEligible    bool
+	PayoutBasis       string // target, program, unknown_currency, or unknown
+	SpeedKnown        bool   // zero days is a known same-day acceptance, not missing
+	DisclosuresKnown  bool   // a complete, recent disclosure history was fetched
+	PersonalKnown     bool
+	AccessKnown       bool
+	NeedsAccessReview bool
+	MedianDays        float64 // median days to accept; 0 when unknown
+	Disclosed365      int     // disclosed reports in the last year
+	InScope           int     // assets in scope in this program
+	AddedAt           time.Time
+	Now               time.Time
+	Flips             int    // pause/reopen flips in the window
+	NeedsCreds        bool   // credentials must be requested
+	NoAutomation      bool   // automation banned: hand testing only
+	HandedOff         bool   // the scanner already has this target
+	ScanState         string // what it said last: running, done, failed, gone, or "" unread
 
 	// Platform ranks, 0..1, when the caller has them (1 = cleanest / fastest).
 	// Zero means "no rank": the absolute value is used instead.
-	DupRank   float64
-	SpeedRank float64
+	DupRank        float64
+	SpeedRank      float64
+	DupRankKnown   bool
+	SpeedRankKnown bool
+	DupSamples     int
+	SpeedSamples   int
 
 	// Personal record on this program.
 	ValidReports   int
@@ -82,6 +99,7 @@ type Result struct {
 	Score   float64
 	Gate    Gate
 	Reasons []Reason
+	Factors []Factor
 }
 
 // personalPrior is the hit rate assumed before anyone has reported here.
@@ -97,18 +115,8 @@ func Score(in Inputs) Result {
 		return Result{Gate: gate, Reasons: []Reason{{Key: "gate " + string(gate)}}}
 	}
 
-	q := clamp01(in.ProgramValue / 100)
-	m := money(in.PayoutUSD)
-	s := speed(in)
-	d := duplicates(in)
-	f := freshness(in)
-	r := readiness(in)
-	p := personal(in)
-
-	score := 100 * math.Pow(q, wQuality) * math.Pow(m, wMoney) * math.Pow(s, wSpeed) *
-		math.Pow(d, wDup) * math.Pow(f, wFresh) * math.Pow(r, wReadiness) * p
-
-	return Result{Score: round1(score), Reasons: reasons(in)}
+	score, factors := evaluate(in)
+	return Result{Score: score, Reasons: reasons(in), Factors: factors}
 }
 
 func gateOf(in Inputs) Gate {
@@ -131,10 +139,13 @@ func money(usd float64) float64 {
 
 // speed is 1.0 at 30 days or faster, 0.5 when nothing is known.
 func speed(in Inputs) float64 {
-	if in.SpeedRank > 0 {
+	if in.SpeedRankKnown || in.SpeedRank > 0 {
 		return clamp01(in.SpeedRank)
 	}
-	if in.MedianDays <= 0 {
+	if !in.SpeedKnown && in.MedianDays <= 0 {
+		return 0.5
+	}
+	if math.IsNaN(in.MedianDays) || math.IsInf(in.MedianDays, 0) || in.MedianDays < 0 {
 		return 0.5
 	}
 	return clamp01(30 / math.Max(in.MedianDays, 1))
@@ -142,17 +153,24 @@ func speed(in Inputs) float64 {
 
 // duplicates: 30 disclosures over 120 assets is a crowded program.
 func duplicates(in Inputs) float64 {
-	if in.DupRank > 0 {
+	if in.DupRankKnown || in.DupRank > 0 {
 		return clamp01(in.DupRank)
+	}
+	if !in.DisclosuresKnown && in.Disclosed365 <= 0 {
+		return 0.5
 	}
 	assets := math.Max(10, float64(in.InScope))
 	rate := 100 * float64(in.Disclosed365) / assets
-	return clamp01(1 / (1 + rate/2))
+	value := clamp01(1 / (1 + rate/2))
+	if !in.DisclosuresKnown {
+		return math.Min(0.5, value)
+	}
+	return value
 }
 
 // freshness halves every 21 days.
 func freshness(in Inputs) float64 {
-	if in.AddedAt.IsZero() || in.Now.IsZero() {
+	if in.AddedAt.IsZero() || in.Now.IsZero() || in.AddedAt.After(in.Now) {
 		return 0.5
 	}
 	days := in.Now.Sub(in.AddedAt).Hours() / 24
@@ -167,6 +185,9 @@ func freshness(in Inputs) float64 {
 // target that may be gone tomorrow is not ready to start today.
 func readiness(in Inputs) float64 {
 	r := 1.0
+	if !in.AccessKnown || in.NeedsAccessReview {
+		r = 0.7
+	}
 	if in.NeedsCreds {
 		r = 0.7
 	}
@@ -183,8 +204,12 @@ func readiness(in Inputs) float64 {
 // here: with no history every program gets the same p, so the ordering is the
 // global one.
 func personal(in Inputs) float64 {
-	rate := (float64(in.ValidReports) + priorWeight*personalPrior) / (float64(in.SubmittedTotal) + priorWeight)
-	return 0.8 + 0.4*rate
+	n := max(0, in.SubmittedTotal)
+	valid := max(0, min(in.ValidReports, n))
+	rate := (float64(valid) + priorWeight*personalPrior) / (float64(n) + priorWeight)
+	// Dividing by the maximum multiplier preserves relative preferences while
+	// bounding every factor at 1. The old multiplier could produce 117.8/100.
+	return (0.8 + 0.4*rate) / 1.2
 }
 
 func reasons(in Inputs) []Reason {
@@ -205,11 +230,37 @@ func reasons(in Inputs) []Reason {
 			out = append(out, Reason{Key: "already handed to the scanner"})
 		}
 	}
-	if in.PayoutUSD > 0 {
-		out = append(out, Reason{Key: "pays up to $%s", Args: []string{moneyText(in.PayoutUSD)}})
+	// Constraints precede attractive payout reasons in the compact rows. The
+	// scanner state remains first, so neither fact disappears in a two-line view.
+	if in.NoAutomation {
+		out = append(out, Reason{Key: "automation banned: hand testing only"})
+	} else if in.NeedsCreds {
+		out = append(out, Reason{Key: "credentials have to be requested"})
+	} else if in.NeedsAccessReview {
+		out = append(out, Reason{Key: "check the program's access requirements before testing"})
+	} else if !in.AccessKnown {
+		out = append(out, Reason{Key: "access requirements are unknown: check the program first"})
+	} else {
+		out = append(out, Reason{Key: "no additional access requirements are recorded"})
 	}
 	switch {
-	case in.MedianDays > 0:
+	case in.BountyKnown && !in.BountyEligible:
+		out = append(out, Reason{Key: "this target is not bounty-eligible"})
+	case in.PayoutKnown && in.PayoutUSD == 0:
+		out = append(out, Reason{Key: "no monetary reward is documented for this target"})
+	case in.PayoutUSD > 0 && !math.IsInf(in.PayoutUSD, 0) && !math.IsNaN(in.PayoutUSD):
+		key := "pays up to $%s"
+		if in.PayoutBasis == "program" {
+			key = "program-wide ceiling $%s: target reward unconfirmed"
+		}
+		out = append(out, Reason{Key: key, Args: []string{moneyText(in.PayoutUSD)}})
+	case in.PayoutBasis == "unknown_currency":
+		out = append(out, Reason{Key: "reward currency is unsupported: no USD estimate"})
+	default:
+		out = append(out, Reason{Key: "target reward is unknown"})
+	}
+	switch {
+	case in.SpeedKnown || in.MedianDays > 0:
 		out = append(out, Reason{Key: "accepted in a median of %s days", Args: []string{fmt.Sprintf("%.0f", in.MedianDays)}})
 	case in.SpeedRank > 0:
 		out = append(out, Reason{Key: "acceptance speed not published: platform median used"})
@@ -217,16 +268,14 @@ func reasons(in Inputs) []Reason {
 	if in.Disclosed365 > 0 && in.InScope > 0 {
 		out = append(out, Reason{Key: "%s disclosures over %s assets: expect duplicates", Args: []string{fmt.Sprint(in.Disclosed365), fmt.Sprint(in.InScope)}})
 	}
-	if !in.AddedAt.IsZero() && !in.Now.IsZero() {
+	if !in.AddedAt.IsZero() && !in.Now.IsZero() && in.AddedAt.After(in.Now) {
+		out = append(out, Reason{Key: "target date is in the future: freshness is unknown"})
+	} else if !in.AddedAt.IsZero() && !in.Now.IsZero() {
 		days := int(in.Now.Sub(in.AddedAt).Hours() / 24)
 		out = append(out, Reason{Key: "target added %s days ago", Args: []string{fmt.Sprint(max(days, 0))}})
 	}
-	if in.NoAutomation {
-		out = append(out, Reason{Key: "automation banned: hand testing only"})
-	} else if in.NeedsCreds {
-		out = append(out, Reason{Key: "credentials have to be requested"})
-	} else {
-		out = append(out, Reason{Key: "nothing to arrange: start now"})
+	if !in.DisclosuresKnown {
+		out = append(out, Reason{Key: "disclosure coverage is incomplete: absence is not low competition"})
 	}
 	return out
 }
@@ -242,7 +291,12 @@ func moneyText(usd float64) string {
 	return strings.TrimPrefix(humanize.Money(usd, "USD"), "$")
 }
 
-func clamp01(v float64) float64 { return math.Max(0.01, math.Min(1, v)) }
+func clamp01(v float64) float64 {
+	if math.IsNaN(v) || math.IsInf(v, 0) {
+		return 0.5
+	}
+	return math.Max(0.01, math.Min(1, v))
+}
 
 func round1(v float64) float64 { return math.Round(v*10) / 10 }
 
@@ -280,6 +334,10 @@ type Factor struct {
 	// effects multiply back to the score, and 1-Effect is what it cost. They
 	// are not added — a score is a product.
 	Effect float64
+	// Known distinguishes evidence from a neutral prior. Samples is the size
+	// of the platform comparison cohort (or personal report history).
+	Known   bool
+	Samples int
 }
 
 // Explain breaks a score into its factors. A gated target has none.
@@ -287,35 +345,37 @@ func Explain(in Inputs) (float64, []Factor) {
 	if gateOf(in) != GateNone {
 		return 0, nil
 	}
-	q := clamp01(in.ProgramValue / 100)
-	m := money(in.PayoutUSD)
-	s := speed(in)
-	d := duplicates(in)
-	f := freshness(in)
-	r := readiness(in)
-	p := personal(in)
-	score := 100 * math.Pow(q, wQuality) * math.Pow(m, wMoney) * math.Pow(s, wSpeed) *
-		math.Pow(d, wDup) * math.Pow(f, wFresh) * math.Pow(r, wReadiness) * p
+	return evaluate(in)
+}
 
-	// The multiplier each factor applied: v^weight. Multiplied together (and
-	// by 100 and the personal factor) they give the score back exactly.
-	effect := func(value, weight float64) float64 {
-		if value <= 0 {
-			return 0
-		}
-		return math.Pow(value, weight)
+// evaluate is shared by Score and Explain, so input wiring cannot make the
+// stored score disagree with its factor breakdown.
+func evaluate(in Inputs) (float64, []Factor) {
+	m := money(in.PayoutUSD)
+	if in.PayoutBasis == "program" {
+		m = 0.35
+	}
+	if (in.BountyKnown && !in.BountyEligible) || (in.PayoutKnown && in.PayoutUSD == 0) {
+		m = 0.01
+	}
+	quality := in.ProgramValue
+	if !in.ProgramKnown && quality == 0 {
+		quality = 45
 	}
 	factors := []Factor{
-		{"quality", q, wQuality, 0},
-		{"money", m, wMoney, 0},
-		{"speed", s, wSpeed, 0},
-		{"duplicates", d, wDup, 0},
-		{"freshness", f, wFresh, 0},
-		{"readiness", r, wReadiness, 0},
-		{"personal", p, 1, 0},
+		{Name: "quality", Value: clamp01(quality / 100), Weight: wQuality, Known: in.ProgramKnown},
+		{Name: "money", Value: m, Weight: wMoney, Known: in.PayoutKnown || (in.PayoutUSD > 0 && in.PayoutBasis == "") || (in.BountyKnown && !in.BountyEligible)},
+		{Name: "speed", Value: speed(in), Weight: wSpeed, Known: in.SpeedKnown || in.MedianDays > 0, Samples: in.SpeedSamples},
+		{Name: "duplicates", Value: duplicates(in), Weight: wDup, Known: in.DisclosuresKnown, Samples: in.DupSamples},
+		{Name: "freshness", Value: freshness(in), Weight: wFresh, Known: !in.AddedAt.IsZero() && !in.Now.IsZero() && !in.AddedAt.After(in.Now)},
+		{Name: "readiness", Value: readiness(in), Weight: wReadiness, Known: in.AccessKnown || in.NoAutomation || in.NeedsCreds},
+		{Name: "personal", Value: personal(in), Weight: 1, Known: in.PersonalKnown || in.SubmittedTotal > 0, Samples: max(0, in.SubmittedTotal)},
 	}
+	score := 100.0
 	for i := range factors {
-		factors[i].Effect = effect(factors[i].Value, factors[i].Weight)
+		factors[i].Value = clamp01(factors[i].Value)
+		factors[i].Effect = math.Pow(factors[i].Value, factors[i].Weight)
+		score *= factors[i].Effect
 	}
-	return round1(score), factors
+	return round1(math.Max(0, math.Min(100, score))), factors
 }

@@ -1,0 +1,10 @@
+{{/* Keep recorded constraints visible before copy/export, on every tab. */}}
+{{define "program-readiness"}}
+<div class="program-readiness" role="note">
+  <div class="readiness-heading"><strong>{{T "Before you test"}}</strong><a class="link" href="{{if and (eq .P.Platform "independent") (not .Before)}}?tab=policy{{with .BackURL}}&amp;from={{.}}{{end}}{{else if or (eq .Tab "overview") (eq .Tab "scope")}}#before-test{{else}}?tab=overview{{with .BackURL}}&amp;from={{.}}{{end}}#before-test{{end}}">{{T "Review full requirements"}} →</a></div>
+  <div class="readiness-items">
+    {{range .ReadinessItems}}<span class="readiness-item{{if .Alert}} alert{{end}}"><span>{{T .Key}}</span>{{with .Value}}<code>{{.}}</code>{{end}}</span>{{end}}
+    {{if not .P.Requirements.Known}}<span class="muted small">{{T "Entry requirements not confirmed"}}</span>{{else if not .Before}}<span class="muted small">{{T "No additional rules recorded; check the current policy."}}</span>{{end}}
+  </div>
+</div>
+{{end}}

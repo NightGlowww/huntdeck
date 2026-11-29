@@ -16,6 +16,7 @@ import (
 	"github.com/mdpsec/huntdeck/internal/platform/bugcrowd"
 	"github.com/mdpsec/huntdeck/internal/scanhandoff"
 	"github.com/mdpsec/huntdeck/internal/scopesentry"
+	"github.com/mdpsec/huntdeck/internal/store"
 )
 
 // bugcrowdCaps prints what Bugcrowd allows this account to submit: the weekly
@@ -198,12 +199,13 @@ func scanClearCmd(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-// scanHandoffCmd hands named targets to the scanner: the operator's choice of
-// what to scan, not the next batch off the top of the list. Everything else - a
-// task per program, the scanner's own naming, the record that stops a re-handoff -
-// is the same path the page and the scheduler use.
+// scanHandoffCmd hands a program/target selection to the scanner, or the next
+// global FIFO batch when no selection was supplied. Validation and execution
+// share the page's ScanSelection and RunWith path: selection cannot widen into
+// a different program, and an explicitly empty flag is never a global request.
 func scanHandoffCmd(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("scan-handoff", flag.ContinueOnError)
+	program := fs.String("program", "", "only this platform/handle; can be combined with --targets")
 	targets := fs.String("targets", "", "comma-separated targets to send (default: the next batch)")
 	pos, code, ok := parseFlags(fs, args, stderr)
 	if !ok {
@@ -211,6 +213,31 @@ func scanHandoffCmd(args []string, stdout, stderr io.Writer) int {
 	}
 	if len(pos) > 0 {
 		fmt.Fprintf(stderr, "scan-handoff: unexpected arguments: %v\n", pos)
+		return 2
+	}
+	programSet, targetsSet := false, false
+	fs.Visit(func(f *flag.Flag) {
+		switch f.Name {
+		case "program":
+			programSet = true
+		case "targets":
+			targetsSet = true
+		}
+	})
+	selection := store.ScanSelection{Program: *program}
+	if programSet && *program == "" {
+		fmt.Fprintln(stderr, "scan-handoff: --program must be platform/handle, not empty")
+		return 2
+	}
+	if targetsSet {
+		for _, target := range strings.Split(*targets, ",") {
+			// Keep empty entries so the shared validator rejects them. Dropping
+			// them used to turn --targets '' into permission for the global batch.
+			selection.Targets = append(selection.Targets, strings.TrimSpace(target))
+		}
+	}
+	if err := selection.Validate(); err != nil {
+		fmt.Fprintf(stderr, "scan-handoff: %v\n", err)
 		return 2
 	}
 	ctx, stop := signalContext()
@@ -221,18 +248,12 @@ func scanHandoffCmd(args []string, stdout, stderr io.Writer) int {
 	}
 	defer app.close()
 
-	var wanted []string
-	for _, t := range strings.Split(*targets, ",") {
-		if t = strings.TrimSpace(t); t != "" {
-			wanted = append(wanted, t)
-		}
-	}
 	if app.cfg.ScanURL == "" || app.cfg.ScanKey.Reveal() == "" {
 		fmt.Fprintln(stderr, "scan-handoff: no scanner configured; set it in Settings > Accounts > Scan handoff")
 		return 1
 	}
 	client := &scopesentry.Client{BaseURL: app.cfg.ScanURL, Key: app.cfg.ScanKey.Reveal()}
-	opt := scanhandoff.Options{Targets: wanted}
+	opt := scanhandoff.Options{Program: selection.Program, Targets: selection.Targets}
 	// The page's button attaches the decision model's second opinion; the
 	// command did not, so a batch the model would have blocked went out
 	// anyway. Same question either way: it is a batch that can take the

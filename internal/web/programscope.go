@@ -15,10 +15,13 @@ import (
 // scopeView is a program page's Scope tab: one of in scope, out of scope
 // or removed, narrowed to an asset type and a search.
 type scopeView struct {
-	Show  string // "in", "out" or "removed"
-	Type  string // an asset type, or "" for all
-	Query string
-	Order string // "added" lists newest first; removed entries always are
+	Show               string // "in", "out" or "removed"
+	Type               string // an asset type, or "" for all
+	Query              string
+	Order              string // "added" lists newest first; removed entries always are
+	Target, TargetKind string // exact derived target selected from a decision list
+	ClearTargetURL     string
+	ScanURL            string
 	// Since keeps entries added in the last 7, 30 or 90 days ("" for any
 	// age); it doesn't apply to removed entries, which are dated by their
 	// removal.
@@ -89,10 +92,11 @@ var assetTypeLabels = map[string]string{
 func (d *programData) scopeView(r *http.Request) scopeView {
 	q := r.URL.Query()
 	v := scopeView{
-		Show:  oneOf(q.Get("show"), "in", "out", "removed"),
-		Query: strings.TrimSpace(q.Get("q")),
-		Order: oneOf(q.Get("order"), "", "added"),
-		Since: oneOf(q.Get("since"), "", "7d", "30d", "90d"),
+		Show:   oneOf(q.Get("show"), "in", "out", "removed"),
+		Query:  strings.TrimSpace(q.Get("q")),
+		Order:  oneOf(q.Get("order"), "", "added"),
+		Since:  oneOf(q.Get("since"), "", "7d", "30d", "90d"),
+		Target: q.Get("target"), TargetKind: q.Get("target_kind"),
 	}
 	all := isTrue(q.Get("all"))
 	lists := map[string][]store.EntryView{"in": d.InScope, "out": d.OutOfScope, "removed": d.Removed}
@@ -101,6 +105,9 @@ func (d *programData) scopeView(r *http.Request) scopeView {
 			URL: scopeURL(s.key, "", v.Query, v.Order, v.Since, false)})
 	}
 	list := slices.Clone(lists[v.Show])
+	if v.Target != "" {
+		list = slices.DeleteFunc(list, func(e store.EntryView) bool { return !entryHasDecisionTarget(e, v.TargetKind, v.Target) })
+	}
 	if v.Order == "added" && v.Show != "removed" {
 		newestFirst(list, func(e store.EntryView) *time.Time { return e.AddedAt })
 	}
@@ -180,13 +187,15 @@ func (d *programData) scopeView(r *http.Request) scopeView {
 		v.Rows = append(v.Rows, e)
 	}
 	v.Total = len(v.Rows)
-	switch {
-	case all && len(v.Rows) > scopeRowsAll:
-		// "Show all" is still a page, and a program can carry thousands of
-		// entries: the export is the tool for the rest.
-		v.Rows, v.Limited, v.Truncated = v.Rows[:scopeRowsAll], true, true
-	case !all && len(v.Rows) > scopeRowsShown:
-		v.Rows, v.Limited = v.Rows[:scopeRowsShown], true
+	if q.Get("format") != "txt" {
+		switch {
+		case all && len(v.Rows) > scopeRowsAll:
+			// "Show all" is still a page. Text exports bypass both HTML
+			// limits so the copy/download actions include every match.
+			v.Rows, v.Limited, v.Truncated = v.Rows[:scopeRowsAll], true, true
+		case !all && len(v.Rows) > scopeRowsShown:
+			v.Rows, v.Limited = v.Rows[:scopeRowsShown], true
+		}
 	}
 	v.AllURL = scopeURL(v.Show, v.Type, v.Query, v.Order, v.Since, true)
 	v.CopyURL = scopeURL(v.Show, v.Type, v.Query, v.Order, v.Since, false) + "&format=txt"
@@ -199,7 +208,56 @@ func (d *programData) scopeView(r *http.Request) scopeView {
 			v.Hidden = append(v.Hidden, f)
 		}
 	}
+	context := url.Values{}
+	if v.Target != "" {
+		context.Set("target", v.Target)
+		context.Set("target_kind", v.TargetKind)
+	}
+	if back := safeDecisionReturn(q.Get("from")); back != "" {
+		context.Set("from", back)
+	}
+	withContext := func(raw string, target bool) string {
+		u, _ := url.Parse(raw)
+		values := u.Query()
+		for key, vals := range context {
+			if target || key == "from" {
+				values[key] = vals
+			}
+		}
+		u.RawQuery = values.Encode()
+		return u.String()
+	}
+	v.ClearTargetURL = withContext(v.ClearURL, false)
+	if len(context) > 0 {
+		v.AllURL, v.CopyURL, v.OrderURL, v.ClearURL = withContext(v.AllURL, true), withContext(v.CopyURL, true), withContext(v.OrderURL, true), withContext(v.ClearURL, true)
+		for _, links := range [][]scopeLink{v.Segments, v.Types, v.SinceLinks} {
+			for i := range links {
+				links[i].URL = withContext(links[i].URL, true)
+			}
+		}
+		for _, key := range []string{"target", "target_kind", "from"} {
+			if value := context.Get(key); value != "" {
+				v.Hidden = append(v.Hidden, param{Name: key, Value: value})
+			}
+		}
+	}
+	if d.P != nil {
+		selection := url.Values{"program": {d.P.Platform + "/" + d.P.Handle}}
+		if v.Target != "" {
+			selection.Set("target", v.Target)
+		}
+		v.ScanURL = decisionURL("/scan", selection, r.URL.RequestURI())
+	}
 	return v
+}
+
+func entryHasDecisionTarget(e store.EntryView, kind, target string) bool {
+	for _, candidate := range e.Targets {
+		if candidate.Value == target && (kind == "" || candidate.Kind == kind) {
+			return true
+		}
+	}
+	return e.Identifier == target && (kind == "" || e.AssetType == kind)
 }
 
 // typeRank is where an asset type's chip goes.

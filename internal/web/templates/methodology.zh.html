@@ -180,7 +180,7 @@
     <div class="mdim-grid">
       <div class="mdim-card fresh">
         <div class="mdim-head"><h3>新度</h3><span>默认 35%</span></div>
-        <p>近 30 天新增的范围内资产，按类型加权（通配符最重），项目首次出现的根域额外加分，每 14 天衰减一半；叠加最近的邀请、上线、重开或上调赏金表。</p>
+        <p>计入近 90 天日期明确且不在未来的新增范围，14 天半衰期。新根域奖励只给该根域首次记录的出现，后续普通子域不会重复加成，解释中的根域数量去重；另计近期邀请、上线、重开和赏金上调。</p>
       </div>
       <div class="mdim-card comp">
         <div class="mdim-head"><h3>竞争</h3><span>默认 30%</span></div>
@@ -188,7 +188,7 @@
       </div>
       <div class="mdim-card payout">
         <div class="mdim-head"><h3>赏金</h3><span>默认 25%</span></div>
-        <p>最高赏金、近 90 天支出、平均赏金，在同平台内排名。不付赏金的项目该项计 0，且总分整体乘以 <code>0.75</code>。</p>
+        <p>最高赏金、近 90 天支出、平均赏金，各自在同平台、同币种的比较群体内排名。不付赏金的项目该项计 0，且总分整体乘以 <code>0.75</code>。</p>
       </div>
       <div class="mdim-card resp">
         <div class="mdim-head"><h3>响应</h3><span>默认 10%</span></div>
@@ -196,7 +196,7 @@
       </div>
     </div>
 
-    <p class="mscore-foot">分项只在同平台内排名，不同口径的数字不会被直接混比。暂停与关闭的项目保留分数但不进入狩猎面板推荐。刚获准访问的私有项目以你加入时间（或 HuntDeck 首次列出时间）计龄，因此老项目的新范围仍会显现活力。</p>
+    <p class="mscore-foot">超过 7 天的公开动态统计、超过 14 天的报告历史估计不参与动态评分；缺少或位于未来的时间戳不算当前依据。静态赏金表单独处理，金额只与同平台、同币种项目比较。已忽略、暂停、关闭、邀请待接受或范围不可用的项目不进入推荐；读取时会复核最新状态。刚获准访问的私有项目以你加入时间（或 HuntDeck 首次列出时间）计龄，因此老项目的新范围仍会显现活力。</p>
   </div>
 </section>
 
@@ -225,7 +225,7 @@
         <text class="mq-kicker" x="212" y="37">阶段 1</text>
         <text class="mq-title" x="212" y="59">硬性准入闸门</text>
         <text class="mq-sub" x="212" y="79">暂停、待接受、无范围等</text>
-        <text class="mq-sub" x="212" y="95">带原因保留，绝不隐藏</text>
+        <text class="mq-sub" x="212" y="95">当前不可行动的范围不推荐</text>
 
         <path class="mq-arrow" d="M 372 64 L 402 64" marker-end="url(#mq-arr)"/>
 
@@ -233,7 +233,7 @@
         <text class="mq-kicker" x="420" y="37">阶段 2</text>
         <text class="mq-title" x="420" y="59">七因子乘法评分</text>
         <text class="mq-sub" x="420" y="79">几何加权平均 × 个人先验</text>
-        <text class="mq-sub" x="420" y="95">任一因子归零即整体归零</text>
+        <text class="mq-sub" x="420" y="95">缺失依据使用明确的先验值</text>
 
         <path class="mq-arrow" d="M 594 64 L 624 64" marker-end="url(#mq-arr)"/>
 
@@ -252,37 +252,37 @@
           <div class="mfactor-row">
             <div class="mfactor-top"><span class="mfactor-name">质量</span><span class="mfactor-wt">30% · w=0.30</span></div>
             <div class="mfactor-track"><div class="mfactor-fill mw-100"></div></div>
-            <p class="mfactor-desc">该项目的 HuntScore，去掉其中的新鲜度部分。</p>
+            <p class="mfactor-desc">将 HuntScore 的非新鲜度分项按剩余权重归一化；完全缺失质量时使用 45/100。</p>
           </div>
           <div class="mfactor-row">
             <div class="mfactor-top"><span class="mfactor-name">金额</span><span class="mfactor-wt">25% · w=0.25</span></div>
             <div class="mfactor-track"><div class="mfactor-fill mw-83"></div></div>
-            <p class="mfactor-desc">最高赏金折美元对数缩放，10k 封顶（其他币种按固定汇率表换算；表外币种按面值计并标注）。</p>
+            <p class="mfactor-desc">根据目标赏金资格、严重程度上限和匹配赏金表取证。支持的币种按固定近似汇率换算；未知币种不当美元。项目整体上限不等于目标已确认赏金，明确零奖励也不等于数据缺失。</p>
           </div>
           <div class="mfactor-row">
             <div class="mfactor-top"><span class="mfactor-name">速度</span><span class="mfactor-wt">15% · w=0.15</span></div>
             <div class="mfactor-track"><div class="mfactor-fill mw-50"></div></div>
-            <p class="mfactor-desc">从提交到接受的中位天数（未知时计 0.5）。</p>
+            <p class="mfactor-desc">使用接受中位时间，在同平台的不同项目间比较；少于 3 个有数据项目时采用中性排名，并明确显示未知依据。</p>
           </div>
           <div class="mfactor-row">
             <div class="mfactor-top"><span class="mfactor-name">重复</span><span class="mfactor-wt">15% · w=0.15</span></div>
             <div class="mfactor-track"><div class="mfactor-fill mw-50"></div></div>
-            <p class="mfactor-desc">目标的拥挤程度，由该项目按范围规模收到的报告数推算。</p>
+            <p class="mfactor-desc">以范围规模对应的披露密度衡量，在同平台按项目比较。只有 30 天内完整同步过，零披露才算已观测；缺少覆盖不代表竞争少。</p>
           </div>
           <div class="mfactor-row">
             <div class="mfactor-top"><span class="mfactor-name">新鲜度</span><span class="mfactor-wt">10% · w=0.10</span></div>
             <div class="mfactor-track"><div class="mfactor-fill mw-33"></div></div>
-            <p class="mfactor-desc">目标出现或变成可挖的最近时间（21 天半衰期）。</p>
+            <p class="mfactor-desc">已知目标日期按 21 天半衰期衰减；缺失或未来日期使用 0.5，不获得新目标加成。</p>
           </div>
           <div class="mfactor-row">
             <div class="mfactor-top"><span class="mfactor-name">就绪度</span><span class="mfactor-wt">5% · w=0.05</span></div>
             <div class="mfactor-track"><div class="mfactor-fill mw-17"></div></div>
-            <p class="mfactor-desc">今天能否立刻开挖，是否需要申请测试账号或禁用自动化。</p>
+            <p class="mfactor-desc">反映已记录的准备条件：未知或待核对参与条件为 0.7，待申请凭据为 0.7，仅限手工为 0.5，反复暂停/开放再乘 0.8；不表示个人资格已获确认。</p>
           </div>
           <div class="mfactor-row">
-            <div class="mfactor-top"><span class="mfactor-name">个人先验</span><span class="mfactor-wt">×0.8 先验</span></div>
-            <div class="mfactor-track"><div class="mfactor-fill prior mw-80"></div></div>
-            <p class="mfactor-desc">关于「你」而非「目标」的先验，在你还没有自己的报告前固定为 <code>0.8</code>。</p>
+            <div class="mfactor-top"><span class="mfactor-name">个人先验</span><span class="mfactor-wt">无历史时 ×0.75</span></div>
+            <div class="mfactor-track"><div class="mfactor-fill prior mw-75"></div></div>
+            <p class="mfactor-desc">将个人有效/总报告数向 25% 的先验收缩，先验权重相当于 8 份报告；乘数再除以理论最大值 1.2。无个人历史时为 0.75，最终分数保持在 0–100。</p>
           </div>
         </div>
       </div>
@@ -291,18 +291,18 @@
         <div class="mq-side-card">
           <h3 class="msub-title">就绪度乘数</h3>
           <div class="mq-ready-chips">
-            <span class="mq-ready good">直接开放 <b>1.0</b></span>
-            <span class="mq-ready warn">需申请账号 <b>0.7</b></span>
+            <span class="mq-ready good">未记录额外准入条件 <b>1.0</b></span>
+            <span class="mq-ready warn">未知或待核对 <b>0.7</b></span>
             <span class="mq-ready bad">禁用自动化 <b>0.5</b></span>
             <span class="mq-ready warn">反复暂停/开放 <b>×0.8</b></span>
           </div>
           <div class="mq-callout">
-            <h4>被挡住的目标绝不隐藏</h4>
-            <p>排不进队列的目标会连同原因一起列出（项目暂停、邀请待接受、条件未满足、已忽略、无范围），「为什么它不在队列里」直接在页面上回答。</p>
+            <h4>实时条件与候选覆盖</h4>
+            <p>列表与计数会复核项目和范围的最新状态。阻碍区解释已保存候选中的已知问题，不等于列出了所有不可访问项目。所有候选先评分再择优保留，各项目代表优先；页面同时显示低分排除与容量截断。</p>
           </div>
           <div class="mq-callout">
-            <h4>凑满 8 个快照前处于考察期</h4>
-            <p>每天保存一次队列快照，用于回测当年推荐与平台实际支出的吻合度。少于 8 个切点时页脚显示 <code>N / 8 个快照</code>，在此之前 HuntScore 有实证记录而队列属论据充分的预测。分数拆解有四个入口：页面展开、<code>?explain=1</code>、<code>huntdeck queue --explain</code>、MCP <code>explain: true</code>。</p>
+            <h4>有历史不等于已验证</h4>
+            <p>每日快照会事务替换当天旧集合，记录模型、权重预设和实际计算时间。仅比较双方兼容且已完整观察的 90 天窗口，窗口从次日 UTC 开始；旧记录或未成熟窗口不算结果。接受、解决及赏金活动报告先按项目与报告去重，未知覆盖仍为未知。已显示金额只是观测数据代理，不是逐笔支付账本；8 个每日快照本身也不能证明收益提升。页面、API、CLI 和 MCP 可查看同一份分解。</p>
           </div>
         </div>
       </div>

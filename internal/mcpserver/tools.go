@@ -290,23 +290,27 @@ var tools = []tool{
 	},
 	{
 		Name: "huntdeck_queue",
-		Description: "HuntQueue: targets ranked by whether you can start today and what the work is worth per hour, " +
-			"with the reasons behind each score, plus `gated`: the targets a hard gate keeps out and why " +
-			"(an invitation to accept, requirements, paused). Built every half hour; the fastest way to decide what to do next.",
+		Description: "HuntQueue: relative target priorities from recorded eligibility, payout evidence and practical constraints, " +
+			"with explanations, filtered pagination and evaluation status. Not an hourly earnings estimate or proof that requirements are met. " +
+			"Built every half hour; current eligibility is checked on reads.",
 		Schema: object(map[string]any{
 			"limit":    prop("integer", "How many rows (default 20, at most 100)"),
+			"offset":   prop("integer", "Rows to skip after filtering and optional per-program selection"),
+			"program":  prop("string", "Only this program, as platform/handle"),
+			"scanned":  prop("string", "yes: already handed to the scanner; no: not handed over yet"),
 			"platform": prop("string", "Only this platform (hackerone, bugcrowd, intigriti, yeswehack, vulbox, issuehunt, gobugfree, inspectiv)"),
 			"kind":     prop("string", "Only this kind of asset (wildcard, domain, url, ip, cidr, android, ios)"),
 			"added":    prop("string", "Only targets added within this many days, written 7d"),
-			"paying":   prop("boolean", "Only programs that pay bounties"),
+			"paying":   prop("boolean", "Only targets on programs that pay bounties"),
+			"bounty":   prop("boolean", "Only currently bounty-eligible targets on paying programs"),
 			"one":      prop("boolean", "One row per program, its best target only"),
 			"explain":  prop("boolean", "With true, each row carries its factor breakdown: what each input did to its score"),
 		}, ""),
 		Call: func(ctx context.Context, s *Server, args map[string]any) (string, error) {
 			// The same filters the page's chips set: a tool that ignores them
 			// answers a different question than the one asked.
-			q := query(args, "limit", "platform", "kind", "added")
-			for _, key := range []string{"paying", "one"} {
+			q := query(args, "limit", "offset", "program", "platform", "kind", "added", "scanned")
+			for _, key := range []string{"paying", "bounty", "one"} {
 				if b, ok := args[key].(bool); ok && b {
 					q.Set(key, "1")
 				}

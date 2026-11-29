@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"testing"
@@ -11,6 +12,9 @@ import (
 // 500. Each case names a marker that proves rows reached the page.
 func TestListPagesRenderWithData(t *testing.T) {
 	e := newTestEnv(t, func(*Deps) {})
+	if err := e.store.RefreshHuntQueue(context.Background(), e.store.Now()); err != nil {
+		t.Fatal(err)
+	}
 	cases := []struct{ name, path, want string }{
 		{"programs", "/programs", "Acme Corp"},
 		{"programs bounty", "/programs?bounty=1", "Acme Corp"},
@@ -22,7 +26,7 @@ func TestListPagesRenderWithData(t *testing.T) {
 		{"disclosed", "/disclosed", "Open redirect"},
 		{"stats", "/stats", "By platform"},
 		{"invites", "/invites", "invite"},
-		{"queue", "/queue", "Start today"},
+		{"queue", "/queue", "Recommended targets"},
 		{"methodology", "/methodology", "At a glance"},
 		{"api", "/api", "openapi"},
 		{"settings", "/settings", "Polling"},
@@ -44,6 +48,16 @@ func TestListPagesRenderWithData(t *testing.T) {
 		}
 		if !strings.Contains(strings.ToLower(body), strings.ToLower(c.want)) {
 			t.Errorf("%s lacks %q: rows did not reach the page", c.path, c.want)
+		}
+		if c.name == "queue" {
+			rows := requireRankedQueueRows(t, body)
+			found := false
+			for _, row := range rows {
+				found = found || strings.Contains(contractText(row), "acme.example")
+			}
+			if !found {
+				t.Error("ranked queue did not render the seeded target in its body")
+			}
 		}
 	}
 }

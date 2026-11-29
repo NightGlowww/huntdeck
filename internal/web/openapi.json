@@ -3105,7 +3105,7 @@
         ],
         "operationId": "queue",
         "summary": "Hunt queue",
-        "description": "Targets ranked by whether you can start today and what the work is worth per hour: a hard gate for what cannot be started (an invitation to accept, requirements, paused, ignored), then a weighted geometric mean of the program's value, the best-case payout, how fast the program accepts (median, not mean), how crowded it is, how fresh the target is and how much arranging it needs. Built every half hour. rows are the ranked ones; gated are the ones the gate kept out, each with its gate reason.",
+        "description": "Relative target priority from recorded program quality, target payout evidence, platform comparisons, freshness, readiness and personal history. Not an hourly earnings estimate or a probability of success. All eligible candidates are evaluated before bounded program-diverse retention. Current scope/program eligibility is rechecked on reads. Filters apply before per-program selection and pagination; gated uses the same filters. Rows, counts, blockers and coverage share one database snapshot. Coverage describes the last build and its exact HuntScore source generation when available; evaluation reports evidence availability without asserting validation.",
         "parameters": [
           {
             "name": "limit",
@@ -3126,7 +3126,7 @@
                 "1"
               ]
             },
-            "description": "With 1, each row carries its factor breakdown: name, the value it took, its weight, and the multiplier it applied (the multipliers multiply back to the score)."
+            "description": "With 1, include factor name, normalized value, weight/exponent, multiplier, known flag and optional sample count. Samples count peer programs for public factors and reports for personal history. Effects multiply back to the bounded score, within rounding."
           },
           {
             "name": "platform",
@@ -3158,7 +3158,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "1/true/yes: only programs that pay bounties."
+            "description": "1/true/yes: only targets on programs that pay bounties; retains the program-level contract."
           },
           {
             "name": "one",
@@ -3166,12 +3166,49 @@
             "schema": {
               "type": "string"
             },
-            "description": "1/true/yes: one row per program, its best target only."
+            "description": "1/true/yes: choose each program's best matching target after filtering and before pagination."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "description": "Rows to skip after filtering and optional per-program selection; default 0."
+          },
+          {
+            "name": "program",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "One non-empty platform/handle reference; malformed or repeated references are rejected."
+          },
+          {
+            "name": "scanned",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "yes",
+                "no"
+              ]
+            },
+            "description": "yes for already handed over, no for not handed over; invalid values return 400."
+          },
+          {
+            "name": "bounty",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "1/true/yes: only currently bounty-eligible targets on paying programs."
           }
         ],
         "responses": {
           "200": {
-            "description": "The ranked targets.",
+            "description": "Filtered priorities, totals/pagination, known blockers, last-build coverage and unvalidated evaluation status. Unavailable metadata is explicit rather than a fabricated zero.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3248,6 +3285,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Invalid program, added or scanned filter."
           }
         }
       }

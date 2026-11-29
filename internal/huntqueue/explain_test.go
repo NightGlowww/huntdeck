@@ -38,7 +38,7 @@ func TestExplainEffectsMultiplyToTheScore(t *testing.T) {
 // A factor at its floor is reported, not hidden behind a logarithm.
 func TestExplainWithAFloorFactor(t *testing.T) {
 	now, added := at()
-	in := Inputs{ProgramValue: 0, PayoutUSD: 0, MedianDays: 12, InScope: 10, AddedAt: added, Now: now}
+	in := Inputs{ProgramKnown: true, ProgramValue: 0, PayoutUSD: 0, MedianDays: 12, InScope: 10, AddedAt: added, Now: now}
 	score, factors := Explain(in)
 	if score <= 0 {
 		t.Fatalf("the score is not floored: %v", score)

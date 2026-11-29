@@ -13,7 +13,7 @@
 //     score is scaled down (vdpFactor).
 //   - Response: how quickly and reliably the program answers.
 //
-// Numbers are ranked within each platform, so units and coverage never mix
+// Numbers are ranked within each platform, and money within each currency, so units never mix
 // across platforms. A part the platform gives nothing for counts as a bit
 // below average (unknownScore), so known numbers win ties, and lowers the
 // score's confidence. Every part lists its reasons.
@@ -29,8 +29,10 @@
 package huntscore
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/mdpsec/huntdeck/internal/platform"
@@ -96,7 +98,7 @@ func Refresh(ctx context.Context, st *store.Store, now time.Time) error {
 	}
 	preset := FindPreset(set[PresetSetting])
 	scores := Compute(d, now, preset)
-	if err := st.SaveHuntScores(ctx, scores, ComputeTargets(d, scores, now)); err != nil {
+	if err := st.SaveHuntScoresAt(ctx, scores, ComputeTargets(d, scores, now), now, ModelVersion, preset.Key); err != nil {
 		return fmt.Errorf("huntscore: save: %w", err)
 	}
 	return nil
@@ -108,15 +110,31 @@ func Compute(d store.ScoreData, now time.Time, preset Preset) []store.HuntScore 
 	for _, e := range d.Recent {
 		entries[e.ProgramID] = append(entries[e.ProgramID], e)
 	}
+	for id, es := range entries {
+		slices.SortFunc(es, func(a, b store.ScoreEntry) int {
+			if n := b.AddedAt.Compare(a.AddedAt); n != 0 {
+				return n
+			}
+			if n := cmp.Compare(a.Identifier, b.Identifier); n != 0 {
+				return n
+			}
+			return cmp.Compare(a.ID, b.ID)
+		})
+		entries[id] = es
+	}
 	raised := map[int64]time.Time{}
 	for _, c := range d.Rewards {
-		if topAmount(c.New) > topAmount(c.Old) {
+		if !c.At.After(now) && topAmount(c.New) > topAmount(c.Old) && c.At.After(raised[c.ProgramID]) {
 			raised[c.ProgramID] = c.At
 		}
 	}
-	r := newRanks(d.Programs)
+	programs := make([]store.ScoreProgram, len(d.Programs))
+	for i, p := range d.Programs {
+		programs[i] = prepareEvidence(p, now)
+	}
+	r := newRanks(programs)
 	out := make([]store.HuntScore, 0, len(d.Programs))
-	for _, p := range d.Programs {
+	for i, p := range programs {
 		if p.Platform == store.Independent {
 			continue // added by hand: no stats to judge them by, and no platform to rank them within
 		}
@@ -126,7 +144,31 @@ func Compute(d store.ScoreData, now time.Time, preset Preset) []store.HuntScore 
 			payout(p, r),
 			response(p, r),
 		}
-		det := store.HuntDetail{Parts: parts, Preset: preset.Key, At: now.UTC()}
+		source := d.Programs[i]
+		det := store.HuntDetail{Parts: parts, Preset: preset.Key, At: now.UTC(), Model: ModelVersion,
+			StatsStatus: evidenceStatus(source.StatsAt, now, StatsMaxAge), StatsAt: source.StatsAt, StatsSourceAt: source.StatsSourceAt}
+		if source.AcceptedAt != nil || source.Accepted90d != nil {
+			det.AcceptedStatus, det.AcceptedAt = evidenceStatus(source.AcceptedAt, now, AcceptedMaxAge), source.AcceptedAt
+		}
+		if warning := evidenceWarning(source, now, false); warning != "" && hasDynamicStatistics(source) {
+			for j := range det.Parts {
+				if statsForPart(source, det.Parts[j].Key) {
+					if !det.Parts[j].Known {
+						det.Parts[j].Reasons = []string{warning}
+					} else {
+						det.Parts[j].Reasons = append(det.Parts[j].Reasons, warning)
+					}
+				}
+			}
+		}
+		if source.Accepted90d != nil && p.Accepted90d == nil {
+			warning := evidenceWarning(source, now, true)
+			if !det.Parts[1].Known {
+				det.Parts[1].Reasons = []string{warning}
+			} else {
+				det.Parts[1].Reasons = append(det.Parts[1].Reasons, warning)
+			}
+		}
 		var known, total float64
 		for i := range det.Parts {
 			w := preset.Weights[det.Parts[i].Key]
@@ -144,7 +186,7 @@ func Compute(d store.ScoreData, now time.Time, preset Preset) []store.HuntScore 
 		}
 		det.Score = round1(det.Score)
 		switch share := known / total; {
-		case share >= 0.85:
+		case share >= 0.85 && det.StatsStatus == evidenceCurrent:
 			det.Confidence = "high"
 		case share >= 0.6:
 			det.Confidence = "medium"
@@ -154,8 +196,14 @@ func Compute(d store.ScoreData, now time.Time, preset Preset) []store.HuntScore 
 		switch {
 		case p.Ignored:
 			det.Gate = "ignored"
-		case p.State != platform.StateOpen:
+		case p.State == platform.StatePaused || p.State == platform.StateClosed:
 			det.Gate = p.State
+		case p.State != platform.StateOpen:
+			det.Gate = "state_unknown"
+		case p.InvitePending:
+			det.Gate = "invite_pending"
+		case p.ScopeUnavailable:
+			det.Gate = "scope_unavailable"
 		}
 		out = append(out, store.HuntScore{ProgramID: p.ID, Detail: det})
 	}

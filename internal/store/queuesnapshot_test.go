@@ -18,20 +18,20 @@ func TestQueueSnapshotKeepsTheHead(t *testing.T) {
 		{ProgramID: id, Kind: "domain", Value: "b.example.com", Score: 90},
 		{ProgramID: id, Kind: "domain", Value: "c.example.com", Score: 50},
 	}
-	if err := s.Write(ctx, func(tx *Tx) error { return snapshotQueueHead(ctx, tx, rows, now) }); err != nil {
+	if err := s.Write(ctx, func(tx *Tx) error { return snapshotQueueHead(ctx, tx, rows, now, nil) }); err != nil {
 		t.Fatal(err)
 	}
-	// A later rebuild the same day, with a changed score, upserts.
+	// A later rebuild replaces the prior representative of this program.
 	rows[0].Score = 95
-	if err := s.Write(ctx, func(tx *Tx) error { return snapshotQueueHead(ctx, tx, rows, now.Add(30*time.Minute)) }); err != nil {
+	if err := s.Write(ctx, func(tx *Tx) error { return snapshotQueueHead(ctx, tx, rows, now.Add(30*time.Minute), nil) }); err != nil {
 		t.Fatal(err)
 	}
 	var n int
 	if err := s.db.R.QueryRowContext(ctx, "SELECT COUNT(*) FROM queue_scores").Scan(&n); err != nil {
 		t.Fatal(err)
 	}
-	if n != 3 {
-		t.Fatalf("rows = %d, want 3 (a same-day rebuild upserts)", n)
+	if n != 1 {
+		t.Fatalf("rows = %d, want one current best target for the program", n)
 	}
 	var best float64
 	if err := s.db.R.QueryRowContext(ctx, "SELECT score FROM queue_scores WHERE value = 'a.example.com'").Scan(&best); err != nil {

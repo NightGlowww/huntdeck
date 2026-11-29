@@ -66,6 +66,40 @@ scripts/perf-diff.py perf/20261118T233839.md perf/20261118T233907.md
 A route only in one file says `added` or `gone`, so a page that stopped being
 measured is visible too.
 
+## v1.11.0 pre-release measurement (2026-11-30)
+
+The old v1.10.7 and new builds were measured on the deployment VM against the
+same isolated database snapshot. The new run uses the application's reader-pool
+size, upgrades a disposable schema-79 copy to schema 80, rebuilds both rankings,
+then serves read-only loopback HTTP without a poller, platform client or model.
+All 28 routes answered 200; external HTTP attempts and poller calls were zero.
+The production container and original snapshot remained unchanged.
+
+| Route | v1.10.7 cold | v1.11.0 cold | v1.10.7 warm | v1.11.0 warm |
+|---|---:|---:|---:|---:|
+| `/stats` | 1764.8 ms | 1088.2 ms | 13.5 ms | 13.1 ms |
+| `/queue` | 50.0 ms | 54.7 ms | 50.2 ms | 36.7 ms |
+| `/queue?one=1` | 49.6 ms | 49.4 ms | 52.5 ms | 41.1 ms |
+| `/api/v1/queue?limit=20` | 4.7 ms | 24.7 ms | 4.1 ms | 23.5 ms |
+
+Every warm route meets the unchanged 50 ms page / 100 ms API budgets. The queue
+API now also reads exact filtered counts, blockers and provenance in one database
+snapshot; its added correctness work remains within the API budget.
+
+**Known cold-read limitation:** Stats remains above the 900 ms first-hit budget
+by 188.2 ms, despite improving by 38.3%. The strict cold preflight exits nonzero
+for this route; it is not recorded as a passed gate. This existing cold-start
+cost is retained as a documented limitation, not hidden by changing the budget,
+dropping a route or truncating data. The normal post-deployment benchmark still
+reports budget failures, as described above.
+
+The Stats changes preserve the complete series. Three metric columns now share
+one ordered read while each keeps its own last non-NULL observation per program
+and day; existing payout estimates and leaderboard additions remain included.
+Paired VM median day-series reads improved from 632.4 to 572.9 ms (all), 642.8 to
+559.9 ms (public), and 132.2 to 73.7 ms (private). Equivalence, cancellation,
+actual SQL failures and deliberately broken variants were checked.
+
 ## Baseline (2026-11-18)
 
 1,337 programs · 75,795 scope entries · 53,251 targets · 10,772 changes;

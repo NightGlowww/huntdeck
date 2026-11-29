@@ -30,7 +30,12 @@ func (s *server) scanClient() *scopesentry.Client {
 // scanPage shows the handoff: whether the scanner answers, what it offers, and
 // how many targets are waiting.
 func (s *server) scanPage(w http.ResponseWriter, r *http.Request) {
-	d := scanPageData{}
+	selection, err := readScanPageContext(r.URL.Query())
+	if err != nil {
+		s.renderError(w, r, http.StatusBadRequest, "Invalid scan selection.")
+		return
+	}
+	d := scanPageData{Selection: selection.Selection, SelectionActive: selection.Selection.Active(), BackURL: selection.BackURL}
 	cfg, err := s.Store.ScanConfigRow(r.Context())
 	if err == nil {
 		d.Config = cfg
@@ -74,7 +79,7 @@ func (s *server) scanPage(w http.ResponseWriter, r *http.Request) {
 	}
 	// A failed read is not an empty queue: the page used to show "nothing
 	// waiting" over a database error, which reads as a quiet day.
-	if d.Waiting, err = s.Store.ScanCandidates(r.Context(), d.Config.Kinds, 400); err != nil {
+	if d.Waiting, err = s.Store.ScanSelectedCandidates(r.Context(), d.Config.Kinds, scanhandoff.CandidateLimit(d.Config, d.Selection), d.Selection); err != nil {
 		d.WaitingError = "could not read the candidates: " + err.Error()
 	} else {
 		// A host in two programs is one row to a reader, as it is one task to the
@@ -108,12 +113,37 @@ func (s *server) scanPage(w http.ResponseWriter, r *http.Request) {
 	if d.Recent, d.RecentOrder, err = s.Store.RecentHandoffs(r.Context(), 8); err != nil && d.WaitingError == "" {
 		d.WaitingError = "could not read the recent handoffs: " + err.Error()
 	}
+	if !d.Off {
+		d.SettingsReturnContext, err = s.scanReturnToken(selection, selection, "settings")
+		if err == nil && len(d.Waiting) > 0 {
+			reviewed := scanContext{BackURL: selection.BackURL, Selection: store.ScanSelection{
+				Program: selection.Selection.Program, ExactTargets: true,
+			}}
+			for _, candidate := range d.Waiting {
+				reviewed.Selection.Targets = append(reviewed.Selection.Targets, candidate.Target)
+			}
+			d.HandoffReturnContext, err = s.scanReturnToken(selection, reviewed, "handoff")
+		}
+		if err != nil {
+			s.renderError(w, r, http.StatusBadRequest, "Invalid scan selection.")
+			return
+		}
+	}
 	s.render(w, r, http.StatusOK, "scan", pageData{Title: "Scan handoff", Nav: "scan", Data: d})
 }
 
 // scanSave stores the choices (and mints nothing): template, node, size, kinds.
 func (s *server) scanSave(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, 8<<10)
+	r.Body = http.MaxBytesReader(w, r.Body, 2<<20)
+	if err := r.ParseForm(); err != nil {
+		s.renderError(w, r, http.StatusBadRequest, "Invalid scan selection.")
+		return
+	}
+	_, returnTo, err := s.readScanPostContext(r.PostForm, "settings")
+	if err != nil {
+		s.renderError(w, r, http.StatusBadRequest, "Invalid scan selection.")
+		return
+	}
 	perTask, _ := strconv.Atoi(strings.TrimSpace(r.PostFormValue("per_task")))
 	var kinds []string
 	for _, k := range strings.Split(r.PostFormValue("kinds"), ",") {
@@ -132,26 +162,36 @@ func (s *server) scanSave(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	http.Redirect(w, r, "/scan?saved=1", http.StatusSeeOther)
+	returnTo.redirect(w, r, "saved", "1")
 }
 
 // scanNow hands the waiting targets over, once, on demand.
 func (s *server) scanNow(w http.ResponseWriter, r *http.Request) {
-	sum, err := s.handOff(r.Context(), true)
+	r.Body = http.MaxBytesReader(w, r.Body, 2<<20)
+	if err := r.ParseForm(); err != nil {
+		s.renderError(w, r, http.StatusBadRequest, "Invalid scan selection.")
+		return
+	}
+	selection, returnTo, err := s.readScanPostContext(r.PostForm, "handoff")
+	if err != nil {
+		s.renderError(w, r, http.StatusBadRequest, "Invalid scan selection.")
+		return
+	}
+	sum, err := s.handOffSelection(r.Context(), true, selection.Selection)
 	notify.ReportHandoff(r.Context(), s.Store, s.Log, sum, err)
 	if err != nil {
 		// A queued scanner is capacity, not a fault: the page says "wait",
 		// in the warning colour, and does not call it a failure.
 		if errors.Is(err, scanhandoff.ErrBusy) {
 			s.Log.InfoContext(r.Context(), "scan: scanner busy", "error", err)
-			http.Redirect(w, r, "/scan?busy="+urlQuery(err.Error()), http.StatusSeeOther)
+			returnTo.redirect(w, r, "busy", err.Error())
 			return
 		}
 		s.Log.WarnContext(r.Context(), "scan: handoff failed", "error", err)
-		http.Redirect(w, r, "/scan?error="+urlQuery(err.Error()), http.StatusSeeOther)
+		returnTo.redirect(w, r, "error", err.Error())
 		return
 	}
-	http.Redirect(w, r, "/scan?created="+strconv.Itoa(sum.Tasks), http.StatusSeeOther)
+	returnTo.redirect(w, r, "created", strconv.Itoa(sum.Tasks))
 }
 
 // scanReadNow reads the scanner's answer right now, instead of waiting for the
@@ -228,15 +268,16 @@ func (s *server) scanRetry(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/scan?retried="+strconv.Itoa(n), http.StatusSeeOther)
 }
 
-// handOff runs the shared handoff: the page and the poll loop use one
-// implementation, so they cannot drift.
-func (s *server) handOff(ctx context.Context, manual bool) (scanhandoff.Summary, error) {
+// handOffSelection uses the same guarded execution path as scheduled and CLI work.
+func (s *server) handOffSelection(ctx context.Context, manual bool, selection store.ScanSelection) (scanhandoff.Summary, error) {
 	if s.ScanKey.Reveal() == "" {
 		return scanhandoff.Summary{}, fmt.Errorf("no scanner key configured")
 	}
 	ctx, cancel := context.WithTimeout(ctx, scanTaskTimeout)
 	defer cancel()
-	var opt scanhandoff.Options
+	opt := scanhandoff.Options{Program: selection.Program, Targets: selection.Targets, ExactTargets: selection.ExactTargets}
+	// Keep confirm_first conservative: a selection is not a bypass of the
+	// configured opinion's confirmation or block decision.
 	if s.JevKey.Reveal() != "" {
 		opt.Opinion = scanhandoff.NewJevOpinion(&jev.Client{BaseURL: s.JevURL, Key: s.JevKey.Reveal(), Model: s.JevModel, Proxy: s.JevProxy, Provider: s.JevProvider, AccountID: s.JevAccountID, WorkspaceID: s.JevWorkspaceID})
 	}
@@ -249,13 +290,18 @@ func urlQuery(s string) string {
 }
 
 type scanPageData struct {
-	Config      store.ScanConfig
-	Templates   []scopesentry.Template
-	Nodes       []scopesentry.Node
-	Waiting     []store.ScanCandidate
-	HandedOff   int
-	LastHandoff time.Time
-	Off         bool
+	Selection             store.ScanSelection
+	SelectionActive       bool
+	BackURL               string
+	HandoffReturnContext  string
+	SettingsReturnContext string
+	Config                store.ScanConfig
+	Templates             []scopesentry.Template
+	Nodes                 []scopesentry.Node
+	Waiting               []store.ScanCandidate
+	HandedOff             int
+	LastHandoff           time.Time
+	Off                   bool
 	// ScannerFree is the scanner host's free memory, and BelowFloor
 	// says the handoff would be refused right now.
 	ScannerFree      float64

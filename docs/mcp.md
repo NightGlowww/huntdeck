@@ -78,7 +78,7 @@ invent error codes of its own. A large answer is refused rather than truncated
 | `huntdeck_disclosed` | Disclosed reports (`q`, `platform`, `severity`, `cve`, `sort`) |
 | `huntdeck_scope_text` | A program's scope entries as plain text, one per line |
 | `huntdeck_export` | The scope as a Burp, ZAP or Caido import file (the body to save) |
-| `huntdeck_queue` | HuntQueue: targets ranked by "can I start today, what is it worth", with reasons (`limit`); `platform`, `kind`, `added`, `paying`, `one` are the page's chips; `explain` adds each row's factor breakdown |
+| `huntdeck_queue` | Relative target priority with filtered pagination (`program=platform/handle`, `platform`, `kind`, `added`, `paying`, `bounty`, `one`, `scanned`, `limit`, `offset`) and optional `explain`; includes evidence/coverage status, not an earnings forecast |
 | `huntdeck_board` | The Hunt board in one answer: totals, this week's churn, reopened and paused programs, top hunts |
 | `huntdeck_stats` | Platform totals and how they moved (`q`, `bounty`, `sort`, `rev`, `limit`, `offset`) |
 | `huntdeck_poll` | Ask the instance to poll a platform now (at most once a minute per session) |

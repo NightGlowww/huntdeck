@@ -3,24 +3,26 @@
    exporting are in the head's menus. */}}
 {{define "program-scope"}}{{with .Data}}{{$p := .P}}{{$s := .Scope}}
 <div class="ov frozen">
-  <section class="panel scope-panel" id="scope">
+  <section class="panel scope-panel" id="scope" data-scope-filter>
+    {{with $s.Target}}<div class="note-bar decision-selection"><span>{{T "Selected target"}}: <code>{{.}}</code></span><a class="link" href="{{$s.ClearTargetURL}}">{{T "Show full program scope"}}</a></div>{{end}}
     <div class="scope-bar">
       <nav class="seg" aria-label="{{T "Which entries"}}">{{range $s.Segments}}<a{{if .On}} class="on" aria-current="true"{{end}} href="{{.URL}}">{{T .Label}} <em>{{num .Count}}</em></a>{{end}}</nav>
       <form class="scope-search" method="get" role="search">
         {{range $s.Hidden}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
         <label class="search sm"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg>
-          <input type="search" name="q" value="{{$s.Query}}" placeholder="{{T "Filter assets and notes"}}" aria-label="{{T "Filter assets and notes"}}" data-filter-rows="#scope-rows"></label>
+          <input type="search" name="q" value="{{$s.Query}}" placeholder="{{T "Filter assets and notes"}}" aria-label="{{T "Filter assets and notes"}}" aria-describedby="scope-filter-help" data-filter-rows="#scope-rows"></label>
       </form>
       <span class="grow"></span>
       {{with $s.Same}}<span class="muted small">{{scopeSame .}}</span>{{end}}
-      <button type="button" class="link small" data-copy-url="{{$s.CopyURL}}" title="{{T "These rows as plain text, one per line"}}">{{T "Copy targets"}}</button>
-      <a class="link small" href="{{$s.CopyURL}}" download="scope.txt" data-export title="{{T "These rows as a .txt file"}}">{{T "Download .txt"}}</a>
-      {{if ne $s.Show "removed"}}<a class="link small" href="{{$s.OrderURL}}" title="{{T "Switch the order"}}">{{if eq $s.Order "added"}}{{T "newest first"}}{{else}}{{T "platform order"}}{{end}}</a>{{else}}<span class="muted small">{{T "newest first"}}</span>{{end}}
-      <a class="link small" href="/queue?platform={{$p.Platform}}" title="{{T "The hunt queue ranks this program's targets"}}">{{T "Hunt queue"}}</a>
-      <a class="link small" href="/scan" title="{{T "The scanner takes in-scope targets from here"}}">{{T "Scanner"}}</a>
+      <button type="button" class="link small" data-copy-url="{{$s.CopyURL}}" data-scope-query-link title="{{T "These rows as plain text, one per line"}}">{{T "Copy targets"}}</button>
+      <a class="link small" href="{{$s.CopyURL}}" download="scope.txt" data-export data-scope-query-link title="{{T "These rows as a .txt file"}}">{{T "Download .txt"}}</a>
+      {{if ne $s.Show "removed"}}<a class="link small" href="{{$s.OrderURL}}" data-scope-query-link title="{{T "Switch the order"}}">{{if eq $s.Order "added"}}{{T "newest first"}}{{else}}{{T "platform order"}}{{end}}</a>{{else}}<span class="muted small">{{T "newest first"}}</span>{{end}}
+      <a class="link small" href="/queue?program={{$p.Platform}}%2F{{$p.Handle}}" title="{{T "The hunt queue ranks this program's targets"}}">{{T "Hunt queue"}}</a>
+      <a class="link small" href="{{$s.ScanURL}}" data-scope-return-link title="{{T "Review the selected program and targets before handoff"}}">{{if $s.Target}}{{T "Prepare handoff"}}{{else}}{{T "Prepare program handoff"}}{{end}}</a>
     </div>
     {{with $s.Types}}<div class="chipbar">{{range .}}<a class="fchip{{if .On}} on{{end}}" href="{{.URL}}"{{if .On}} aria-current="true"{{end}}>{{T .Label}} <em>{{num .Count}}</em></a>{{end}}</div>{{end}}
     {{with $s.SinceLinks}}<div class="chipbar" aria-label="{{T "Added in the last"}}"><span class="chipbar-label">{{T "Added"}}</span>{{range .}}<a class="fchip{{if .On}} on{{end}}" href="{{.URL}}"{{if .On}} aria-current="true"{{end}}>{{T .Label}} <em>{{num .Count}}</em></a>{{end}}</div>{{end}}
+    <p class="note-bar small" id="scope-filter-help">{{T "Previewing loaded rows; press Enter to search all. Copy and download include all matches."}}</p>
     {{if eq $s.Show "removed"}}{{if eq $p.Platform "hackerone"}}<div class="note-bar">{{T "Including removals before HuntDeck tracked the program, from HackerOne's scope history."}}</div>{{end}}{{end}}
     {{if $s.Rows}}
     <div class="scope-scroll">
@@ -29,7 +31,7 @@
         <th class="sc-added">{{if eq $s.Show "removed"}}{{T "Removed"}}{{else}}{{T "Added"}}{{end}}</th><th class="sc-notes">{{T "Notes"}}</th></tr></thead>
       <tbody>
       {{range $s.Rows}}
-        <tr>
+        <tr data-scope-identifier="{{.Identifier}}" data-scope-instruction="{{.Instruction}}">
           <td class="asset" data-label="{{T "Asset"}}">{{template "asset" .Identifier}}{{if newEntry . $p}} <span class="chip new" title="{{TF "Added %s" (datetime (or .AddedAt .FirstSeenAt))}}">{{T "new"}}</span>{{end}}{{if .Credentials}} <span class="chip creds" title="{{T "Test credentials available from the platform for this asset"}}">{{T "creds"}}</span>{{end}}{{with expandsTo .}}<div class="expands" title="{{.Title}}"><span class="muted">{{T "covers"}}</span> {{.Text}}</div>{{end}}</td>
           <td data-label="{{T "Type"}}"><span class="chip" title="{{.PlatformAssetType}}">{{T .AssetType}}</span></td>
           {{if $s.Bounty}}<td class="sc-bounty" data-label="{{T "Bounty"}}">{{if .BountyEligible}}<span class="chip yes">{{T "bounty"}}</span>{{else}}<span class="zero" title="{{T "Not bounty-eligible"}}">{{T "no bounty"}}</span>{{end}}</td>{{end}}
@@ -41,8 +43,8 @@
       </tbody>
     </table>
     </div>
-    {{if $s.Limited}}<div class="more-rows"><span class="muted small">{{TF "Showing %s of %s" (num (len $s.Rows)) (num $s.Total)}}</span> {{if $s.Truncated}}{{T "the export has every row"}}{{else}}<a class="link" href="{{$s.AllURL}}">{{T "Show all"}} →</a>{{end}}</div>{{end}}
-    {{else}}<div class="empty-state small">{{if or $s.Query $s.Type}}{{T "Nothing matches."}} <a class="link" href="{{$s.ClearURL}}">{{T "Clear"}}</a>{{else}}{{T "None listed."}}{{end}}</div>{{end}}
+    {{if $s.Limited}}<div class="more-rows"><span class="muted small">{{TF "Showing %s of %s" (num (len $s.Rows)) (num $s.Total)}}</span> {{if $s.Truncated}}{{T "the export has every row"}}{{else}}<a class="link" href="{{$s.AllURL}}" data-scope-query-link>{{T "Show all"}} →</a>{{end}}</div>{{end}}
+    {{else}}<div class="empty-state small">{{if $s.Target}}{{T "This target is not present in the current scope selection."}} <a class="link" href="{{$s.ClearTargetURL}}">{{T "Show full program scope"}}</a>{{else if or $s.Query $s.Type}}{{T "Nothing matches."}} <a class="link" href="{{$s.ClearURL}}">{{T "Clear"}}</a>{{else}}{{T "None listed."}}{{end}}</div>{{end}}
   </section>
   <aside class="stack">
     {{template "program-before" .}}

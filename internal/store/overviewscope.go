@@ -49,16 +49,21 @@ func (s *Store) wildcardsByMonth(ctx context.Context, args []any, ends []time.Ti
 		program int64
 		value   string
 	}
-	seen := make([]map[key]bool, len(ends))
-	for i := range seen {
-		seen[i] = map[key]bool{}
-	}
-	return s.each(ctx, `SELECT p.platform, p.id, COALESCE(t.value, lower(e.identifier)), e.added_at, e.added_bound, e.removed_at
-		FROM scope_entries e JOIN programs p ON p.id = e.program_id
-		LEFT JOIN scope_targets t ON t.scope_entry_id = e.id AND t.kind = 'wildcard'
-		WHERE e.in_scope = 1 AND p.removed_at IS NULL AND p.state = 'open' AND `+statsScope+`
-			AND (t.id IS NOT NULL OR (e.asset_type = 'wildcard' AND e.removed_at IS NOT NULL
-				AND NOT EXISTS (SELECT 1 FROM scope_targets x WHERE x.scope_entry_id = e.id)))`, args,
+	// Keep one month set per program/value instead of hashing the same key
+	// once for every month. A duplicate entry may cover a different interval.
+	seen := map[key][]bool{}
+	// Query the two disjoint sources separately so SQLite can use the target
+	// kind and removed-entry indexes instead of joining every scope entry.
+	return s.each(ctx, `SELECT p.platform, p.id, t.value, e.added_at, e.added_bound, e.removed_at
+        FROM scope_targets t JOIN scope_entries e ON e.id = t.scope_entry_id
+        JOIN programs p ON p.id = e.program_id
+        WHERE t.kind = 'wildcard' AND e.in_scope = 1 AND p.removed_at IS NULL AND p.state = 'open' AND `+statsScope+`
+        UNION ALL
+        SELECT p.platform, p.id, lower(e.identifier), e.added_at, e.added_bound, e.removed_at
+        FROM scope_entries e JOIN programs p ON p.id = e.program_id
+        WHERE e.in_scope = 1 AND p.removed_at IS NULL AND p.state = 'open' AND `+statsScope+`
+            AND e.asset_type = 'wildcard' AND e.removed_at IS NOT NULL
+            AND NOT EXISTS (SELECT 1 FROM scope_targets x WHERE x.scope_entry_id = e.id)`, args,
 		func(rows *sql.Rows) error {
 			var p string
 			var k key
@@ -68,9 +73,14 @@ func (s *Store) wildcardsByMonth(ctx context.Context, args []any, ends []time.Ti
 				return err
 			}
 			from, gone := parseTSPtr(added), parseTSPtr(removed)
+			counted := seen[k]
+			if counted == nil {
+				counted = make([]bool, len(ends))
+				seen[k] = counted
+			}
 			for i, end := range ends {
-				if inScopeAt(from, gone, bound, end) && !seen[i][k] {
-					seen[i][k] = true
+				if inScopeAt(from, gone, bound, end) && !counted[i] {
+					counted[i] = true
 					wildcard(p, i)
 				}
 			}

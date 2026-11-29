@@ -363,48 +363,7 @@ func doctorFreshness(ctx context.Context, path string, ok, warn, bad func(string
 			}
 		}
 	}
-	if days, err := s.ScoreDays(ctx); err == nil && len(days) > 0 {
-		// The backtest's acceptance line needs eight cuts; say how many exist so
-		// "is the queue judged yet?" is answerable without the design doc.
-		switch {
-		case len(days) < 8:
-			ok("score history: %d day(s), newest %s (the backtest wants 8)", len(days), days[len(days)-1])
-		default:
-			ok("score history: %d day(s), newest %s", len(days), days[len(days)-1])
-		}
-	}
-	if qdays, err := s.QueueDays(ctx); err == nil {
-		// The queue's own history is the second clock: comparing it with HuntScore
-		// starts at two cuts, the verdict needs eight.
-		switch {
-		case len(qdays) == 0:
-			ok("queue history: no snapshot yet (the first rebuild writes one)")
-		case len(qdays) < 2:
-			ok("queue history: %d day(s), newest %s (the comparison starts at 2)", len(qdays), qdays[len(qdays)-1])
-		case len(qdays) < 8:
-			ok("queue history: %d day(s), newest %s (the verdict needs 8, ~%s away)", len(qdays), qdays[len(qdays)-1], humanDuration(time.Duration(8-len(qdays))*24*time.Hour))
-		default:
-			ok("queue history: %d day(s), newest %s", len(qdays), qdays[len(qdays)-1])
-		}
-	}
-	if n, computed, err := s.HuntQueueCount(ctx, store.QueueFilter{}); err == nil {
-		switch {
-		case computed.IsZero():
-			warn("the queue has never been built")
-		case time.Since(computed) > 2*time.Hour:
-			warn("the queue was rebuilt %s ago (%d targets): is the server running?", humanDuration(time.Since(computed)), n)
-		default:
-			dropped, dropErr := s.QueueDropped(ctx)
-			switch {
-			case dropErr != nil:
-				ok("queue: %d targets, rebuilt %s ago (the left-out count could not be read)", n, humanDuration(time.Since(computed)))
-			case dropped > 0:
-				ok("queue: %d targets, rebuilt %s ago, %d left out under the floor", n, humanDuration(time.Since(computed)), dropped)
-			default:
-				ok("queue: %d targets, rebuilt %s ago, nothing left out", n, humanDuration(time.Since(computed)))
-			}
-		}
-	}
+	doctorRankings(ctx, s, ok, warn)
 }
 
 // doctorProxy checks that a configured proxy is reachable. HUNTDECK_PROXY

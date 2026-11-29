@@ -28,12 +28,13 @@ Commands:
   match HOST   Show which programs cover a host, IP or URL
   match -      Read hosts from stdin, print the in-scope ones   [-all]
   score        Recompute HuntScores now and list the best   [-n 25]
+  queue        Rank recorded targets                       [--program P/H] [--one] [--explain]
   status       Show what is stored and recent polls
   changes      Show recent changes                [--since 24h] [--limit 200]
   backup [--to FILE]  Write one file holding the database, the settings key and the sessions
                                                   [--data DIR] [--no-sessions] [--keep N]
   doctor       Look the data directory over: writability, schema, key, space  [--data DIR]
-  scan-handoff  [--targets a,b,c] Send named targets to the scanner, one task per program
+  scan-handoff  [--program platform/handle] [--targets a,b,c] Send the selected scope to the scanner
   scan-reconcile [--limit N] Read what the scanner says about the tasks HuntDeck created
   scan-clear  [--task ID,...] Forget the handoff records, so those targets are candidates
                 again; the scanner own tasks are deleted from its own page

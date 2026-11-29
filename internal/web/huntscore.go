@@ -29,9 +29,18 @@ var huntHints = map[string]string{
 
 // huntGates explain why a scored program isn't picked.
 var huntGates = map[string]string{
-	"ignored": "Ignored by you",
-	"paused":  "Paused: not accepting reports",
-	"closed":  "Closed: not accepting reports",
+	"ignored":           "Ignored by you",
+	"paused":            "Paused: not accepting reports",
+	"closed":            "Closed: not accepting reports",
+	"invite_pending":    "Invitation not yet accepted",
+	"scope_unavailable": "Scope availability needs review",
+	"state_unknown":     "Program availability not confirmed",
+}
+
+var huntMetricLabels = map[string]string{
+	"crowding": "Competition", "top": "Top bounty", "paid90": "Paid · 90 days",
+	"avg": "Average bounty", "efficiency": "Response efficiency",
+	"firstResponse": "First response", "validation": "Validation time",
 }
 
 // huntBand is a CSS class for a score: hi, mid or lo.

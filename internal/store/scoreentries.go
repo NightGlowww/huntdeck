@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"sort"
 	"strings"
 	"time"
 )
@@ -27,9 +28,9 @@ const listedPrivate = `(SELECT MIN(c.occurred_at) FROM changes c
 // never had in scope. Dates that are only an upper bound ("there by then")
 // don't count as recent: the entry may be much older.
 func (s *Store) recentEntries(ctx context.Context, since time.Time) ([]ScoreEntry, error) {
-	newRoots := map[int64]map[string]bool{}
+	newRoots := map[int64][]string{}
 	rows, err := s.db.R.QueryContext(ctx, `
-		SELECT DISTINCT e.program_id, t.apex
+		SELECT DISTINCT e.id, t.apex
 		FROM scope_entries e
 		JOIN programs p ON p.id = e.program_id
 		JOIN scope_targets t ON t.scope_entry_id = e.id
@@ -37,7 +38,7 @@ func (s *Store) recentEntries(ctx context.Context, since time.Time) ([]ScoreEntr
 			AND t.kind IN `+webKinds+` AND t.apex <> ''
 			AND NOT EXISTS (SELECT 1 FROM scope_targets t2 JOIN scope_entries e2 ON e2.id = t2.scope_entry_id
 				WHERE t2.program_id = t.program_id AND t2.kind IN `+webKinds+` AND t2.apex <> '' AND t2.apex = t.apex
-					AND e2.in_scope = 1 AND (e2.added_at IS NULL OR e2.added_at < ?1 OR e2.added_bound = 1))`, ts(since))
+					AND e2.in_scope = 1 AND (e2.added_at IS NULL OR e2.added_at < e.added_at OR e2.added_bound = 1))`, ts(since))
 	if err != nil {
 		return nil, err
 	}
@@ -48,10 +49,7 @@ func (s *Store) recentEntries(ctx context.Context, since time.Time) ([]ScoreEntr
 			_ = rows.Close()
 			return nil, err
 		}
-		if newRoots[id] == nil {
-			newRoots[id] = map[string]bool{}
-		}
-		newRoots[id][apex] = true
+		newRoots[id] = append(newRoots[id], apex)
 	}
 	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 		return nil, err
@@ -59,9 +57,9 @@ func (s *Store) recentEntries(ctx context.Context, since time.Time) ([]ScoreEntr
 	rs, err := s.scoreEntries(ctx, `e.added_at >= ?1 AND e.added_bound = 0`, `e.added_at`, ts(since))
 	out := make([]ScoreEntry, len(rs))
 	for i, e := range rs {
-		for _, a := range e.apexes {
-			e.NewRoot = e.NewRoot || newRoots[e.ProgramID][a]
-		}
+		e.NewRoots = newRoots[e.ID]
+		sort.Strings(e.NewRoots)
+		e.NewRoot = len(e.NewRoots) > 0
 		out[i] = e.ScoreEntry
 	}
 	return out, err

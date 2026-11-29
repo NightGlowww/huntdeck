@@ -138,50 +138,42 @@ same pattern: they append \`msg=\` to the page they return to.
 
 ## The hunt queue (`/queue`)
 
-The board shows the first five targets of this list; the page shows fifty at a
-time and is where the ranking is meant to be read.
+The board offers five program-diverse recommendations; the queue shows fifty
+matching targets per page. **Scoring breakdown** opens in the reason area, with
+normalized inputs, effects, evidence/default flags and comparison sample counts.
+The number is relative priority, not an hourly-return forecast. Program value
+(HuntScore), target opportunity and action priority are explained separately.
 
-Each row is one target of one program, with the score and the sentence that
-explains it (`pays up to $15.0k · accepted in a median of 16 days · target added
-8 days ago`). Clicking the score unfolds the factors behind it: the value each
-input took and the multiplier it applied, so the number stops being a verdict
-and becomes an argument you can disagree with. The same breakdown is in the
-API (`?explain=1`), the CLI (`huntdeck queue --explain`) and the MCP tool.
+| Filter | Meaning |
+| --- | --- |
+| Platform / selected program | one platform or an exact `platform/handle` |
+| Paying programs | preserve the program-level bounty filter |
+| Bounty-eligible targets | require current target-level reward eligibility |
+| Added in 7 days | recent recorded target access/addition |
+| One per program | each program's best matching target, before pagination |
+| Already / not handed over | current scanner handoff state |
+| Clear filters | remove all selected filters |
 
-### The chips
+Click a target to open its exact current scope entry, retaining a return link to
+the filtered queue. **Prepare handoff** opens a project/target-scoped preview;
+opening it creates no tasks, and submission cannot silently become a global batch.
+Program pages put a compact **Before you test** summary before copy/export, with
+recorded restrictions and explicit unknowns. On Scope, typing updates copy/download
+immediately; Enter searches the complete list. Text exports include all matches,
+independently of the HTML row limit, and copying restores its label/icons on success,
+failure and timeout.
 
-| Chip | What it does |
-|---|---|
-| each platform | that platform's targets only |
-| Paying only | programs that pay bounties |
-| Added in 7 days | targets added, or new to you, in the last week |
-| One per program | that program's best target only |
-| Clear filters | appears once any chip is on; drops them all |
+The **Ranking evidence** disclosure stays visible regardless of history length.
+It distinguishes raw snapshots, matched model/preset history, legacy/incompatible
+records and completed versus maturing outcome windows. Counts are not a validation
+verdict. Outcome feeds have incomplete negative labels; descriptive comparisons
+cannot be read as measured personal earnings. Last-build coverage shows every
+candidate evaluated, programs retained, the score floor and capacity truncation.
 
-Chips combine: two on means both apply, and the heading counts what matches
-rather than what fits on screen.
-
-### What the page is honest about
-
-- **The footer's snapshot count.** The queue is a claim about the future
-  ("this is worth your hour"), so it is judged against what the platforms
-  actually paid at each past day it was built. `N of 8 snapshots` means that
-  judgement has not started; until it does, HuntScore is the number with a track
-  record and the queue is a well-argued guess.
-- **The gated list.** Targets the queue keeps out are listed with the reason
-  (a paused program, a pending invite, a program with no scope) rather than
-  silently dropped.
-- **The build time.** "Built 14m ago" keeps ticking while the page is open, so
-  a stale page says it is stale.
-- **The score drifts between rebuilds.** Freshness fades in real time, so the
-  same target reads 68.1 at one rebuild and 68.0 at the next. The API and the
-  page always agree because both read the same row; two screenshots an hour
-  apart need not.
-
-### Filters are links
-
-Every chip is a plain link, so a filtered queue can be bookmarked, shared or
-opened by a script without any JavaScript having run.
+Current eligibility is rechecked on reads: ignored, unavailable, paused or removed
+scope cannot linger in recommendations until the next rebuild. The blocked list
+explains known blockers among saved rows; it does not certify every personal
+requirement or enumerate all programs outside the candidate universe.
 
 ## HuntScore
 
@@ -190,15 +182,17 @@ now, worked out from the data it already stores, after every poll. It has four p
 
 | Part | What raises it |
 |---|---|
-| Fresh | Assets added in the last 30 days (wildcards and new root domains count most, bounty-eligible more than not, halving every 14 days), a recent invite, launch or reopening, a raised bounty table |
+| Fresh | Assets with known dates in the last 90 days (wildcards and first recorded root-domain appearances count most, bounty-eligible more than not, halving every 14 days), a recent invite, launch or reopening, a raised bounty table |
 | Competition | Few reports for the size of the scope compared with the platform's other programs, invite-only programs (a strong boost), programs that are new |
-| Payout | Top bounty, bounties paid in 90 days and average bounty, compared with the platform's other programs |
+| Payout | Top bounty, bounties paid in 90 days and average bounty, compared within the same platform and currency |
 | Response | Response efficiency, time to first response and time to validate |
 
-Programs are compared only with others on the same platform, since each shares
-different numbers. A part the platform gives nothing for scores a neutral 45
+Programs are compared only within the same platform; monetary metrics also require the same currency.
+Public statistics older than 7 days and report-history estimates older than 14 days are excluded
+from dynamic scoring. Missing/future timestamps and invalid values are not current evidence.
+Static published reward tables remain separate; confidence describes input quality, not success probability. A part the platform gives nothing for scores a neutral 45
 and lowers the confidence shown; programs without bounties are scaled down.
-Paused and closed programs keep a score but aren't picked. A program's
+Ignored, paused, closed, pending-invite and unavailable-scope programs keep explainable gates and are not picked. A program's
 requirements (Signal, ID check, residence) are shown but don't change its
 score or picks. Settings chooses how the parts are weighted:
 Balanced, New surface, Big payouts or Low competition. Your own reports aren't

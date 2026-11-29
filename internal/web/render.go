@@ -167,6 +167,8 @@ var funcs = template.FuncMap{
 	"notes":              notes,
 	"hiddenLabel":        func() string { return scope.HiddenLabel },
 	"huntLabel":          func(k string) string { return huntLabels[k] },
+	"huntMetricLabel":    func(k string) string { return huntMetricLabels[k] },
+	"ruleMessage":        ruleMessage,
 	"huntHint":           func(k string) string { return huntHints[k] },
 	"huntGate":           func(g string) string { return huntGates[g] },
 	"huntPreset":         func(k string) string { return huntscore.FindPreset(k).Label },

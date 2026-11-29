@@ -447,3 +447,19 @@ daily beside `hunt_scores`, so that in a few weeks there are cuts to measure.
 3. **F2 开打前 brief（只返回 ref）** —— **做，但只在这个形状下做。** 让模型选行、写一句 ≤140 字的理由，数字全部由模板从库里渲染；改成“让 AI 写一段分析”就立刻变成戏。
 
 **不做**：变更摘要、理由润色、LLM 打标、AI 找洞建议、聊天问数据库。它们看起来最像“AI 效果”，实际上是这个数据形状下最贵、最不可审计的部分。
+
+
+### Implementation update — v1.11.0
+
+The historical acceptance proposal above remains a research protocol, not a
+passed gate. Current scoring revisions distinguish stale/missing evidence and
+currency cohorts; queue candidates are scored before program-diverse retention.
+Versioned daily snapshots replace their whole same-day set, including empty runs.
+Evaluation starts after the snapshot day and waits for a complete 90-day window;
+only matching model/preset cuts are compared. Accepted and resolved/bounty-activity
+records are deduplicated before choosing the window. Available report totals are
+observed-data proxies, and missing outcome coverage is not a negative label.
+Precision bounds and unknown capture/NDCG prevent absent feeds from becoming false
+proof. The existing ingestion history cannot establish continuous complete negative
+coverage, so eight daily snapshots do not validate an algorithm or expected returns.
+See `docs/design/strengthening.md`, the live methodology and `huntdeck backtest`.

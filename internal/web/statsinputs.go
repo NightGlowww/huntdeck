@@ -33,21 +33,46 @@ func (s *server) statsInputs(ctx context.Context, visibility string) (statsInput
 	now := time.Now().UTC()
 	start := statsStart(now)
 	return store.Memo(ctx, s.Store, "stats:"+visibility+":"+start.Format(time.DateOnly), func(ctx context.Context) (statsInputs, error) {
-		in := statsInputs{Start: start, Days: map[string]map[string][]store.ProgramDay{}}
-		var err error
-		if in.Overviews, err = s.Store.PlatformOverviews(ctx, now, start, overviewMonths, "", visibility); err != nil {
-			return in, err
-		}
-		if in.Items, _, err = s.Store.Programs(ctx, store.ProgramFilter{State: "open", Ignored: "include", Visibility: visibility, Limit: 1 << 20}); err != nil {
-			return in, err
-		}
-		for _, col := range statsDays {
-			if in.Days[col], err = s.Store.PlatformDays(ctx, col, now.AddDate(-1, 0, 0), "", visibility); err != nil {
-				return in, err
-			}
-		}
-		return in, nil
+		return readStatsInputs(ctx, s.Store, now, visibility)
 	})
+}
+
+// statsInputReader is the independent reads used to build one Stats snapshot.
+type statsInputReader interface {
+	PlatformOverviews(context.Context, time.Time, time.Time, int, string, string) ([]store.PlatformOverview, error)
+	Programs(context.Context, store.ProgramFilter) ([]store.ProgramListItem, int, error)
+	PlatformStatsDays(context.Context, time.Time, string, string) (map[string]map[string][]store.ProgramDay, error)
+}
+
+// readStatsInputs reads the overview beside the program and day series. Two
+// workers leave room in the minimum four-connection reader pool for Memo's
+// held connection and another read. Both finish before returning;
+// an error cancels the other worker and retains the original failure.
+func readStatsInputs(ctx context.Context, reader statsInputReader, now time.Time, visibility string) (statsInputs, error) {
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	in := statsInputs{Start: statsStart(now), Days: map[string]map[string][]store.ProgramDay{}}
+	var overviews []store.PlatformOverview
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		var err error
+		overviews, err = reader.PlatformOverviews(ctx, now, in.Start, overviewMonths, "", visibility)
+		if err != nil {
+			cancel(err)
+		}
+	}()
+	var err error
+	in.Items, _, err = reader.Programs(ctx, store.ProgramFilter{State: "open", Ignored: "include", Visibility: visibility, Limit: 1 << 20})
+	if err == nil {
+		in.Days, err = reader.PlatformStatsDays(ctx, now.AddDate(-1, 0, 0), "", visibility)
+	}
+	if err != nil {
+		cancel(err)
+	}
+	<-done
+	in.Overviews = overviews
+	return in, context.Cause(ctx)
 }
 
 // programSeries reads every live program's months (store.ProgramSeries)

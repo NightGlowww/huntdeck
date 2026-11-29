@@ -66,7 +66,7 @@ func TestOwnPrograms(t *testing.T) {
 			"Open program page", "$100 – $20,000", ">Not scored</span>",
 			// The Overview shows what was entered.
 			`<h2>In scope <span class="count">2</span></h2>`, "and 1 out of scope →", "2 in scope · 1 wildcard · 1 domain", "<h2>Rules and notes</h2>",
-			"No <strong>DoS</strong>.", ">initech.example</a>"}, []string{"Open on Independent", "Before you test"}},
+			"No <strong>DoS</strong>.", ">initech.example</a>"}, []string{"Open on Independent"}},
 		{"/programs/independent/initech-bug-bounty?tab=scope", []string{"*.initech.example", "api.initech.net"}, nil},
 		{"/programs/independent/initech-bug-bounty?tab=scope&show=out", []string{"status.initech.example"}, nil},
 		{"/programs/independent/initech-bug-bounty?tab=policy", []string{"No <strong>DoS</strong>."}, nil},
@@ -95,6 +95,9 @@ func TestOwnPrograms(t *testing.T) {
 				if strings.Contains(body, n) {
 					t.Errorf("%s has %s", p.path, n)
 				}
+			}
+			if strings.HasPrefix(p.path, "/programs/independent/initech-bug-bounty") {
+				assertOwnProgramReadiness(t, body, false)
 			}
 		}
 	}
@@ -136,9 +139,11 @@ func TestOwnPrograms(t *testing.T) {
 			t.Errorf("changes lack %s", w)
 		}
 	}
-	if _, body = e.do(c, http.MethodGet, "/programs/independent/initech-bug-bounty", nil, nil); !strings.Contains(body, `<span class="upto">from</span> $100`) {
+	_, body = e.do(c, http.MethodGet, "/programs/independent/initech-bug-bounty", nil, nil)
+	if !strings.Contains(body, `<span class="upto">from</span> $100`) {
 		t.Error("a lowest bounty alone isn't shown as from $100")
 	}
+	assertOwnProgramReadiness(t, body, true)
 	if _, body = e.do(c, http.MethodGet, "/targets?platform=independent&kind=domain", nil, nil); !strings.Contains(body, `<span class="upto">from</span> <span class="amt">$100</span>`) {
 		t.Error("Targets doesn't show from $100")
 	}
@@ -174,6 +179,32 @@ func TestOwnPrograms(t *testing.T) {
 	}
 	if _, body = e.do(c, http.MethodGet, "/settings", nil, nil); strings.Contains(body, `name="platform" value="independent"`) {
 		t.Error("Settings offers Independent as a platform")
+	}
+}
+
+func assertOwnProgramReadiness(t *testing.T, body string, noRules bool) {
+	t.Helper()
+	doc := parseContractHTML(t, body)
+	readiness := contractElements(doc, "div", "program-readiness")
+	if len(readiness) != 1 {
+		t.Fatalf("independent program has %d readiness summaries, want one", len(readiness))
+	}
+	if !strings.Contains(contractText(readiness[0]), "Entry requirements not confirmed") {
+		t.Error("independent program presents unrecorded entry requirements as known")
+	}
+	for _, item := range contractElements(readiness[0], "span", "readiness-item") {
+		if strings.Contains(contractText(item), "Entry requirements") {
+			t.Error("independent program invented platform entry requirements")
+		}
+	}
+	if noRules {
+		if len(contractElements(readiness[0], "span", "readiness-item")) != 0 || len(contractElements(doc, "section", "before")) != 0 {
+			t.Error("independent program with cleared policy invented recorded rules or a full requirements panel")
+		}
+		links := contractElements(readiness[0], "a", "")
+		if len(links) != 1 || attrVal(links[0], "href") != "?tab=policy" {
+			t.Error("an independent program without recorded rules must link to its policy, not a nonexistent requirements panel")
+		}
 	}
 }
 

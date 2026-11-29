@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/mdpsec/huntdeck/internal/platform"
+	"github.com/mdpsec/huntdeck/internal/scope"
 )
 
 // Tests for the queue's filters and paging. The page and the CLI both build a
@@ -99,6 +100,19 @@ func (q *queueTest) seed(t *testing.T, rows []queueSeed) {
 		}
 		if r.gate != "" {
 			continue // gated targets are not scored
+		}
+		// A materialized target must have current scope evidence too. This
+		// fixture used to seed target_scores alone, hiding stale-scope bugs.
+		if err := q.s.Write(q.ctx, func(tx *Tx) error {
+			entry, err := tx.InsertEntry(q.ctx, id, "queue-"+r.kind+"-"+r.value, "fixture", platform.ScopeEntry{
+				InScope: true, AssetType: r.kind, Identifier: r.value, BountyEligible: true,
+			}, true)
+			if err != nil {
+				return err
+			}
+			return tx.ReplaceTargets(q.ctx, entry, []scope.Target{{Kind: r.kind, Value: r.value}})
+		}); err != nil {
+			t.Fatal(err)
 		}
 		if _, err := q.s.db.W.ExecContext(q.ctx, `INSERT INTO target_scores
 			(program_id, kind, value, apex, bounty, added_at, score, reasons)

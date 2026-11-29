@@ -14,23 +14,39 @@ import (
 // HuntDetail is a program's HuntScore and how it was reached (see
 // internal/huntscore). It is stored as JSON on the program.
 type HuntDetail struct {
-	Score      float64    `json:"score"`
-	Parts      []HuntPart `json:"parts"`      // fresh, competition, payout, response
-	Confidence string     `json:"confidence"` // "high", "medium" or "low": how much is known
-	// Gate, if set, is why the program isn't picked ("ignored", "paused",
-	// "closed" or "requirements"); its score is kept.
+	Model          string     `json:"model,omitempty"`
+	StatsStatus    string     `json:"stats_status,omitempty"`
+	StatsAt        *time.Time `json:"stats_at,omitempty"`
+	StatsSourceAt  *time.Time `json:"stats_source_at,omitempty"`
+	AcceptedStatus string     `json:"accepted_status,omitempty"`
+	AcceptedAt     *time.Time `json:"accepted_at,omitempty"`
+	Score          float64    `json:"score"`
+	Parts          []HuntPart `json:"parts"`      // fresh, competition, payout, response
+	Confidence     string     `json:"confidence"` // "high", "medium" or "low": how much is known
+	// Gate, if set, is a known blocker: ignored, paused, closed, state_unknown,
+	// invite_pending or scope_unavailable. Its score is kept. An empty gate does
+	// not confirm personal eligibility or that policy requirements were checked.
 	Gate   string    `json:"gate,omitempty"`
 	Preset string    `json:"preset"`
 	At     time.Time `json:"at"`
 }
 
+// HuntComparison describes a metric's actual comparison cohort, not a currency conversion.
+type HuntComparison struct {
+	Metric   string `json:"metric"`
+	Platform string `json:"platform"`
+	Currency string `json:"currency,omitempty"`
+	Peers    int    `json:"peers"`
+}
+
 // HuntPart is one part of a HuntScore.
 type HuntPart struct {
-	Key     string   `json:"key"` // "fresh", "competition", "payout" or "response"
-	Score   float64  `json:"score"`
-	Weight  float64  `json:"weight"`
-	Known   bool     `json:"known"` // false when the platform gives nothing to judge by
-	Reasons []string `json:"reasons,omitempty"`
+	Comparisons []HuntComparison `json:"comparisons,omitempty"`
+	Key         string           `json:"key"` // "fresh", "competition", "payout" or "response"
+	Score       float64          `json:"score"`
+	Weight      float64          `json:"weight"`
+	Known       bool             `json:"known"` // false when the platform gives nothing to judge by
+	Reasons     []string         `json:"reasons,omitempty"`
 }
 
 // HuntScore is a scored program, to save.
@@ -41,15 +57,17 @@ type HuntScore struct {
 
 // ScoreProgram is what HuntScore reads about one live program.
 type ScoreProgram struct {
-	ID           int64
-	Platform     string
-	Private      bool
-	State        string
-	OffersBounty bool
-	Ignored      bool // the user ignores it
-	StartedAt    *time.Time
-	JoinedAt     *time.Time // the user accepted its invitation
-	InvitedAt    *time.Time // the invitation was sent, where the platform says
+	ID               int64
+	Platform         string
+	Private          bool
+	State            string
+	OffersBounty     bool
+	Ignored          bool // the user ignores it
+	InvitePending    bool
+	ScopeUnavailable bool
+	StartedAt        *time.Time
+	JoinedAt         *time.Time // the user accepted its invitation
+	InvitedAt        *time.Time // the invitation was sent, where the platform says
 	// NewAt is when HuntDeck recorded the program as new (not part of the
 	// platform's first import), and NewPrivate whether it came as private.
 	NewAt      *time.Time
@@ -59,11 +77,17 @@ type ScoreProgram struct {
 	InScope, Wildcards, Domains, URLs, IPs, CIDRs int
 	Rewards                                       []platform.RewardRow // nil when unknown
 
-	Currency     string
-	Reports90d   *int
-	Reports7d    *int
-	ReportsMonth *int
-	Accepted90d  *int // Bugcrowd CrowdStream, once read
+	// Currency labels the listing and reward table. StatsCurrency labels the snapshot amounts.
+	Currency       string
+	StatsCurrency  string
+	StatsAt        *time.Time // captured_at of the snapshot actually read
+	StatsSourceAt  *time.Time // programs.stats_at, including a missing referenced snapshot
+	AcceptedAt     *time.Time // last complete accepted-reports refresh
+	StatsTopBounty *float64
+	Reports90d     *int
+	Reports7d      *int
+	ReportsMonth   *int
+	Accepted90d    *int // Bugcrowd CrowdStream, once read
 	// Rewarded90d is reports rewarded in 90 days where CrowdStream is kept
 	// private (Bugcrowd; see platform.ProgramStats.RewardedLast90d), and
 	// RewardedDays the days of saved counts it rests on.
@@ -71,7 +95,7 @@ type ScoreProgram struct {
 	RewardedDays       *int
 	Paid90d            *float64
 	AvgBounty          *float64
-	TopBounty          *float64
+	TopBounty          *float64 // advertised listing maximum, independent of stats age
 	Efficiency         *int
 	FirstResponseHours *float64
 	ValidationHours    *float64
@@ -86,7 +110,8 @@ type ScoreEntry struct {
 	Bounty      bool
 	MaxSeverity string
 	AddedAt     time.Time
-	NewRoot     bool // one of its root domains is new to the program
+	NewRoot     bool     // one of its root domains is new to the program
+	NewRoots    []string // exact novel apexes, used to deduplicate explanations
 	// Joined says the entry was in scope when the user got access to its
 	// private program, and AddedAt is when they did.
 	Joined  bool
@@ -124,14 +149,15 @@ func (s *Store) ScoreData(ctx context.Context, since time.Time) (ScoreData, erro
 	var d ScoreData
 	//nolint:gosec // constant fragments; values are bound parameters
 	rows, err := s.db.R.QueryContext(ctx, `
-		SELECT p.id, p.platform, p.private, p.state, p.offers_bounty, p.ignored, p.started_at, p.joined_at, p.invited_at,
+		SELECT p.id, p.platform, p.private, p.state, p.offers_bounty, p.ignored, COALESCE(p.invite_pending, 0), p.scope_unavailable_at IS NOT NULL, p.started_at, p.joined_at, p.invited_at,
 			(SELECT c.occurred_at || ' ' || c.new_value FROM changes c WHERE c.program_id = p.id AND c.kind = 'program_added' AND c.old_value = ''
 				ORDER BY c.occurred_at DESC LIMIT 1),
 			`+resumedAt+`,
 			p.n_in_scope, p.n_wildcards, p.n_domains, p.n_urls, p.n_ips, p.n_cidrs, p.rewards,
-			COALESCE(ps.currency, p.currency), ps.reports_90d, ps.reports_7d, ps.reports_month,
+			COALESCE(NULLIF(p.currency, ''), ps.currency, ''), COALESCE(ps.currency, ''), ps.captured_at, p.stats_at, p.accepted_synced_at,
+			ps.reports_90d, ps.reports_7d, ps.reports_month,
 			CASE WHEN p.accepted_since IS NOT NULL THEN (SELECT COUNT(*) FROM accepted_reports a WHERE a.program_id = p.id AND a.accepted_at >= ?) END,
-			ps.bounties_paid_90d, ps.avg_bounty_high, `+topBountySQL+`, ps.response_efficiency, ps.first_response_hours, ps.validation_hours,
+			ps.bounties_paid_90d, ps.avg_bounty_high, p.bounty_max, ps.top_bounty_high, ps.response_efficiency, ps.first_response_hours, ps.validation_hours,
 			ps.rewarded_90d, ps.counted_days
 		FROM programs p
 		LEFT JOIN program_public_stats ps ON ps.program_id = p.id AND ps.captured_at = p.stats_at
@@ -143,13 +169,13 @@ func (s *Store) ScoreData(ctx context.Context, since time.Time) (ScoreData, erro
 	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var p ScoreProgram
-		var started, joined, invited, added, resumed, rewards sql.NullString
+		var started, joined, invited, added, resumed, rewards, statsAt, sourceAt, acceptedAt sql.NullString
 		var r90, r7, rm, acc, counted sql.NullInt64
-		var paid, avg, top, frh, val, rewarded90 sql.NullFloat64
+		var paid, avg, top, statsTop, frh, val, rewarded90 sql.NullFloat64
 		var eff sql.NullInt64
-		if err := rows.Scan(&p.ID, &p.Platform, &p.Private, &p.State, &p.OffersBounty, &p.Ignored, &started, &joined, &invited,
+		if err := rows.Scan(&p.ID, &p.Platform, &p.Private, &p.State, &p.OffersBounty, &p.Ignored, &p.InvitePending, &p.ScopeUnavailable, &started, &joined, &invited,
 			&added, &resumed, &p.InScope, &p.Wildcards, &p.Domains, &p.URLs, &p.IPs, &p.CIDRs, &rewards,
-			&p.Currency, &r90, &r7, &rm, &acc, &paid, &avg, &top, &eff, &frh, &val, &rewarded90, &counted); err != nil {
+			&p.Currency, &p.StatsCurrency, &statsAt, &sourceAt, &acceptedAt, &r90, &r7, &rm, &acc, &paid, &avg, &top, &statsTop, &eff, &frh, &val, &rewarded90, &counted); err != nil {
 			return d, err
 		}
 		p.StartedAt, p.JoinedAt, p.InvitedAt, p.ResumedAt = parseTSPtr(started), parseTSPtr(joined), parseTSPtr(invited), parseTSPtr(resumed)
@@ -165,6 +191,8 @@ func (s *Store) ScoreData(ctx context.Context, since time.Time) (ScoreData, erro
 				p.Rewards = []platform.RewardRow{}
 			}
 		}
+		p.StatsAt, p.StatsSourceAt, p.AcceptedAt = parseTSPtr(statsAt), parseTSPtr(sourceAt), parseTSPtr(acceptedAt)
+		p.StatsTopBounty = floatPtr(statsTop)
 		p.Reports90d, p.Reports7d, p.ReportsMonth, p.Accepted90d = intPtr(r90), intPtr(r7), intPtr(rm), intPtr(acc)
 		if rewarded90.Valid {
 			p.Rewarded90d, p.RewardedDays = floatPtr(rewarded90), intPtr(counted)
@@ -220,64 +248,6 @@ type TargetScore struct {
 	Reasons           []string
 }
 
-// SaveHuntScores stores the current program scores, the day's history row
-// for each, and the target scores in place of the previous ones, in one
-// transaction. Programs not scored (removed ones) lose theirs.
-func (s *Store) SaveHuntScores(ctx context.Context, scores []HuntScore, targets []TargetScore) error {
-	return s.Write(ctx, func(tx *Tx) error {
-		if _, err := tx.tx.ExecContext(ctx, `DELETE FROM target_scores`); err != nil {
-			return err
-		}
-		for _, t := range targets {
-			b, err := json.Marshal(t.Reasons)
-			if err != nil {
-				return err
-			}
-			if _, err := tx.tx.ExecContext(ctx, `
-				INSERT INTO target_scores (program_id, kind, value, apex, bounty, added_at, joined, score, reasons) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-				ON CONFLICT (program_id, kind, value) DO UPDATE SET apex = excluded.apex, bounty = excluded.bounty,
-					added_at = excluded.added_at, joined = excluded.joined, score = excluded.score, reasons = excluded.reasons
-				WHERE excluded.score > target_scores.score`,
-				t.ProgramID, t.Kind, t.Value, t.Apex, b2i(t.Bounty), ts(t.AddedAt), b2i(t.Joined), t.Score, string(b)); err != nil {
-				return err
-			}
-		}
-		if _, err := tx.tx.ExecContext(ctx, `UPDATE programs SET hunt_score = NULL, hunt_detail = NULL WHERE removed_at IS NOT NULL AND hunt_score IS NOT NULL`); err != nil {
-			return err
-		}
-		for _, sc := range scores {
-			b, err := json.Marshal(sc.Detail)
-			if err != nil {
-				return err
-			}
-			if _, err := tx.tx.ExecContext(ctx, `UPDATE programs SET hunt_score = ?, hunt_detail = ? WHERE id = ?`,
-				sc.Detail.Score, string(b), sc.ProgramID); err != nil {
-				return err
-			}
-			part := map[string]float64{}
-			freshWeighted := 0.0
-			for _, p := range sc.Detail.Parts {
-				part[p.Key] = p.Score
-				if p.Key == "fresh" {
-					// What freshness actually contributed to the total: the queue
-					// subtracts this, not the raw part.
-					freshWeighted = p.Score * p.Weight
-				}
-			}
-			if _, err := tx.tx.ExecContext(ctx, `
-				INSERT INTO hunt_scores (program_id, day, score, fresh, competition, payout, response, fresh_weighted) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-				ON CONFLICT (program_id, day) DO UPDATE SET score = excluded.score, fresh = excluded.fresh,
-					competition = excluded.competition, payout = excluded.payout, response = excluded.response,
-					fresh_weighted = excluded.fresh_weighted`,
-				sc.ProgramID, sc.Detail.At.UTC().Format(time.DateOnly), sc.Detail.Score, part["fresh"], part["competition"],
-				part["payout"], part["response"], freshWeighted); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-}
-
 // HuntDay is one day of a program's HuntScore history.
 type HuntDay struct {
 	Day         time.Time
@@ -330,15 +300,18 @@ type HuntPick struct {
 // huntPickCols are the columns huntPicks scans, after the score change;
 // huntPickFrom joins what they need.
 const (
-	huntPickCols = `, p.n_in_scope, p.n_wildcards, p.rewards, ` + topBountySQL + `, ps.avg_bounty_high, COALESCE(ps.currency, p.currency)`
+	huntPickCols = `, p.n_in_scope, p.n_wildcards, p.rewards, p.bounty_max, ps.top_bounty_high, ps.avg_bounty_high,
+		COALESCE(NULLIF(p.currency, ''), ps.currency, ''), COALESCE(ps.currency, '')`
 	huntPickFrom = ` FROM programs p LEFT JOIN program_public_stats ps ON ps.program_id = p.id AND ps.captured_at = p.stats_at`
 )
 
 // TopHunts returns the open programs with the highest HuntScores that the
-// user can hunt now.
+// available facts do not rule out. A missing gate is not proof that personal
+// requirements, credentials or policy restrictions have been verified.
 func (s *Store) TopHunts(ctx context.Context, limit int) ([]HuntPick, error) {
 	return s.huntPicks(ctx, `SELECT p.id, p.platform, p.handle, p.name, p.url, p.private, p.state, p.offers_bounty, p.hunt_detail, NULL`+
-		huntPickCols+huntPickFrom+` WHERE p.removed_at IS NULL AND p.state = 'open' AND p.hunt_score IS NOT NULL
+		huntPickCols+huntPickFrom+` WHERE p.removed_at IS NULL AND p.state = 'open' AND p.ignored = 0
+			AND COALESCE(p.invite_pending, 0) = 0 AND p.scope_unavailable_at IS NULL AND p.hunt_score IS NOT NULL
 			AND COALESCE(json_extract(p.hunt_detail, '$.gate'), '') = ''
 		ORDER BY p.hunt_score DESC, p.id LIMIT ?`, limit)
 }
@@ -353,7 +326,8 @@ func (s *Store) RisingHunts(ctx context.Context, since time.Time, limit int) ([]
 		)
 		SELECT p.id, p.platform, p.handle, p.name, p.url, p.private, p.state, p.offers_bounty, p.hunt_detail, p.hunt_score - b.score`+
 		huntPickCols+huntPickFrom+` JOIN before b ON b.program_id = p.id
-		WHERE p.removed_at IS NULL AND p.state = 'open' AND p.hunt_score IS NOT NULL
+		WHERE p.removed_at IS NULL AND p.state = 'open' AND p.ignored = 0
+			AND COALESCE(p.invite_pending, 0) = 0 AND p.scope_unavailable_at IS NULL AND p.hunt_score IS NOT NULL
 			AND COALESCE(json_extract(p.hunt_detail, '$.gate'), '') = '' AND p.hunt_score - b.score >= 1
 		ORDER BY p.hunt_score - b.score DESC, p.id LIMIT ?`, since.UTC().Format(time.DateOnly), limit)
 }
@@ -368,17 +342,34 @@ func (s *Store) huntPicks(ctx context.Context, q string, args ...any) ([]HuntPic
 	for rows.Next() {
 		var h HuntPick
 		var detail string
-		var change, statsTop, statsAvg sql.NullFloat64
-		var rewards, currency sql.NullString
+		var change, listedTop, statsTop, statsAvg sql.NullFloat64
+		var rewards, currency, statsCurrency sql.NullString
 		if err := rows.Scan(&h.ID, &h.Platform, &h.Handle, &h.Name, &h.URL, &h.Private, &h.State, &h.OffersBounty, &detail, &change,
-			&h.InScope, &h.Wildcards, &rewards, &statsTop, &statsAvg, &currency); err != nil {
+			&h.InScope, &h.Wildcards, &rewards, &listedTop, &statsTop, &statsAvg, &currency, &statsCurrency); err != nil {
 			return nil, err
 		}
 		var table []platform.RewardRow
 		if rewards.Valid {
 			_ = json.Unmarshal([]byte(rewards.String), &table) // a bad table reads as none
 		}
-		h.TopBounty, h.AvgBounty, h.Currency = topBounty(table, floatPtr(statsTop)), floatPtr(statsAvg), currency.String
+		h.Currency = strings.ToUpper(strings.TrimSpace(currency.String))
+		snapshotCurrency := strings.ToUpper(strings.TrimSpace(statsCurrency.String))
+		h.TopBounty = knownPickAmount(topBounty(table, floatPtr(listedTop)), h.Currency)
+		if value := knownPickAmount(floatPtr(statsTop), snapshotCurrency); value != nil {
+			if h.TopBounty == nil {
+				h.TopBounty, h.Currency = value, snapshotCurrency
+			} else if h.Currency == snapshotCurrency && *value > *h.TopBounty {
+				h.TopBounty = value
+			}
+		}
+		if h.TopBounty == nil {
+			h.Currency = snapshotCurrency
+		}
+		// This legacy summary has one currency field. Do not expose an average
+		// denominated in another currency under that same field.
+		if h.Currency == snapshotCurrency {
+			h.AvgBounty = knownPickAmount(floatPtr(statsAvg), snapshotCurrency)
+		}
 		h.Detail = new(HuntDetail)
 		if err := json.Unmarshal([]byte(detail), h.Detail); err != nil {
 			return nil, fmt.Errorf("program %d hunt detail: %w", h.ID, err)
@@ -411,4 +402,14 @@ func parseHunt(s sql.NullString) (*HuntDetail, error) {
 		return nil, fmt.Errorf("hunt detail: %w", err)
 	}
 	return &d, nil
+}
+
+func knownPickAmount(value *float64, currency string) *float64 {
+	if value == nil || *value <= 0 {
+		return nil
+	}
+	if _, ok := USDValue(*value, currency); !ok {
+		return nil
+	}
+	return value
 }

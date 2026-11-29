@@ -42,8 +42,8 @@
 {{/* Before you test: requirements and the rules for test traffic. A
    program added by hand shows it only when its notes say something. */}}
 {{define "program-before"}}{{$p := .P}}{{if or .Before .SignalCheck (ne $p.Platform "independent")}}
-<section class="panel before">
-  <div class="panel-head"><h2>{{T "Before you test"}}</h2>{{if and (not .Before) (not .SignalCheck)}}<span class="aside">{{if $p.Requirements.Known}}<span title="{{T "Anyone with an account can submit, and no rules for test traffic were found"}}">{{T "nothing required"}}</span>{{else}}{{T "not checked yet"}}{{end}}</span>{{end}}</div>
+<section class="panel before" id="before-test">
+  <div class="panel-head"><h2>{{T "Before you test"}}</h2>{{if and (not .Before) (not .SignalCheck)}}<span class="aside">{{if $p.Requirements.Known}}{{T "No additional rules recorded; check the current policy."}}{{else}}{{T "not checked yet"}}{{end}}</span>{{end}}</div>
   {{with .SignalCheck}}
   <div class="{{if .Meets}}before-signal-ok{{else}}before-signal-warn{{end}}">
     <svg class="i" aria-hidden="true"><use href="#{{if .Meets}}i-check{{else}}i-info{{end}}"/></svg>
@@ -57,7 +57,7 @@
   <ul>
   {{range .Before}}
     <li{{if .Alert}} class="alert"{{end}}><svg class="i" aria-hidden="true"><use href="#{{if or (eq .Kind "req") (eq .Kind "warn")}}i-info{{else if or (eq .Kind "auto") (eq .Kind "rate")}}i-activity{{else if eq .Kind "email"}}i-file{{else if eq .Kind "creds"}}i-target{{else}}i-sliders{{end}}"/></svg>
-      <div><b>{{T .Title}}</b>{{with .Detail}}<span>{{T .}}</span>{{end}}</div>
+      <div><b>{{template "test-rule-text" .Title}}</b>{{with .Detail}}<span>{{template "test-rule-text" .}}</span>{{end}}</div>
       {{with .Copy}}<button type="button" class="icon-btn" data-copy-text="{{.}}" title="{{T "Copy"}}" aria-label="{{T "Copy"}} {{.}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg></button>{{end}}</li>
   {{end}}
   </ul>
@@ -81,7 +81,7 @@
   <div class="panel-body">
     <dl class="facts">
       {{with $p.PublicStats}}{{with website .Profile.Website}}<dt>{{T "Website"}}</dt><dd><a class="link" href="{{.URL}}" target="_blank" rel="noopener noreferrer nofollow">{{.Label}}</a></dd>{{end}}{{end}}
-      {{with $.Latest}}<dt>{{T "Your reports"}}</dt><dd>{{TF "%s valid of %s" .ValidReports .Reports}} <span class="muted small" title="{{datetime .CapturedAt}}">· {{ago .CapturedAt}}</span></dd>
+      {{with $.Latest}}<dt>{{T "Your reports"}}</dt><dd>{{TF "%s valid of %s" (num .ValidReports) (num .Reports)}} <span class="muted small" title="{{datetime .CapturedAt}}">· {{ago .CapturedAt}}</span></dd>
       {{if $p.OffersBounty}}<dt>{{T "You earned"}}</dt><dd title="{{moneyFull .BountyEarned $p.Currency}}">{{money .BountyEarned $p.Currency}}</dd>{{end}}{{end}}
       {{with $p.Collaboration}}<dt>{{T "Collaboration"}}</dt><dd>{{if boolv .}}{{T "Allowed"}}{{else}}{{T "Not allowed"}}{{end}}</dd>{{end}}
       {{with intv $p.ReportCost}}<dt>{{T "Report cost"}}</dt><dd>{{.}} {{plural . "credit" "credits"}} <span class="muted small">{{T "a report"}}</span></dd>{{end}}

@@ -30,13 +30,13 @@ var reasonShapes = []reasonShape{
 	{re: regexp.MustCompile(`^(\d+)% on time$`), zh: "%s%% 按时"},
 	{re: regexp.MustCompile(`^Most reports validated within (.+)$`), zh: "多数报告在 %s 内完成验证"},
 	{re: regexp.MustCompile(`^First response in about (.+)$`), zh: "首次响应约 %s"},
-	{re: regexp.MustCompile(`^Average bounty (\$[\d.,]+k?) \(top (\d+)% on ([\w.-]+)\)$`),
+	{re: regexp.MustCompile(`^Average bounty (.+?) \(top (\d+)% on ([\w.-]+)\)$`),
 		zh: "平均赏金 %s（%s 前 %s%%）", alt: swap(1, 2)},
-	{re: regexp.MustCompile(`^Bounties up to (\$[\d.,]+k?) \(top (\d+)% on ([\w.-]+)\)$`),
+	{re: regexp.MustCompile(`^Bounties up to (.+?) \(top (\d+)% on ([\w.-]+)\)$`),
 		zh: "最高赏金 %s（%s 前 %s%%）", alt: swap(1, 2)},
-	{re: regexp.MustCompile(`^Top bounty (\$[\d.,]+k?) \(top (\d+)% on ([\w.-]+)\)$`),
+	{re: regexp.MustCompile(`^Top bounty (.+?) \(top (\d+)% on ([\w.-]+)\)$`),
 		zh: "最高赏金 %s（%s 前 %s%%）", alt: swap(1, 2)},
-	{re: regexp.MustCompile(`^(\$[\d.,]+k?) paid in the last (\d+) days \(top (\d+)% on ([\w.-]+)\)$`),
+	{re: regexp.MustCompile(`^(.+?) paid in the last (\d+) days \(top (\d+)% on ([\w.-]+)\)$`),
 		zh: "%s 支出（近 %s 天，%s 前 %s%%）", alt: paidAlt},
 	{re: regexp.MustCompile(`^(\d+) reports in (\d+) days for (\d+) in-scope assets: (busier|quieter) than (\d+)% of ([\w.-]+) programs$`),
 		zh: "%s 天 %s 份报告 / %s 个范围内资产：比 %s 的 %s%% 项目更%s", alt: compareAlt},
@@ -52,6 +52,10 @@ var reasonShapes = []reasonShape{
 	{re: regexp.MustCompile(`^Invited (.+) ago$`), zh: "%s前收到邀请", alt: durAlt},
 	{re: regexp.MustCompile(`^Reopened (.+) ago$`), zh: "%s前重新开放", alt: durAlt},
 	{re: regexp.MustCompile(`^Newest: (.+), (.+) ago$`), zh: "最新：%s（%s前）", alt: durAlt2},
+	{re: regexp.MustCompile(`^Newest: (.+), just now$`), zh: "最新：%s（刚刚）"},
+	{re: regexp.MustCompile(`^Newest: (.+), today$`), zh: "最新：%s（今天）"},
+	{re: regexp.MustCompile(`^(\d+) assets? added in the last 30 days$`), zh: "近 30 天新增 %s 个资产"},
+	{re: regexp.MustCompile(`^(\d+) assets? added in the last 30 days \((\d+) this week\)$`), zh: "近 30 天新增 %s 个资产（本周 %s 个）"},
 	{re: regexp.MustCompile(`^(\d+) assets? added in the last 30 days: (.+)$`), zh: "近 30 天新增 %s 个资产：%s", alt: assetDetail},
 	// A scored target's reasons (huntscore/targets.go).
 	{re: regexp.MustCompile(`^(.+) added (.+) ago$`), zh: "%s 新增于 %s前", alt: kindAndDuration},
@@ -215,8 +219,20 @@ func durationText(s string) string {
 // reasonText rewrites a stored reason for the page's language; a shape it
 // doesn't know stays English.
 func reasonText(lang string, m *i18n.Bundle, s string) string {
+	if out, ok := translatedScoreReason(lang, m, s); ok {
+		return out
+	}
+	return s
+}
+
+func translatedScoreReason(lang string, m *i18n.Bundle, s string) (string, bool) {
 	if lang != "zh" {
-		return s
+		return "", false
+	}
+	if m != nil {
+		if translated := m.T(lang, s); translated != s {
+			return template.HTMLEscapeString(translated), true
+		}
 	}
 	for _, sh := range reasonShapes {
 		g := sh.re.FindStringSubmatch(s)
@@ -231,15 +247,18 @@ func reasonText(lang string, m *i18n.Bundle, s string) string {
 		for i, a := range args {
 			anyArgs[i] = template.HTMLEscapeString(a) // assets and names come from platforms
 		}
-		return fmt.Sprintf(sh.zh, anyArgs...)
+		return fmt.Sprintf(sh.zh, anyArgs...), true
 	}
-	return s
+	return "", false
 }
 
 // reasonHTML is a reason with its comparison in bold, escaped for the page.
 func reasonHTML(lang string, m *i18n.Bundle, r string) template.HTML {
 	if lang == "zh" {
-		return template.HTML(reasonText(lang, m, r)) //nolint:gosec // every group is escaped in reasonText
+		if translated, ok := translatedScoreReason(lang, m, r); ok {
+			return template.HTML(translated) //nolint:gosec // catalog text and every captured group are escaped
+		}
+		return template.HTML(template.HTMLEscapeString(r)) //nolint:gosec // unknown shapes remain plain text
 	}
 	esc := template.HTMLEscapeString(r)
 	return template.HTML(huntComparison.ReplaceAllString(esc, "<b>$1</b>")) //nolint:gosec // escaped above

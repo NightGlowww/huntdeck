@@ -30,6 +30,11 @@ type Options struct {
 	// Targets, when set, keeps only these: the operator naming what to scan,
 	// rather than taking the next batch off the top of the list.
 	Targets []string
+	// Program keeps a named handoff within the selected platform/handle, even
+	// when another program lists the same host.
+	Program string
+	// ExactTargets means the UI already resolved aliases in its preview.
+	ExactTargets bool
 }
 
 // Summary is what one handoff did, for the surfaces that report it: the web
@@ -61,6 +66,10 @@ func Run(ctx context.Context, st *store.Store, client *scopesentry.Client, manua
 // batch before anything is created, and its block or confirm answer is
 // respected. It can only narrow what the deterministic checks allow.
 func RunWith(ctx context.Context, st *store.Store, client *scopesentry.Client, manual bool, opt Options) (Summary, error) {
+	selection := store.ScanSelection{Program: opt.Program, Targets: opt.Targets, ExactTargets: opt.ExactTargets}
+	if err := selection.Validate(); err != nil {
+		return Summary{}, err
+	}
 	cfg, err := st.ScanConfigRow(ctx)
 	if err != nil {
 		return Summary{}, err
@@ -98,18 +107,15 @@ func RunWith(ctx context.Context, st *store.Store, client *scopesentry.Client, m
 	// Oldest first: the newest-first window meant a backlog never drained while
 	// new scope kept arriving - the same program was scanned again and again and
 	// everything older never was.
-	cands, err := st.ScanBacklog(ctx, cfg.Kinds, perTask*4)
-	if len(opt.Targets) > 0 {
-		// A named handoff asks for exactly these, so it looks past the batch size.
-		cands, err = st.ScanCandidates(ctx, cfg.Kinds, 5000)
-		if err == nil {
-			cands = onlyTargets(cands, opt.Targets)
-		}
-	}
+	limit := CandidateLimit(cfg, selection)
+	cands, err := st.ScanSelectedCandidates(ctx, cfg.Kinds, limit, selection)
 	if err != nil {
 		return Summary{}, err
 	}
 	if len(cands) == 0 {
+		if selection.Active() {
+			return Summary{}, ErrSelectionUnavailable
+		}
 		return Summary{}, nil
 	}
 	// The second opinion, if one is configured, is asked once about the whole
@@ -137,7 +143,16 @@ func RunWith(ctx context.Context, st *store.Store, client *scopesentry.Client, m
 			if end > len(group.items) {
 				end = len(group.items)
 			}
-			batch := group.items[start:end]
+			// The opinion may have taken time. Re-read exactly this program's
+			// selected entries before creation; never refill a changed batch from
+			// the global backlog or a second program sharing the host.
+			batch, err := currentBatch(ctx, st, cfg.Kinds, group.items[start:end])
+			if err != nil {
+				return sum, err
+			}
+			if len(batch) == 0 {
+				continue
+			}
 			targets := make([]string, 0, len(batch))
 			for _, c := range batch {
 				targets = append(targets, c.Target)
@@ -167,6 +182,9 @@ func RunWith(ctx context.Context, st *store.Store, client *scopesentry.Client, m
 			sum.Targets += len(batch)
 			sum.Programs = append(sum.Programs, group.label)
 		}
+	}
+	if selection.Active() && sum.Targets == 0 {
+		return sum, ErrSelectionUnavailable
 	}
 	return sum, nil
 }

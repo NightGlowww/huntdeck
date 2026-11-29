@@ -4,62 +4,117 @@
 // data-copy-text the attribute's own value, data-copy-list="#id" the
 // values of the list's checkboxes (only the ticked ones with data-checked),
 // and data-copy-url what that address gives (a whole list's export).
-document.addEventListener("click", (e) => {
-  const btn = e.target.closest("[data-copy], [data-copy-text], [data-copy-list], [data-copy-url]");
-  if (!btn) return;
-  if (btn.dataset.copyUrl) {
-    // A whole list can take a moment to arrive: say so instead of looking dead.
-    busyLabel(btn, t("Copying…"));
-    const got = fetch(btn.dataset.copyUrl, { headers: { Accept: "text/plain" } })
-      .then((r) => (r.ok ? r.text() : Promise.reject(new Error("HTTP " + r.status))))
-      .then((t) => t.trim() + "\n");
-    // A ClipboardItem given the promise keeps the click's permission while
-    // the list loads (Safari's rule); elsewhere, write once it's here.
-    const write = window.ClipboardItem
-      ? navigator.clipboard.write([new ClipboardItem({ "text/plain": got.then((t) => new Blob([t], { type: "text/plain" })) })])
-      : got.then((t) => navigator.clipboard.writeText(t));
-    write.then(() => copied(btn), () => copied(btn, t("Couldn't copy")));
-    return;
-  }
-  let text;
-  if (btn.dataset.copyText !== undefined) {
-    text = btn.dataset.copyText;
-  } else if (btn.dataset.copyList) {
-    const sel = "input.pick" + ("checked" in btn.dataset ? ":checked" : "");
-    text = [...document.querySelectorAll(btn.dataset.copyList + " " + sel)].filter(shown).map((i) => i.value).join("\n");
-  } else {
-    const el = document.querySelector(btn.dataset.copy);
-    if (!el) return;
-    text = "value" in el ? el.value : el.textContent;
-  }
-  if (!text.trim()) return;
-  navigator.clipboard.writeText(text.trim() + "\n").then(() => copied(btn));
-});
+(() => {
+  const states = new WeakMap();
+  const attribute = (el, name, value) => {
+    if (value === null) el.removeAttribute(name);
+    else el.setAttribute(name, value);
+  };
+  const restore = (btn, state) => {
+    clearTimeout(state.timer);
+    clearTimeout(state.deadline);
+    state.label.replaceChildren(...state.nodes);
+    btn.disabled = state.disabled;
+    attribute(btn, "aria-label", state.ariaLabel);
+    attribute(btn, "aria-busy", state.ariaBusy);
+    attribute(btn, "aria-disabled", state.ariaDisabled);
+    btn.classList.toggle("copied", state.copied);
+    btn.classList.toggle("is-busy", state.isBusy);
+    states.delete(btn);
+  };
 
-// busyLabel says what a button is doing while it waits, on its label or its
-// own text. Nothing is remembered: copied() replaces it with the outcome.
-function busyLabel(btn, say) {
-	const label = btn.querySelector(".label");
-	if (label) {
-		label.textContent = say;
-		return;
-	}
-	btn.dataset.busyWas = btn.textContent;
-	btn.textContent = say;
-}
+  // Remember the actual original nodes, not "Copying…" or a previous result.
+  // Keeping their identity also preserves icons and any child listeners.
+  const busyLabel = (btn) => {
+    const previous = states.get(btn);
+    if (previous) restore(btn, previous);
+    const label = btn.querySelector(".label") || btn;
+    const nodes = [...label.childNodes];
+    const icons = nodes.filter((node) => node.nodeType === 1 && node.matches("svg"));
+    const iconOnly = label === btn && icons.length > 0 && !btn.textContent.trim();
+    const state = {
+      label, nodes, pending: true, disabled: btn.disabled,
+      ariaLabel: btn.getAttribute("aria-label"), ariaBusy: btn.getAttribute("aria-busy"),
+      ariaDisabled: btn.getAttribute("aria-disabled"),
+      copied: btn.classList.contains("copied"), isBusy: btn.classList.contains("is-busy"),
+      render(say) {
+        if (!iconOnly) label.replaceChildren(...icons, document.createTextNode(say));
+        btn.setAttribute("aria-label", say);
+      },
+    };
+    states.set(btn, state);
+    state.render(t("Copying…"));
+    btn.disabled = true;
+    btn.setAttribute("aria-disabled", "true");
+    btn.setAttribute("aria-busy", "true");
+    btn.classList.add("is-busy");
+    return state;
+  };
 
-// copied says so on the button: in its label, or by a mark on an icon.
-function copied(btn, say = t("Copied")) {
-  const label = btn.querySelector(".label");
-  if (!label) {
-    btn.classList.add("copied");
-    setTimeout(() => btn.classList.remove("copied"), 1200);
-    return;
-  }
-  const was = label.textContent;
-  label.textContent = say;
-  setTimeout(() => { label.textContent = was; }, 1500);
-}
+  const copied = (btn, state, success) => {
+    // A timeout or an earlier operation must never reset a newer click.
+    if (states.get(btn) !== state || !state.pending) return;
+    state.pending = false;
+    clearTimeout(state.deadline);
+    if (!btn.isConnected) { restore(btn, state); return; }
+    btn.disabled = state.disabled;
+    attribute(btn, "aria-busy", state.ariaBusy);
+    attribute(btn, "aria-disabled", state.ariaDisabled);
+    btn.classList.toggle("is-busy", state.isBusy);
+    btn.classList.toggle("copied", success || state.copied);
+    const say = success ? t("Copied") : t("Couldn't copy");
+    state.render(say);
+    window.hdToast?.(say); // the shared role=status also announces icon-only copies
+    state.timer = setTimeout(() => {
+      if (states.get(btn) === state) restore(btn, state);
+    }, 1500);
+  };
+
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-copy], [data-copy-text], [data-copy-list], [data-copy-url]");
+    if (!btn || btn.disabled || states.get(btn)?.pending) return;
+    e.preventDefault();
+    let text;
+    if (!btn.dataset.copyUrl) {
+      if (btn.dataset.copyText !== undefined) {
+        text = btn.dataset.copyText;
+      } else if (btn.dataset.copyList) {
+        const sel = "input.pick" + ("checked" in btn.dataset ? ":checked" : "");
+        text = [...document.querySelectorAll(btn.dataset.copyList + " " + sel)].filter(shown).map((i) => i.value).join("\n");
+      } else {
+        const el = document.querySelector(btn.dataset.copy);
+        if (!el) return;
+        text = "value" in el ? el.value : el.textContent;
+      }
+      if (!text.trim()) return;
+    }
+    const state = busyLabel(btn);
+    const controller = new AbortController();
+    state.deadline = setTimeout(() => { controller.abort(); copied(btn, state, false); }, 15000);
+    try {
+      let write;
+      if (btn.dataset.copyUrl) {
+        const got = fetch(btn.dataset.copyUrl, { headers: { Accept: "text/plain" }, signal: controller.signal })
+          .then((r) => (r.ok ? r.text() : Promise.reject(new Error("HTTP " + r.status))))
+          .then((value) => value.trim() + "\n");
+        // Give Safari the promise during the original click's activation.
+        // Handle its rejection even if the clipboard refuses the item before
+        // reading it, otherwise a later HTTP failure becomes unhandled.
+        const blob = got.then((value) => new Blob([value], { type: "text/plain" }));
+        blob.catch(() => {});
+        write = window.ClipboardItem && typeof navigator.clipboard?.write === "function"
+          ? navigator.clipboard.write([new ClipboardItem({ "text/plain": blob })])
+          : got.then((value) => navigator.clipboard.writeText(value));
+      } else {
+        write = navigator.clipboard.writeText(text.trim() + "\n");
+      }
+      Promise.resolve(write).then(() => copied(btn, state, true), () => copied(btn, state, false));
+    } catch {
+      controller.abort();
+      copied(btn, state, false);
+    }
+  });
+})();
 
 // shown reports whether an element is laid out (rows only wide screens show aren't).
 function shown(el) { return el.offsetParent !== null; }
@@ -545,14 +600,23 @@ document.addEventListener("toggle", (e) => {
   if (shift) m.style.translate = `${Math.round(shift)}px 0`;
 }, true);
 
-// Filter boxes (input[data-filter-rows="#table"]) hide the table's rows
-// that don't contain what's typed, as it's typed; pressing Enter still
-// asks the server, which searches every row, not only the ones shown.
+// Filter boxes preview loaded rows while typing. Scope exports and navigation
+// use the same current query immediately; Enter searches the complete scope.
 mount((root) => {
   for (const input of root.querySelectorAll("input[data-filter-rows]")) {
     const table = document.querySelector(input.dataset.filterRows);
-    if (!table) continue;
-    const rows = [...table.tBodies].flatMap((b) => [...b.rows]);
+    const scope = input.closest("[data-scope-filter]");
+    // An empty server-rendered result has no table, but its copy/download
+    // actions must still follow a newly typed or cleared query.
+    if (!table && !scope) continue;
+    const rows = table ? [...table.tBodies].flatMap((b) => [...b.rows]) : [];
+    if (scope) {
+      // These links change a separate facet, so keep the live query when
+      // following them; the explicit Clear link intentionally stays untouched.
+      for (const link of scope.querySelectorAll(".scope-bar .seg a, .chipbar a, .more-rows a")) {
+        link.dataset.scopeQueryLink = "";
+      }
+    }
     // Hiding rows silently made a filter that matches nothing look like an
     // empty list: say how many are left, and let a screen reader hear it.
     let status = input.parentElement && input.parentElement.querySelector(".filter-count");
@@ -564,10 +628,34 @@ mount((root) => {
       input.insertAdjacentElement("afterend", status);
     }
     input.addEventListener("input", () => {
-      const q = input.value.trim().toLowerCase();
+      const query = input.value.trim();
+      const q = query.toLowerCase();
+      if (scope) {
+        for (const control of scope.querySelectorAll("[data-scope-query-link]")) {
+          const attr = control.hasAttribute("data-copy-url") ? "data-copy-url" : "href";
+          const url = new URL(control.getAttribute(attr), location.href);
+          if (query) url.searchParams.set("q", query);
+          else url.searchParams.delete("q");
+          control.setAttribute(attr, url.pathname + url.search + url.hash);
+        }
+        // Preparing a program handoff is a separate selection, but returning
+        // from its preview must keep the search the reader just typed.
+        for (const control of scope.querySelectorAll("[data-scope-return-link]")) {
+          const url = new URL(control.getAttribute("href"), location.href);
+          const back = new URL(url.searchParams.get("from") || location.href, location.href);
+          if (back.origin !== location.origin || back.pathname !== location.pathname) continue;
+          if (query) back.searchParams.set("q", query);
+          else back.searchParams.delete("q");
+          url.searchParams.set("from", back.pathname + back.search + back.hash);
+          control.setAttribute("href", url.pathname + url.search + url.hash);
+        }
+      }
       let shown = 0;
       for (const tr of rows) {
-        tr.hidden = q !== "" && !tr.textContent.toLowerCase().includes(q);
+        // Match the server's identifier/notes predicate, not translated
+        // column labels, date badges or the "bounty" chip decorating a row.
+        const fields = scope ? [tr.dataset.scopeIdentifier || "", tr.dataset.scopeInstruction || ""] : [tr.textContent];
+        tr.hidden = q !== "" && !fields.some((text) => text.toLowerCase().includes(q));
         if (!tr.hidden) shown++;
       }
       status.textContent = q === "" ? "" : t("%d of %d shown", shown, rows.length);

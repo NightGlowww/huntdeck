@@ -24,6 +24,7 @@ type programData struct {
 	// StateSince is when it went paused or closed; zero if not known.
 	StateSince time.Time
 	Tab        string // "overview", "scope", "policy", "stats" or "changes"
+	BackURL    string // the local filtered decision list that opened this program
 	// Tabs are the page's tabs; ones with nothing to show are left out.
 	Tabs []programTab
 	// Row is the program as the Programs list has it, for the headline
@@ -172,7 +173,7 @@ func (s *server) program(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, (&url.URL{Path: r.URL.Path, RawQuery: q.Encode()}).String(), http.StatusMovedPermanently)
 		return
 	}
-	d := programData{P: p, Tab: oneOf(tab, programTabs...), MailOn: s.Mail != nil}
+	d := programData{P: p, Tab: oneOf(tab, programTabs...), MailOn: s.Mail != nil, BackURL: safeDecisionReturn(r.URL.Query().Get("from"))}
 	if d.Tab == "email" && !d.MailOn {
 		d.Tab = "overview"
 	}

@@ -1,10 +1,22 @@
 {{define "topbar-title"}}<nav class="trail" aria-label="{{T "Back to"}}"><a href="/integrations">{{T "Integrations"}}</a><span class="sep">/</span><span class="here">{{T .Title}}</span></nav>{{end}}
 {{define "content"}}{{with .Data}}
 <header class="page-workbench-head"><div><span class="workbench-kicker">{{T "Integrations"}}</span><h1>{{T "Scan handoff"}}</h1><p>{{T "Send new targets to ScopeSentry with task history."}}</p></div><a class="button secondary small" href="/integrations">{{T "Integrations workbench"}}</a></header>
+{{if .SelectionActive}}
+<section class="panel scan-selection" id="scan-selection">
+  <div class="panel-head"><h2>{{T "Selected handoff"}}</h2><a class="link" href="{{.BackURL}}">{{T "Back to selection"}}</a></div>
+  <div class="panel-body">
+    <p>{{T "Only the selection below will be handed over. Opening this page does not start a scan."}}</p>
+    {{with .Selection.Program}}<p><b>{{T "Selected program"}}</b> <code>{{.}}</code></p>{{end}}
+    {{with .Selection.Targets}}<p><b>{{T "Selected targets"}}</b>{{range .}} <code>{{.}}</code>{{end}}</p>{{end}}
+    <p><a class="link" href="/scan">{{T "View the full backlog"}}</a></p>
+  </div>
+</section>
+{{template "scan-preview" .}}
+{{end}}
 {{if not .Off}}<section class="integration-status-strip scan-status" aria-label="{{T "Scanner status"}}">
   <div><span class="status-label">{{T "Waiting"}}</span><b>{{len .Waiting}}</b><span class="status-hint">{{T "targets ready"}}</span></div>
   <div><span class="status-label">{{T "Nodes"}}</span><b>{{len .Nodes}}</b><span class="status-hint">{{T "available templates and nodes"}}</span></div>
-  <div><span class="status-label">{{T "Handed off"}}</span><b>{{.HandedOff}}</b><span class="status-hint">{{T "tasks created"}}</span></div>
+  <div><span class="status-label">{{T "Handed off"}}</span><b>{{.HandedOff}}</b><span class="status-hint">{{T "targets recorded"}}</span></div>
 </section>{{end}}
 {{if .WaitingError}}<p class="flash err">{{.WaitingError}}</p>{{end}}
 {{if .Off}}
@@ -26,17 +38,23 @@
 {{if .WaitingSince}}<p class="flash warn">{{TF "Nothing has been handed over for %s while %d target(s) wait: the scanner is full, or its last attempt was refused." .WaitingSince (len .Waiting)}}</p>{{end}}
 {{if .Waiting}}<p class="muted small">{{T "The scanner runs one task per node at a time and queues at most five: a handoff every minute or so is as fast as it can go."}}</p>{{end}}
 {{if .Created}}<p class="flash ok">{{TF "Created %s scan task(s)." .Created}}</p>{{end}}
-{{if .Failure}}<p class="flash err">{{TF "The handoff did not run: %s" .Failure}}</p>{{end}}
+{{if .Failure}}<p class="flash err">{{TF "The handoff did not run: %s" (T .Failure)}}</p>{{end}}
 {{if .ReadTried}}<p class="flash {{if .ReadLimited}}warn{{else}}ok{{end}}">{{if .ReadLimited}}{{T "the scanner asked us to slow down: the pass stopped early"}}{{else}}{{TF "read %d task(s): %d finished, %d failed" .Read .ReadDone .ReadFailed}}{{end}}</p>{{end}}
 {{if .Retried}}<p class="flash ok">{{TF "%d target(s) are back in the queue." .Retried}}</p>{{end}}
 {{if .Busy}}<p class="flash warn">{{TF "The scanner is queued, so nothing was created: %s" .Busy}}</p>{{end}}
 {{if .BelowFloor}}<p class="flash warn">{{TF "The scanner host has %.0f%% memory free; a handoff is refused below %.0f%%. A scan task is heavy: a full-template run has taken a host down before." .ScannerFree 25.0}}</p>{{end}}
 {{if and .ScannerFreeKnown (not .BelowFloor)}}<p class="muted small">{{TF "Scanner host: %.0f%% memory free, which is above the %.0f%% floor." .ScannerFree 25.0}}</p>{{end}}
 
-<section class="panel">
+<section class="panel" id="scan-config">
   <div class="panel-head"><h2>{{T "Handoff"}}</h2><span class="aside">{{T "off unless you turn it on"}}</span></div>
   <div class="panel-body">
     <form method="post" action="/scan/save" class="scan-form" data-busy="{{T "Saving…"}}">
+      <input type="hidden" name="return_context" value="{{.SettingsReturnContext}}">
+      {{if .SelectionActive}}<input type="hidden" name="selected" value="1">{{end}}
+      {{with .Selection.Program}}<input type="hidden" name="program" value="{{.}}">{{end}}
+      {{range .Selection.Targets}}<input type="hidden" name="target" value="{{.}}">{{end}}
+      {{if .Selection.ExactTargets}}<input type="hidden" name="exact" value="1">{{end}}
+      <input type="hidden" name="from" value="{{.BackURL}}">
       <label class="scan-row"><span>{{T "Enabled"}}</span>
         <input type="checkbox" name="enabled" value="1"{{if .Config.Enabled}} checked{{end}}>
         <span class="muted small">{{T "new targets are handed over as polls find them"}}</span></label>
@@ -60,21 +78,9 @@
   </div>
 </section>
 
-<section class="panel">
-  <div class="panel-head"><h2>{{T "Waiting to be scanned"}}</h2>
-    <span class="aside">{{TF "%d target(s), %d handed over so far" (len .Waiting) .HandedOff}}</span></div>
-  <div class="panel-body">
-    {{if .Waiting}}
-    <ul class="scan-list">{{range .Waiting}}<li><code>{{.Target}}</code> <span class="muted small">{{with .Name}}{{.}}{{else}}{{.Platform}}{{end}} · {{.Kind}}</span></li>{{end}}</ul>
-    <form method="post" action="/scan/now" class="scan-actions" data-busy="{{T "Handing over…"}}" data-stay-busy>
-      <button type="submit" class="small" data-confirm="{{TF "Create scan tasks for these %d targets now?" (len .Waiting)}}">{{T "Hand them over now"}}</button>
-    </form>
-    {{else}}
-    <p class="muted small">{{T "Nothing new: every in-scope target has been handed over already."}}</p>
-    {{end}}
-  </div>
-</section>{{end}}
-{{if .RecentOrder}}{{$d := .}}
+{{end}}
+{{if and (not .Off) (not .SelectionActive)}}{{template "scan-preview" .}}{{end}}
+{{if and .RecentOrder (not .SelectionActive)}}{{$d := .}}
 <section class="panel" id="scan"><div class="panel-head"><h2>{{T "Handed over lately"}}</h2>
       <span class="aside">{{with index .ScanCounts "done"}}<b>{{num .}}</b> {{T "finished"}} · {{end}}{{with index .ScanCounts "running"}}<b>{{num .}}</b> {{T "running"}} · {{end}}{{with index .ScanCounts "queued"}}<b>{{num .}}</b> {{T "queued"}} · {{end}}{{with index .ScanCounts "paused"}}<b>{{num .}}</b> {{T "paused"}} · {{end}}{{with index .ScanCounts "failed"}}<b>{{num .}}</b> {{T "failed"}} · {{end}}{{with index .ScanCounts ""}}<b>{{num .}}</b> {{T "not read yet"}} · {{end}}{{if .ReadKnown}}{{T "last read"}} {{ago .LastRead}}{{end}}</span>
       <span class="aside">{{TF "the last %d" (len .RecentOrder)}}<form method="post" action="/scan/read" data-busy="{{T "Asking the scanner…"}}"><button type="submit" class="small secondary" title="{{TF "Asks the scanner about the next %d tasks: about ten calls a minute is all it allows" .ReadBatch}}">{{T "Read their state now"}}</button></form></span></div>
@@ -86,3 +92,29 @@
 
 {{end}}{{end}}
 {{define "taskstate"}}{{$s := .}}{{with .State}}<span class="chip {{if eq . "done"}}ok{{else if eq . "failed"}}failed{{else if eq . "gone"}}paused{{else if eq . "running"}}running{{end}}"{{if ge $s.Status 0}} title="{{TF "the scanner's status %d" $s.Status}}"{{end}}>{{T .}}</span>{{else}}<span class="zero" title="{{T "not read yet"}}">—</span>{{end}}{{end}}
+
+{{define "scan-preview"}}
+<section class="panel">
+  <div class="panel-head"><h2>{{if .SelectionActive}}{{T "Exact scope entries to hand over"}}{{else}}{{T "Waiting to be scanned"}}{{end}}</h2>
+    <span class="aside">{{TF "%d target(s), %d handed over so far" (len .Waiting) .HandedOff}}</span></div>
+  <div class="panel-body">
+    {{if .Waiting}}
+    <ul class="scan-list">{{range .Waiting}}<li><code>{{.Target}}</code> <span class="muted small">{{with .Name}}{{.}}{{else}}{{.Platform}}{{end}} · {{.Kind}}</span></li>{{end}}</ul>
+    {{if not .Off}}{{if and .Config.TemplateID .Config.NodeName}}
+    {{if and .SelectionActive .BelowFloor}}<p class="flash warn">{{TF "The scanner host has %.0f%% memory free; a handoff is refused below %.0f%%. A scan task is heavy: a full-template run has taken a host down before." .ScannerFree 25.0}}</p>{{end}}
+    <form method="post" action="/scan/now" class="scan-actions" data-busy="{{T "Handing over…"}}" data-stay-busy>
+      <input type="hidden" name="return_context" value="{{.HandoffReturnContext}}">
+      <input type="hidden" name="selected" value="1">
+      <input type="hidden" name="exact" value="1">
+      {{with .Selection.Program}}<input type="hidden" name="program" value="{{.}}">{{end}}
+      {{range .Waiting}}<input type="hidden" name="target" value="{{.Target}}">{{end}}
+      <input type="hidden" name="from" value="{{.BackURL}}">
+      <button type="submit" class="small"{{if .BelowFloor}} disabled{{end}} data-confirm="{{TF "Create scan tasks for these %d targets now?" (len .Waiting)}}">{{T "Hand them over now"}}</button>
+    </form>
+    <p class="muted small">{{T "Only the previewed targets are submitted; eligibility is checked again before creating tasks."}}</p>
+    {{else}}<p><a class="link" href="#scan-config">{{T "Choose a template and node before handing targets over."}}</a></p>{{end}}{{end}}
+    {{else}}
+    <p class="muted small">{{if .SelectionActive}}{{T "No selected targets are available to hand over."}} {{T "They may be unavailable, already handed over, or excluded by the program's current rules."}}{{else}}{{T "No currently eligible targets are waiting."}}{{end}}</p>
+    {{end}}
+  </div>
+</section>{{end}}

@@ -15,6 +15,48 @@ start) stay compatible within a major version.
 - HuntDeck Public has a shorter banner with a single self-hosting link.
   Feedback and the optional X account link are in the sidebar.
 
+## [1.11.0] - 2026-11-30
+
+### Added
+
+- Ranking evidence and coverage: model revisions, data/default indicators,
+  comparison populations, candidate retention and honest outcome-history status.
+- Program/target-scoped handoff previews and `scan-handoff --program`; the
+  reviewed set is revalidated before task creation and never becomes global work.
+- Queue `program`, `scanned`, `bounty` and pagination controls across the relevant
+  UI/API/CLI/MCP surfaces; `paying` retains its program-level meaning.
+
+### Changed
+
+- HuntScore v2 compares monetary metrics within platform and currency, excludes
+  stale/undated dynamic statistics, and credits new roots at their first recorded
+  appearance. Default weighting presets remain the same.
+- HuntQueue v2 evaluates the complete scored candidate stream, reserves program
+  representatives, uses target reward evidence and personal/platform observations,
+  and keeps scores and explanations on the same bounded calculation.
+- Daily ranking snapshots now replace the previous same-day set and retain model,
+  preset, capture-time and eligibility provenance. Backtests use matched mature
+  windows, deduplicate observed report outcomes, and retain unknown coverage.
+- Stats reads its complete historical metric series together and overlaps
+  independent reads; first-load work is reduced without dropping observations.
+
+### Fixed
+
+- Ignored, paused, unavailable or removed scope no longer lingers in recommendations;
+  one-per-program pagination cannot lose projects behind a large scope.
+- Scope copy/download immediately follow the typed filter and include every match;
+  copy controls recover their text, icons and enabled state after failures/timeouts.
+- Requirements appear before target actions, selected-target links preserve their
+  return context, and expanded score details fit mobile and desktop layouts.
+- Repeated eligibility queries and batch/single-program bounty lookups no longer
+  pay the wrong query cost for their scope.
+- Deployment waits for all active polls and refuses to recreate the container
+  when the wait expires or its status cannot be reliably read.
+
+### Security
+
+- Unrecognized scoring explanations remain escaped text in every language.
+
 ## [1.10.7] - 2026-11-29
 
 ### Fixed
@@ -323,5 +365,7 @@ The first public release.
   it begins with months of history for the public programs
   (`HUNTDECK_SEED_URL=off` to start empty).
 
-[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v1.10.7...HEAD
+[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v1.11.0...HEAD
 [1.10.7]: https://github.com/NightGlowww/huntdeck/compare/v1.10.6...v1.10.7
+
+[1.11.0]: https://github.com/NightGlowww/huntdeck/compare/v1.10.7...v1.11.0

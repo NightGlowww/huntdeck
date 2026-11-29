@@ -2,32 +2,37 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
-	"sort"
+	"path/filepath"
 	"time"
 
 	"github.com/mdpsec/huntdeck/internal/db"
+	"github.com/mdpsec/huntdeck/internal/huntqueue"
+	"github.com/mdpsec/huntdeck/internal/huntscore"
 	"github.com/mdpsec/huntdeck/internal/store"
 )
 
-// backtestCmd measures a ranking against what the platforms actually paid: at a
-// point in time, take the top N programs, and add up the bounties those programs
-// accepted in the window after it. HuntQueue has to beat HuntScore by the
-// margin written in docs/design/ai-layer.md §3.4, on enough cuts, or it does not
-// replace it.
+// backtestCmd reports observed ranking proxies, not personal earning forecasts
+// or an automatic promotion decision. The same mature, versioned cuts are used
+// for both rankings; incomplete or legacy history is explicitly excluded.
 func backtestCmd(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("backtest", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	data := fs.String("data", "", "data directory (default $HUNTDECK_DATA_DIR, else ./data)")
-	top := fs.Int("top", 10, "how many programs a ranking picks")
-	horizon := fs.Duration("horizon", 180*24*time.Hour, "how far after the cut to count bounties")
+	top := fs.Int("top", 10, "programs per ranking (1..100)")
+	horizon := fs.Duration("horizon", store.DefaultEvaluationHorizon, "completed outcome window in whole days after each daily cut")
 	if err := fs.Parse(args); err != nil {
-		if len(args) > 0 && args[0] == "-h" {
+		if errors.Is(err, flag.ErrHelp) {
 			return 0
 		}
+		return 2
+	}
+	if fs.NArg() != 0 || *top < 1 || *top > 100 || *horizon <= 0 || *horizon%(24*time.Hour) != 0 {
+		fmt.Fprintln(stderr, "huntdeck backtest: top must be 1..100, horizon must span positive whole UTC days, and no positional arguments are accepted")
 		return 2
 	}
 	dir := *data
@@ -39,109 +44,98 @@ func backtestCmd(args []string, stdout, stderr io.Writer) int {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
-	d, err := db.Open(ctx, dir+"/huntdeck.db")
+	d, err := db.Open(ctx, filepath.Join(dir, "huntdeck.db"))
 	if err != nil {
 		fmt.Fprintf(stderr, "huntdeck backtest: %v\n", err)
 		return 1
 	}
 	defer func() { _ = d.Close() }()
 	s := store.New(d, time.Now)
-
-	days, err := s.ScoreDays(ctx)
-	if err != nil {
+	if err := runBacktest(ctx, s, *top, *horizon, time.Now().UTC(), stdout); err != nil {
 		fmt.Fprintf(stderr, "huntdeck backtest: %v\n", err)
 		return 1
-	}
-	fmt.Fprintf(stdout, "cuts available (days with HuntScore): %d\n", len(days))
-	if len(days) < 2 {
-		fmt.Fprintln(stdout, "not enough history to measure anything yet: run HuntDeck for a while and come back")
-		return 0
-	}
-
-	// The aggregate over days with a queue cut, so "which ranking captured
-	// more" is one line the day the data exists, not arithmetic to redo.
-	var hsTotal, qTotal float64
-	qDays := 0
-	for _, day := range days {
-		cut, err := time.Parse("2006-01-02", day)
-		if err != nil {
-			continue
-		}
-		scores, err := s.ScoresOn(ctx, day)
-		if err != nil {
-			fmt.Fprintf(stderr, "huntdeck backtest: %v\n", err)
-			return 1
-		}
-		paid, err := s.BountyByProgram(ctx, cut, cut.Add(*horizon))
-		if err != nil {
-			fmt.Fprintf(stderr, "huntdeck backtest: %v\n", err)
-			return 1
-		}
-		sort.Slice(scores, func(i, j int) bool { return scores[i].Score > scores[j].Score })
-		captured, total := 0.0, 0.0
-		for _, v := range paid {
-			total += v
-		}
-		n := min(*top, len(scores))
-		for _, p := range scores[:n] {
-			captured += paid[p.ProgramID]
-		}
-		share := 0.0
-		if total > 0 {
-			share = 100 * captured / total
-		}
-		fmt.Fprintf(stdout, "%s  top-%d by HuntScore captures $%.0f of $%.0f (%.1f%%)\n", day, n, captured, total, share)
-		hsTotal += captured
-		// The same question for the queue: its targets, mapped to the programs
-		// they belong to, since a bounty is paid to a program, not a target.
-		if qrows, err := s.QueueOn(ctx, day); err == nil && len(qrows) > 0 {
-			seen := map[int64]bool{}
-			var order []int64
-			for _, r := range qrows {
-				if seen[r.ProgramID] {
-					continue
-				}
-				seen[r.ProgramID] = true
-				order = append(order, r.ProgramID)
-				if len(order) == *top {
-					break
-				}
-			}
-			qcap := 0.0
-			for _, id := range order {
-				qcap += paid[id]
-			}
-			qshare := 0.0
-			if total > 0 {
-				qshare = 100 * qcap / total
-			}
-			fmt.Fprintf(stdout, "%s  top-%d by HuntQueue captures $%.0f of $%.0f (%.1f%%)\n", day, len(order), qcap, total, qshare)
-			qTotal += qcap
-			qDays++
-		} else {
-			fmt.Fprintf(stdout, "%s  no queue snapshot for this day\n", day)
-		}
-	}
-	qd, err := s.QueueDays(ctx)
-	if err != nil {
-		fmt.Fprintf(stderr, "huntdeck backtest: %v\n", err)
-		return 1
-	}
-	fmt.Fprintf(stdout, "\nqueue cuts available (days with a queue snapshot): %d\n", len(qd))
-	if len(qd) < 2 {
-		fmt.Fprintln(stdout, "one day of queue history so far: comparing days needs at least two, and the acceptance line needs eight")
-	} else {
-		if qDays > 0 {
-			side := "even"
-			switch {
-			case qTotal > hsTotal:
-				side = "HuntQueue captured more"
-			case hsTotal > qTotal:
-				side = "HuntScore captured more"
-			}
-			fmt.Fprintf(stdout, "over %d day(s) with a queue cut: HuntScore $%.0f, HuntQueue $%.0f — %s\n", qDays, hsTotal, qTotal, side)
-		}
-		fmt.Fprintln(stdout, "a bounty counted after a cut counts for both rankings; the acceptance line is in docs/design/ai-layer.md 3.4")
 	}
 	return 0
+}
+
+func runBacktest(ctx context.Context, s *store.Store, top int, horizon time.Duration, now time.Time, out io.Writer) error {
+	settings, err := s.Settings(ctx, huntscore.PresetSetting)
+	if err != nil {
+		return err
+	}
+	models := store.RankingModels{HuntScore: huntscore.ModelVersion, HuntQueue: huntqueue.ModelVersion, Preset: huntscore.FindPreset(settings[huntscore.PresetSetting]).Key}
+	status, err := s.RankingEvaluationStatus(ctx, now, horizon, models)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "cuts available (days with HuntScore): %d\nqueue cuts available (days with a queue snapshot): %d\n", status.ScoreDays, status.QueueDays)
+	fmt.Fprintf(out, "models: %s / %s; preset: %s; outcome horizon: %s\n", models.HuntScore, models.HuntQueue, models.Preset, horizon)
+	fmt.Fprintf(out, "excluded cuts: legacy=%d, unpaired=%d, incompatible=%d, immature=%d\n", status.LegacyDays, status.UnpairedDays, status.IncompatibleDays, status.ImmatureDays)
+	fmt.Fprintf(out, "matched mature cuts: %d (daily outcomes start the following UTC day)\n", status.MatureCuts)
+	if !status.NextMatureAt.IsZero() {
+		fmt.Fprintf(out, "next compatible window completes: %s\n", status.NextMatureAt.Format(time.RFC3339))
+	}
+	fmt.Fprintln(out, "Amounts: approximate USD at the fixed ranking conversion rates, using the program currency saved at the cut; report-level denomination is not stored.")
+	fmt.Fprintln(out, "Outcome proxy: latest shown bounty totals for reports accepted or resolved in the window; bounty-only records use their recorded award-activity date, not an exact resolution date. These are not timed cash payments.")
+	fmt.Fprintln(out, "Coverage: feed markers do not certify continuous collection, untruncated history or visible amounts. Missing outcomes remain unknown; precision bounds include unknown selected outcomes.")
+	var hsTotal, qTotal, total float64
+	compared, informative, unknown, invalid := 0, 0, 0, 0
+	hidden, ambiguous, merged := 0, 0, 0
+	for _, cut := range status.Cuts {
+		if cut.State != "ready" {
+			fmt.Fprintf(out, "%s  excluded: %s\n", cut.Day, cut.State)
+			continue
+		}
+		scores, err := s.ScoresOn(ctx, cut.Day)
+		if err != nil {
+			return fmt.Errorf("%s HuntScore snapshot: %w", cut.Day, err)
+		}
+		queue, err := s.QueueOn(ctx, cut.Day)
+		if err != nil {
+			return fmt.Errorf("%s queue snapshot: %w", cut.Day, err)
+		}
+		paid, err := s.EvaluationBounties(ctx, cut.Day, cut.Start, cut.End)
+		if err != nil {
+			return err
+		}
+		hsOrder, qOrder, err := evaluationOrder(scores, queue)
+		if err != nil {
+			return fmt.Errorf("%s: %w", cut.Day, err)
+		}
+		if len(hsOrder) == 0 {
+			fmt.Fprintf(out, "%s  no eligible programs at the cut; no comparison\n", cut.Day)
+			continue
+		}
+		n := min(top, len(hsOrder))
+		hs, qm := rankingMetrics(hsOrder, paid, n), rankingMetrics(qOrder, paid, n)
+		observed := outcomeTotal(paid)
+		fmt.Fprintf(out, "%s [%s, %s)  eligible=%d, observed reports=%d, known-positive reports=%d\n", cut.Day, cut.Start.Format(time.DateOnly), cut.End.Format(time.RFC3339), len(hsOrder), paid.ObservedReports, paid.PaidReports)
+		fmt.Fprintf(out, "  sources: accepted=%d, resolved=%d, bounty-activity=%d; merged duplicates=%d, ambiguous time=%d, amount unavailable=%d, excluded currency=%d, invalid=%d\n", paid.AcceptedReports, paid.ResolvedReports, paid.BountyActivityReports, paid.DuplicatesMerged, paid.ExcludedAmbiguousTimeReports, paid.UnknownAmountReports, paid.ExcludedCurrencyReports, paid.ExcludedInvalidReports)
+		printOutcomeCoverage(out, paid)
+		printRankingMetrics(out, "HuntScore", n, hs, observed)
+		printRankingMetrics(out, "HuntQueue", n, qm, observed)
+		compared++
+		if observed > 0 {
+			informative++
+		}
+		hsTotal += hs.CaptureUSD
+		qTotal += qm.CaptureUSD
+		total += observed
+		unknown += paid.ExcludedCurrencyReports
+		invalid += paid.ExcludedInvalidReports
+		hidden += paid.UnknownAmountReports
+		ambiguous += paid.ExcludedAmbiguousTimeReports
+		merged += paid.DuplicatesMerged
+	}
+	if informative > 0 {
+		fmt.Fprintf(out, "\nshared-cut totals over %d cut(s), %d with observed USD bounties: HuntScore $%.2f, HuntQueue $%.2f, available shown $%.2f\n", compared, informative, hsTotal, qTotal, total)
+	} else {
+		fmt.Fprintf(out, "\nshared-cut outcomes over %d cut(s): capture/NDCG unknown (no convertible observed amounts)\n", compared)
+	}
+	fmt.Fprintf(out, "outcome accounting: unknown currency=%d, invalid amount=%d, amount unavailable=%d, ambiguous time=%d, merged duplicates=%d\n", unknown, invalid, hidden, ambiguous, merged)
+	fmt.Fprintln(out, "Validation: not established. Daily windows can overlap and count the same bounty more than once; these descriptive comparisons are not independent trials or expected personal earnings. Public report coverage varies by platform.")
+	if compared == 0 {
+		fmt.Fprintln(out, "No compatible completed comparison yet; keep collecting versioned snapshots and outcomes.")
+	}
+	return nil
 }

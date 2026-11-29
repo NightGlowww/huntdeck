@@ -12,10 +12,14 @@ import (
 func fresh(p store.ScoreProgram, entries []store.ScoreEntry, raisedAt time.Time, now time.Time) store.HuntPart {
 	part := store.HuntPart{Key: Fresh, Known: true}
 	var points float64
-	var week, month, wild, roots int
+	var week, month, wild int
+	roots := map[string]bool{}
 	var newest *store.ScoreEntry
 	for i, e := range entries {
 		age := now.Sub(e.AddedAt)
+		if e.AddedAt.IsZero() || age < 0 {
+			continue
+		}
 		w := decay(age, 14) * assetWeight(e.AssetType)
 		switch {
 		case !p.OffersBounty:
@@ -37,7 +41,9 @@ func fresh(p store.ScoreProgram, entries []store.ScoreEntry, raisedAt time.Time,
 				wild++
 			}
 			if e.NewRoot {
-				roots++
+				for _, apex := range novelRoots(e) {
+					roots[apex] = true
+				}
 			}
 		}
 		if newest == nil && !scope.HiddenName(entries[i].Identifier) {
@@ -49,8 +55,8 @@ func fresh(p store.ScoreProgram, entries []store.ScoreEntry, raisedAt time.Time,
 		if wild > 0 {
 			extra = append(extra, plural(wild, "wildcard", "wildcards"))
 		}
-		if roots > 0 {
-			extra = append(extra, plural(roots, "new root domain", "new root domains"))
+		if len(roots) > 0 {
+			extra = append(extra, plural(len(roots), "new root domain", "new root domains"))
 		}
 		r := plural(month, "asset", "assets") + " added in the last 30 days"
 		if week > 0 && week < month {
@@ -125,4 +131,33 @@ func severityWeight(sev string) float64 {
 		return 0.3
 	}
 	return 1
+}
+
+// Legacy/direct inputs may only carry the boolean. Stored entries carry the
+// exact apexes, so one mixed entry cannot make an already-known root novel.
+func novelRoots(e store.ScoreEntry) []string {
+	if len(e.NewRoots) > 0 {
+		return e.NewRoots
+	}
+	if !e.NewRoot {
+		return nil
+	}
+	seen := map[string]bool{}
+	for _, t := range e.Targets {
+		if t.Apex != "" {
+			seen[t.Apex] = true
+		}
+	}
+	if len(seen) == 0 {
+		for _, t := range scope.Targets(e.AssetType, e.Identifier) {
+			if t.Apex != "" {
+				seen[t.Apex] = true
+			}
+		}
+	}
+	roots := make([]string, 0, len(seen))
+	for apex := range seen {
+		roots = append(roots, apex)
+	}
+	return roots
 }

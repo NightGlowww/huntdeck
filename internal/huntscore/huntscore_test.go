@@ -19,7 +19,7 @@ func ptr[T any](v T) *T { return &v }
 
 func prog(id int64, name string) store.ScoreProgram {
 	return store.ScoreProgram{ID: id, Platform: name, State: platform.StateOpen, OffersBounty: true,
-		InScope: 10, Domains: 10}
+		InScope: 10, Domains: 10, Currency: "USD", StatsCurrency: "USD", StatsAt: ptr(now), StatsSourceAt: ptr(now), AcceptedAt: ptr(now)}
 }
 
 func score(t *testing.T, d store.ScoreData) map[int64]store.HuntDetail {

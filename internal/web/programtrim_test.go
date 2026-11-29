@@ -26,8 +26,10 @@ func TestProgramPageTrims(t *testing.T) {
 		// repeated.
 		{"/programs/fake/acme", []string{`class="panel kpis"`, ">Total paid<", ">Paid · 90 days<"},
 			[]string{"<dt title=\"More than its bounty table pays\">Top bounty</dt>"}},
-		// Before you test is on Overview and Scope, not beside the policy.
-		{"/programs/fake/acme?tab=policy", []string{`<div class="polgrid">`, "<h2>Bounty table</h2>"}, []string{"Before you test"}},
+		// Every tab keeps the compact readiness summary. Full requirements
+		// belong on Overview and Scope, not repeated beside the policy itself.
+		{"/programs/fake/acme?tab=policy", []string{`<div class="polgrid">`, "<h2>Bounty table</h2>"}, nil},
+		{"/programs/fake/acme?tab=scope", []string{`id="scope-rows"`}, nil},
 	}
 	for _, tt := range tests {
 		_, body := e.do(c, http.MethodGet, tt.path, nil, nil)
@@ -39,6 +41,23 @@ func TestProgramPageTrims(t *testing.T) {
 		for _, l := range tt.lack {
 			if strings.Contains(body, l) {
 				t.Errorf("%s has %q", tt.path, l)
+			}
+		}
+		doc := parseContractHTML(t, body)
+		if got := len(contractElements(doc, "div", "program-readiness")); got != 1 {
+			t.Errorf("%s has %d compact readiness summaries, want exactly one", tt.path, got)
+		}
+		wantFull := 1
+		if strings.Contains(tt.path, "tab=policy") {
+			wantFull = 0
+		}
+		panels := contractElements(doc, "section", "before")
+		if len(panels) != wantFull {
+			t.Errorf("%s has %d full requirements panels, want %d", tt.path, len(panels), wantFull)
+		}
+		for _, panel := range panels {
+			if attrVal(panel, "id") != "before-test" {
+				t.Errorf("%s full requirements lost the readiness link's destination", tt.path)
 			}
 		}
 	}

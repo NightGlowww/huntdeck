@@ -1,0 +1,7 @@
+/* A selected handoff keeps its context visible even before a scanner is set up. */
+.scan-selection .panel-head { flex-wrap: wrap; gap: 8px 16px; }
+.scan-selection code, .scan-list code { overflow-wrap: anywhere; word-break: break-word; }
+.scan-selection .panel-head .link { display: inline-flex; align-items: center; min-height: 32px; }
+@media (max-width: 700px) {
+  .scan-selection .panel-head .link, .scan-actions button { min-height: 44px; }
+}

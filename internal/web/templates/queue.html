@@ -1,12 +1,29 @@
 {{define "content"}}{{with .Data}}
 <h1 class="m-heading">{{T "Hunt queue"}}</h1>
 <div class="queue-lead">
-  <p class="lead">{{T "Targets ranked by whether you can start today and what the work is worth per hour."}} <a class="link" href="/scan">{{T "Hand them to the scanner"}}</a>{{T ", or work them by hand."}}</p>
-  <details class="lead-more">
-    <summary>{{T "Scoring formula"}}</summary>
-    <p>{{T "A hard gate keeps out what cannot be started; the rest is a weighted score of the program's value, the best-case payout, how fast it accepts, how crowded it is, how fresh the target is and how much arranging it needs. A target marked 'already handed to the scanner' is queued there, not done."}}</p>
+  <p class="lead">{{T "Action priority for recorded targets, with the evidence behind each recommendation."}}</p>
+  <details class="lead-more score-guide">
+    <summary>{{T "What do these scores mean?"}}</summary>
+    <dl class="score-meaning">
+      <div><dt>{{T "Program value"}} · HuntScore</dt><dd>{{T "Compares a program's fresh scope, competition, payout and responsiveness."}}</dd></div>
+      <div><dt>{{T "Target opportunity"}}</dt><dd>{{T "Describes newly available attack surface and the value of that individual target."}}</dd></div>
+      <div><dt>{{T "Action priority"}} · HuntQueue</dt><dd>{{T "Combines recorded target eligibility, program quality, payout evidence and practical constraints. It is not an hourly earnings estimate or a probability of success."}}</dd></div>
+    </dl>
+    <p>{{T "Queue candidates are dated recent or newly accessible targets from the scoring window. Older stable scope remains available in Programs and Targets."}}</p>
+    <a class="link" href="/methodology#huntqueue">{{T "Scoring formula"}} →</a>
   </details>
 </div>
+<details class="ranking-evidence">
+  <summary><strong>{{T "Ranking evidence"}}</strong><span class="chip">{{if .EvidenceUnavailable}}{{T "Evidence unavailable"}}{{else}}{{T "Not validated against outcomes"}}{{end}}</span>{{if not .EvidenceUnavailable}}<span class="muted small">{{TF "%d completed comparison windows" .Evidence.MatureCuts}}</span>{{end}}</summary>
+  {{if .EvidenceUnavailable}}
+    <p>{{T "Ranking history could not be read; the available evidence is unknown."}}</p>
+  {{else}}
+    <p>{{TF "Recorded snapshots: HuntScore %d days, HuntQueue %d days; %d paired days." .Evidence.ScoreDays .Evidence.QueueDays .Evidence.PairedDays}}</p>
+    <p>{{TF "%d windows are still maturing; %d legacy days and %d incompatible days cannot validate the current models." .Evidence.ImmatureDays .Evidence.LegacyDays .Evidence.IncompatibleDays}}</p>
+    <p class="muted small">{{T "A comparison uses the same completed 90-day outcome windows and model versions. Snapshot counts alone do not demonstrate better returns."}} <a class="link" href="/methodology#huntqueue">{{T "How the evidence is evaluated"}} →</a></p>
+  {{end}}
+  {{if .Coverage.Known}}<p>{{TF "At the last build, %d ranking candidates from %d programs were evaluated; %d targets from %d programs were retained." .Coverage.Candidates .Coverage.CandidatePrograms .Coverage.Retained .Coverage.RetainedPrograms}}</p>{{if .Coverage.Truncated}}<p class="muted small">{{TF "%d additional targets were outside the retained shortlist. Every candidate was scored before selection." .Coverage.Truncated}}</p>{{end}}{{else}}<p class="muted small">{{T "Candidate coverage is not available for this build."}}</p>{{end}}
+</details>
 
 {{if .ComputedAt.IsZero}}
   <section class="panel queue-empty" aria-live="polite">
@@ -23,39 +40,43 @@
 {{else}}
 {{if .IgnoredWindow}}<p class="board-status warn">{{TF "The window %s was ignored: say a number of days, like 7d." .IgnoredWindow}}</p>{{end}}
 {{if .BelowFloorUnknown}}<p class="board-status muted">{{T "How many targets the floor left out could not be read."}}</p>{{else if .BelowFloor}}<p class="board-status muted">{{TF "Another %s target(s) scored under the floor and are not listed." (num .BelowFloor)}}</p>{{end}}
-<p class="board-status">{{T "Built"}} <span data-ago data-at="{{iso .ComputedAt}}">{{ago .ComputedAt}}</span> · {{T "amounts are converted to US dollars with a fixed table, so programs paying in other currencies compare fairly; a currency the table does not know is compared at face value"}}{{if .Stale}} · <span class="warn">{{T "older than expected: is HuntDeck still running?"}}</span>{{end}}</p>
+<p class="board-status">{{T "Built"}} <span data-ago data-at="{{iso .ComputedAt}}">{{ago .ComputedAt}}</span> · {{T "Known currencies use a fixed approximate conversion for ranking. Unknown currencies and missing payout evidence are not treated as dollars."}}{{if .Stale}} · <span class="warn">{{T "older than expected: is HuntDeck still running?"}}</span>{{end}}</p>
 
+{{with .Filter.Program}}<p class="decision-selection"><span>{{T "Selected program"}}: <code>{{.}}</code></span><a class="link" href="{{$.Data.ProgramClearURL}}">{{T "Clear program selection"}}</a></p>{{end}}
 {{if .Chips}}
 <p class="queue-filters">
   {{range .Chips}}<a href="{{.Href}}"{{if .On}} class="chip on"{{else if .Clear}} class="chip clear"{{else}} class="chip"{{end}}>{{if .Clear}}<span aria-hidden="true">×</span> {{T "Clear filters"}}{{else if eq .Label "All platforms"}}{{T "All platforms"}}{{else if eq .Label "Paying only"}}{{T "Paying only"}}{{else if eq .Label "Added in 7 days"}}{{T "Added in 7 days"}}{{else if isQueueChipLabel .Label}}{{T .Label}}{{else}}{{platformLabel .Label}}{{end}}{{if .HasCount}} <span class="n muted">{{num .Count}}</span>{{end}}</a> {{end}}
 </p>
 {{end}}
 <section class="panel">
-  <div class="panel-head"><h2>{{T "Start today"}}</h2><span class="sub">{{TF "%d of %d targets" (len .Rows) .Total}}</span></div>
+  <div class="panel-head"><h2>{{T "Recommended targets"}}</h2><span class="sub">{{TF "%d of %d targets" (len .Rows) .Total}}</span></div>
   {{if and (not .Rows) .Pager.Beyond}}
   {{template "past-end" .Pager}}
   {{else if not .Rows}}
-  <p class="empty-state">{{T "No target matches these filters."}} <a class="link" href="/queue">{{T "Clear the filters"}}</a></p>
+  <p class="empty-state">{{if .NoFilter}}{{T "No ranked targets are available right now."}} <a class="link" href="/programs">{{T "Browse programs"}}</a>{{else}}{{T "No target matches these filters."}} <a class="link" href="/queue">{{T "Clear the filters"}}</a>{{end}}</p>
   {{else}}
   <div class="table-wrap tall" id="list" tabindex="-1">
   <table class="fixed cards qlist">
     <thead><tr><th class="c-prog">{{T "Program"}}</th><th>{{T "Target"}}</th><th class="num c-qscore">{{T "Score"}}</th><th>{{T "Why"}}</th></tr></thead>
     <tbody>
     {{range .Rows}}
-      <tr data-href="/programs/{{.Platform}}/{{.Handle}}?tab=scope">
-        <td class="c-prog"><a class="link" href="/programs/{{.Platform}}/{{.Handle}}">{{.Handle}}</a><span class="muted small prog-platform">{{platformLabel .Platform}}</span></td>
-        <td class="c-target"><div class="qtarget"><code class="mono small">{{.Kind}} {{.Value}}</code><button type="button" class="icon-btn qcopy" data-copy-text="{{.Value}}" title="{{T "Copy"}}: {{.Value}}" aria-label="{{T "Copy"}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg></button></div></td>
-        <td class="c-open num" data-label="{{T "Score"}}">
-          {{if .Factors}}
-          <details class="why-score"><summary><span class="qscore-wrap"><svg class="qmeter" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><rect class="qmeter-bg" width="100%" height="6" rx="3"/><rect class="qmeter-fill" width="{{printf "%.1f" .Score}}%" height="6" rx="3"/></svg><span class="qscore"><span class="sr-only">{{T "Score"}} </span>{{printf "%.1f" .Score}}</span></span></summary>
+      <tr data-href="{{.ScopeURL}}">
+        <td class="c-prog"><a class="link" href="{{.ProgramURL}}">{{or .Name .Handle}}</a><span class="muted small prog-platform">{{platformLabel .Platform}}</span></td>
+        <td class="c-target"><div class="qtarget"><a class="qtarget-link" href="{{.ScopeURL}}" title="{{T "View this target in its current scope"}}"><code class="mono small">{{.Kind}} {{.Value}}</code></a><button type="button" class="icon-btn qcopy" data-copy-text="{{.Value}}" title="{{T "Copy"}}: {{.Value}}" aria-label="{{T "Copy"}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg></button></div>{{if .ManualOnly}}<span class="small muted q-prepare">{{T "Manual testing only"}}</span>{{else if .CanHandoff}}<a class="link small q-prepare" href="{{.ScanURL}}">{{T "Prepare handoff"}} →</a>{{end}}</td>
+        <td class="c-open num" data-label="{{T "Score"}}"><span class="qscore-wrap"><svg class="qmeter" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><rect class="qmeter-bg" width="100%" height="6" rx="3"/><rect class="qmeter-fill" width="{{printf "%.1f" .Score}}%" height="6" rx="3"/></svg><span class="qscore">{{printf "%.1f" .Score}}</span></span></td>
+        <td class="c-wide small muted" data-label="{{T "Why"}}">
+          <p class="queue-reasons">{{range $i, $r := .Reasons}}{{if $i}} · {{end}}{{$r}}{{end}}</p>
+          {{if .Factors}}<details class="why-score"><summary>{{T "Scoring breakdown"}}</summary>
             <ul class="factors">
-              {{$pct := .LossPct}}{{with .LossName}}<li class="loss"><span class="fname">{{T "Biggest loss"}}</span> <span class="muted">{{T .}} −{{$pct}}%</span></li>{{end}}
-              {{range .Factors}}<li><span class="fname">{{T .Name}}</span><svg class="fbar" viewBox="0 0 100 5" preserveAspectRatio="none" aria-hidden="true"><rect class="fbar-bg" width="100%" height="5" rx="2.5"/><rect class="fbar-fill" width="{{percent .Effect}}" height="5" rx="2.5"/></svg><span class="muted fval">×{{printf "%.2f" .Effect}}</span></li>{{end}}
+              {{$pct := .LossPct}}{{with .LossName}}<li class="loss"><span class="fname">{{T "Biggest loss"}}</span><span class="muted">{{T .}} −{{$pct}}%</span></li>{{end}}
+              {{range .Factors}}<li>
+                <span class="fname">{{T .Name}}{{if not .Known}}<small class="factor-unknown">{{T "Incomplete evidence: defaults used"}}</small>{{else if .Samples}}<small>{{if eq .Name "personal"}}{{TF "%d reports in your history" .Samples}}{{else}}{{TF "%d comparison programs" .Samples}}{{end}}</small>{{end}}</span>
+                <svg class="fbar" viewBox="0 0 100 5" preserveAspectRatio="none" aria-hidden="true"><rect class="fbar-bg" width="100%" height="5" rx="2.5"/><rect class="fbar-fill" width="{{percent .Effect}}" height="5" rx="2.5"/></svg>
+                <span class="muted fval">×{{printf "%.2f" .Effect}}<small>{{if eq .Name "personal"}}{{T "Personal history multiplier"}}{{else}}{{TF "input %s · weight %s" (printf "%.2f" .Value) (percent .Weight)}}{{end}}</small></span>
+              </li>{{end}}
             </ul>
-          </details>
-          {{else}}<span class="qscore-wrap"><svg class="qmeter" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><rect class="qmeter-bg" width="100%" height="6" rx="3"/><rect class="qmeter-fill" width="{{printf "%.1f" .Score}}%" height="6" rx="3"/></svg><span class="qscore">{{printf "%.1f" .Score}}</span></span>{{end}}
+          </details>{{end}}
         </td>
-        <td class="c-wide small muted" data-label="{{T "Why"}}">{{range $i, $r := .Reasons}}{{if $i}} · {{end}}{{$r}}{{end}}</td>
       </tr>
     {{end}}
     </tbody>
@@ -64,10 +85,10 @@
   {{end}}
 </section>
 
-{{if not .Gated}}<p class="board-status muted small">{{if .GatedUnknown}}{{T "How many targets are blocked could not be read just now."}}{{else if .GatedTotal}}{{TF "Nothing is blocked among the %d targets this filter keeps." .GatedTotal}}{{else if .NoFilter}}{{T "Nothing is blocked right now: every candidate can be started."}}{{else}}{{T "Nothing is blocked among the targets this filter keeps."}}{{end}}</p>{{end}}
+{{if not .Gated}}<p class="board-status muted small">{{if .GatedUnknown}}{{T "How many targets are blocked could not be read just now."}}{{else}}{{T "No known blockers are listed for this selection. Entry requirements and current program rules still need review."}}{{end}}</p>{{end}}
 {{if .Gated}}
 <section class="panel">
-  <div class="panel-head"><h2>{{T "Blocked"}}</h2><span class="sub">{{TF "%d cannot be started today, showing %d" .GatedTotal (len .Gated)}}{{range .GatedBy}} · <span class="chip small" title="{{T "blocked by this gate"}}">{{.Gate}} {{num .Count}}</span>{{end}}</span></div>
+  <div class="panel-head"><h2>{{T "Blocked"}}</h2><span class="sub">{{if .GatedUnknown}}{{T "Blocked count unavailable"}}{{else}}{{TF "%d cannot be started today, showing %d" .GatedTotal (len .Gated)}}{{end}}{{range .GatedBy}} · <span class="chip small" title="{{T "blocked by this gate"}}">{{T (printf "gate %s" .Gate)}} {{num .Count}}</span>{{end}}</span></div>
   <div class="table-wrap">
   <table class="fixed cards">
     <thead><tr><th>{{T "Program"}}</th><th>{{T "Target"}}</th><th>{{T "Why"}}</th></tr></thead>
@@ -85,9 +106,4 @@
 </section>
 {{end}}
 {{template "pager" .Pager}}
-{{if .CutsUnknown}}
-<p class="acct-foot muted small">{{T "The score history could not be read just now, so how many snapshots exist is unknown."}}</p>
-{{else if lt .Cuts 8}}
-<p class="acct-foot muted small">{{TF "HuntScore history: %d of %d snapshots. The queue is not judged against what the platforms actually paid until there are %d; until then this ranking is untested, not proven." .Cuts $.Data.Goal $.Data.Goal}}</p>
-{{end}}
 {{end}}{{end}}{{end}}

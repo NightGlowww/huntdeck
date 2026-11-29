@@ -5,61 +5,52 @@ import (
 	"strings"
 
 	"github.com/mdpsec/huntdeck/internal/huntqueue"
-	"github.com/mdpsec/huntdeck/internal/store"
 )
 
-// apiQueue is HuntQueue as data: the targets ranked by "can I start today, and
-// what is it worth per hour", built by the server every half hour.
+// apiQueue exposes relative target priorities and their evidence, rebuilt every half hour.
 func (s *server) apiQueue(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	limit := clampInt(q.Get("limit"), 20, 1, 100)
 	// The page's chips are filters here too: an endpoint that silently ignored
 	// them answered a different question than the one asked.
-	filter := store.QueueFilter{
-		Platform:      q.Get("platform"),
-		Kind:          q.Get("kind"),
-		Paying:        truthy(q.Get("paying")),
-		OnePerProgram: truthy(q.Get("one")),
+	filter, err := queueFilterFromQuery(q)
+	if err != nil {
+		writeJSONError(w, http.StatusBadRequest, err.Error())
+		return
 	}
-	if v := q.Get("added"); v != "" {
-		// A window that does not parse used to be ignored in silence, so a typo
-		// showed the whole queue and looked like a working filter.
-		if _, ok := store.AddedDays(v); !ok {
-			writeJSONError(w, http.StatusBadRequest, "added must be a number of days, like 7d")
-			return
-		}
-		filter.Added = v
-	}
-	rows, computed, err := s.Store.HuntQueueTop(r.Context(), filter, limit, 0)
+	offset := clampInt(q.Get("offset"), 0, 0, 1000000)
+	view, err := s.Store.HuntQueueSnapshot(r.Context(), filter, limit, offset, 20)
 	if err != nil {
 		s.apiServerError(w, r, err)
 		return
 	}
-	// ?explain=1 adds each row's factor breakdown: what moved its score.
+	rows, computed, total := view.Rows, view.ComputedAt, view.Facets.Total
 	explain := q.Get("explain") == "1"
-	out := apiQueueJSON{ComputedAt: computed.UTC().Format("2006-01-02T15:04:05Z"), Rows: make([]apiQueueRow, 0, len(rows))}
+	evidence, evidenceErr := s.rankingEvidence(r.Context(), s.now(r.Context()))
+	out := apiQueueJSON{ComputedAt: computed.UTC().Format("2006-01-02T15:04:05Z"), Rows: make([]apiQueueRow, 0, len(rows)),
+		Total: total, Limit: limit, Offset: offset, HasMore: offset+len(rows) < total, Evaluation: rankingEvidenceJSON(evidence, evidenceErr)}
+	if view.CoverageError == nil && view.Coverage.Known {
+		out.Coverage, out.CoverageAvailable = &view.Coverage, true
+	}
 	for _, row := range rows {
 		item := apiQueueRow{
-			Platform: row.Platform, Handle: row.Handle, Kind: row.Kind, Value: row.Value,
+			Platform: row.Platform, Handle: row.Handle, Name: row.Name, Kind: row.Kind, Value: row.Value,
 			Apex: row.Apex, Score: row.Score, Reasons: huntqueue.English(row.Reasons),
 		}
 		if explain {
 			for _, f := range row.Factors {
-				item.Factors = append(item.Factors, apiQueueFactor{f.Name, f.Value, f.Weight, f.Effect})
+				item.Factors = append(item.Factors, apiQueueFactor{Name: f.Name, Value: f.Value, Weight: f.Weight, Effect: f.Effect, Known: f.Known, Samples: f.Samples})
 			}
 		}
 		out.Rows = append(out.Rows, item)
 	}
-	gated, gatedErr := s.Store.HuntQueueGated(r.Context(), store.QueueFilter{}, 20)
-	if gatedErr != nil {
-		// The row list above is still an honest answer; this extra section is
-		// not, so say so in the log rather than sending an empty list that reads as
-		// "nothing is gated".
-		s.Log.WarnContext(r.Context(), "api: cannot read the gated queue rows", "error", gatedErr)
+	if view.GatedError != nil {
+		s.Log.WarnContext(r.Context(), "api: cannot read the gated queue rows", "error", view.GatedError)
 	} else {
-		for _, row := range gated {
+		out.GatedAvailable, out.GatedTotal = true, &view.Facets.GatedTotal
+		for _, row := range view.Gated {
 			out.Gated = append(out.Gated, apiQueueRow{
-				Platform: row.Platform, Handle: row.Handle, Kind: row.Kind, Value: row.Value,
+				Platform: row.Platform, Handle: row.Handle, Name: row.Name, Kind: row.Kind, Value: row.Value,
 				Apex: row.Apex, Score: row.Score, Reasons: huntqueue.English(row.Reasons), Gate: row.Gate,
 			})
 		}

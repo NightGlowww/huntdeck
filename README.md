@@ -30,6 +30,15 @@ copy adds yours.
 - **HuntScore.** Which programs are worth your time now: fresh scope, low
   competition, payouts and response times, compared within each platform,
   with the reasons shown.
+- **Evidence you can inspect.** Scoring distinguishes current, stale and missing
+  statistics, compares bounty amounts within the same platform and currency,
+  and explains target-level reward eligibility. The queue evaluates all eligible
+  candidates before retaining a program-diverse shortlist; filters and pagination
+  stay consistent across the page, API, CLI and MCP.
+- **Keep the chosen scope.** Open a recommended target in its exact scope entry,
+  review the rules before exporting, and prepare a program/target-scoped scanner
+  handoff. Previewing does not start a scan; eligibility is checked again before
+  task creation.
 - **Public program stats.** Bounties paid, reports received and resolved in
   the last 90 days, average bounty, response times, disclosed reports,
   charted over time.

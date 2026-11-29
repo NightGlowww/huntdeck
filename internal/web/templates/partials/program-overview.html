@@ -10,6 +10,11 @@
     <section class="panel huntscore" id="huntscore">
       <div class="panel-head"><h2 title="{{TF "Scored %s, %s weighting" (datetime .At) (T (huntPreset .Preset))}}">{{T "Why it scores"}} <b class="score{{if .Gate}} gated{{end}}">{{printf "%.0f" .Score}}</b></h2></div>
       {{with huntGate .Gate}}<div class="note-bar">{{TF "%s, so it isn't among the picks." (T .)}}</div>{{end}}
+      <div class="score-evidence">
+        <span>{{T "Input confidence"}}: <b>{{T .Confidence}}</b></span>
+        <span>{{T "Public statistics"}}: {{if eq .StatsStatus "current"}}{{T "Current"}}{{else if eq .StatsStatus "stale"}}<b class="warn">{{T "Out of date"}}</b>{{else}}{{T "No reliable timestamp"}}{{end}}{{with .StatsAt}} · <time datetime="{{iso .}}">{{datetime .}}</time>{{end}}</span>
+        <p>{{T "Confidence describes input coverage and freshness, not the chance of a successful report."}}</p>
+      </div>
       <div class="huntparts">
       {{range .Parts}}
         <div class="hp">
@@ -20,6 +25,7 @@
             <span class="hp-weight" title="{{T "Share of the HuntScore"}}">× {{percent .Weight}}</span>
           </div>
           <p class="hp-why">{{range $i, $r := .Reasons}}{{if $i}} · {{end}}{{huntReason $r}}{{end}}{{if not .Known}}<span class="muted">{{T "Nothing to judge by, so it counts as a bit below average"}}</span>{{end}}</p>
+          {{with .Comparisons}}<ul class="score-cohorts">{{range .}}<li>{{T (huntMetricLabel .Metric)}} · {{platformLabel .Platform}}{{with .Currency}} · {{.}}{{end}} · {{TF "%d programs in this comparison" .Peers}}</li>{{end}}</ul>{{end}}
         </div>
       {{end}}
       </div>
@@ -133,7 +139,7 @@
     {{range .}}
       <tr><td class="asset">{{template "asset" .Identifier}}{{if .Credentials}} <span class="chip creds" title="{{T "Test credentials available from the platform for this asset"}}">{{T "creds"}}</span>{{end}}</td>
         <td class="fl-type"><span class="chip" title="{{.PlatformAssetType}}">{{.AssetType}}</span></td>
-        <td class="fl-when nowrap">{{with .AddedAt}}<span class="when{{if recent .}} fresh{{end}}" title="{{T "Added"}} {{datetime .}}">{{date .}}</span> <span class="muted small">{{age .}}</span>{{end}}</td></tr>
+        <td class="fl-when nowrap">{{with .AddedAt}}<span class="when{{if recent .}} fresh{{end}}" title="{{T "Added"}} {{datetime .}}">{{date .}}</span> <span class="muted small">{{ageLang .}}</span>{{end}}</td></tr>
     {{end}}
     </tbody>
   </table>

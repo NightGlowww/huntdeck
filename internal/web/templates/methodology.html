@@ -180,7 +180,7 @@
     <div class="mdim-grid">
       <div class="mdim-card fresh">
         <div class="mdim-head"><h3>Fresh</h3><span>35% default</span></div>
-        <p>In-scope assets added in the last 30 days, weighted by kind (wildcards highest), boosted for a root domain new to the program, fading by half every 14 days; plus recent invites, launches, reopenings, or raised bounty tables.</p>
+        <p>Known, non-future in-scope additions from the last 90 days, with a 14-day half-life. New-root credit applies to the first recorded appearance of that root, not every later sibling; explanations count distinct roots. Recent invites, launches, reopenings and raised tables also contribute.</p>
       </div>
       <div class="mdim-card comp">
         <div class="mdim-head"><h3>Competition</h3><span>30% default</span></div>
@@ -188,7 +188,7 @@
       </div>
       <div class="mdim-card payout">
         <div class="mdim-head"><h3>Payout</h3><span>25% default</span></div>
-        <p>Top bounty, bounties paid in 90 days, and average bounty ranked within the platform. Non-paying (VDP) programs score 0 here and have their overall HuntScore multiplied by <code>0.75</code>.</p>
+        <p>Top bounty, bounties paid in 90 days, and average bounty ranked within the same platform and currency for each metric. Non-paying (VDP) programs score 0 here and have their overall HuntScore multiplied by <code>0.75</code>.</p>
       </div>
       <div class="mdim-card resp">
         <div class="mdim-head"><h3>Response</h3><span>10% default</span></div>
@@ -196,7 +196,7 @@
       </div>
     </div>
 
-    <p class="mscore-foot">Parts are ranked within one platform so differing metrics never mix across platforms. Paused and closed programs keep their score but are left out of hunt board picks. A newly accessed private program dates its whole scope when you joined (or when HuntDeck first listed it), so older private scopes still surface as fresh targets.</p>
+    <p class="mscore-foot">Public statistics older than 7 days and report-history estimates older than 14 days are excluded from dynamic scoring; missing or future timestamps are not current evidence. Static published reward tables remain separate. Monetary cohorts share both platform and currency. Ignored, paused, closed, pending-invite or unavailable-scope programs are not recommended, including when their stored score is older than the state change. A newly accessed private program dates its whole scope when you joined (or when HuntDeck first listed it), so older private scopes still surface as fresh targets.</p>
   </div>
 </section>
 
@@ -225,7 +225,7 @@
         <text class="mq-kicker" x="212" y="37">Stage 1</text>
         <text class="mq-title" x="212" y="59">Admission Gates</text>
         <text class="mq-sub" x="212" y="79">Paused, invite waiting,</text>
-        <text class="mq-sub" x="212" y="95">no scope → listed w/ reason</text>
+        <text class="mq-sub" x="212" y="95">unavailable scope → excluded</text>
 
         <path class="mq-arrow" d="M 372 64 L 402 64" marker-end="url(#mq-arr)"/>
 
@@ -233,7 +233,7 @@
         <text class="mq-kicker" x="420" y="37">Stage 2</text>
         <text class="mq-title" x="420" y="59">7-Factor Product</text>
         <text class="mq-sub" x="420" y="79">Geometric mean × Personal</text>
-        <text class="mq-sub" x="420" y="95">zero in any factor = zero</text>
+        <text class="mq-sub" x="420" y="95">Missing data → explicit prior</text>
 
         <path class="mq-arrow" d="M 594 64 L 624 64" marker-end="url(#mq-arr)"/>
 
@@ -252,37 +252,37 @@
           <div class="mfactor-row">
             <div class="mfactor-top"><span class="mfactor-name">Quality</span><span class="mfactor-wt">30% · w=0.30</span></div>
             <div class="mfactor-track"><div class="mfactor-fill mw-100"></div></div>
-            <p class="mfactor-desc">Program's HuntScore excluding its freshness part.</p>
+            <p class="mfactor-desc">The non-fresh HuntScore components, normalized by their remaining weights. Fully missing quality uses 45/100.</p>
           </div>
           <div class="mfactor-row">
             <div class="mfactor-top"><span class="mfactor-name">Money</span><span class="mfactor-wt">25% · w=0.25</span></div>
             <div class="mfactor-track"><div class="mfactor-fill mw-83"></div></div>
-            <p class="mfactor-desc">Top bounty in USD, log-scaled, saturating at $10k (other currencies converted via fixed table; unknown currencies noted at face value).</p>
+            <p class="mfactor-desc">Target-level bounty eligibility, severity cap and matching reward rows. Supported currencies use a fixed approximate USD conversion; unknown units are not dollars. A program-only ceiling is unconfirmed target evidence, while a documented zero reward is not missing data.</p>
           </div>
           <div class="mfactor-row">
             <div class="mfactor-top"><span class="mfactor-name">Speed</span><span class="mfactor-wt">15% · w=0.15</span></div>
             <div class="mfactor-track"><div class="mfactor-fill mw-50"></div></div>
-            <p class="mfactor-desc">Median days from submission to acceptance (saturates at fast triage; 0.5 when unknown).</p>
+            <p class="mfactor-desc">Median acceptance time compared within a platform, using distinct programs. Fewer than 3 observed programs yields a neutral rank; unknown speed remains explicit.</p>
           </div>
           <div class="mfactor-row">
             <div class="mfactor-top"><span class="mfactor-name">Duplicates</span><span class="mfactor-wt">15% · w=0.15</span></div>
             <div class="mfactor-track"><div class="mfactor-fill mw-50"></div></div>
-            <p class="mfactor-desc">How crowded the target looks from disclosed/received reports relative to scope size.</p>
+            <p class="mfactor-desc">Disclosure density relative to scope size, compared by program within each platform. A complete sync within 30 days is needed to treat zero disclosures as observed; absent coverage is not low competition.</p>
           </div>
           <div class="mfactor-row">
             <div class="mfactor-top"><span class="mfactor-name">Freshness</span><span class="mfactor-wt">10% · w=0.10</span></div>
             <div class="mfactor-track"><div class="mfactor-fill mw-33"></div></div>
-            <p class="mfactor-desc">How recently the target appeared or became yours to hunt (21-day half-life).</p>
+            <p class="mfactor-desc">Known target age with a 21-day half-life; missing or future dates use 0.5, not a fresh-target bonus.</p>
           </div>
           <div class="mfactor-row">
             <div class="mfactor-top"><span class="mfactor-name">Readiness</span><span class="mfactor-wt">5% · w=0.05</span></div>
             <div class="mfactor-track"><div class="mfactor-fill mw-17"></div></div>
-            <p class="mfactor-desc">Whether you can start right now without requesting access or avoiding automation.</p>
+            <p class="mfactor-desc">Recorded practical constraints: unknown or unconfirmed access uses 0.7, credentials to request 0.7, manual-only testing 0.5, and repeated state flips multiply by 0.8. These are not proof of personal eligibility.</p>
           </div>
           <div class="mfactor-row">
-            <div class="mfactor-top"><span class="mfactor-name">Personal prior</span><span class="mfactor-wt">×0.8 prior</span></div>
-            <div class="mfactor-track"><div class="mfactor-fill prior mw-80"></div></div>
-            <p class="mfactor-desc">Prior on you rather than the target: constant <code>0.8</code> (at 25% prior hit rate) until you log reports of your own.</p>
+            <div class="mfactor-top"><span class="mfactor-name">Personal prior</span><span class="mfactor-wt">×0.75 with no history</span></div>
+            <div class="mfactor-track"><div class="mfactor-fill prior mw-75"></div></div>
+            <p class="mfactor-desc">Valid/total personal reports are shrunk toward a 25% prior with eight reports of prior weight. The multiplier is divided by its maximum 1.2; no history gives 0.75, and the total score stays within 0–100.</p>
           </div>
         </div>
       </div>
@@ -291,18 +291,18 @@
         <div class="mq-side-card">
           <h3 class="msub-title">Readiness Multipliers</h3>
           <div class="mq-ready-chips">
-            <span class="mq-ready good">Open <b>1.0</b></span>
-            <span class="mq-ready warn">Test creds <b>0.7</b></span>
+            <span class="mq-ready good">No extra access conditions <b>1.0</b></span>
+            <span class="mq-ready warn">Unknown / access review <b>0.7</b></span>
             <span class="mq-ready bad">No-automation <b>0.5</b></span>
             <span class="mq-ready warn">Flip-flopping <b>×0.8</b></span>
           </div>
           <div class="mq-callout">
-            <h4>Gated targets are never hidden</h4>
-            <p>Targets the queue cannot rank are listed with their reason (paused/closed, invite pending, requirements unmet, ignored, or no scope) so "why isn't this queued?" always has an answer.</p>
+            <h4>Live eligibility and honest coverage</h4>
+            <p>Rows and counts recheck current program and scope state. The blocked list explains known blockers among stored rows, not every inaccessible program. Every eligible candidate is scored before representative selection; coverage reports retained programs, below-floor exclusions and capacity truncation.</p>
           </div>
           <div class="mq-callout">
-            <h4>Probation until 8 daily snapshots</h4>
-            <p>Each day saves a queue snapshot for backtesting against real platform payouts. Before 8 cuts, the footer shows <code>N of 8 snapshots</code> (HuntScore has the track record while the queue matures). Inspect breakdowns 4 ways: unfold on <code>/queue</code>, <code>?explain=1</code>, <code>huntdeck queue --explain</code>, or MCP <code>explain: true</code>.</p>
+            <h4>History is evidence, not a validation pass</h4>
+            <p>Daily snapshots replace the prior same-day set and record model, preset and actual computation time. Comparisons use paired compatible snapshots and completed 90-day windows starting the next UTC day. Legacy or immature history is not a result. Accepted and resolved/bounty-activity reports are deduplicated, with unknown outcome coverage retained as unknown. Displayed totals are observed-data proxies, not a payout ledger; even eight daily snapshots cannot establish better returns. Inspect the same factors on the page, API, CLI or MCP.</p>
           </div>
         </div>
       </div>

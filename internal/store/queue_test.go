@@ -8,6 +8,7 @@ import (
 
 	"github.com/mdpsec/huntdeck/internal/huntqueue"
 	"github.com/mdpsec/huntdeck/internal/platform"
+	"github.com/mdpsec/huntdeck/internal/scope"
 )
 
 // BountyByProgram counts only accepted bounties inside the window, per program.
@@ -55,11 +56,15 @@ func TestQueueMarksHandedOffTargets(t *testing.T) {
 	ctx := context.Background()
 	s := newTestStore(t, nil)
 	if err := s.Write(ctx, func(tx *Tx) error {
-		id, err := tx.UpsertProgram(ctx, "intigriti", platform.Program{Handle: "acme", Name: "Acme", State: "open"})
+		id, err := tx.UpsertProgram(ctx, "intigriti", platform.Program{Handle: "acme", Name: "Acme", State: "open", OffersBounty: true})
 		if err != nil {
 			return err
 		}
-		if _, err := tx.InsertEntry(ctx, id, "t.example.com", "t.example.com", platform.ScopeEntry{InScope: true, AssetType: "domain", Identifier: "t.example.com"}, true); err != nil {
+		entry, err := tx.InsertEntry(ctx, id, "t.example.com", "t.example.com", platform.ScopeEntry{InScope: true, AssetType: "domain", Identifier: "t.example.com", BountyEligible: true}, true)
+		if err != nil {
+			return err
+		}
+		if err := tx.ReplaceTargets(ctx, entry, scope.Targets("domain", "t.example.com")); err != nil {
 			return err
 		}
 		if _, err := tx.tx.ExecContext(ctx, `INSERT INTO target_scores

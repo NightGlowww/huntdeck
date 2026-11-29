@@ -78,43 +78,74 @@ type ScanCandidate struct {
 // newest eight, so a backlog of older targets never drained while new scope kept
 // arriving: the same program was scanned repeatedly and the rest never.
 func (s *Store) ScanBacklog(ctx context.Context, kinds []string, limit int) ([]ScanCandidate, error) {
-	return s.scanCandidates(ctx, kinds, limit, true)
+	return s.scanCandidates(ctx, kinds, limit, true, ScanSelection{})
 }
 
 // ScanCandidates lists in-scope targets that no scan has covered yet, newest
 // first, limited to the kinds the operator chose. A target that was handed off
 // before is skipped, so a re-poll does not queue the same scan again.
 func (s *Store) ScanCandidates(ctx context.Context, kinds []string, limit int) ([]ScanCandidate, error) {
-	return s.scanCandidates(ctx, kinds, limit, false)
+	return s.scanCandidates(ctx, kinds, limit, false, ScanSelection{})
 }
 
-func (s *Store) scanCandidates(ctx context.Context, kinds []string, limit int, oldestFirst bool) ([]ScanCandidate, error) {
+// ScanSelectedCandidates applies project and target selection before LIMIT,
+// then uses the same FIFO order and eligibility checks as the handoff. A host
+// may identify a URL/wildcard scope entry; the preview shows those actual entries.
+func (s *Store) ScanSelectedCandidates(ctx context.Context, kinds []string, limit int, selection ScanSelection) ([]ScanCandidate, error) {
+	return s.scanCandidates(ctx, kinds, limit, true, selection)
+}
+
+func (s *Store) scanCandidates(ctx context.Context, kinds []string, limit int, oldestFirst bool, selection ScanSelection) ([]ScanCandidate, error) {
+	if err := selection.Validate(); err != nil {
+		return nil, err
+	}
 	if limit <= 0 {
 		limit = 50
 	}
-	args := []any{limit}
-	kindClause := ""
-	if len(kinds) > 0 {
-		placeholders := make([]string, 0, len(kinds))
-		for _, k := range kinds {
-			placeholders = append(placeholders, "?")
-			args = append([]any{strings.TrimSpace(k)}, args...)
+	var args []any
+	prefix, conditions := "", ""
+	if len(selection.Targets) > 0 {
+		values := make([]string, 0, len(selection.Targets))
+		for _, target := range selection.Targets {
+			values = append(values, "(?)")
+			args = append(args, target)
 		}
-		kindClause = " AND lower(e.asset_type) IN (" + strings.Join(placeholders, ",") + ")"
+		prefix = "WITH selected(value) AS (VALUES " + strings.Join(values, ",") + ") "
+		conditions += " AND (e.identifier IN (SELECT value FROM selected)"
+		if !selection.ExactTargets {
+			conditions += ` OR EXISTS (SELECT 1 FROM scope_targets selected_target
+				WHERE selected_target.scope_entry_id = e.id AND
+				(selected_target.value IN (SELECT value FROM selected) OR selected_target.host IN (SELECT value FROM selected)))`
+		}
+		conditions += ")"
+	}
+	if selection.Program != "" {
+		platform, handle, _ := strings.Cut(selection.Program, "/")
+		conditions += " AND p.platform = ? AND p.handle = ?"
+		args = append(args, platform, handle)
+	}
+	if len(kinds) > 0 {
+		conditions += " AND lower(e.asset_type) IN (" + placeholders(len(kinds)) + ")"
+		for _, kind := range kinds {
+			args = append(args, strings.ToLower(strings.TrimSpace(kind)))
+		}
 	}
 	order := "e.id DESC"
 	if oldestFirst {
-		order = "e.id" // the backlog drains: everything gets scanned once
+		order = "e.id"
 	}
-	//nolint:gosec // placeholders are counted above; every value is bound
-	rows, err := s.db.R.QueryContext(ctx, `
+	args = append(args, limit)
+	//nolint:gosec // only constant clauses and placeholder counts vary; every value is bound
+	rows, err := s.db.R.QueryContext(ctx, prefix+`
 SELECT e.identifier, p.platform, p.handle, p.name, lower(e.asset_type),
-	       COALESCE((SELECT t.host FROM scope_targets t WHERE t.scope_entry_id = e.id LIMIT 1), '')
+	       COALESCE((SELECT t.host FROM scope_targets t WHERE t.scope_entry_id = e.id ORDER BY t.id LIMIT 1), '')
   FROM scope_entries e
   JOIN programs p ON p.id = e.program_id
   LEFT JOIN scan_handoffs h ON h.target = e.identifier
  WHERE e.in_scope = 1 AND e.removed_at IS NULL AND h.target IS NULL
-   AND p.state = 'open' AND p.removed_at IS NULL AND p.ignored = 0`+kindClause+`
+   AND p.state = 'open' AND p.removed_at IS NULL AND p.ignored = 0
+   AND COALESCE(p.invite_pending, 0) = 0 AND p.scope_unavailable_at IS NULL
+   AND COALESCE(p.test_no_automation, 0) = 0`+conditions+`
  ORDER BY `+order+`
  LIMIT ?`, args...)
 	if err != nil {

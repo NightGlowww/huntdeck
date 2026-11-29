@@ -355,14 +355,42 @@ type apiBulkResult struct {
 type apiQueueJSON struct {
 	ComputedAt string        `json:"computed_at"`
 	Rows       []apiQueueRow `json:"rows"`
+	Total      int           `json:"total"`
+	Limit      int           `json:"limit"`
+	Offset     int           `json:"offset"`
+	HasMore    bool          `json:"has_more"`
 	// Gated are targets the queue left out, with the reason: what is one
 	// invitation or one requirement away is still worth knowing.
-	Gated []apiQueueRow `json:"gated,omitempty"`
+	Gated             []apiQueueRow        `json:"gated,omitempty"`
+	GatedAvailable    bool                 `json:"gated_available"`
+	GatedTotal        *int                 `json:"gated_total,omitempty"`
+	Evaluation        apiRankingEvidence   `json:"evaluation"`
+	Coverage          *store.QueueCoverage `json:"coverage,omitempty"`
+	CoverageAvailable bool                 `json:"coverage_available"`
+}
+
+// Available history is not a validation verdict. Only the evaluation protocol
+// can establish an improvement; a count of eight snapshots cannot do that.
+type apiRankingEvidence struct {
+	Status           string `json:"status"`
+	HuntScoreModel   string `json:"huntscore_model,omitempty"`
+	QueueModel       string `json:"queue_model,omitempty"`
+	Preset           string `json:"preset,omitempty"`
+	HorizonDays      int    `json:"horizon_days,omitempty"`
+	HuntScoreDays    int    `json:"huntscore_days"`
+	QueueDays        int    `json:"queue_days"`
+	PairedDays       int    `json:"paired_days"`
+	MatureCuts       int    `json:"mature_cuts"`
+	ImmatureDays     int    `json:"immature_days"`
+	LegacyDays       int    `json:"legacy_days"`
+	UnpairedDays     int    `json:"unpaired_days"`
+	IncompatibleDays int    `json:"incompatible_days"`
 }
 
 type apiQueueRow struct {
 	Platform string `json:"platform"`
 	Handle   string `json:"handle"`
+	Name     string `json:"name,omitempty"`
 	Kind     string `json:"kind"`
 	Value    string `json:"value"`
 	Apex     string `json:"apex,omitempty"`
@@ -387,10 +415,12 @@ type apiTestRule struct {
 // the multiplier it applied — the multipliers of a row multiply back to the
 // score, so the biggest loss is the one to look at.
 type apiQueueFactor struct {
-	Name   string  `json:"name"`
-	Value  float64 `json:"value"`
-	Weight float64 `json:"weight"`
-	Effect float64 `json:"effect"`
+	Name    string  `json:"name"`
+	Value   float64 `json:"value"`
+	Weight  float64 `json:"weight"`
+	Effect  float64 `json:"effect"`
+	Known   bool    `json:"known"`
+	Samples int     `json:"samples,omitempty"`
 }
 
 // apiRunProgress is what a running poll is doing right now. The stored row only

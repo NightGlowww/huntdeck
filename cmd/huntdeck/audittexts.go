@@ -39,6 +39,10 @@ func auditTextsCmd(args []string, stdout, stderr io.Writer) int {
 		}
 		return 2
 	}
+	if *limit <= 0 {
+		fmt.Fprintln(stderr, "huntdeck audit-texts: limit must be positive")
+		return 2
+	}
 	dir := *data
 	if dir == "" {
 		dir = os.Getenv("HUNTDECK_DATA_DIR")
@@ -87,18 +91,22 @@ func auditTextsCmd(args []string, stdout, stderr io.Writer) int {
 	}
 	var found []finding
 	suspects := 0
+	now := time.Now()
 	for _, in := range rows {
-		res := huntqueue.Score(huntqueue.Inputs{
-			ProgramValue: in.ProgramValue, PayoutUSD: in.PayoutUSD, MedianDays: in.SpeedDays,
-			Disclosed365: in.Disclosed365, InScope: in.InScope, AddedAt: in.AddedAt, Now: time.Now(),
-			Flips: in.Flips, NeedsCreds: in.NeedsCreds,
-		})
+		res := huntqueue.Score(in.ScoringInputs(now))
 		evidence := map[string]string{
 			"payout_usd":     fmt.Sprintf("%.2f", in.PayoutUSD),
 			"speed_days":     fmt.Sprintf("%.2f", in.SpeedDays),
 			"in_scope":       fmt.Sprintf("%d", in.InScope),
 			"program_value":  fmt.Sprintf("%.2f", in.ProgramValue),
 			"disclosed_365d": fmt.Sprintf("%d", in.Disclosed365),
+			"payout_known":   fmt.Sprint(in.PayoutKnown), "payout_basis": in.PayoutBasis,
+			"bounty_eligibility_known": fmt.Sprint(in.BountyKnown), "bounty_eligible": fmt.Sprint(in.BountyEligible),
+			"speed_known": fmt.Sprint(in.SpeedKnown), "disclosure_coverage_known": fmt.Sprint(in.DisclosuresKnown),
+			"access_known": fmt.Sprint(in.AccessKnown), "access_needs_review": fmt.Sprint(in.NeedsAccessReview),
+			"no_automation": fmt.Sprint(in.NoAutomation), "needs_credentials": fmt.Sprint(in.NeedsCreds),
+			"handed_off": fmt.Sprint(in.HandedOff), "scanner_state": in.ScanState,
+			"target_added_at": in.AddedAt.UTC().Format(time.RFC3339), "evaluated_at": now.UTC().Format(time.RFC3339),
 		}
 		for _, sentence := range huntqueue.English(res.Reasons) {
 			p, _, err := client.Probability(ctx, evidence,

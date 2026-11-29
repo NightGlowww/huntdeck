@@ -11,6 +11,7 @@
 # Usage:
 #   scripts/deploy.sh --host prod-1 [--dir /opt/huntdeck] [--mode binary|full]
 #                     [--image huntdeck:local] [--base <image>] [--dry-run] [--check]
+#                     [--idle-timeout SECONDS] [--url http://127.0.0.1:PORT]
 #
 # It never reads or prints secrets: .env stays on the host, and the app's access
 # password is set there (HUNTDECK_PASSWORD) rather than passed through here.
@@ -24,6 +25,8 @@ base_arg=""
 dry=""
 check=""
 expect=""
+idle_timeout="300"
+loopback_url="http://127.0.0.1:8080"
 
 usage() { sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; }
 
@@ -37,12 +40,17 @@ while [ $# -gt 0 ]; do
     --dry-run) dry="1"; shift ;;
     --check) check="1"; shift ;;
     --expect) expect="$2"; shift 2 ;;
+    --idle-timeout) idle_timeout="${2:?}"; shift 2 ;;
+    --url) loopback_url="${2:?}"; shift 2 ;;
     -h|--help) usage; exit 0 ;;
     *) echo "unknown argument: $1" >&2; usage >&2; exit 2 ;;
   esac
 done
 [ -n "$host" ] || { echo "--host is required" >&2; usage >&2; exit 2; }
 case "$mode" in binary|full) ;; *) echo "--mode must be binary or full" >&2; exit 2 ;; esac
+case "$idle_timeout" in ''|*[!0-9]*) echo "--idle-timeout must be nonnegative seconds" >&2; exit 2 ;; esac
+loopback_url="${loopback_url%/}"
+[[ "$loopback_url" =~ ^http://127\.0\.0\.1:[0-9]+$ ]] || { echo "--url must be http://127.0.0.1:PORT" >&2; exit 2; }
 
 # One deploy per host at a time. Two at once fight over the same image tag and the
 # same container name: the loser's `docker compose up` died with "container name
@@ -119,6 +127,13 @@ remote_out() {
   if [ -n "$dry" ]; then printf ''; else ssh $SSH_OPTS "$host" "$@"; fi
 }
 
+# Keep the guard and recreate in the same remote shell, immediately after the
+# build. Failure/timeout must stop both modes, including callers outside CI.
+recreate_when_idle() {
+  echo "==> wait for idle polls, then recreate"
+  remote "cd $dir && sudo python3 scripts/deploy-idle.py --timeout $idle_timeout --url $loopback_url --census-sql internal/store/deploy_active_polls.sql && sudo docker compose up -d --pull never"
+}
+
 root=$(cd -- "$(dirname "$0")/.." >/dev/null && pwd)   # >/dev/null: CDPATH printouts
 cd "$root"
 
@@ -165,7 +180,8 @@ build_args="$build_args --build-arg VERSION=$ver"
 # noVNC comes from github.com; a host that cannot reach it skips it, and the
 # login browser still works without the in-page viewer.
 [ -n "${WITH_NOVNC:-}" ] && build_args="$build_args --build-arg WITH_NOVNC=$WITH_NOVNC"
-remote "cd $dir && sudo docker compose build $build_args && sudo docker compose up -d --pull never"
+remote "cd $dir && sudo docker compose build $build_args"
+recreate_when_idle
 else
   echo "==> binary (linux/amd64)"
   # One name for this deploy: it goes into the binaries and is asserted
@@ -183,6 +199,9 @@ else
   ship_rsync "$tmp/huntdeck-mcp" "$host:$dir/huntdeck-mcp"
   ship_rsync Dockerfile.prod "$host:$dir/Dockerfile.prod"
   ship_rsync scripts/smoke.sh "$host:$dir/scripts/smoke.sh"
+  ship_rsync scripts/deploy-idle.py "$host:$dir/scripts/deploy-idle.py"
+  remote "cd $dir && mkdir -p internal/store"
+  ship_rsync internal/store/deploy_active_polls.sql "$host:$dir/internal/store/deploy_active_polls.sql"
   # The scheduler (1Panel's 计划任务) runs this one from the app directory.
   ship_rsync scripts/backup.sh "$host:$dir/backup.sh"
   ship_rsync scripts/watch.sh "$host:$dir/scripts/watch.sh"
@@ -249,14 +268,14 @@ else
     exit 1
   fi
   echo "==> restart"
-  remote "cd $dir && sudo docker compose up -d --pull never"
+  recreate_when_idle
 fi
 
 echo "==> verify"
 # A restarted container needs a moment: wait for healthz rather than racing it.
 if [ -n "$dry" ]; then
   echo "  [dry-run] health check skipped"
-elif remote 'for i in $(seq 1 30); do curl -fs -o /dev/null http://127.0.0.1:8080/healthz && exit 0; sleep 1; done; exit 1'; then
+elif remote "for i in \$(seq 1 30); do curl -fs -o /dev/null $loopback_url/healthz && exit 0; sleep 1; done; exit 1"; then
   echo "  healthz ok"
 else
   echo "  healthz did not come up; see the logs above" >&2
@@ -298,7 +317,7 @@ else
   # form instead burnt the login budget and locked the smoke out.
   ready=""
   for i in $(seq 1 40); do
-    code=$(remote "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/healthz" 2>/dev/null) || code=""
+    code=$(remote "curl -s -o /dev/null -w '%{http_code}' $loopback_url/healthz" 2>/dev/null) || code=""
     if [ "$code" = "200" ]; then
       ready=1
       break
@@ -314,7 +333,7 @@ else
   # cookie key being written.
   sleep 2
   smoke_run() {
-    remote "cd $dir && (set -a; . ./.env 2>/dev/null; set +a; HD_PASSWORD=\"\${HUNTDECK_PASSWORD:-}\" bash scripts/smoke.sh --url http://127.0.0.1:8080 $backups_flag)"
+    remote "cd $dir && (set -a; . ./.env 2>/dev/null; set +a; HD_PASSWORD=\"\${HUNTDECK_PASSWORD:-}\" bash scripts/smoke.sh --url $loopback_url $backups_flag)"
   }
   if smoke_run; then
     :
@@ -342,7 +361,7 @@ else
   # The warm-up takes about three seconds after a restart; measuring before it
   # finishes reads the warm-up's own work as the page's cost.
   remote "sleep 6" || true
-  if remote "cd $dir && HD_PASSWORD= bash scripts/bench.sh --check" >/tmp/hd-bench.$$ 2>&1; then
+  if remote "cd $dir && base=$loopback_url HD_PASSWORD= bash scripts/bench.sh --check" >/tmp/hd-bench.$$ 2>&1; then
     tail -1 /tmp/hd-bench.$$
   else
     grep -E "OVER|slower" /tmp/hd-bench.$$ | sed "s/^/  /" || true
@@ -357,7 +376,7 @@ else
   # The previous record, before this one is written: comparing is the only way a
   # number becomes a signal, and nobody opens perf/ by hand a week later.
   prev=$(remote "cd $dir && ls -t perf/*.md 2>/dev/null | head -1" | tr -d '\r')
-  if remote "cd $dir && mkdir -p perf && bash scripts/perf-snapshot.sh -o $record >/dev/null 2>&1 && ls -t perf/*.md | tail -n +11 | xargs -r rm -f"; then
+  if remote "cd $dir && mkdir -p perf && base=$loopback_url bash scripts/perf-snapshot.sh -o $record >/dev/null 2>&1 && ls -t perf/*.md | tail -n +11 | xargs -r rm -f"; then
     echo "  record: $dir/$record"
     if [ -n "$prev" ]; then
       # Coverage first: a record that measures fewer routes than the last one is

@@ -134,7 +134,7 @@ internal/version/      the version stamped in at build time
 internal/syncer/       poll orchestration + diff engine → changes
 internal/scheduler/    runs quick/full polls on their intervals
 internal/huntscore/    HuntScore: scores programs from stored data (no SQL, no I/O of its own)
-internal/huntqueue/    HuntQueue: ranks targets by "can I start today, and what is it worth per hour" (deterministic, no LLM)
+internal/huntqueue/    HuntQueue: evidence-based relative target priority (deterministic, no LLM)
 internal/reports/      your own reports: states, groups, earnings and Analytics, from stored reports (no SQL, no I/O)
 internal/notify/       notifications: Discord, Telegram, webhook; outbox with retries
 internal/seedfetch/    a new install's one download of the starter seed
@@ -167,6 +167,27 @@ to be installed: `make lint` runs golangci-lint through `go run` when the binary
 isn't on the PATH, and `make vuln` does the same for govulncheck (both then need
 the module proxy). They fail when they cannot run: a lint that silently skipped
 itself was green for a day of changes.
+
+### Ranking and decision contracts
+
+- HuntScore and HuntQueue expose independent model revisions. Comparisons require
+  compatible model/preset snapshots and complete outcome windows; a count of
+  snapshots is never a validation verdict. `docs/design/strengthening.md` records
+  the current upgrade and `docs/web-ui.md` describes the evidence UI.
+- Missing, stale and true-zero inputs are different. Monetary comparisons must
+  carry their currency; unknown units must never be treated as face-value USD.
+- Every queue entry point uses `QueueInput.ScoringInputs`; do not assemble a
+  second partial Inputs in a CLI, audit or renderer. Explain and Score share the
+  same calculation. Current eligibility is rechecked when reading rows/counts.
+- `paying` is the compatible program-level filter; `bounty` is target-level reward
+  eligibility. Filtering precedes per-program representative selection/pagination.
+- A selected scanner handoff applies its program/targets before the limit, posts
+  the reviewed set, and rechecks eligibility after the external opinion. No-match
+  or invalid selections must never fall back to global work. Use fake scanners
+  for verification; development checks do not authorize real target scans.
+- `ranking_snapshots` and ranking history are local/private derived data and are
+  excluded from seeds. Never repair unknown legacy provenance by inventing dates
+  or model revisions. Observed report amounts are not a complete payout ledger.
 
 ### Performance
 

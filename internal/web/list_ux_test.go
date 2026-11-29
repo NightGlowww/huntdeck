@@ -3,10 +3,13 @@ package web
 import (
 	"context"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
 	"time"
+
+	"golang.org/x/net/html"
 )
 
 func TestListUXGuards(t *testing.T) {
@@ -19,19 +22,30 @@ func TestListUXGuards(t *testing.T) {
 		if res.StatusCode != http.StatusOK {
 			t.Fatalf("queue page: %d %.200s", res.StatusCode, body)
 		}
-		start := strings.Index(body, "<h2>Start today</h2>")
-		if start < 0 {
-			t.Fatal("missing Start today section")
-		}
-		section := body[start:]
-		if end := strings.Index(section, "</section>"); end > 0 {
-			section = section[:end]
-		}
-		if !strings.Contains(section, `data-href="/programs/`) {
-			t.Error("start-today rows lack data-href row navigation")
-		}
-		if !strings.Contains(section, `data-copy-text="`) {
-			t.Error("start-today rows lack data-copy-text copy button")
+		for i, row := range requireRankedQueueRows(t, body) {
+			destination, err := url.Parse(attrVal(row, "data-href"))
+			if err != nil || !strings.HasPrefix(destination.Path, "/programs/") || destination.Query().Get("tab") != "scope" || destination.Query().Get("target") == "" {
+				t.Errorf("ranked row %d has no navigation to its selected target", i)
+				continue
+			}
+			copied, linked := false, false
+			walkHTML(row, func(n *html.Node) {
+				if n.Type != html.ElementNode {
+					return
+				}
+				if n.Data == "button" && attrVal(n, "data-copy-text") == destination.Query().Get("target") {
+					copied = true
+				}
+				if n.Data == "a" && hasClass(n, "qtarget-link") && attrVal(n, "href") == attrVal(row, "data-href") {
+					linked = true
+				}
+			})
+			if !copied {
+				t.Errorf("ranked row %d lacks a copy button for its own target", i)
+			}
+			if !linked {
+				t.Errorf("ranked row %d lacks a target link matching row navigation", i)
+			}
 		}
 	})
 
@@ -72,4 +86,70 @@ func TestListUXGuards(t *testing.T) {
 			t.Errorf("app.js has %d fetch(\"/api/v1/status\" calls, want 1", got)
 		}
 	})
+}
+
+// These helpers inspect rendered elements, not a particular attribute order.
+// A heading alone cannot prove the data-bearing list branch rendered.
+func parseContractHTML(t *testing.T, body string) *html.Node {
+	t.Helper()
+	doc, err := html.Parse(strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return doc
+}
+
+func contractElements(root *html.Node, tag, class string) []*html.Node {
+	var out []*html.Node
+	walkHTML(root, func(n *html.Node) {
+		if n.Type == html.ElementNode && (tag == "" || n.Data == tag) && (class == "" || hasClass(n, class)) {
+			out = append(out, n)
+		}
+	})
+	return out
+}
+
+func contractText(root *html.Node) string {
+	var out strings.Builder
+	walkHTML(root, func(n *html.Node) {
+		if n.Type == html.TextNode {
+			out.WriteString(n.Data)
+		}
+	})
+	return strings.TrimSpace(out.String())
+}
+
+func requireRankedQueueRows(t *testing.T, body string) []*html.Node {
+	t.Helper()
+	doc := parseContractHTML(t, body)
+	var section *html.Node
+	for _, h := range contractElements(doc, "h2", "") {
+		if contractText(h) == "Start today" {
+			t.Error("queue heading claims eligibility instead of ranking recorded candidates")
+		}
+		if contractText(h) == "Recommended targets" {
+			for p := h.Parent; p != nil; p = p.Parent {
+				if p.Type == html.ElementNode && p.Data == "section" {
+					section = p
+					break
+				}
+			}
+		}
+	}
+	if section == nil {
+		t.Fatal("missing ranked Recommended targets section")
+	}
+	tables := contractElements(section, "table", "qlist")
+	if len(tables) != 1 {
+		t.Fatalf("ranked section has %d target tables, want one", len(tables))
+	}
+	bodies := contractElements(tables[0], "tbody", "")
+	if len(bodies) != 1 {
+		t.Fatalf("ranked table has %d bodies, want one", len(bodies))
+	}
+	rows := contractElements(bodies[0], "tr", "")
+	if len(rows) == 0 {
+		t.Fatal("ranked fixture rendered no target rows")
+	}
+	return rows
 }

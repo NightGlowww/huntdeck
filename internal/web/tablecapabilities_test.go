@@ -40,12 +40,13 @@ func TestMutableTableCapabilities(t *testing.T) {
 
 func TestReadOnlyTableCapabilities(t *testing.T) {
 	cases := []struct {
-		file string
-		want []string
+		file       string
+		want, lack []string
 	}{
-		{"templates/partials/program-scope.html", []string{"data-filter-rows", "data-copy-url", "data-export"}},
-		{"templates/changes.html", []string{"data-export", "hasFilters"}},
-		{"templates/queue.html", []string{"Start today", "Blocked"}},
+		{"templates/partials/program-scope.html", []string{"data-filter-rows", "data-copy-url", "data-export"}, nil},
+		{"templates/changes.html", []string{"data-export", "hasFilters"}, nil},
+		{"templates/queue.html", []string{`{{T "Recommended targets"}}`, `{{T "Blocked"}}`, `data-href="{{.ScopeURL}}"`, `data-copy-text="{{.Value}}"`, `class="qtarget-link"`, `{{T "Scoring breakdown"}}`},
+			[]string{`{{T "Start today"}}`, "data-select-all", "data-selbar", `method="post"`}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.file, func(t *testing.T) {
@@ -57,6 +58,11 @@ func TestReadOnlyTableCapabilities(t *testing.T) {
 			for _, want := range tc.want {
 				if !strings.Contains(text, want) {
 					t.Errorf("missing read-only capability %q", want)
+				}
+			}
+			for _, lack := range tc.lack {
+				if strings.Contains(text, lack) {
+					t.Errorf("read-only ranked queue has inappropriate capability or eligibility claim %q", lack)
 				}
 			}
 		})

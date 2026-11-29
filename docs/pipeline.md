@@ -30,6 +30,20 @@ scanner". The score itself is unchanged: scanned is not worthless.
 - The stall is visible: `StalledFor` renders on /scan and in `doctor`
   (`TestStallFor`); a backlog stuck for two hours says so.
 
+### Ranking and live eligibility (v1.11)
+
+HuntQueue evaluates the full eligible target stream before retaining program
+representatives and additional high-priority targets. UI/API counts and rows
+recheck current program and scope eligibility, so a previously ranked target
+cannot stay actionable after it is ignored, paused or removed. `paying` remains
+a program filter; `bounty` separately requires current target-level eligibility.
+The stored factor breakdown comes from the same Inputs and evaluation as the score.
+
+Guards include `TestQueueV2ImmediatelyRejectsStaleEligibility`, the queue v2 pagination/coverage and
+reward-evidence cases, and the existing handed-off marker tests. Daily ranking
+snapshots have model/preset/time provenance, are replaced rather than unioned,
+and are excluded from evaluation when legacy, incompatible or immature.
+
 ## 3. The handoff (internal/scanhandoff)
 
 `RunWith` is the only door. In order: config → headroom (`CheckHeadroom`) →
@@ -45,6 +59,24 @@ per-program tasks (`groupByProgram`, `taskName`) → **record before start**
 - Tests that hold each rule: `TestHandoffSendsEachTargetOnce`,
   `TestTasksCarryOneProgramAndSayWhich`, `TestOnlyTargetsFindsAUrlEntryByItsHost`,
   `TestChooseNodeReportsBusyWhenEveryNodeIsFull`.
+
+### Selected handoff and revalidation
+
+`/scan?program=platform/handle&target=...&from=...` is a preview, not execution.
+The same selection is available to `scan-handoff --program ... --targets ...`.
+Filtering precedes the candidate limit; URL/wildcard aliases resolve within the
+selected program. The preview posts its exact displayed scope entries. Its compact return context is integrity-checked separately, bound to the reviewed list and action purpose, so a large submission does not create an oversized redirect or alter execution. Empty,
+invalid or no-longer-eligible selections never become the global backlog.
+
+After the optional second opinion and immediately before each task is created,
+the shared path rechecks live eligibility. It can only narrow the preview; the
+capacity, node, confirmation and record-before-start guards still apply.
+
+- `TestScanSelectionBeforeLimitAndProgramAttribution`
+- `TestSelectedHandoffRechecksEligibilityAfterOpinion`
+- `TestSelectedHandoffRecordsBeforeFailedStart`
+- Selected-scope CLI tests cover the same host in two programs, empty selectors,
+  and a confirm-first opinion that a program selection alone cannot approve.
 
 ## 4. The report (internal/notify/handoff.go)
 
