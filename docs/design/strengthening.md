@@ -85,3 +85,11 @@ The VM preflight covered 28 routes, all returning 200 and all within warm budget
   generation changes, bounded retries, empty runs and reader recovery.
 
 The deploy guard now refuses recreation when active polls remain or observation fails. It authenticates against loopback HTTP and uses the store-owned, read-only complete poll census, including the separate single-program lease. No poll settings are changed. Both real deployment-script paths were exercised against idle, busy, hidden-busy and failed-observation fixtures; forcing the guard to accept an active fixture was detected.
+
+Linux CI stopped the v1.11.0 candidate before deployment: a Go proxy fallback
+list containing `|` was interpreted as a remote shell pipeline in full-deploy
+mode. v1.11.1 quotes each build argument separately. The gate now supplies that
+configuration explicitly and checks the arguments Docker receives. The failure
+was reproduced on the actual Linux CI host; all 20 scenarios passed after the
+fix, and reverting the deploy script made the gate fail again. Ranking and UI
+code, and the performance evidence above, are unchanged by this patch.

@@ -171,17 +171,20 @@ if [ "$mode" = "full" ]; then
   run rsync -az --exclude '.env' --exclude '.git' --exclude 'bin' --exclude 'data' ./ "$host:$dir/"
   echo "==> image (the host builds it)"
   # A network that cannot reach proxy.golang.org can name a mirror: the
-# Dockerfile takes GOPROXY as a build arg and defaults to the public one.
-build_args=""
-[ -n "${GOPROXY:-}" ] && build_args="--build-arg GOPROXY=$GOPROXY"
-# The Dockerfile stamps the version in, and defaults to dev: without this the
-# image answers dev and the check below refuses it.
-build_args="$build_args --build-arg VERSION=$ver"
-# noVNC comes from github.com; a host that cannot reach it skips it, and the
-# login browser still works without the in-page viewer.
-[ -n "${WITH_NOVNC:-}" ] && build_args="$build_args --build-arg WITH_NOVNC=$WITH_NOVNC"
-remote "cd $dir && sudo docker compose build $build_args"
-recreate_when_idle
+  # Dockerfile takes GOPROXY as a build arg and defaults to the public one.
+  build_cmd=(sudo docker compose build)
+  [ -n "${GOPROXY:-}" ] && build_cmd+=(--build-arg "GOPROXY=$GOPROXY")
+  # The Dockerfile stamps the version in, and defaults to dev: without this the
+  # image answers dev and the check below refuses it.
+  build_cmd+=(--build-arg "VERSION=$ver")
+  # noVNC comes from github.com; a host that cannot reach it skips it, and the
+  # login browser still works without the in-page viewer.
+  [ -n "${WITH_NOVNC:-}" ] && build_cmd+=(--build-arg "WITH_NOVNC=$WITH_NOVNC")
+  # SSH passes one command through the remote shell. Preserve each argument:
+  # GOPROXY can contain | fallbacks, which otherwise become shell pipelines.
+  printf -v build_command '%q ' "${build_cmd[@]}"
+  remote "cd $dir && $build_command"
+  recreate_when_idle
 else
   echo "==> binary (linux/amd64)"
   # One name for this deploy: it goes into the binaries and is asserted

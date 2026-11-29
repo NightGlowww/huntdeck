@@ -15,7 +15,16 @@ start) stay compatible within a major version.
 - HuntDeck Public has a shorter banner with a single self-hosting link.
   Feedback and the optional X account link are in the sidebar.
 
+## [1.11.1] - 2026-11-30
+
+### Fixed
+
+- Full deployment preserves build arguments such as Go proxy fallback lists
+  instead of interpreting their separators as remote shell operators. CI stopped
+  the v1.11.0 candidate before deployment; its changes are included here.
+
 ## [1.11.0] - 2026-11-30
+
 
 ### Added
 
@@ -365,7 +374,9 @@ The first public release.
   it begins with months of history for the public programs
   (`HUNTDECK_SEED_URL=off` to start empty).
 
-[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v1.11.0...HEAD
+[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v1.11.1...HEAD
 [1.10.7]: https://github.com/NightGlowww/huntdeck/compare/v1.10.6...v1.10.7
 
 [1.11.0]: https://github.com/NightGlowww/huntdeck/compare/v1.10.7...v1.11.0
+
+[1.11.1]: https://github.com/NightGlowww/huntdeck/compare/v1.11.0...v1.11.1

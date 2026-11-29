@@ -90,7 +90,13 @@ if tool=="docker":
         print("fixture-container")
     elif args==["inspect","fixture-container"]:
         print(json.dumps([{"State":{"Running":True},"Config":{"Env":["HUNTDECK_PASSWORD=fixture-only-password-never-log","HUNTDECK_DATA_DIR=/data"]},"Mounts":[{"Type":"bind","Source":str(work/"volume"),"Destination":"/data"}]}]))
-    elif args[:2]==["compose","build"]: event("build")
+    elif args[:2]==["compose","build"]:
+        expected=["--build-arg","GOPROXY="+os.environ["GOPROXY"],
+                  "--build-arg","VERSION="+os.environ["DEPLOY_VERSION"],
+                  "--build-arg","WITH_NOVNC="+os.environ["WITH_NOVNC"]]
+        if args[2:]!=expected:
+            event("build-arguments-invalid");sys.exit(97)
+        event("build")
     elif args[:2]==["compose","up"]: event("up")
     else: sys.exit(98)
     sys.exit(0)
@@ -160,7 +166,8 @@ def main():
                     env = dict(os.environ, PATH=str(bindir) + os.pathsep + os.environ["PATH"],
                                GATE_ROOT=str(ROOT), GATE_WORK=str(work), GATE_SCENARIO=scenario,
                                GATE_URL=f"http://127.0.0.1:{server.server_port}",
-                               SKIP_TESTS="1", DEPLOY_VERSION="v9.0.0-fixture")
+                               SKIP_TESTS="1", DEPLOY_VERSION="v9.0.0-fixture+build.1",
+                               GOPROXY="https://goproxy.cn|https://goproxy.io|direct", WITH_NOVNC="0")
                     completed = subprocess.run(
                         ["bash", str(ROOT / "scripts" / "deploy.sh"), "--host", f"gate-{os.getpid()}-{mode}-{scenario}",
                          "--dir", str(work / "remote"), "--mode", mode, "--idle-timeout", "0", "--url", env["GATE_URL"]],
