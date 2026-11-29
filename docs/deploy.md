@@ -81,6 +81,18 @@ this tree before it was checked by hand.
 A deploy is not a release until the smoke run after it passes: the restart is
 the part that fails, and it fails after the script has already said done.
 
+For mobile shell changes, also run `node scripts/mobile-audit.mjs --base URL
+--out /tmp/huntdeck-mobile` (the access password comes from `HD_PASSWORD`).
+It uses Chrome's native CDP interface to check phone, tablet and desktop
+navigation, touch targets, stacking, scroll/focus restoration, and empty states.
+The JSON report contains geometry and pass/fail results; screenshots can contain
+private program data, so keep the output local and do not commit it.
+
+On phones, **Menu** opens the navigation and language/sign-out actions in one
+scrollable panel. Tap outside it or press Escape to return to the page; selecting
+a page or widening the viewport also closes it. The compact header stays
+available while scrolling, and background content cannot scroll under the menu.
+
 ## When something is off, ask doctor first
 
 ```sh

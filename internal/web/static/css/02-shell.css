@@ -51,6 +51,8 @@ button.nav-group-toggle:focus-visible { background: transparent; color: var(--te
 .nav a.sub[aria-current="page"]::after { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 .nav a.sub .i { width: 15px; height: 15px; }
 .sidebar .spacer { flex: 1; }
+.sidebar-panel { display: contents; }
+.nav-backdrop, .nav-close-icon { display: none; }
 .sidebar .foot { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; min-width: 0; padding: 6px 4px 0; border-top: 1px solid var(--border); }
 .foot-row { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-width: 0; }
 .foot-actions { display: flex; align-items: center; gap: 2px; flex: none; margin-left: auto; }

@@ -145,10 +145,7 @@
     const langNext = curSidebar.querySelector('.lang-switch input[name="next"]');
     if (langNext) langNext.value = finalURL.pathname + finalURL.search;
 
-    if (curSidebar.classList.contains("nav-open")) {
-      curSidebar.classList.remove("nav-open");
-      curSidebar.querySelector("[data-nav-toggle]")?.setAttribute("aria-expanded", "false");
-    }
+    document.dispatchEvent(new Event("huntdeck:close-nav"));
   }
 
   function loadScriptOnce(src) {

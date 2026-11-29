@@ -301,21 +301,71 @@ mount((_root, signal) => {
   });
 });
 
-// Phones: the Menu button drops the page list down; a click elsewhere,
-// Escape or picking a page closes it.
+// The mobile navigation is a single modal surface. Every exit uses close(),
+// including PJAX and a wider viewport, so focus, inert and scroll lock agree.
 (() => {
   const btn = document.querySelector("[data-nav-toggle]");
   if (!btn) return;
   const bar = btn.closest(".sidebar");
-  const open = (on) => {
-    bar.classList.toggle("nav-open", on);
-    btn.setAttribute("aria-expanded", String(on));
+  const panel = bar.querySelector(".sidebar-panel");
+  const backdrop = bar.querySelector("[data-nav-close]");
+  const root = document.documentElement;
+  const mobile = matchMedia("(max-width: 700px)");
+  let savedScroll = 0;
+  let blocked = [];
+  const close = (restoreFocus = false) => {
+    if (!bar.classList.contains("nav-open")) return;
+    bar.classList.remove("nav-open");
+    root.classList.remove("mobile-nav-open");
+    root.style.removeProperty("--nav-scroll-top");
+    bar.removeAttribute("role");
+    bar.removeAttribute("aria-modal");
+    bar.removeAttribute("aria-label");
+    btn.setAttribute("aria-expanded", "false");
+    btn.removeAttribute("aria-label");
+    backdrop.hidden = true;
+    blocked.forEach((el) => { el.inert = false; });
+    blocked = [];
+    window.scrollTo({ top: savedScroll, behavior: "instant" });
+    if (restoreFocus) btn.focus({ preventScroll: true });
   };
-  btn.addEventListener("click", () => open(!bar.classList.contains("nav-open")));
-  document.addEventListener("click", (e) => { if (!bar.contains(e.target)) open(false); });
+  const open = () => {
+    if (!mobile.matches) return;
+    savedScroll = window.scrollY;
+    root.style.setProperty("--nav-scroll-top", `-${savedScroll}px`);
+    root.classList.add("mobile-nav-open");
+    bar.classList.add("nav-open");
+    bar.setAttribute("role", "dialog");
+    bar.setAttribute("aria-modal", "true");
+    bar.setAttribute("aria-label", bar.querySelector("nav").getAttribute("aria-label"));
+    btn.setAttribute("aria-expanded", "true");
+    btn.setAttribute("aria-label", backdrop.getAttribute("aria-label"));
+    backdrop.hidden = false;
+    blocked = [...document.querySelectorAll("main, .demo-banner, .skip-link, .to-top")].filter((el) => !el.inert);
+    blocked.forEach((el) => { el.inert = true; });
+    panel.scrollTop = 0;
+    (panel.querySelector('[aria-current="page"]') || panel.querySelector("a")).focus({ preventScroll: true });
+    document.activeElement.scrollIntoView({ block: "nearest" });
+  };
+  btn.addEventListener("click", () => bar.classList.contains("nav-open") ? close(true) : open());
+  backdrop.addEventListener("click", () => close(true));
+  bar.addEventListener("click", (e) => { if (e.target.closest("a[href]")) close(true); });
+  document.addEventListener("huntdeck:close-nav", () => close(true));
+  mobile.addEventListener("change", () => close());
+  window.addEventListener("pagehide", () => close());
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && bar.classList.contains("nav-open")) { open(false); btn.focus(); }
-  });
+    if (!bar.classList.contains("nav-open")) return;
+    e.stopImmediatePropagation(); // page shortcuts must not act behind the panel
+    if (e.key === "Escape") { e.preventDefault(); close(true); }
+    if (e.key === "Tab") {
+      const items = [...bar.querySelectorAll('a[href], button:not(:disabled)')]
+        .filter((el) => el.tabIndex >= 0 && el.getClientRects().length);
+      const index = items.indexOf(document.activeElement);
+      const next = (index + (e.shiftKey ? -1 : 1) + items.length) % items.length;
+      e.preventDefault();
+      items[next].focus();
+    }
+  }, true);
   btn.hidden = false;
 })();
 

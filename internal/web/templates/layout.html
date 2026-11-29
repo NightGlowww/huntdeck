@@ -2,7 +2,7 @@
 <html lang="{{.Lang}}"{{if readOnly}} data-read-only{{end}}>
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 {{- if .Index}}
 <meta name="robots" content="index, follow">
@@ -108,7 +108,9 @@
 <div class="shell">
   <aside class="sidebar">
     <a class="brand" href="/" aria-label="HuntDeck"><span class="logo"><svg class="i" aria-hidden="true"><use href="#i-logo"/></svg></span><span class="word" aria-hidden="true">Hunt<b>Deck</b></span></a>
-    <button type="button" class="nav-toggle" data-nav-toggle aria-expanded="false" aria-controls="main-nav" hidden><svg class="i" aria-hidden="true"><use href="#i-menu"/></svg><span>{{T "Menu"}}</span></button>
+    <button type="button" class="nav-toggle" data-nav-toggle aria-expanded="false" aria-controls="sidebar-panel" hidden><svg class="i" aria-hidden="true"><use href="#i-menu"/></svg><span>{{T "Menu"}}</span><span class="nav-close-icon" aria-hidden="true">×</span></button>
+    <button type="button" class="nav-backdrop" data-nav-close tabindex="-1" aria-label="{{T "Close menu"}}" hidden></button>
+    <div class="sidebar-panel" id="sidebar-panel">
     <nav class="nav" id="main-nav" aria-label="{{T "Main"}}">
       <div class="group">{{T "Hunt"}}</div>
       <a href="/"{{if eq .Nav "dashboard"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-grid"/></svg><span class="label">{{T "Hunt board"}}</span></a>
@@ -172,6 +174,7 @@
         </div>
       </div>
       <div class="version" title="HuntDeck {{.Version}}">HuntDeck {{.Version}}</div>
+    </div>
     </div>
   </aside>
   <main class="content" id="main" tabindex="-1">

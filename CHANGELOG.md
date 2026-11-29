@@ -8,10 +8,26 @@ start) stay compatible within a major version.
 
 ## [Unreleased]
 
+### Changed
+
 - Opening `/programs/<platform>`, with or without a trailing slash, redirects
   to the Programs list filtered to that platform.
 - HuntDeck Public has a shorter banner with a single self-hosting link.
   Feedback and the optional X account link are in the sidebar.
+
+## [1.10.7] - 2026-11-29
+
+### Fixed
+
+- Mobile navigation keeps language and sign-out actions inside one scrollable
+  menu, above the search bar, with no overlapping header controls.
+- Menu links and primary mobile controls have larger touch targets; the menu
+  closes cleanly on navigation, Escape, backdrop tap and tablet rotation,
+  restoring page scroll and keyboard focus.
+- Mobile search no longer triggers iOS input zoom, and polling or reload
+  notices wrap below the search field on narrow screens.
+- Column and theme menus stay within narrow screens; the missing-program
+  error now follows the selected Chinese language.
 
 ## v1.3.0 (2026-11-19)
 
@@ -306,3 +322,6 @@ The first public release.
 - A new install loads the public starter seed on its first start, once, so
   it begins with months of history for the public programs
   (`HUNTDECK_SEED_URL=off` to start empty).
+
+[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v1.10.7...HEAD
+[1.10.7]: https://github.com/NightGlowww/huntdeck/compare/v1.10.6...v1.10.7
