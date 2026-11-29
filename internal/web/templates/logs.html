@@ -23,7 +23,7 @@
   </div>
 
   <div class="logs-toolbar">
-    <nav class="seg" aria-label="{{T "Severity"}}">
+    <nav class="seg" aria-label="{{T "Log level"}}">
       {{range .Levels}}
       <a href="{{.URL}}"{{if eq .Key $.Data.Level}} class="on" aria-current="true"{{end}}>{{T .Label}} <span class="count" data-tab-count="{{.Key}}">{{.Count}}</span></a>
       {{end}}
