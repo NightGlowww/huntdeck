@@ -203,8 +203,13 @@ else
   ship_rsync Dockerfile.prod "$host:$dir/Dockerfile.prod"
   ship_rsync scripts/smoke.sh "$host:$dir/scripts/smoke.sh"
   ship_rsync scripts/deploy-idle.py "$host:$dir/scripts/deploy-idle.py"
+  ship_rsync scripts/auth_helper.py "$host:$dir/scripts/auth_helper.py"
+  ship_rsync scripts/auth-helper.sh "$host:$dir/scripts/auth-helper.sh"
   remote "cd $dir && mkdir -p internal/store"
   ship_rsync internal/store/deploy_active_polls.sql "$host:$dir/internal/store/deploy_active_polls.sql"
+  ship_rsync internal/store/appsettings_table.sql "$host:$dir/internal/store/appsettings_table.sql"
+  ship_rsync internal/store/appsettings_status.sql "$host:$dir/internal/store/appsettings_status.sql"
+  ship_rsync internal/store/appsettings_legacy_schema.sql "$host:$dir/internal/store/appsettings_legacy_schema.sql"
   # The scheduler (1Panel's 计划任务) runs this one from the app directory.
   ship_rsync scripts/backup.sh "$host:$dir/backup.sh"
   ship_rsync scripts/watch.sh "$host:$dir/scripts/watch.sh"
@@ -303,7 +308,7 @@ if [ -z "$dry" ]; then
 fi
 
 # Then the whole of it, from the host: pages, API, login. The password is
-# read from the host's .env there and never travels through here.
+# resolved by the current container into a private session file there.
 echo "==> smoke"
 if [ -n "$dry" ]; then
   echo "  [dry-run] smoke skipped"
@@ -336,7 +341,7 @@ else
   # cookie key being written.
   sleep 2
   smoke_run() {
-    remote "cd $dir && (set -a; . ./.env 2>/dev/null; set +a; HD_PASSWORD=\"\${HUNTDECK_PASSWORD:-}\" bash scripts/smoke.sh --url $loopback_url $backups_flag)"
+    remote "cd $dir && bash scripts/smoke.sh --url $loopback_url $backups_flag"
   }
   if smoke_run; then
     :
@@ -364,7 +369,7 @@ else
   # The warm-up takes about three seconds after a restart; measuring before it
   # finishes reads the warm-up's own work as the page's cost.
   remote "sleep 6" || true
-  if remote "cd $dir && base=$loopback_url HD_PASSWORD= bash scripts/bench.sh --check" >/tmp/hd-bench.$$ 2>&1; then
+  if remote "cd $dir && base=$loopback_url bash scripts/bench.sh --check" >/tmp/hd-bench.$$ 2>&1; then
     tail -1 /tmp/hd-bench.$$
   else
     grep -E "OVER|slower" /tmp/hd-bench.$$ | sed "s/^/  /" || true

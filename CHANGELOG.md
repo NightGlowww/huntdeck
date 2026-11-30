@@ -15,6 +15,39 @@ start) stay compatible within a major version.
 - HuntDeck Public has a shorter banner with a single self-hosting link.
   Feedback and the optional X account link are in the sidebar.
 
+## [2.0.0] - 2026-11-30
+
+### Added
+
+- Product settings for access protection, display, browser behavior, sources and
+  integrations, with connection methods and actionable setup feedback.
+- Private session files for local maintenance and browser checks, generated from
+  the application's access configuration without printing credentials.
+
+### Changed
+
+- **Breaking:** feature configuration now belongs to the application database.
+  Existing encrypted overrides and environment inputs are imported once; later
+  environment edits no longer control features, and reset uses product defaults.
+- Account setup separates saved, waiting-to-apply and connected states; secrets
+  can be retained, replaced or explicitly removed without an environment fallback.
+- Notification connection details are encrypted and old plaintext records are
+  migrated while preserving delivery state.
+- MCP decision tools use the server's applied model configuration; clients no
+  longer need a second copy of model credentials.
+- This fork's default Compose flow builds the current checkout and starts without
+  an `.env` file, rather than pulling an unrelated upstream image.
+
+### Fixed
+
+- AI settings submit their actual form fields and return to the model page.
+- MCP queue and statistics tools no longer declare an empty required parameter
+  that caused model providers to reject the tool definitions.
+- Configuration restarts replace the HTTP MCP instance and isolate each caller's
+  access credential while preserving per-instance tool budgets.
+- Operational configuration reads cannot migrate data, replace keys or close
+  active polls. Malformed or unreadable settings do not remove access protection.
+
 ## [1.11.1] - 2026-11-30
 
 ### Fixed
@@ -374,9 +407,11 @@ The first public release.
   it begins with months of history for the public programs
   (`HUNTDECK_SEED_URL=off` to start empty).
 
-[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v1.11.1...HEAD
+[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.0.0...HEAD
 [1.10.7]: https://github.com/NightGlowww/huntdeck/compare/v1.10.6...v1.10.7
 
 [1.11.0]: https://github.com/NightGlowww/huntdeck/compare/v1.10.7...v1.11.0
 
 [1.11.1]: https://github.com/NightGlowww/huntdeck/compare/v1.11.0...v1.11.1
+
+[2.0.0]: https://github.com/NightGlowww/huntdeck/compare/v1.11.1...v2.0.0

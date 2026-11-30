@@ -30,6 +30,7 @@ Commands:
   score        Recompute HuntScores now and list the best   [-n 25]
   queue        Rank recorded targets                       [--program P/H] [--one] [--explain]
   status       Show what is stored and recent polls
+  session      Write a private local access session        --url URL --to FILE [--data DIR]
   changes      Show recent changes                [--since 24h] [--limit 200]
   backup [--to FILE]  Write one file holding the database, the settings key and the sessions
                                                   [--data DIR] [--no-sessions] [--keep N]
@@ -52,7 +53,7 @@ Commands:
   healthcheck  Exit 0 if the local server is healthy (used by Docker)
   version      Print the version
 
-Configuration is read from environment variables; see README.md.
+Configure accounts and optional features in Settings; configuration is stored in the application data directory.
 Run "huntdeck <command> -h" for a command's flags.
 `
 
@@ -69,6 +70,7 @@ var commands = map[string]command{
 	"stats":          statsFetchCmd,
 	"score":          scoreCmd,
 	"status":         statusCmd,
+	"session":        sessionCmd,
 	"queue":          queueCmd,
 	"intigriti":      intigritiCmd,
 	"audit-texts":    auditTextsCmd,

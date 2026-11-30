@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/mdpsec/huntdeck/internal/config"
-	"github.com/mdpsec/huntdeck/internal/overrides"
 )
 
 // A read-only copy serves the platform data but nothing that changes
@@ -105,22 +104,19 @@ func TestReadOnly(t *testing.T) {
 // A read-only copy's Settings show every account field empty, even when
 // it's handed the account's settings: nothing of them reaches a page.
 func TestReadOnlyAccountsEmpty(t *testing.T) {
-	env := map[string]string{"H1_USERNAME": "hunter-handle", "IT_TOKEN": "secret-token", "BC_PUBLIC_ONLY": "true"}
+	env := map[string]string{"H1_USERNAME": "hunter-handle", "H1_TOKEN": "hackerone-fixture-token", "IT_TOKEN": "secret-token", "BC_PUBLIC_ONLY": "true"}
 	src := config.Source{
 		LookupEnv: func(k string) (string, bool) { v, ok := env[k]; return v, ok },
 		ReadFile:  func(string) ([]byte, error) { return nil, os.ErrNotExist },
 	}
-	e := newTestEnv(t, func(d *Deps) {
-		d.ReadOnly = true
-		d.Accounts, d.Restart = overrides.New(d.Store, t.TempDir(), src), &fakeRestarter{}
-	})
+	e, _, _ := newConfigurationEnv(t, src, func(d *Deps) { d.ReadOnly = true })
 	_, body := e.do(e.client(), http.MethodGet, "/settings?tab=accounts", nil, nil)
 	for _, want := range []string{"API username", "API token", `name="H1_USERNAME"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("accounts tab lacks %s", want)
 		}
 	}
-	for _, leak := range []string{"hunter-handle", "secret-token", `title="Set in your environment (.env)"`} {
+	for _, leak := range []string{"hunter-handle", "secret-token", "hackerone-fixture-token", `title="Set in your environment (.env)"`} {
 		if strings.Contains(body, leak) {
 			t.Errorf("accounts tab shows %q", leak)
 		}

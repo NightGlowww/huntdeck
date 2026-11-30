@@ -50,13 +50,13 @@ type app struct {
 	db     *db.DB
 	store  *store.Store
 	syncer *syncer.Syncer
-	saved  *overrides.Saved // what Settings > Accounts saved over the environment
+	saved  *overrides.Saved // application-owned settings, encrypted in the data directory
 }
 
 // zone is the time zone to print times in: the one chosen in Settings,
-// else HUNTDECK_TIMEZONE.
+// else the product default. The loaded preference is not a reset default.
 func (a *app) zone(ctx context.Context) *time.Location {
-	loc, err := a.store.Timezone(ctx, a.cfg.Timezone)
+	loc, err := a.store.Timezone(ctx, config.DefaultTimezone)
 	if err != nil {
 		return time.UTC
 	}
@@ -73,7 +73,7 @@ func (a *app) close() {
 // migrations. quiet raises the log level to warn so read-only commands keep
 // stderr clean. Failures are reported before returning ok=false.
 func openApp(ctx context.Context, stderr io.Writer, quiet bool) (*app, bool) {
-	cfg, err := config.Load(config.OSSource)
+	cfg, err := config.Load(config.BootstrapSource(config.OSSource))
 	if err != nil {
 		fmt.Fprintf(stderr, "huntdeck: invalid configuration:\n%v\n", err)
 		return nil, false
@@ -110,6 +110,32 @@ func openApp(ctx context.Context, stderr io.Writer, quiet bool) (*app, bool) {
 	log.Info("database ready", "path", cfg.DBPath(), "schema_version", len(migs), "migrations_applied", n)
 
 	a.store = store.New(database, nil)
+	a.saved = overrides.New(a.store, cfg.DataDir, config.OSSource)
+	if err := a.saved.Initialize(ctx); err != nil {
+		log.Error("cannot initialize application settings", "err", err)
+		a.close()
+		return nil, false
+	}
+	if err := a.applySaved(ctx); err != nil {
+		log.Error("cannot load application settings", "err", err)
+		a.close()
+		return nil, false
+	}
+	// Logging is a product preference too. Bootstrap logging only covers opening
+	// the store; clients and the running service use the applied configuration.
+	cfg = a.cfg
+	level = cfg.LogLevel
+	if quiet {
+		level = max(level, slog.LevelWarn)
+	}
+	a.log, a.logs = logging.NewWithBuffer(stderr, level, cfg.LogFormat, 2000)
+	log = a.log
+	slog.SetDefault(log)
+	if err := a.store.MigrateChannelSecrets(ctx, cfg.DataDir); err != nil {
+		log.Error("cannot protect notification settings", "err", err)
+		a.close()
+		return nil, false
+	}
 	// Nothing can be running yet: a row left in that state was killed with its
 	// process and would hold its platform until someone noticed.
 	if orphaned, err := a.store.FailOrphanedRuns(ctx, a.store.Now()); err != nil {
@@ -134,10 +160,6 @@ func openApp(ctx context.Context, stderr io.Writer, quiet bool) (*app, bool) {
 			return nil, false
 		}
 	}
-	a.saved = overrides.New(a.store, cfg.DataDir, config.OSSource)
-	if !cfg.ReadOnly { // a read-only copy uses no saved credentials
-		a.applySaved(ctx)
-	}
 	// Targets stored by an older parser are derived again, then rescored.
 	if n, err := a.store.Retarget(ctx, scope.Version, scope.Targets); err != nil {
 		log.Error("cannot update scope targets", "err", err)
@@ -160,25 +182,15 @@ func openApp(ctx context.Context, stderr io.Writer, quiet bool) (*app, bool) {
 	return a, true
 }
 
-// applySaved puts the settings saved in Settings > Accounts over the
-// environment's. Ones that can't be used are logged (by name, never their
-// values) and left out, so HuntDeck still starts and Settings can fix them.
-func (a *app) applySaved(ctx context.Context) {
-	src, unreadable, err := a.saved.Source(ctx)
+// applySaved resolves the application-owned configuration. In particular, an
+// unreadable access password cannot turn into an open, environment-backed app.
+func (a *app) applySaved(ctx context.Context) error {
+	cfg, err := a.saved.Config(ctx)
 	if err != nil {
-		a.log.Error("settings saved in Settings > Accounts can't be read; using the environment's", "err", err)
-		return
-	}
-	if len(unreadable) > 0 {
-		a.log.Warn("settings saved in Settings > Accounts can't be decrypted (the key file was lost or replaced); using the environment's",
-			"settings", strings.Join(unreadable, ","))
-	}
-	cfg, err := config.Load(src)
-	if err != nil {
-		a.log.Error("settings saved in Settings > Accounts aren't used: with them the configuration is invalid", "err", err)
-		return
+		return err
 	}
 	a.cfg = cfg
+	return nil
 }
 
 // serve runs the server until it's stopped, starting it again after a
@@ -310,7 +322,7 @@ func serveOnce(parent context.Context, stderr io.Writer) (code int, again bool) 
 		Log:     log,
 		Logs:    a.logs,
 		Metrics: web.NewMetrics(), DB: a.db, Store: a.store, Poller: poller, Progress: progress, Platforms: infos, BugcrowdCaps: bcCaps, WebSyncs: webSyncs, Schedule: sched,
-		Version: version.Display(), AllowedHosts: a.cfg.AllowedHosts, Timezone: a.cfg.Timezone, Notify: notifier, VNC: vnc,
+		Version: version.Display(), AllowedHosts: a.cfg.AllowedHosts, Timezone: config.DefaultTimezone, Notify: notifier, VNC: vnc,
 		Language: a.cfg.Language, Password: a.cfg.Password.Reveal(),
 		Browser: host, Accounts: a.saved, Restart: restart, ReadOnly: a.cfg.ReadOnly, AIBaseURL: a.cfg.AIBaseURL, AIModel: a.cfg.AIModel, AI: aiClient(a.cfg), PojiaURL: a.cfg.PojiaURL, PojiaKey: a.cfg.PojiaKey, ScanURL: a.cfg.ScanURL, ScanKey: a.cfg.ScanKey, ScanReadBatch: a.cfg.ScanReadBatch, JevURL: a.cfg.JevURL, JevKey: a.cfg.JevKey, JevModel: a.cfg.JevModel, JevProxy: a.cfg.JevProxy, JevProvider: a.cfg.JevProvider, JevAccountID: a.cfg.JevAccountID, JevWorkspaceID: a.cfg.JevWorkspaceID, FeedbackEmail: a.cfg.FeedbackEmail, ClientIPHeader: a.cfg.ClientIPHeader, PublicURL: a.cfg.PublicURL, XAccount: a.cfg.XAccount, RepoURL: a.cfg.RepoURL,
 	}

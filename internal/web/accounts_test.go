@@ -4,9 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/mdpsec/huntdeck/internal/config"
@@ -16,13 +19,20 @@ import (
 
 // fakeRestarter records restarts; while pending it waits for waiting.
 type fakeRestarter struct {
+	mu      sync.Mutex
 	asked   []bool // each Restart's now
 	waiting []store.Run
 }
 
-func (f *fakeRestarter) Restart(now bool) { f.asked = append(f.asked, now) }
+func (f *fakeRestarter) Restart(now bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.asked = append(f.asked, now)
+}
 
 func (f *fakeRestarter) Pending(context.Context) (bool, []store.Run) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	return len(f.asked) > 0, f.waiting
 }
 
@@ -38,12 +48,33 @@ func newAccountsEnv(t *testing.T) (*testEnv, *overrides.Saved, *fakeRestarter) {
 		LookupEnv: func(k string) (string, bool) { v, ok := env[k]; return v, ok },
 		ReadFile:  func(string) ([]byte, error) { return nil, os.ErrNotExist },
 	}
-	var saved *overrides.Saved
+	return newConfigurationEnv(t, src)
+}
+
+func newConfigurationEnv(t *testing.T, src config.Source, with ...func(*Deps)) (*testEnv, *overrides.Saved, *fakeRestarter) {
+	t.Helper()
+	var deps Deps
+	e := newTestEnv(t, func(d *Deps) { deps = *d })
+	var dbPath string
+	if err := e.db.R.QueryRowContext(context.Background(), `SELECT file FROM pragma_database_list WHERE name='main'`).Scan(&dbPath); err != nil {
+		t.Fatal(err)
+	}
+	saved := overrides.New(e.store, filepath.Dir(dbPath), src)
+	if err := saved.Initialize(context.Background()); err != nil {
+		t.Fatal(err)
+	}
 	rs := &fakeRestarter{}
-	e := newTestEnv(t, func(d *Deps) {
-		saved = overrides.New(d.Store, t.TempDir(), src)
-		d.Accounts, d.Restart = saved, rs
-	})
+	deps.Accounts, deps.Restart = saved, rs
+	for _, change := range with {
+		change(&deps)
+	}
+	h, err := NewHandler(deps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.srv.Close()
+	e.srv = httptest.NewServer(h)
+	t.Cleanup(e.srv.Close)
 	return e, saved, rs
 }
 
@@ -58,7 +89,7 @@ func TestAccountsTab(t *testing.T) {
 	c := e.client()
 	_, body := e.do(c, "GET", "/settings?tab=accounts", nil, nil)
 	for _, want := range []string{`href="/settings?tab=accounts"`, `id="acct-hackerone"`, `id="acct-bugcrowd"`, `id="acct-vulbox"`, `id="acct-issuehunt"`, `id="acct-gobugfree"`, `id="acct-inspectiv"`, `id="acct-network"`,
-		`name="IT_TOKEN"`, `name="VB_ACCOUNT"`, `name="VB_SESSION"`, `name="VB_AUTO_JOIN" value="true" checked`, `name="IH_API_KEY"`, `name="IH_PUBLIC_ONLY"`, `name="GBF_EMAIL"`, `name="GBF_TOKEN"`, `name="GBF_PUBLIC_ONLY"`, `name="INS_EMAIL"`, `name="INS_TOKEN"`, `name="BC_PUBLIC_ONLY" value="true" checked`, `placeholder="set · type to replace"`} {
+		`name="IT_TOKEN"`, `name="VB_ACCOUNT"`, `name="VB_SESSION"`, `name="VB_AUTO_JOIN" value="true" checked`, `name="IH_API_KEY"`, `name="GBF_EMAIL"`, `name="GBF_TOKEN"`, `name="INS_EMAIL"`, `name="INS_TOKEN"`, `name="connection_method"`, `placeholder="Saved · leave blank to keep"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("Accounts tab lacks %s", want)
 		}
@@ -84,7 +115,7 @@ func TestAccountsTab(t *testing.T) {
 		t.Errorf("polled after the restart: %v", names)
 	}
 	_, body = e.do(c, "GET", "/settings?tab=accounts", nil, nil)
-	if strings.Contains(body, newToken) || !strings.Contains(body, "saved here") || !strings.Contains(body, "data-restart") {
+	if strings.Contains(body, newToken) || !strings.Contains(body, "Saved · leave blank to keep") || !strings.Contains(body, "data-restart") {
 		t.Error("after saving: the token shows, or it isn't marked saved, or the restart isn't shown")
 	}
 
@@ -106,11 +137,11 @@ func TestAccountsTab(t *testing.T) {
 
 	// An invalid one is refused, saying why without the value.
 	res, body = e.do(c, "POST", "/settings/accounts", url.Values{"group": {"bugcrowd"}, "BC_PUBLIC_ONLY": {"true"}, "BC_EMAIL": {"me@example.com"}}, nil)
-	if res.StatusCode != http.StatusBadRequest || !strings.Contains(body, "BC_EMAIL and BC_PASSWORD") {
+	if res.StatusCode != http.StatusBadRequest || !strings.Contains(body, "Complete the related fields together.") {
 		t.Errorf("invalid save: %d", res.StatusCode)
 	}
 	res, body = e.do(c, "POST", "/settings/accounts", url.Values{"group": {"gobugfree"}, "GBF_PUBLIC_ONLY": {"true"}, "GBF_EMAIL": {"me@example.com"}}, nil)
-	if res.StatusCode != http.StatusBadRequest || !strings.Contains(body, "GBF_EMAIL and GBF_PASSWORD") {
+	if res.StatusCode != http.StatusBadRequest || !strings.Contains(body, "Complete the related fields together.") {
 		t.Errorf("invalid gobugfree save: %d", res.StatusCode)
 	}
 	res, _ = e.do(c, "POST", "/settings/accounts", url.Values{"group": {"issuehunt"}, "IH_API_KEY": {newToken}}, nil)
@@ -121,18 +152,18 @@ func TestAccountsTab(t *testing.T) {
 		t.Fatalf("IH_API_KEY not saved: %v", err)
 	}
 	res, body = e.do(c, "POST", "/settings/accounts", url.Values{"group": {"inspectiv"}, "INS_EMAIL": {"me@example.com"}}, nil)
-	if res.StatusCode != http.StatusBadRequest || !strings.Contains(body, "INS_EMAIL and INS_PASSWORD") {
+	if res.StatusCode != http.StatusBadRequest || !strings.Contains(body, "Complete the related fields together.") {
 		t.Errorf("invalid inspectiv save: %d", res.StatusCode)
 	}
 
-	// Clearing, then resetting back to .env.
+	// Clearing and restoring defaults must never resurrect imported credentials.
 	e.do(c, "POST", "/settings/accounts", url.Values{"group": {"intigriti"}, "clear_IT_TOKEN": {"1"}}, nil)
 	if cfg, _ := saved.Config(ctx); cfg.Intigriti.Enabled() {
 		t.Error("cleared token still counts")
 	}
 	e.do(c, "POST", "/settings/accounts/reset", url.Values{"group": {"intigriti"}}, nil)
-	if cfg, _ := saved.Config(ctx); cfg.Intigriti.Token.Reveal() != envToken {
-		t.Error("reset didn't go back to the environment's token")
+	if cfg, _ := saved.Config(ctx); cfg.Intigriti.Token.Reveal() != "" {
+		t.Error("reset resurrected an imported token")
 	}
 
 	// Unknown groups, and fields from another group, are ignored or refused.

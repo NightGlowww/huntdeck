@@ -374,8 +374,7 @@ func scheduleJobs(ps []configured) []scheduler.Job {
 	return jobs
 }
 
-// openSchedule loads the polling settings: intervals from the environment,
-// overridden by any saved in the UI.
+// openSchedule loads application polling preferences over product defaults.
 func openSchedule(ctx context.Context, st *store.Store, ps []configured) (*scheduler.Schedule, error) {
 	defaults := map[string]scheduler.Settings{}
 	for _, p := range ps {
@@ -402,7 +401,7 @@ func canonicalPlatform(name string) string {
 func pickPlatforms(ps []configured, name string) ([]configured, error) {
 	if name == "" {
 		if len(ps) == 0 {
-			return nil, fmt.Errorf("no platforms configured; add credentials for at least one platform (see .env.example)")
+			return nil, fmt.Errorf("no platforms configured; connect a platform in Settings > Accounts")
 		}
 		return ps, nil
 	}

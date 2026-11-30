@@ -221,6 +221,8 @@ type server struct {
 	mailDomainList mailDomainCache
 	// mailSetup is the latest HuntMail setup run (mailsetup.go).
 	mailSetup mailSetupState
+	// mcp keeps HTTP tool budgets within this configuration's lifetime.
+	mcp mcpHTTPState
 }
 
 // NewHandler returns the root HTTP handler.
@@ -708,38 +710,41 @@ func (s *server) serverError(w http.ResponseWriter, r *http.Request, err error) 
 
 // Flash messages are looked up by fixed keys so a URL can't inject text.
 var flashMessages = map[string]string{
-	"program-saved":      "Saved.",
-	"program-removed":    "Program removed. Its history stays: choose Status › Removed to see it.",
-	"program-ignored":    "Ignored. It leaves lists, exports, picks and alerts; its page stays.",
-	"program-unignored":  "Back in your lists and picks.",
-	"poll-started":       "Poll started. Refresh in a minute to see the results.",
-	"settings-saved":     "Saved. The new schedule applies now; no restart needed.",
-	"settings-reset":     "Back to the defaults from your environment.",
-	"websync-saved":      "Browser sync saved. The new schedule applies now.",
-	"websync-reset":      "Browser sync back to the default: on, once a day.",
-	"seed-exported":      "Demo seed exported to the data directory.",
-	"seed-daily-on":      "A demo seed will be exported every 12 hours.",
-	"seed-daily-off":     "Regular demo seed export turned off.",
-	"ai-off":             "No model is configured: set HUNTDECK_AI_BASE_URL and HUNTDECK_AI_MODEL first.",
-	"ai-read":            "The model read the policies it had not seen; the program pages show what it found.",
-	"ai-none":            "Every policy here has been read already; nothing was sent.",
-	"ai-failed":          "The endpoint refused the request; the server log has the reason.",
-	"huntscore-saved":    "HuntScore weighting saved and every program rescored.",
-	"reports-saved":      "Saved: Reports use it from now on.",
-	"timezone-saved":     "Time zone saved. Dates and times now show in it.",
-	"channel-saved":      "Channel saved.",
-	"channel-deleted":    "Channel deleted.",
-	"test-sent":          "Test message sent. Check the channel.",
-	"address-saved":      "Address saved. Messages link here from now on.",
-	"invite-accepted":    "Invitation accepted. HuntDeck is refreshing that program now: its scope and stats show in a minute or two.",
-	"accounts-saved":     "Saved, encrypted. HuntDeck restarts to use it, and a platform with new credentials is polled straight after, so its sign-in shows.",
-	"accounts-reset":     "Back to the values in your environment (.env). HuntDeck restarts to use them.",
-	"huntmail-set-up":    "HuntMail is set up, and its address and API key are saved here, encrypted. HuntDeck restarts to use them.",
-	"accounts-unchanged": "Nothing changed, so nothing was saved.",
-	"report-saved":       "Report saved.",
-	"report-reset":       "The platform's values come back with the next sync.",
-	"report-deleted":     "Report deleted.",
-	"invite-accepting":   "Accepting: the platform is slow to answer (it may be signing in). Refresh in a minute; the program refreshes once it's accepted.",
+	"program-saved":              "Saved.",
+	"program-removed":            "Program removed. Its history stays: choose Status › Removed to see it.",
+	"program-ignored":            "Ignored. It leaves lists, exports, picks and alerts; its page stays.",
+	"program-unignored":          "Back in your lists and picks.",
+	"poll-started":               "Poll started. Refresh in a minute to see the results.",
+	"settings-saved":             "Saved. The new schedule applies now; no restart needed.",
+	"settings-reset":             "Back to the defaults from your environment.",
+	"websync-saved":              "Browser sync saved. The new schedule applies now.",
+	"websync-reset":              "Browser sync back to the default: on, once a day.",
+	"seed-exported":              "Demo seed exported to the data directory.",
+	"seed-daily-on":              "A demo seed will be exported every 12 hours.",
+	"seed-daily-off":             "Regular demo seed export turned off.",
+	"ai-off":                     "Configure the model address and name on the model page first.",
+	"ai-read":                    "The model read the policies it had not seen; the program pages show what it found.",
+	"ai-none":                    "Every policy here has been read already; nothing was sent.",
+	"ai-failed":                  "The endpoint refused the request; the server log has the reason.",
+	"huntscore-saved":            "HuntScore weighting saved and every program rescored.",
+	"reports-saved":              "Saved: Reports use it from now on.",
+	"timezone-saved":             "Time zone saved. Dates and times now show in it.",
+	"channel-saved":              "Channel saved.",
+	"channel-deleted":            "Channel deleted.",
+	"test-sent":                  "Test message sent. Check the channel.",
+	"address-saved":              "Address saved. Messages link here from now on.",
+	"invite-accepted":            "Invitation accepted. HuntDeck is refreshing that program now: its scope and stats show in a minute or two.",
+	"accounts-saved":             "Settings saved.",
+	"accounts-reset":             "The saved connection settings were cleared. Application defaults will be used.",
+	"huntmail-set-up":            "HuntMail is set up, and its address and API key are saved here, encrypted. HuntDeck restarts to use them.",
+	"accounts-unchanged":         "These settings are already saved.",
+	"accounts-check-unavailable": "Settings are saved, but the connection check could not be scheduled. Reconnect to try again.",
+	"accounts-reconnecting":      "Reconnecting with the saved settings. The current sync is allowed to finish first.",
+	"accounts-disconnected":      "Connection details removed. Synchronization stops after the change takes effect; stored program history is kept.",
+	"report-saved":               "Report saved.",
+	"report-reset":               "The platform's values come back with the next sync.",
+	"report-deleted":             "Report deleted.",
+	"invite-accepting":           "Accepting: the platform is slow to answer (it may be signing in). Refresh in a minute; the program refreshes once it's accepted.",
 }
 
 var flashErrors = map[string]string{ //nolint:gosec // flash message keys, not credentials

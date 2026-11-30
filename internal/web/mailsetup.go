@@ -66,7 +66,7 @@ func (s *server) mailSetupPage(w http.ResponseWriter, r *http.Request) {
 // key weren't saved, "" when they weren't sent.
 func (s *server) renderMailSetup(w http.ResponseWriter, r *http.Request, status int, v mailSetupView, flashErr string) {
 	if s.Accounts == nil {
-		s.renderError(w, r, http.StatusNotFound, "HuntMail's address and key can't be changed here: set HUNTMAIL_URL and HUNTMAIL_API_KEY in .env.")
+		s.renderError(w, r, http.StatusNotFound, "Connection settings are unavailable in this instance.")
 		return
 	}
 	var err error

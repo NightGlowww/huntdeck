@@ -15,7 +15,6 @@ import (
 
 	"github.com/mdpsec/huntdeck/internal/config"
 	"github.com/mdpsec/huntdeck/internal/huntmail"
-	"github.com/mdpsec/huntdeck/internal/overrides"
 )
 
 // fakeMail is a HuntMail inbox in memory; it remembers the last list's
@@ -187,7 +186,7 @@ func TestEmailNotSetUp(t *testing.T) {
 func TestEmail(t *testing.T) {
 	mail := newFakeMail()
 	src := config.Source{LookupEnv: func(string) (string, bool) { return "", false }, ReadFile: func(string) ([]byte, error) { return nil, os.ErrNotExist }}
-	e := newTestEnv(t, func(d *Deps) { d.Mail, d.Accounts = mail, overrides.New(d.Store, t.TempDir(), src) })
+	e, _, _ := newConfigurationEnv(t, src, func(d *Deps) { d.Mail = mail })
 	c := e.client()
 
 	// A program's tab: no addresses yet, then one made on the domain asked for.
@@ -313,7 +312,7 @@ func TestEmailListAndStats(t *testing.T) {
 		mail.emails = append(mail.emails, huntmail.Email{ID: "b" + strconv.Itoa(i), ReceivedAt: at.Add(-time.Duration(i) * time.Minute), To: "bulk@example.net", From: "n@news.example"})
 	}
 	src := config.Source{LookupEnv: func(string) (string, bool) { return "", false }, ReadFile: func(string) ([]byte, error) { return nil, os.ErrNotExist }}
-	e := newTestEnv(t, func(d *Deps) { d.Mail, d.Accounts = mail, overrides.New(d.Store, t.TempDir(), src) })
+	e, _, _ := newConfigurationEnv(t, src, func(d *Deps) { d.Mail = mail })
 	c := e.client()
 
 	_, body := e.do(c, "GET", "/email", nil, nil)
@@ -374,7 +373,7 @@ func TestEmailListAndStats(t *testing.T) {
 		t.Errorf("saving HuntMail goes back to %q", loc)
 	}
 	res, body = e.do(c, "POST", "/settings/accounts", url.Values{"group": {"huntmail"}, "HUNTMAIL_URL": {"not a url"}}, nil)
-	if res.StatusCode != http.StatusBadRequest || !strings.Contains(body, "Not saved") || !strings.Contains(body, `id="acct-huntmail"`) {
+	if res.StatusCode != http.StatusBadRequest || !strings.Contains(body, "Check the highlighted settings. Nothing was changed.") || !strings.Contains(body, `id="acct-huntmail"`) {
 		t.Errorf("a bad address: %d", res.StatusCode)
 	}
 }
@@ -500,7 +499,7 @@ func TestEmailNewsletters(t *testing.T) {
 		huntmail.Email{ID: "n1", ReceivedAt: at, To: "acmecorp-1763460000-k7q2x@example.com", From: "news@target.example", Subject: "This week", Newsletter: true, ParseStatus: "ok"},
 		huntmail.Email{ID: "n2", ReceivedAt: at, To: "other@example.com", From: "news@shop.example", Subject: "Sale", Newsletter: true, ParseStatus: "ok"})
 	src := config.Source{LookupEnv: func(string) (string, bool) { return "", false }, ReadFile: func(string) ([]byte, error) { return nil, os.ErrNotExist }}
-	e := newTestEnv(t, func(d *Deps) { d.Mail, d.Accounts = mail, overrides.New(d.Store, t.TempDir(), src) })
+	e, _, _ := newConfigurationEnv(t, src, func(d *Deps) { d.Mail = mail })
 	c := e.client()
 
 	for _, tc := range []struct {
@@ -565,7 +564,7 @@ func TestEmailBlocks(t *testing.T) {
 	mail := newFakeMail()
 	mail.emails[0].SenderDomain = "news.target.example"
 	src := config.Source{LookupEnv: func(string) (string, bool) { return "", false }, ReadFile: func(string) ([]byte, error) { return nil, os.ErrNotExist }}
-	e := newTestEnv(t, func(d *Deps) { d.Mail, d.Accounts = mail, overrides.New(d.Store, t.TempDir(), src) })
+	e, _, _ := newConfigurationEnv(t, src, func(d *Deps) { d.Mail = mail })
 	c := e.client()
 
 	// Without blocks: the page says why, a message offers none.
@@ -577,7 +576,7 @@ func TestEmailBlocks(t *testing.T) {
 	}
 
 	mail.blocks = &[]huntmail.Block{}
-	e = newTestEnv(t, func(d *Deps) { d.Mail, d.Accounts = mail, overrides.New(d.Store, t.TempDir(), src) })
+	e, _, _ = newConfigurationEnv(t, src, func(d *Deps) { d.Mail = mail })
 	c = e.client()
 	if res, _ := e.do(c, "POST", "/programs/fake/acme/email/new", url.Values{"domain": {"example.com"}}, nil); res.StatusCode != http.StatusSeeOther {
 		t.Fatalf("new address: %d", res.StatusCode)

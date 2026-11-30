@@ -41,6 +41,9 @@ func ReportHandoff(ctx context.Context, st *store.Store, log *slog.Logger, sum s
 		return // nothing happened and nothing was asked
 	}
 	for _, c := range chans {
+		if !c.Enabled {
+			continue
+		}
 		rules := ParseRules(c.Rules)
 		var matched []Event
 		for _, e := range events {

@@ -2,25 +2,25 @@
 # Say whether a running HuntDeck is healthy, in one command: the pages, the
 # API, the login gate, and the MCP server over stdio.
 #
-#   HD_PASSWORD='…' scripts/smoke.sh --url http://127.0.0.1:8080
-#   scripts/smoke.sh --url https://huntdeck.example --password-env HD_PASSWORD
+#   scripts/smoke.sh --url http://127.0.0.1:8080
+#   scripts/smoke.sh --url https://huntdeck.example --cookie-file /private/session.cookies
 #   scripts/smoke.sh --url … --json     # one JSON object, for monitoring
 #   scripts/smoke.sh --url … --backups /opt/huntdeck/data/backups   # and that
 #                                        # a fresh backup exists (30 hours)
 #
 # Exit code 0 when everything answers as it should, 1 otherwise. Nothing
-# secret is printed: the password is read from the environment only.
+# secret is printed: current access comes from a private session file.
 set -euo pipefail
 
 url="http://127.0.0.1:8080"
-password_env="HD_PASSWORD"
+cookie_file=""
 mcp=""
 json=""
 backups=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --url) url="${2:?}"; shift 2 ;;
-    --password-env) password_env="${2:?}"; shift 2 ;;
+    --cookie-file) cookie_file="${2:?}"; shift 2 ;;
     --mcp) mcp="${2:?}"; shift 2 ;;
     --json) json="1"; shift ;;
     --backups) backups="${2:?}"; shift 2 ;;
@@ -29,13 +29,17 @@ while [ $# -gt 0 ]; do
   esac
 done
 url="${url%/}"
-password="${!password_env:-}"
-jar=$(mktemp)
-trap 'rm -f "$jar"' EXIT
+here=$(cd -- "$(dirname "$0")" >/dev/null && pwd)
+. "$here/auth-helper.sh"
 fails=0
-
 results=$(mktemp)
-trap 'rm -f "$jar" "$results"' EXIT
+trap 'hd_auth_cleanup; rm -f "$results"' EXIT
+auth_ready=0
+jar=""
+if hd_auth_prepare "$url" "$cookie_file"; then
+  auth_ready=1
+  jar="$HD_AUTH_COOKIE"
+fi
 say() { [ -n "$json" ] || printf '%-44s %s\n' "$1" "$2"; }
 record() { printf '%s\t%s\t%s\n' "$1" "$2" "$3" >>"$results"; }
 ok() { say "$1" "ok ($2)"; record "$1" "true" "$2"; }
@@ -48,12 +52,12 @@ code() { curl -s -o /dev/null -m 15 -w '%{http_code}' "$@" || true; }
 body=$(curl -s -m 15 "$url/healthz" || true)
 case "$body" in
   *'"status":"ok"'*) ok "/healthz" "ok" ;;
-  *) bad "/healthz" "${body:-no answer}" ;;
+  *) bad "/healthz" "unexpected or missing health response" ;;
 esac
 
 # 2. everything that holds data is closed to strangers when a password is set:
 # the API answers 401, a page answers a redirect to the login page.
-if [ -n "$password" ]; then
+if [ "$auth_ready" = 1 ] && [ "$HD_AUTH_REQUIRED" = yes ]; then
   while IFS="|" read -r path want; do
     [ -n "$path" ] || continue
     got=$(code "$url$path")
@@ -71,7 +75,7 @@ if [ -n "$password" ]; then
 /disclosed?format=txt|303
 /programs/x/y?tab=scope&format=txt|303
 EOF
-else
+elif [ "$auth_ready" = 1 ]; then
   api=$(code "$url/api/v1/status")
   [ "$api" = 200 ] && ok "API without a session" "200 (no password set)" || bad "API without a session" "answered $api"
 fi
@@ -80,30 +84,23 @@ fi
 login_page=$(code "$url/login")
 [ "$login_page" = 200 ] && ok "login page" "200" || bad "login page" "answered $login_page"
 
-# The session travels as a header, not a cookie jar: curl 8.18 refuses to write
-# a jar for an IP-literal host, so every scripted login against 127.0.0.1
-# authenticated nothing and thirteen checks reported 401s.
-cookie=""
-if [ -n "$password" ]; then
-  headers=$(curl -s -D - -o /dev/null -m 15 -X POST --data-urlencode "password=$password" --data "next=/" "$url/login" || true)
-  status=$(printf '%s' "$headers" | head -1 | awk '{print $2}')
-  cookie=$(printf '%s' "$headers" | tr -d '' | awk 'tolower($1) == "set-cookie:" {print $2; exit}')
-  case "$status" in
-    200|303) ok "sign in" "$status${cookie:+ (session)}" ;;
-    *) bad "sign in" "answered $status" ;;
-  esac
+# The signed session was minted from read-only stored configuration. It must
+# match the running service; pending password changes are not a successful login.
+if [ "$auth_ready" = 1 ]; then
+  status=$(code -b "$jar" "$url/api/v1/status")
+  [ "$status" = 200 ] && ok "access session" "accepted" || bad "access session" "saved access settings are not active"
 else
-  ok "sign in" "skipped (no password)"
+  bad "access session" "cannot read current access settings"
 fi
 
 # 4. the API behind the session
 for path in "/api/v1/status" "/api/v1/programs?limit=1" "/api/v1/targets?kind=domain&limit=1" "/api/v1/changes?limit=1"; do
-  got=$(curl -s -m 20 -H "Cookie: $cookie" -o /dev/null -w '%{http_code}' "$url$path" || true)
+  got=$(curl -s -m 20 -b "$jar" -o /dev/null -w '%{http_code}' "$url$path" || true)
   [ "$got" = 200 ] && ok "GET $path" "200" || bad "GET $path" "answered $got"
 done
 # The key has to be there; an empty list is a fresh install with nothing
 # configured yet, which the README's own post-install check runs into.
-status=$(curl -s -m 20 -H "Cookie: $cookie" "$url/api/v1/status" | python3 -c 'import json,sys
+status=$(curl -s -m 20 -b "$jar" "$url/api/v1/status" | python3 -c 'import json,sys
 d = json.load(sys.stdin)
 if "platforms" not in d or not isinstance(d.get("platforms"), list):
     print("missing")
@@ -120,7 +117,7 @@ esac
 # other and would otherwise pass. The markers are ids, not words, so they read
 # the same in either language.
 while IFS="|" read -r path marker; do
-  body=$(curl -s -m 20 -H "Cookie: $cookie" "$url$path" || true)
+  body=$(curl -s -m 20 -b "$jar" "$url$path" || true)
   want=$(printf 'data-page="%s"' "$marker")
   if [ -z "$body" ]; then
     bad "GET $path" "no answer"
@@ -145,7 +142,7 @@ EOF
 # 6. the MCP server, when it is beside us
 if [ -n "$mcp" ] && [ -x "$mcp" ]; then
   tools=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' \
-    | HUNTDECK_URL="$url" HUNTDECK_PASSWORD="$password" "$mcp" 2>/dev/null \
+    | env -u HUNTDECK_PASSWORD -u HUNTDECK_TOKEN HUNTDECK_URL="$url" HUNTDECK_COOKIE_FILE="$jar" "$mcp" 2>/dev/null \
     | python3 -c 'import json,sys; print(len(json.load(sys.stdin)["result"]["tools"]))' 2>/dev/null || echo "")
   case "$tools" in
     ''|0) bad "MCP tools/list" "no answer" ;;
@@ -156,7 +153,7 @@ if [ -n "$mcp" ] && [ -x "$mcp" ]; then
   called=$(printf '%s\n%s\n' \
     '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"smoke","version":"1"}}}' \
     '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"huntdeck_status","arguments":{}}}' \
-    | HUNTDECK_URL="$url" HUNTDECK_PASSWORD="$password" "$mcp" 2>/dev/null | tail -1 \
+    | env -u HUNTDECK_PASSWORD -u HUNTDECK_TOKEN HUNTDECK_URL="$url" HUNTDECK_COOKIE_FILE="$jar" "$mcp" 2>/dev/null | tail -1 \
     | python3 -c 'import json,sys
 d=json.load(sys.stdin)
 t=json.loads(d["result"]["content"][0]["text"])

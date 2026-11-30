@@ -38,7 +38,11 @@ func newSaved(t *testing.T, env map[string]string) (*Saved, *store.Store, string
 		LookupEnv: func(k string) (string, bool) { v, ok := env[k]; return v, ok },
 		ReadFile:  func(string) ([]byte, error) { return nil, os.ErrNotExist },
 	}
-	return New(st, dir, src), st, dir
+	saved := New(st, dir, src)
+	if err := saved.Initialize(ctx); err != nil {
+		t.Fatal(err)
+	}
+	return saved, st, dir
 }
 
 func ptr(s string) *string { return &s }
@@ -62,8 +66,8 @@ func TestSavedValuesTakePrecedenceAndStayEncrypted(t *testing.T) {
 	if err != nil || cfg.Bugcrowd.Email != "" || !cfg.Bugcrowd.PublicOnly {
 		t.Fatalf("before saving: %+v, %v", cfg.Bugcrowd, err)
 	}
-	if _, err := os.Stat(filepath.Join(dir, secretbox.KeyFile)); !errors.Is(err, os.ErrNotExist) {
-		t.Fatal("a key was made before anything was saved")
+	if _, err := os.Stat(filepath.Join(dir, secretbox.KeyFile)); err != nil {
+		t.Fatal("initialization did not establish a settings key")
 	}
 
 	err = s.Save(ctx, map[string]*string{
@@ -86,11 +90,14 @@ func TestSavedValuesTakePrecedenceAndStayEncrypted(t *testing.T) {
 	}
 
 	// The database holds none of it in the clear, and a seed has none of it.
-	raw, err := st.Settings(ctx, prefix)
-	if err != nil || len(raw) != 6 {
-		t.Fatalf("stored rows: %d, %v", len(raw), err)
+	state, err := st.AppSettings(ctx)
+	if err != nil || !state.Initialized {
+		t.Fatalf("application settings state: %v", err)
 	}
-	for k, v := range raw {
+	if legacy, err := st.Settings(ctx, prefix); err != nil || len(legacy) != 0 {
+		t.Fatal("legacy configuration remains after import")
+	}
+	for k, v := range state.Values {
 		if bytes.Contains([]byte(v), []byte("hunter@")) || bytes.Contains([]byte(v), []byte(password)) {
 			t.Errorf("%s is stored in the clear", k)
 		}
@@ -122,7 +129,7 @@ func TestSavedValuesTakePrecedenceAndStayEncrypted(t *testing.T) {
 	if em := field(t, fs, "BC_EMAIL"); em.Value != "hunter@example.com" || em.From != FromSaved {
 		t.Errorf("BC_EMAIL's state: %+v", em)
 	}
-	if po := field(t, fs, "BC_PUBLIC_ONLY"); po.Set || po.From != FromSaved || !po.EnvSet {
+	if po := field(t, fs, "BC_PUBLIC_ONLY"); po.Set || po.From != FromSaved || po.EnvSet {
 		t.Errorf("BC_PUBLIC_ONLY's state: %+v", po)
 	}
 	if tok := field(t, fs, "IT_TOKEN"); tok.Set || tok.From != FromNone {
@@ -132,12 +139,12 @@ func TestSavedValuesTakePrecedenceAndStayEncrypted(t *testing.T) {
 		t.Errorf("VB_AUTO_JOIN's default state: %+v (want On() == true)", aj)
 	}
 
-	// Reset goes back to the environment.
+	// Reset restores product defaults without resurrecting the environment.
 	if err := s.Save(ctx, map[string]*string{"YWH_EMAIL": nil, "YWH_PASSWORD": nil}); err != nil {
 		t.Fatal(err)
 	}
-	if cfg, _ := s.Config(ctx); cfg.YesWeHack.Email != "env@example.com" {
-		t.Errorf("after reset YWH_EMAIL = %q, want the environment's", cfg.YesWeHack.Email)
+	if cfg, _ := s.Config(ctx); cfg.YesWeHack.Email != "" {
+		t.Error("reset resurrected an environment credential")
 	}
 }
 
@@ -166,33 +173,47 @@ func TestSaveRefusesAnInvalidConfiguration(t *testing.T) {
 	}
 }
 
-// With the key file lost, saved values can't be read: the environment's
-// count, Settings says which, and saving again replaces them.
+// A missing key is a recoverable storage error, never a reason to replace it
+// or silently fall back to environment/default credentials.
 func TestLostKey(t *testing.T) {
 	ctx := context.Background()
 	s, _, dir := newSaved(t, map[string]string{"BC_PUBLIC_ONLY": "true"})
-	if err := s.Save(ctx, map[string]*string{"BC_RATE": ptr("0.5")}); err != nil {
+	if err := s.Save(ctx, map[string]*string{"BC_RATE": ptr("0.5"), "HUNTDECK_PASSWORD": ptr(password)}); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Remove(filepath.Join(dir, secretbox.KeyFile)); err != nil {
+	path := filepath.Join(dir, secretbox.KeyFile)
+	original, err := os.ReadFile(path)
+	if err != nil {
 		t.Fatal(err)
 	}
-	_, unreadable, err := s.Source(ctx)
-	if err != nil || len(unreadable) != 1 || unreadable[0] != "BC_RATE" {
-		t.Fatalf("unreadable = %v, %v", unreadable, err)
-	}
-	if cfg, err := s.Config(ctx); err != nil || cfg.Bugcrowd.RatePerSecond != 1 {
-		t.Errorf("rate = %v, %v; want the default", cfg.Bugcrowd.RatePerSecond, err)
-	}
-	fs, _ := s.Fields(ctx)
-	if f := field(t, fs, "BC_RATE"); !f.Unreadable {
-		t.Errorf("BC_RATE's state: %+v", f)
-	}
-	if err := s.Save(ctx, map[string]*string{"BC_RATE": ptr("0.7")}); err != nil {
+	if err = os.Remove(path); err != nil {
 		t.Fatal(err)
 	}
-	if cfg, _ := s.Config(ctx); cfg.Bugcrowd.RatePerSecond != 0.7 {
-		t.Errorf("rate after saving again = %v", cfg.Bugcrowd.RatePerSecond)
+	if _, unreadable, err := s.Source(ctx); err == nil || len(unreadable) == 0 {
+		t.Fatal("lost key produced a usable runtime source")
+	}
+	if cfg, err := s.Config(ctx); err == nil || cfg.Password != "" {
+		t.Fatal("lost key did not refuse runtime configuration")
+	}
+	fs, err := s.Fields(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !field(t, fs, "BC_RATE").Unreadable || !field(t, fs, "HUNTDECK_PASSWORD").Unreadable || !field(t, fs, "HUNTDECK_PASSWORD").KeyUnavailable {
+		t.Fatal("fields hide the key failure")
+	}
+	if err = s.Save(ctx, map[string]*string{"BC_RATE": ptr("0.7")}); err == nil {
+		t.Fatal("saving recreated a lost key")
+	}
+	if _, err = os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("a replacement key was created")
+	}
+	if err = os.WriteFile(path, original, 0600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := s.Config(ctx)
+	if err != nil || cfg.Bugcrowd.RatePerSecond != 0.5 || cfg.Password.Reveal() != password {
+		t.Fatal("restoring the original key did not recover unchanged values")
 	}
 }
 

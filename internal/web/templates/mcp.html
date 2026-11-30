@@ -182,7 +182,7 @@ huntdeck-mcp</code></pre>
             <h2>{{T "Tools"}}</h2>
             <span class="credential-count">{{len .Tools}}</span>
           </div>
-          <p class="muted small">{{T "This list comes from the same registry the server answers tools/list from, so it cannot list a tool that does not exist or miss one that does. A server started with HUNTDECK_MCP_READONLY=1 leaves out the ones marked as changing data."}}</p>
+          <p class="muted small">{{T "This list comes from the same registry the server answers tools/list from, so it cannot list a tool that does not exist or miss one that does. Read-only clients leave out the tools marked as changing data."}}</p>
         </div>
         <button type="button" class="button secondary small" data-mcp-toggle-all data-state="collapsed" hidden>{{T "Expand all"}}</button>
       </div>

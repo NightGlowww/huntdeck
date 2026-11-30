@@ -1,27 +1,216 @@
-// Settings' Accounts tab, while a restart waits to apply saved settings:
-// asks every few seconds whether it's still waiting, and reloads the page
-// once the restarted server says it isn't (requests fail while it restarts).
+// Configuration forms keep drafts in the browser on failure. A saved change
+// remains pending until the new runtime answers; login redirects are explicit.
 (() => {
-  const init = (_root, signal) => {
-    const bar = document.querySelector("[data-restart]");
-    if (!bar) return;
-    let timer = 0;
+  const init = (root, signal) => {
+    const request = async (url, options = {}, format = "json") => {
+      const controller = new AbortController();
+      const abort = () => controller.abort();
+      signal.addEventListener("abort", abort, { once: true });
+      const timeout = setTimeout(abort, 8000);
+      try {
+        const response = await fetch(url, { ...options, signal: controller.signal });
+        if (response.redirected && new URL(response.url).pathname === "/login") return { response, login: true };
+        const data = format === "text" ? await response.text() : await response.json();
+        return { response, data };
+      } finally {
+        clearTimeout(timeout);
+        signal.removeEventListener("abort", abort);
+      }
+    };
+    const signIn = () => location.assign("/login?next=" + encodeURIComponent(location.pathname + location.search + location.hash));
+    root.addEventListener("click", event => {
+      if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = event.target.closest?.(".signin-why a");
+      if (!link) return;
+      const destination = new URL(link.href, location.href);
+      if (destination.origin !== location.origin || destination.pathname !== location.pathname || destination.searchParams.get("tab") !== new URLSearchParams(location.search).get("tab")) return;
+      let target;
+      try { target = document.getElementById(decodeURIComponent(destination.hash.slice(1))); } catch { return; }
+      if (!target?.matches(".acct-input input, .acct-input select, .acct-input textarea")) return;
+      event.preventDefault(); event.stopPropagation();
+      for (let parent = target.parentElement; parent; parent = parent.parentElement) {
+        if (parent.tagName === "DETAILS") parent.open = true;
+        if (parent.hasAttribute("data-connection-panel")) { parent.hidden = false; for (const field of parent.querySelectorAll("input, select, textarea")) field.disabled = false; }
+      }
+      history.replaceState(history.state, "", location.pathname + location.search + destination.hash);
+      target.scrollIntoView({ block: "center", behavior: "instant" }); target.focus({ preventScroll: true });
+    }, { capture: true, signal });
+    for (const button of root.querySelectorAll("[data-config-reload]")) button.addEventListener("click", () => location.reload(), { signal });
+    for (const form of root.querySelectorAll("form[data-config-form]")) {
+      if (form.hasAttribute("data-config-locked")) continue;
+      const method = form.querySelector("[data-connection-method]");
+      const updateMethod = () => {
+        const note = form.querySelector("[data-method-change-note]");
+        if (note) note.hidden = method?.value === method?.dataset.currentMethod;
+        for (const panel of form.querySelectorAll("[data-connection-panel]")) {
+          const active = panel.dataset.connectionPanel === method?.value;
+          panel.hidden = !active;
+          for (const field of panel.querySelectorAll("input, select, textarea, button")) field.disabled = !active;
+        }
+      };
+      if (method) { updateMethod(); method.addEventListener("change", updateMethod, { signal }); }
+      const provider = form.elements.namedItem("HUNTDECK_DECISION_PROVIDER");
+      const updateProvider = () => {
+        for (const field of form.querySelectorAll("[data-configuration-provider]")) {
+          field.hidden = field.dataset.configurationProvider !== provider?.value;
+          for (const input of field.querySelectorAll("input, select, textarea")) input.disabled = field.hidden;
+        }
+      };
+      if (provider) { updateProvider(); provider.addEventListener("change", updateProvider, { signal }); }
+      form.addEventListener("submit", async event => {
+        event.preventDefault();
+        if (form.getAttribute("aria-busy") === "true" || form.hasAttribute("data-config-locked")) return;
+        const feedback = form.querySelector("[data-config-feedback]");
+        if (!feedback) return;
+        const body = new URLSearchParams(new FormData(form));
+        if (event.submitter?.name) body.append(event.submitter.name, event.submitter.value);
+        const controls = [...form.elements].map(el => [el, el.disabled]);
+        const messages = {
+          required: feedback.dataset.msgRequired, method: feedback.dataset.msgMethod, field: feedback.dataset.msgField, number: feedback.dataset.msgNumber,
+          totp: feedback.dataset.msgTotp, password: feedback.dataset.msgPassword,
+          password_match: feedback.dataset.msgPasswordMatch, pair: feedback.dataset.msgPair,
+          timezone: feedback.dataset.msgTimezone, url: feedback.dataset.msgUrl
+        };
+        form.querySelectorAll(".acct-field.invalid").forEach(field => field.classList.remove("invalid"));
+        form.querySelectorAll("[aria-invalid]").forEach(field => field.removeAttribute("aria-invalid"));
+        form.querySelectorAll("[data-field-error]").forEach(error => { error.hidden = true; error.textContent = ""; });
+        form.setAttribute("aria-busy", "true");
+        for (const [el] of controls) el.disabled = true;
+        feedback.hidden = false;
+        feedback.classList.remove("bad");
+        feedback.textContent = feedback.dataset.msgSaving;
+        let firstInvalid, storageBlocked = false;
+        try {
+          const reply = await request(form.action, {
+            method: "POST", credentials: "same-origin", cache: "no-store",
+            headers: { Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded" }, body
+          });
+          if (reply.login) { signIn(); return; }
+          const result = reply.data;
+          if (reply.response.ok && result.redirect) {
+            const target = new URL(result.redirect, location.href);
+            if (target.origin !== location.origin) throw new Error("Invalid destination");
+            location.assign(target.href);
+            return;
+          }
+          feedback.classList.add("bad");
+          storageBlocked = result.error === "storage";
+          feedback.textContent = storageBlocked ? feedback.dataset.msgStorage : result.error === "validation" ? feedback.dataset.msgInvalid : result.error === "verification" ? feedback.dataset.msgVerification : feedback.dataset.msgFailed;
+          for (const [name, kind] of Object.entries(result.fields || {})) {
+            const field = controls.map(([el]) => el).find(el => el.name === name && el.type !== "hidden");
+            const wrapper = field?.closest(".acct-field");
+            if (!wrapper) continue;
+            wrapper.classList.add("invalid");
+            for (let parent = wrapper.parentElement; parent && parent !== form; parent = parent.parentElement) if (parent.tagName === "DETAILS") parent.open = true;
+            field.setAttribute("aria-invalid", "true");
+            const error = wrapper.querySelector("[data-field-error]");
+            if (error) {
+              error.hidden = false;
+              error.textContent = messages[kind] || messages.field;
+              field.setAttribute("aria-describedby", error.id);
+            }
+            firstInvalid ||= field;
+          }
+        } catch {
+          if (!signal.aborted) {
+            feedback.classList.add("bad");
+            feedback.textContent = feedback.dataset.msgUnconfirmed;
+          }
+        } finally {
+          form.removeAttribute("aria-busy");
+          for (const [el, disabled] of controls) el.disabled = storageBlocked || disabled;
+          if (storageBlocked) {
+            form.setAttribute("data-config-locked", "");
+            const recovery = form.parentElement.querySelector("[data-config-recovery]");
+            if (recovery) recovery.hidden = false;
+          }
+          firstInvalid?.focus();
+        }
+      }, { signal });
+    }
 
+    // Refresh status only: never replace an in-progress form or its draft.
+    try {
+      const focused = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+      if (focused?.matches(".acct-input input, .acct-input select, .acct-input textarea")) focused.focus({ preventScroll: true });
+    } catch { /* A malformed fragment has no configuration meaning. */ }
+    const cards = [...root.querySelectorAll(".acct[data-config-state]")];
+    let statusTimer = 0, statusChecks = 0;
+    const refreshConnections = async (manual = false) => {
+      if (signal.aborted) return;
+      if (manual) statusChecks = 0;
+      try {
+        const reply = await request(location.pathname + location.search, { cache: "no-store", credentials: "same-origin" }, "text");
+        if (reply.login) { signIn(); return; }
+        if (!reply.response.ok) throw new Error("Unavailable");
+        const page = new DOMParser().parseFromString(reply.data, "text/html");
+        for (const card of cards) {
+          const updated = page.getElementById(card.id);
+          if (!updated) continue;
+          card.dataset.configState = updated.dataset.configState;
+          const label = card.querySelector("[data-connection-state]");
+          const nextLabel = updated.querySelector("[data-connection-state]");
+          if (label && nextLabel) { label.className = nextLabel.className; label.textContent = nextLabel.textContent; }
+          const detail = card.querySelector("[data-config-signin]");
+          const nextDetail = updated.querySelector("[data-config-signin]");
+          if (detail && nextDetail) { detail.hidden = nextDetail.hidden; detail.innerHTML = nextDetail.innerHTML; }
+        }
+      } catch { /* The existing status remains unknown until a read succeeds. */ }
+      statusChecks++;
+      const waiting = cards.filter(card => card.dataset.configState === "Waiting for verification");
+      if (waiting.length && statusChecks < 8 && !signal.aborted) statusTimer = setTimeout(() => refreshConnections(), 3000);
+      else if (waiting.length) for (const card of waiting) {
+        const message = card.querySelector("[data-connection-message]");
+        if (message) message.textContent = message.dataset.slowMessage;
+      }
+    };
+    for (const button of root.querySelectorAll("[data-connection-refresh]")) button.addEventListener("click", () => {
+      clearTimeout(statusTimer);
+      refreshConnections(true);
+    }, { signal });
+    if (cards.some(card => card.dataset.configState === "Waiting for verification")) statusTimer = setTimeout(() => refreshConnections(), 3000);
+    signal.addEventListener("abort", () => clearTimeout(statusTimer), { once: true });
+
+    const bar = root.querySelector("[data-restart]");
+    if (!bar) return;
+    const message = bar.querySelector("[data-restart-message]");
+    const retry = bar.querySelector("[data-restart-retry]");
+    let timer = 0, failedChecks = 0, applyingChecks = 0;
+    const next = () => { if (!signal.aborted) timer = setTimeout(check, 3000); };
     async function check() {
       if (signal.aborted) return;
       try {
-        const res = await fetch("/settings/restart", { cache: "no-store", headers: { Accept: "application/json" }, signal });
-        if (res.ok && !(await res.json()).pending) {
-          const tab = new URLSearchParams(location.search).get("tab") || "accounts";
-          location.replace(location.pathname + "?tab=" + encodeURIComponent(tab) + location.hash);
+        const reply = await request("/settings/restart", { cache: "no-store", headers: { Accept: "application/json" } });
+        if (reply.login) { signIn(); return; }
+        if (!reply.response.ok) throw new Error("Unavailable");
+        const state = reply.data;
+        failedChecks = 0;
+        if (!state.pending) {
+          const target = new URL(location.href);
+          target.searchParams.delete("msg");
+          location.replace(target.pathname + target.search + target.hash);
           return;
         }
+        applyingChecks = state.waiting ? 0 : applyingChecks + 1;
+        message.textContent = state.waiting ? bar.dataset.waitMessage : bar.dataset.applyingMessage;
+        if (applyingChecks >= 10) { message.textContent = bar.dataset.slowMessage; retry.hidden = false; }
+        else next();
       } catch {
-        // restarting: try again
+        if (signal.aborted) return;
+        failedChecks++;
+        if (failedChecks >= 3) {
+          message.textContent = bar.dataset.unreachableMessage;
+          retry.hidden = false;
+        } else next();
       }
-      if (!signal.aborted) timer = setTimeout(check, 3000);
     }
-
+    retry.addEventListener("click", () => {
+      retry.hidden = true;
+      failedChecks = 0;
+      applyingChecks = 0;
+      message.textContent = bar.dataset.applyingMessage;
+      check();
+    }, { signal });
     timer = setTimeout(check, 2000);
     signal.addEventListener("abort", () => clearTimeout(timer), { once: true });
   };

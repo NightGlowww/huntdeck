@@ -1,7 +1,10 @@
 services:
   huntdeck:
-    image: ghcr.io/mdpsec/huntdeck:latest
-    build: .
+    image: huntdeck:local
+    build:
+      context: .
+      args:
+        VERSION: v2.0.0
     restart: unless-stopped
     init: true # reaps the login browser's child processes
     ports:
@@ -10,6 +13,7 @@ services:
     volumes:
       # a named volume by default, or a host directory (writable by UID 65532)
       - ${HUNTDECK_DATA_PATH:-huntdeck-data}:/data
+    # Compatibility input for one-time upgrades only; new installs need no file.
     env_file:
       - path: .env
         required: false

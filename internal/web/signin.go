@@ -1,9 +1,11 @@
 package web
 
 import (
-	"slices"
+	"context"
+	"strings"
 	"time"
 
+	"github.com/mdpsec/huntdeck/internal/config"
 	"github.com/mdpsec/huntdeck/internal/platform"
 	"github.com/mdpsec/huntdeck/internal/store"
 )
@@ -13,11 +15,13 @@ import (
 
 // signIn is one credential's line.
 type signIn struct {
-	NameKey  string     // a translation key: "API token", "Website login", "No login"
-	State    string     // the chip's class: "ok", "failed", or "" not known yet
-	LabelKey string     // the chip's text, as a translation key
-	Parts    []signPart // what's known, after the name
-	Problem  string     // a refusal, in full, under the line
+	NameKey              string     // a translation key: "API token", "Website login", "No login"
+	State                string     // the chip's class: "ok", "failed", or "" not known yet
+	LabelKey             string     // the chip's text, as a translation key
+	Parts                []signPart // what's known, after the name
+	Problem              string     // optional redacted details
+	ProblemKey           string
+	ActionKey, ActionURL string
 	// Watch links Settings' Browser tab, for website logins when VNC is
 	// on: to see a login, or finish one by hand.
 	Watch string
@@ -34,6 +38,25 @@ type signPart struct {
 // a restart count as accepted by the last poll that worked, which had to
 // sign in; the website login, if any, reports its own session.
 func (s *server) signIns(p PlatformInfo, latest []store.Run, web *webSyncRow) []signIn {
+	return s.signInsWithContext(context.Background(), p, latest, web)
+}
+
+func (s *server) signInsWithContext(ctx context.Context, p PlatformInfo, latest []store.Run, web *webSyncRow) []signIn {
+	if s.Restart != nil {
+		if pending, _ := s.Restart.Pending(ctx); pending {
+			return []signIn{{NameKey: "Connection", LabelKey: "Waiting to apply"}}
+		}
+	}
+	var changed time.Time
+	if s.Accounts != nil {
+		if fields, err := s.accountFields(ctx); err == nil {
+			for _, f := range fields {
+				if f.Group == p.Name && (f.Secret() || strings.HasSuffix(f.Name, "_EMAIL") || strings.HasSuffix(f.Name, "_ACCOUNT") || strings.HasSuffix(f.Name, "_USERNAME")) && f.UpdatedAt.After(changed) {
+					changed = f.UpdatedAt
+				}
+			}
+		}
+	}
 	var out []signIn
 	if p.Credentials != nil {
 		creds := p.Credentials()
@@ -41,16 +64,28 @@ func (s *server) signIns(p PlatformInfo, latest []store.Run, web *webSyncRow) []
 			out = append(out, signIn{NameKey: "No login", LabelKey: "public", Parts: []signPart{{TextKey: "public programs only"}}})
 		}
 		for _, c := range creds {
-			out = append(out, credentialLine(c, lastGoodPoll(p.Name, latest)))
+			if c.LastOK != nil && c.LastOK.Before(changed) {
+				c.LastOK, c.SignedIn, c.Expires = nil, nil, nil
+			}
+			if c.LastFail != nil && c.LastFail.Before(changed) {
+				c.Failure, c.Stuck, c.LastFail = "", false, nil
+			}
+			line := credentialLine(c, nil)
+			connectionProblem(&line, p.Name)
+			line.ActionURL = actionWithAccountReturn(line.ActionURL, accountReturnFromContext(ctx))
+			out = append(out, line)
 		}
 	}
 	if web != nil {
-		out = append(out, websiteLine(web.Session))
+		line := websiteLine(web.Session)
+		connectionProblem(&line, p.Name)
+		line.ActionURL = actionWithAccountReturn(line.ActionURL, accountReturnFromContext(ctx))
+		out = append(out, line)
 	}
 	if s.VNC != nil && s.hasBrowser() {
 		for i := range out {
 			if out[i].NameKey == "Website login" {
-				out[i].Watch = "/settings?tab=browser"
+				out[i].Watch = actionWithAccountReturn("/settings?tab=browser", accountReturnFromContext(ctx))
 			}
 		}
 	}
@@ -64,7 +99,7 @@ func credentialLine(c platform.Credential, poll *time.Time) signIn {
 		line.State, line.LabelKey, line.Problem = "failed", "rejected", c.Failure
 		line.Parts = []signPart{{TextKey: "refused", When: c.LastFail}}
 		if c.Stuck {
-			line.Parts = append(line.Parts, signPart{TextKey: "not retried until a restart"})
+			line.Parts = append(line.Parts, signPart{TextKey: "save the connection settings to retry"})
 		}
 	case c.LastOK != nil:
 		line.State, line.LabelKey, line.Parts = "ok", "ok", []signPart{{TextKey: "accepted", When: c.LastOK}}
@@ -77,33 +112,17 @@ func credentialLine(c platform.Credential, poll *time.Time) signIn {
 		if c.Expires != nil {
 			line.Parts = append(line.Parts, signPart{TextKey: "expires", In: c.Expires})
 		}
-	case poll != nil:
-		line.State, line.LabelKey, line.Parts = "ok", "ok", []signPart{{TextKey: "accepted at the last poll", When: poll}}
 	default:
-		line.LabelKey, line.Parts = "since restart", []signPart{{TextKey: "no poll has run yet; it checks at the next one"}}
+		line.LabelKey, line.Parts = "Waiting for verification", []signPart{{TextKey: "The connection will be checked when the next sync starts."}}
 	}
 	return line
-}
-
-// lastGoodPoll is when the platform's latest poll that worked started.
-func lastGoodPoll(name string, latest []store.Run) *time.Time {
-	var at *time.Time
-	for _, r := range latest {
-		if r.Platform != name || r.Mode == "web" || !slices.Contains([]string{store.RunOK, store.RunPartial}, r.Status) {
-			continue
-		}
-		if at == nil || r.StartedAt.After(*at) {
-			at = &r.StartedAt
-		}
-	}
-	return at
 }
 
 func websiteLine(ws platform.WebSession) signIn {
 	line := signIn{NameKey: "Website login"}
 	switch {
 	case ws.Stuck:
-		line.State, line.LabelKey, line.Problem = "failed", "rejected", ws.Failure+" Fix it in .env and restart."
+		line.State, line.LabelKey, line.Problem = "failed", "rejected", ws.Failure
 		line.Parts = []signPart{{TextKey: "refused", When: ws.LastFailure}}
 	case ws.SignedIn:
 		line.State, line.LabelKey = "ok", "ok"
@@ -115,7 +134,7 @@ func websiteLine(ws platform.WebSession) signIn {
 			line.Parts = append(line.Parts, signPart{TextKey: "tries again after", At: ws.RetryAfter})
 		}
 	default:
-		line.LabelKey, line.Parts = "since restart", []signPart{{TextKey: "no run has needed it yet; it signs in at the next one"}}
+		line.LabelKey, line.Parts = "Waiting for verification", []signPart{{TextKey: "The connection will be checked when the next sync starts."}}
 	}
 	if ws.LastRenewal != nil && ws.SignedIn {
 		line.Parts = append(line.Parts, signPart{TextKey: "renewed", When: ws.LastRenewal})
@@ -124,4 +143,35 @@ func websiteLine(ws platform.WebSession) signIn {
 		line.Parts = append(line.Parts, signPart{TextKey: "browser login", When: ws.LastBrowserLogin})
 	}
 	return line
+}
+
+// A provider error becomes an actionable, translated problem. Internal variable
+// names and provider response bodies do not become account-page copy.
+func connectionProblem(line *signIn, platformName string) {
+	if line.Problem == "" {
+		return
+	}
+	problem := strings.ToLower(line.Problem)
+	line.ProblemKey = "The connection could not be verified. Review its settings and try again."
+	line.ActionKey = "Review connection"
+	line.ActionURL = "/settings?tab=accounts#acct-" + platformName
+	switch {
+	case strings.Contains(problem, "2fa") || strings.Contains(problem, "totp") || strings.Contains(problem, "two-factor"):
+		line.ProblemKey = "This account needs two-step verification. Enter the authenticator setup key and save the connection to retry."
+		line.ActionKey = "Set up two-step verification"
+		for _, field := range config.Editable {
+			if field.Group == platformName && strings.HasSuffix(field.Name, "_TOTP_SECRET") {
+				line.ActionURL = "/settings?tab=accounts#acct-" + field.Name
+				break
+			}
+		}
+	case strings.Contains(problem, "captcha") || strings.Contains(problem, "challenge"):
+		line.ProblemKey = "Complete the verification in the login browser, then try again."
+		line.ActionKey, line.ActionURL = "Open login browser", "/settings?tab=browser"
+	case strings.Contains(problem, "password") || strings.Contains(problem, "credential") || strings.Contains(problem, "401") || strings.Contains(problem, "403"):
+		line.ProblemKey = "The service did not accept these credentials. Check the account details and save to retry."
+	case strings.Contains(problem, "timeout") || strings.Contains(problem, "connection") || strings.Contains(problem, "network"):
+		line.ProblemKey = "The service could not be reached. Check the network or proxy settings and try again."
+	}
+	line.Problem = ""
 }

@@ -66,10 +66,8 @@ func setupEnv(t *testing.T, refuse bool) (*testEnv, *overrides.Saved) {
 	t.Cleanup(health.Close)
 	hc := httpclient.New(httpclient.Options{RatePerSecond: 1000, Burst: 1000, MaxAttempts: 1})
 	src := config.Source{LookupEnv: func(string) (string, bool) { return "", false }, ReadFile: func(string) ([]byte, error) { return nil, os.ErrNotExist }}
-	var saved *overrides.Saved
-	e := newTestEnv(t, func(d *Deps) {
-		saved = overrides.New(d.Store, t.TempDir(), src)
-		d.MailBundle, d.Accounts = b, saved
+	e, saved, _ := newConfigurationEnv(t, src, func(d *Deps) {
+		d.MailBundle = b
 		d.MailSetupTest = func(o *setup.Options) {
 			o.API, o.HTTP, o.Health, o.HealthAt = api.URL, hc, hc, health.URL
 			o.Sleep = func(context.Context, time.Duration) error { return nil }
@@ -162,7 +160,7 @@ func TestMailSetupRefused(t *testing.T) {
 // Without a bundle, the Setup tab has HuntMail's address and key only.
 func TestMailSetupNoBundle(t *testing.T) {
 	src := config.Source{LookupEnv: func(string) (string, bool) { return "", false }, ReadFile: func(string) ([]byte, error) { return nil, os.ErrNotExist }}
-	e := newTestEnv(t, func(d *Deps) { d.Accounts = overrides.New(d.Store, t.TempDir(), src) })
+	e, _, _ := newConfigurationEnv(t, src)
 	res, body := e.do(e.client(), "GET", "/email/setup", nil, nil)
 	if res.StatusCode != http.StatusOK || !strings.Contains(body, `id="acct-huntmail"`) || strings.Contains(body, `name="token"`) || !strings.Contains(body, "own setup") { // through T, so the apostrophe is escaped
 		t.Errorf("%d:\n%s", res.StatusCode, body)

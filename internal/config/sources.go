@@ -46,22 +46,22 @@ func parseSources(v string) ([]CustomSource, []error) {
 		name = strings.ToLower(name)
 		switch {
 		case !ok || loc == "":
-			errs = append(errs, fmt.Errorf("HUNTDECK_SOURCES %q: not name=location", pair))
+			errs = append(errs, fmt.Errorf("HUNTDECK_SOURCES: not name=location"))
 			continue
 		case !sourceName.MatchString(name):
-			errs = append(errs, fmt.Errorf("HUNTDECK_SOURCES %q: a name is 2 to 31 lowercase letters, digits and dashes", name))
+			errs = append(errs, fmt.Errorf("HUNTDECK_SOURCES: a name is 2 to 31 lowercase letters, digits and dashes"))
 			continue
 		case slices.Contains(reservedSources, name):
-			errs = append(errs, fmt.Errorf("HUNTDECK_SOURCES %q: that name is taken by a platform HuntDeck knows", name))
+			errs = append(errs, fmt.Errorf("HUNTDECK_SOURCES: that name is taken by a platform HuntDeck knows"))
 			continue
 		case slices.ContainsFunc(out, func(s CustomSource) bool { return s.Name == name }):
-			errs = append(errs, fmt.Errorf("HUNTDECK_SOURCES %q: named twice", name))
+			errs = append(errs, fmt.Errorf("HUNTDECK_SOURCES: a source is named twice"))
 			continue
 		}
 		if !filepath.IsAbs(loc) {
 			u, err := url.Parse(loc)
 			if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.User != nil {
-				errs = append(errs, fmt.Errorf("HUNTDECK_SOURCES %s: %q is neither an absolute file path nor an http(s) address", name, loc))
+				errs = append(errs, fmt.Errorf("HUNTDECK_SOURCES: an address is neither an absolute file path nor an http(s) address without embedded credentials"))
 				continue
 			}
 		}

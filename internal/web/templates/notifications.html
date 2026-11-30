@@ -24,16 +24,16 @@
     <div class="nrow{{if not .Enabled}} off{{end}}" data-href="/settings/notifications/{{.ID}}">
       <span class="nlogo {{.Kind}}" aria-hidden="true">{{slice (channelKind .Kind) 0 1}}</span>
       <div class="nmain">
-        <div class="nname"><a class="name" href="/settings/notifications/{{.ID}}">{{.Name}}</a> <span class="chip">{{channelKind .Kind}}</span>{{if not .Enabled}} <span class="chip ignored">{{T "off"}}</span>{{end}}<span class="mono small muted nwhere">{{.Where}}</span></div>
+        <div class="nname"><a class="name" href="/settings/notifications/{{.ID}}">{{.Name}}</a> <span class="chip">{{channelKind .Kind}}</span>{{if .NeedsCredentials}} <span class="chip failed">{{T "Needs connection details"}}</span>{{else if not .Enabled}} <span class="chip ignored">{{T "off"}}</span>{{end}}<span class="mono small muted nwhere">{{.Where}}</span></div>
         <div class="muted small ntext" title="{{.Events}} · {{.Filters}}">{{.Events}} · {{.Filters}}</div>
         <div class="muted small ncounts">{{if or .Sent .Failed .Waiting}}<a class="link" href="?channel={{urlquery .Name}}&amp;status=sent">{{T "Sent"}} {{num .Sent}}</a> · <a class="link" href="?channel={{urlquery .Name}}&amp;status=failed">{{T "Failed"}} {{num .Failed}}</a> · <a class="link" href="?channel={{urlquery .Name}}&amp;status=waiting">{{T "Waiting"}} {{num .Waiting}}</a>{{else}}{{T "No messages yet"}}{{end}}</div>
       </div>
       <div class="muted small nwhen">
         <div>{{if .Instant}}{{T "after each poll"}}{{end}}{{if and .Instant .DigestAt}} · {{end}}{{with .DigestAt}}{{T "digest"}} {{.}}{{end}}</div>
-        <div>{{if .Queued}}<span class="chip">{{TF "%d queued" .Queued}}</span> {{end}}{{if .Pending}}<span class="chip">{{TF "%d for digest" .Pending}}</span> {{end}}{{with .LastError}}<span class="chip unmet" title="{{.}}">{{T "last error"}}</span> {{end}}{{with .LastSentAt}}<span title="{{datetime .}}">{{T "last sent"}} {{ago .}}</span>{{else}}{{T "never sent"}}{{end}}</div>
+        <div>{{if .Queued}}<span class="chip">{{TF "%d queued" .Queued}}</span> {{end}}{{if .Pending}}<span class="chip">{{TF "%d for digest" .Pending}}</span> {{end}}{{with .LastError}}<span class="chip unmet" title="{{T .}}">{{T "last error"}}</span> {{end}}{{with .LastSentAt}}<span title="{{datetime .}}">{{T "last sent"}} {{ago .}}</span>{{else}}{{T "never sent"}}{{end}}</div>
       </div>
       <span class="nacts">
-        <form method="post" action="/settings/notifications/{{.ID}}/test" class="inline" data-busy="{{T "Sending…"}}"><button type="submit" class="small secondary">{{T "Test"}}</button></form>
+        <form method="post" action="/settings/notifications/{{.ID}}/test" class="inline" data-busy="{{T "Sending…"}}"><button type="submit" class="small secondary"{{if .NeedsCredentials}} disabled title="{{T "Needs connection details"}}"{{end}}>{{T "Test"}}</button></form>
         <a class="button small secondary" href="/settings/notifications/{{.ID}}">{{T "Edit"}}</a>
       </span>
     </div>
@@ -85,7 +85,7 @@
         <td>{{.ChannelName}}</td>
         <td>{{T .Kind}}</td>
         <td class="num">{{.Events}}</td>
-        <td>{{if .SentAt}}<span class="chip ok">{{T "sent"}}</span>{{else if .FailedAt}}<span class="chip unmet" title="{{.LastError}}">{{T "gave up"}}</span> <span class="muted small">{{.LastError}}</span>{{else}}<span class="chip">{{T "waiting"}}</span>{{with .LastError}} <span class="muted small">{{.}}</span>{{end}}{{end}}</td>
+        <td>{{if .SentAt}}<span class="chip ok">{{T "sent"}}</span>{{else if .FailedAt}}<span class="chip unmet" title="{{T .LastError}}">{{T "gave up"}}</span> <span class="muted small">{{T .LastError}}</span>{{else}}<span class="chip">{{T "waiting"}}</span>{{with .LastError}} <span class="muted small">{{T .}}</span>{{end}}{{end}}</td>
       </tr>
     {{end}}
     </tbody>

@@ -9,11 +9,14 @@ import (
 )
 
 // triage asks the decision model about a finding that is about to be submitted.
-// It does not touch the instance: the finding comes in the arguments and the
-// answer goes back as text, so this is a read-only tool by nature.
+// HTTP runs it with the applied configuration; stdio delegates to that same
+// endpoint. The finding is not stored, so the tool remains read-only.
 func (s *Server) triage(ctx context.Context, args map[string]any) (string, error) {
+	if s.RemoteDecisions {
+		return s.remoteDecision(ctx, "huntdeck_triage", args)
+	}
 	if s.JevKey == "" {
-		return "", fmt.Errorf("no decision model configured: set HUNTDECK_JEV_KEY (Settings > Accounts > Decision model)")
+		return "", fmt.Errorf("no decision model configured: open Settings > Accounts > Decision model")
 	}
 	f := triage.Finding{
 		Title:    stringArg(args, "title"),
@@ -29,11 +32,11 @@ func (s *Server) triage(ctx context.Context, args map[string]any) (string, error
 	client := &jev.Client{BaseURL: s.JevURL, Key: s.JevKey, Model: s.JevModel, Proxy: s.JevProxy, Provider: s.JevProvider, AccountID: s.JevAccountID, WorkspaceID: s.JevWorkspaceID}
 	v, err := triage.Judge(ctx, client, f)
 	if err != nil {
-		return "", err
+		return "", s.decisionError(err)
 	}
 	out := fmt.Sprintf("%s\naccepted %.2f · evidence %.2f · severity %.2f (%s) · %s\n%s", v.Call, v.Accept, v.Evidence, v.Severity, triage.SeverityName(v.Severity), v.Model, v.Why)
 	if v.Advice != "" {
 		out += fmt.Sprintf("\nwhat would move it: %s (%.2f)", v.Advice, v.AdviceConfidence)
 	}
-	return out, nil
+	return s.redactDecisionText(out), nil
 }

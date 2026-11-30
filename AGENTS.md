@@ -16,8 +16,7 @@ and serves a web UI, a REST API and plain-text exports.
 
 It has **no accounts, by design**: it's a personal tool reached only from the
 user's own machine or private network. An optional single access password
-(`HUNTDECK_PASSWORD`) puts a login page in front for a copy on a public
-address; it adds no users, roles or tokens. Treat every HuntDeck database as
+managed in Settings › Application puts a login page in front of the install; it adds no users, roles or tokens. Treat every HuntDeck database as
 holding **confidential private-program data** (covered by the platforms'
 terms) and every `.env` as holding live credentials.
 
@@ -27,11 +26,10 @@ The README's "Deploy it with your AI agent" section is the checklist. In
 short:
 
 1. Needs Docker with Compose. Don't install system packages without asking.
-2. `cp .env.example .env && chmod 600 .env`. Ask which platforms the user has
-   and fill in only those variables ([docs/configuration.md](docs/configuration.md)).
-   The user can also skip this and enter credentials later in Settings ›
-   Accounts (saved encrypted).
-3. `docker compose pull && docker compose up -d` (or `up -d --build`).
+2. Start without `.env`. Accounts, access protection, models and other features
+   are configured in the application and saved in its data volume; see
+   [docs/configuration.md](docs/configuration.md).
+3. `docker compose up -d --build` builds this checkout of the fork.
 4. `curl -fsS http://127.0.0.1:8080/healthz` → `{"status":"ok"}`, then
    `curl -s http://127.0.0.1:8080/api/v1/status` for programs per platform.
 5. Settings › Polling (`/settings`) shows whether each credential was
@@ -41,13 +39,13 @@ Rules while doing it:
 
 - **Never print, log, echo or repeat credentials**, TOTP secrets, session
   cookies or notification webhook URLs, and never commit `.env`, `data/` or
-  any `*.db`. Read values from the user straight into `.env`.
+  any `*.db`. Enter values through the intended settings form; legacy environment values are imported once, never an ongoing fallback.
 - **Keep it on localhost.** The compose file publishes `127.0.0.1:8080`;
   change the port with `HUNTDECK_PUBLISH=127.0.0.1:<port>`. Never publish it
   on `0.0.0.0` or a public interface, and never put it behind a public
   reverse proxy or tunnel: anyone who reaches it can read the user's private
   programs. For other devices, use a private network (Tailscale, WireGuard)
-  and add the hostname to `HUNTDECK_ALLOWED_HOSTS`.
+  and add the hostname in Settings › Application › Access & security.
 - Don't use `network_mode: host`: the login browser needs the container's own
   network.
 - Don't loosen the container's hardening (`read_only`, `cap_drop: [ALL]`,
@@ -65,7 +63,7 @@ docker compose exec huntdeck /huntdeck poll --platform h1 --mode quick
 docker compose exec huntdeck /huntdeck export wildcards
 docker compose exec huntdeck /huntdeck backup --to /data/backups/manual.tar.gz   # db snapshot, key, sessions; reads it back to prove it opens
 docker compose exec huntdeck /huntdeck --help    # every command
-docker compose pull && docker compose up -d      # update (the database upgrades itself, after a backup)
+git pull && docker compose up -d --build          # update this fork; migrations take a backup first
 ```
 
 The API is documented in the app (`/api`) and at `/api/v1/openapi.json`;
@@ -95,13 +93,13 @@ once no poll is running.
 |---|---|
 | `docker compose pull` is denied, or says there's no matching manifest for `linux/arm64` | Build it instead: `docker compose up -d --build` (the published image is amd64 only) |
 | The build can't reach the network (`docker0 ... does not exist`) | Hosts without the default bridge: build with host networking, e.g. a `docker-compose.override.yml` with `build: {context: ., network: host}` under `huntdeck` |
-| `421` and a page about `HUNTDECK_ALLOWED_HOSTS` | Opened by a hostname HuntDeck doesn't know: add it to `HUNTDECK_ALLOWED_HOSTS` in `.env`, then `docker compose up -d` |
+| `421` for an unknown hostname | Open the existing allowed address or localhost, then add the hostname in Settings › Application › Access & security |
 | "starter seed not downloaded; starting empty" | No internet to GitHub, or the download failed. Harmless: it fills up from its own polls. `HUNTDECK_SEED_URL=off` silences it |
 | Behind a proxy, a handful of wrong passwords locks everyone out | The login budget counts the proxy's address for every visitor: set `HUNTDECK_CLIENT_IP_HEADER` to the header your proxy fills in (`X-Real-IP`, `CF-Connecting-IP`) |
-| A password is refused that works in the browser | A `$` or `#` in `.env` unquoted: wrap the value in single quotes (`BC_PASSWORD='pa$$word#1'`) |
+| A saved connection is refused | Check its actionable status in Settings › Accounts; confirm the connection method and required verification, then save and connect again |
 | `permission denied` on a host directory (`HUNTDECK_DATA_PATH`) | It must be writable by UID 65532: `sudo chown -R 65532:65532 <dir>` |
 | Bugcrowd blocked for hours | Its WAF; keep `BC_RATE` at 1 or lower |
-| Intigriti's website login keeps failing | Its login page scores visitors with reCAPTCHA: use a residential `HUNTDECK_PROXY` (an `http://` one), set `HUNTDECK_CHROME_TIMEZONE` to the proxy's country, and open Settings › Browser to watch and solve any challenge live (on demand, no `HUNTDECK_VNC` restart required) |
+| Intigriti's website login keeps failing | Its login page scores visitors with reCAPTCHA: configure an HTTP proxy and matching login-browser time zone in Settings › Accounts, and open Settings › Browser to watch and solve any challenge live (on demand, no `HUNTDECK_VNC` restart required) |
 | Every platform fails at once with `proxyconnect tcp: ... connection refused` | `HUNTDECK_PROXY` is set and the proxy behind it is down; it applies to every platform request, so one dead proxy stops all polling. Check it (`curl -x $HUNTDECK_PROXY https://api.hackerone.com`), fix it, or unset the variable to go direct |
 | A poll is "partial" | One platform request failed; nothing is removed on a partial poll, and the next one retries. The poll history in Settings says why |
 | A mail you triggered (a signup, a reset) never shows up on the Email page | A HuntMail block may have turned it away: blocked mail is bounced, never stored. Look at Email › HuntMail › Blocks (or `GET /api/blocks` on HuntMail) for one covering the sender's domain or the address, unblock it, trigger the mail again, and tell the user which block it was |
@@ -114,9 +112,9 @@ once no poll is running.
 ```
 cmd/huntdeck/          main + subcommand wiring only (no business logic)
 cmd/huntdeck-mcp/      the MCP server over stdio (internal/mcpserver): tools over the REST API
-internal/config/       env + file config, validation, secret redaction; which variables Settings can edit
+internal/config/       typed runtime settings, validation and one-time legacy input metadata
 internal/secretbox/    encrypts values saved in Settings (AES-GCM, key file in the data directory)
-internal/overrides/    Settings > Accounts: values saved over the environment's, encrypted, write-only
+internal/overrides/    application-owned encrypted settings and atomic legacy import; never an env fallback
 internal/db/           SQLite open/pragmas, migrations runner, migrations/*.sql
 internal/store/        ALL SQL lives here
 internal/httpclient/   shared rate-limited, retrying, redacting HTTP client
@@ -167,6 +165,26 @@ to be installed: `make lint` runs golangci-lint through `go run` when the binary
 isn't on the PATH, and `make vuln` does the same for govulncheck (both then need
 the module proxy). They fail when they cannot run: a lint that silently skipped
 itself was green for a day of changes.
+
+### Application configuration contracts
+
+- Normal users configure features in the product, not `.env`. `app_settings` is
+  authoritative after `Saved.Initialize`; legacy `env.*`, values, aliases and
+  credential files are imported once and never revived by a clear or reset.
+- Start from `config.BootstrapSource`, open the database, initialize and validate
+  stored configuration, then build clients. An unreadable access password must
+  never become an open gate. Do not replace a missing key while ciphertext exists.
+- Timezone and polling keep their existing preference owners. Reset means product
+  defaults. Migration preserves effective settings and existing login sessions.
+- Notification connection settings use the same key and bind ciphertext to channel
+  ID and type. A broken channel is unavailable, not an empty working connection.
+- Operational readers use `db.OpenReadOnly` / `loadReadOnlyConfig`, never `openApp`
+  with its migration, seed and poll-repair side effects. `huntdeck session` writes
+  an exclusive private cookie file; scripts do not print credentials or source `.env`.
+- Save, applying and verified connection states are different. Test actual form
+  submission, secret retain/replace/clear, pending application and actionable
+  failures. Use fake providers; configuration work does not authorize real scans,
+  model calls or notification sends during development checks.
 
 ### Ranking and decision contracts
 
@@ -237,8 +255,8 @@ and a translated string may hold template code as its own text (the DKIM
 tooltip's does), so anything that reads templates by cutting at the first `}}`
 must be quote-aware, or it unbalances the file it is reading.
 
-Three more guard the reference: `TestEnvVarsAreDocumented` fails when a variable
-the config reads is missing from `docs/configuration.md` or `.env.example`,
+Three more guard the reference: `TestEnvVarsAreDocumented` fails when a parsed input lacks application/bootstrap
+ownership or its reference; `.env.example` contains only deployment inputs,
 `TestEveryToolIsDocumented` fails when an MCP tool and `docs/mcp.md` disagree,
 and `TestEveryCommandIsDocumented` fails when a CLI command and `docs/cli.md`
 disagree in either direction.
@@ -273,7 +291,7 @@ disagree in either direction.
    out. Every one was silent.
 6. **No accounts.** HuntDeck deliberately has no users, roles or per-user
    identity; don't add any. The gate is the optional single access password
-   (`HUNTDECK_PASSWORD`, `internal/web/auth.go`): one password, one signed
+   (application settings, `internal/web/auth.go`): one password, one signed
    cookie, no identity behind it. `api_tokens` (migration 0065) adds one
    narrow exception for scripts: a token is another key to the **same** gate,
    carries no identity, is stored only as a SHA-256 digest, and is revoked from

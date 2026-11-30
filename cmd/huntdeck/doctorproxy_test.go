@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"net"
+	"net/url"
 	"strings"
 	"testing"
 )
@@ -18,9 +19,9 @@ func TestDoctorProxyReportsADeadProxy(t *testing.T) {
 	addr := ln.Addr().String()
 	_ = ln.Close() // nothing listens there now
 
-	t.Setenv("HUNTDECK_PROXY", "http://"+addr)
+	proxy, _ := url.Parse("http://" + addr)
 	var lines []string
-	doctorProxy(context.Background(),
+	doctorProxy(context.Background(), proxy,
 		func(f string, a ...any) { lines = append(lines, "ok") },
 		func(f string, a ...any) { lines = append(lines, "FAIL") })
 	if len(lines) != 1 || lines[0] != "FAIL" {
@@ -29,9 +30,8 @@ func TestDoctorProxyReportsADeadProxy(t *testing.T) {
 }
 
 func TestDoctorProxyPassesWhenUnset(t *testing.T) {
-	t.Setenv("HUNTDECK_PROXY", "")
 	called := false
-	doctorProxy(context.Background(),
+	doctorProxy(context.Background(), nil,
 		func(f string, a ...any) { called = true },
 		func(f string, a ...any) { called = true })
 	if called {
@@ -45,9 +45,9 @@ func TestDoctorProxyAcceptsAReachableOne(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = ln.Close() }()
-	t.Setenv("HUNTDECK_PROXY", "http://"+ln.Addr().String())
+	proxy, _ := url.Parse("http://" + ln.Addr().String())
 	var got string
-	doctorProxy(context.Background(),
+	doctorProxy(context.Background(), proxy,
 		func(f string, a ...any) { got = "ok" },
 		func(f string, a ...any) { got = "FAIL" })
 	if got != "ok" || !strings.Contains(ln.Addr().String(), ":") {

@@ -25,17 +25,17 @@ func TestSignInLines(t *testing.T) {
 		{"a login's session", []platform.Credential{{Name: "Login", LastOK: ago(time.Minute), SignedIn: ago(3 * time.Hour), Expires: ago(-time.Hour)}}, nil, nil,
 			[]string{"ok ok Login: accepted, signed in, expires"}},
 		{"refused since", []platform.Credential{{Name: "Login", LastOK: ago(time.Hour), LastFail: ago(time.Minute), Failure: "password not accepted", Stuck: true}}, nil, nil,
-			[]string{"failed rejected Login: refused, not retried until a restart | password not accepted"}},
-		{"vouched for by the last good poll", []platform.Credential{{Name: "API token"}}, nil, runs,
-			[]string{"ok ok API token: accepted at the last poll"}},
+			[]string{"failed rejected Login: refused, save the connection settings to retry | The service did not accept these credentials. Check the account details and save to retry."}},
+		{"old polls do not verify current credentials", []platform.Credential{{Name: "API token"}}, nil, runs,
+			[]string{" Waiting for verification API token: The connection will be checked when the next sync starts."}},
 		{"not used yet", []platform.Credential{{Name: "API token"}}, nil, nil,
-			[]string{" since restart API token: no poll has run yet; it checks at the next one"}},
+			[]string{" Waiting for verification API token: The connection will be checked when the next sync starts."}},
 		{"public only", []platform.Credential{}, nil, nil, []string{" public No login: public programs only"}},
 		{"website signed in", []platform.Credential{{Name: "API token", LastOK: ago(time.Minute)}},
 			&platform.WebSession{SignedIn: true, LastRenewal: ago(time.Hour)}, nil,
 			[]string{"ok ok API token: accepted", "ok ok Website login: signed in, renewed"}},
 		{"website rejected", nil, &platform.WebSession{Stuck: true, Failure: "bad password.", LastFailure: ago(time.Hour)}, nil,
-			[]string{"failed rejected Website login: refused | bad password. Fix it in .env and restart."}},
+			[]string{"failed rejected Website login: refused | The service did not accept these credentials. Check the account details and save to retry."}},
 	}
 	s := &server{}
 	for _, tt := range tests {
@@ -54,8 +54,8 @@ func TestSignInLines(t *testing.T) {
 				parts = append(parts, pt.TextKey)
 			}
 			line := l.State + " " + l.LabelKey + " " + l.NameKey + ": " + strings.Join(parts, ", ")
-			if l.Problem != "" {
-				line += " | " + l.Problem
+			if l.ProblemKey != "" {
+				line += " | " + l.ProblemKey
 			}
 			got = append(got, line)
 		}

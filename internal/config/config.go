@@ -1,14 +1,14 @@
-// Package config loads HuntDeck configuration from environment variables.
-//
-// Every variable can instead be read from a file by setting NAME_FILE to a
-// path (the Docker secrets convention). Setting both NAME and NAME_FILE is an
-// error, so a stale value can't silently win.
+// Package config parses resolved application configuration. Stable legacy names
+// identify fields internally, while application-owned sources supply their values.
+// Only BootstrapSource may be read before the database is available; the normal
+// runtime uses initialized encrypted application settings.
 package config
 
 import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"net"
 	"net/mail"
 	"net/url"
@@ -382,6 +382,23 @@ func Load(src Source) (Config, error) {
 	if cfg.JevModel == "" {
 		cfg.JevModel = "jev-latest"
 	}
+	for _, endpoint := range []struct{ name, value string }{
+		{"HUNTDECK_AI_BASE_URL", cfg.AIBaseURL}, {"HUNTDECK_POJIA_URL", cfg.PojiaURL},
+		{"HUNTDECK_SCAN_URL", cfg.ScanURL}, {"HUNTDECK_JEV_URL", cfg.JevURL},
+	} {
+		if endpoint.value != "" {
+			u, err := url.Parse(endpoint.value)
+			if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil {
+				r.errs = append(r.errs, fmt.Errorf("%s: use an HTTP(S) address without embedded credentials", endpoint.name))
+			}
+		}
+	}
+	if cfg.JevProxy != "" {
+		u, err := url.Parse(cfg.JevProxy)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https" && u.Scheme != "socks5") || u.Host == "" {
+			r.errs = append(r.errs, errors.New("HUNTDECK_JEV_PROXY: use a valid HTTP(S) or SOCKS5 proxy address"))
+		}
+	}
 	cfg.Password = Secret(r.get("HUNTDECK_PASSWORD", ""))
 	if p := cfg.Password.Reveal(); p != "" && len(p) < 8 {
 		r.errs = append(r.errs, errors.New("HUNTDECK_PASSWORD: use at least 8 characters"))
@@ -395,7 +412,7 @@ func Load(src Source) (Config, error) {
 
 	if cfg.PublicURL = strings.TrimSuffix(r.get("HUNTDECK_PUBLIC_URL", ""), "/"); cfg.PublicURL != "" {
 		if u, err := url.Parse(cfg.PublicURL); err != nil || u.Scheme != "https" || u.Host == "" || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || u.User != nil {
-			r.errs = append(r.errs, fmt.Errorf("HUNTDECK_PUBLIC_URL %q: not an https address like https://demo.example.com", cfg.PublicURL))
+			r.errs = append(r.errs, errors.New("HUNTDECK_PUBLIC_URL: not an https address like https://demo.example.com"))
 		}
 	}
 
@@ -405,7 +422,7 @@ func Load(src Source) (Config, error) {
 
 	if cfg.RepoURL = strings.TrimSuffix(r.get("HUNTDECK_REPO_URL", ""), "/"); cfg.RepoURL != "" {
 		if u, err := url.Parse(cfg.RepoURL); err != nil || u.Scheme != "https" || u.Host == "" || u.RawQuery != "" || u.Fragment != "" || u.User != nil {
-			r.errs = append(r.errs, fmt.Errorf("HUNTDECK_REPO_URL %q: not an https address like https://github.com/mdpsec/huntdeck", cfg.RepoURL))
+			r.errs = append(r.errs, errors.New("HUNTDECK_REPO_URL: not an https address like https://github.com/mdpsec/huntdeck"))
 		}
 	}
 
@@ -607,7 +624,7 @@ func (r *resolver) float(name string, def, lo, hi float64) float64 {
 		return def
 	}
 	f, err := strconv.ParseFloat(v, 64)
-	if err != nil || f < lo || f > hi {
+	if err != nil || math.IsNaN(f) || math.IsInf(f, 0) || f < lo || f > hi {
 		r.errs = append(r.errs, fmt.Errorf("%s %q: must be a number from %g to %g", name, v, lo, hi))
 		return def
 	}
@@ -640,7 +657,7 @@ func (r *resolver) get(name, def string) string {
 		b, err := r.src.ReadFile(path)
 		if err != nil {
 			// Don't include the error text: it can echo file contents on some platforms.
-			r.errs = append(r.errs, fmt.Errorf("%s_FILE: cannot read %q", name, path))
+			r.errs = append(r.errs, fmt.Errorf("%s_FILE: cannot read the configured file", name))
 			return def
 		}
 		return strings.TrimSpace(string(b))
@@ -681,6 +698,10 @@ func readOnlyConflicts(cfg Config) []error {
 		{cfg.Proxy != nil, "HUNTDECK_PROXY"},
 		{len(cfg.Sources.List) > 0, "HUNTDECK_SOURCES"},
 		{cfg.HuntMail.URL != "" || cfg.HuntMail.Key != "", "HUNTMAIL_URL and HUNTMAIL_API_KEY"},
+		{cfg.AIBaseURL != "" || cfg.AIKey != "", "AI policy extraction"},
+		{cfg.JevKey != "" || cfg.JevProxy != "", "decision model"},
+		{cfg.ScanKey != "" || cfg.ScanURL != "", "scanner integration"},
+		{cfg.PojiaKey != "", "POJIA integration"},
 	} {
 		if c.on {
 			out = append(out, fmt.Errorf("HUNTDECK_READ_ONLY never polls or signs in: unset %s", c.what))

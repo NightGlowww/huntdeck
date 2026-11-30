@@ -10,9 +10,8 @@
     {{if .Platforms}}
     <p>{{T "The first full poll starts a few seconds after HuntDeck starts. Refresh soon, or start one from"}} <a class="link" href="/settings">{{T "Settings"}}</a>.</p>
     {{else}}
-    <p>{{T "No platforms are configured."}} {{T "Add credentials for at least one platform in"}}
-       <a class="link" href="/settings?tab=accounts">{{T "Settings"}} › {{T "Accounts"}}</a>{{T ","}} {{T "or in your"}} <code>.env</code>
-       ({{T "see"}} <code>.env.example</code>) {{T "then restart the container."}}</p>
+    <p>{{T "Choose a platform and connect your account to start collecting programs."}}</p>
+    <a class="button" href="/settings?tab=accounts">{{T "Connect your first platform"}}</a>
     {{end}}
   </div>
 </section>

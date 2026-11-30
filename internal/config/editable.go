@@ -11,12 +11,11 @@ const (
 	KindNumber Kind = "number"
 )
 
-// Field is a variable that can also be set in Settings, where a saved
-// value takes precedence over the environment. The ones HuntDeck needs
-// before it can start or be reached (listen address, data directory,
-// allowed hosts, logging, VNC) stay in the environment only.
+// Field describes an application setting. Name is its stable configuration ID
+// and one-time legacy import name, not a request to edit an environment file.
+// Process/image locations stay in BootstrapSource rather than this UI catalog.
 type Field struct {
-	Name  string // the environment variable
+	Name  string // stable identifier used by forms, storage and legacy import
 	Group string // the platform's name, "huntmail" or "network"
 	Label string
 	Kind  Kind
@@ -56,8 +55,8 @@ const (
 	GroupJev = "jev"
 )
 
-// Editable lists every field Settings can set.
-var Editable = []Field{
+// credentialFields are the original account and integration fields.
+var credentialFields = []Field{
 	{Name: "H1_USERNAME", Group: GroupHackerOne, Label: "API username", Kind: KindText,
 		Help: "From hackerone.com/settings/api_token/edit, with the token."},
 	{Name: "H1_TOKEN", Group: GroupHackerOne, Label: "API token", Kind: KindSecret},
@@ -183,7 +182,7 @@ var Editable = []Field{
 		Help: "Only for the cloudflare provider: the account whose Workers AI runs clef-flash."},
 	{Name: "HUNTDECK_BAILIAN_WORKSPACE_ID", Group: GroupJev, Label: "Bailian workspace", Kind: KindText,
 		Help: "Only for the bailian provider: the workspace id sent with each request."},
-	{Name: "HUNTDECK_JEV_PROXY", Group: GroupJev, Label: "Proxy", Kind: KindText,
+	{Name: "HUNTDECK_JEV_PROXY", Group: GroupJev, Label: "Proxy", Kind: KindSecret,
 		Help: "An HTTP proxy the call leaves through, for a host whose direct egress TypeSafe refuses by region."},
 }
 
@@ -207,7 +206,7 @@ func (s Source) Overlay(saved map[string]string) Source {
 	hidden := map[string]bool{}
 	for name := range saved {
 		hidden[name+"_FILE"] = true
-		if f, ok := EditableField(name); ok {
+		if f, ok := ManagedField(name); ok {
 			for _, a := range f.Aliases {
 				hidden[a], hidden[a+"_FILE"] = true, true
 			}

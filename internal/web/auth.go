@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-// The optional access password (HUNTDECK_PASSWORD).
+// The optional access password, resolved from the installation's configuration.
 //
 // HuntDeck has no user accounts and this doesn't add any: one password
 // guards the whole install, so a copy on a shared host or a public address
@@ -65,6 +65,25 @@ func newAuth(password string) *auth {
 		digest: sha256.Sum256([]byte(password)),
 		now:    time.Now,
 		fails:  map[string]*attempt{},
+	}
+}
+
+// NewAccessSessionCookie signs the existing browser-session protocol for local
+// maintenance tools that can read this installation's configuration. It grants
+// no new identity or privilege. An empty password needs no access cookie.
+// Callers must keep the value in a private file or memory, never terminal output.
+// It is secure by default; the local session-file writer explicitly binds its
+// transport flag to the operator's validated HTTP(S) origin.
+func NewAccessSessionCookie(password string, now time.Time) *http.Cookie {
+	if password == "" {
+		return nil
+	}
+	a := newAuth(password)
+	a.now = func() time.Time { return now }
+	return &http.Cookie{
+		Name: sessionCookieName, Value: a.token(), Path: "/",
+		Expires: now.UTC().Add(sessionLifetime), MaxAge: int(sessionLifetime / time.Second),
+		HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode,
 	}
 }
 

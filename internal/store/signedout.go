@@ -46,7 +46,7 @@ func (s *Store) CheckSignedOut(ctx context.Context) error {
 		{"reporters' handles", `SELECT (SELECT count(*) FROM accepted_reports WHERE COALESCE(reporter, '') <> '')
 			+ (SELECT count(*) FROM resolved_reports WHERE COALESCE(reporter, '') <> '')
 			+ (SELECT count(*) FROM disclosed_reports WHERE COALESCE(reporter, '') <> '')`},
-		{"settings of an install's", `SELECT count(*) FROM settings WHERE NOT (key = '` + SignedOutSetting + `' OR key = '` + ScopeVersionSetting + `'
+		{"settings of an install's", `SELECT count(*) FROM settings WHERE NOT (key = '` + SignedOutSetting + `' OR key = '` + ScopeVersionSetting + `' OR key = '` + TimezoneSetting + `'
 			OR key GLOB 'disclosures.*.cursor' OR key GLOB 'resolutions.*.cursor')`},
 	} {
 		var n int
@@ -57,5 +57,5 @@ func (s *Store) CheckSignedOut(ctx context.Context) error {
 			return fmt.Errorf("%w: it holds %s (%d)", ErrNotSignedOut, c.what, n)
 		}
 	}
-	return nil
+	return s.CheckPublicAppSettings(ctx)
 }

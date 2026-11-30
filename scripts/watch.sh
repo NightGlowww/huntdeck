@@ -4,9 +4,9 @@
 # ServerChan. It runs where HuntDeck cannot: the app's own notification
 # channels can't report that the app is gone.
 #
-#   HD_PASSWORD='…' scripts/watch.sh --url https://huntdeck.example
-#   HD_PASSWORD='…' scripts/watch.sh --url … --every 300      # keep watching
-#   HD_PASSWORD='…' scripts/watch.sh --url … --alert-webhook https://hooks.example/…
+#   scripts/watch.sh --url https://huntdeck.example
+#   scripts/watch.sh --url … --every 300      # keep watching
+#   scripts/watch.sh --url … --alert-webhook https://hooks.example/…
 #
 # Alert targets come from flags or the environment:
 #   --alert-webhook URL   or HD_ALERT_WEBHOOK   JSON POST, {text, content}
@@ -24,7 +24,7 @@
 set -euo pipefail
 
 url=""
-password_env="HD_PASSWORD"
+cookie_file=""
 every=""
 webhook="${HD_ALERT_WEBHOOK:-}"
 bark="${HD_ALERT_BARK:-}"
@@ -40,7 +40,7 @@ state="${HD_WATCH_STATE:-${TMPDIR:-/tmp}/huntdeck-watch.state}"
 while [ $# -gt 0 ]; do
   case "$1" in
     --url) url="${2:?}"; shift 2 ;;
-    --password-env) password_env="${2:?}"; shift 2 ;;
+    --cookie-file) cookie_file="${2:?}"; shift 2 ;;
     --every) every="${2:?}"; shift 2 ;;
     --alert-webhook) webhook="${2:?}"; shift 2 ;;
     --alert-bark) bark="${2:?}"; shift 2 ;;
@@ -81,7 +81,10 @@ notify() {
 # check runs the smoke checks and reports whether they all passed.
 check() {
   local out
-  out=$("$here/smoke.sh" --url "$url" --password-env "$password_env" ${backups:+--backups "$backups"} --json 2>/dev/null || true)
+  local args=(--url "$url" --json)
+  [ -n "$cookie_file" ] && args+=(--cookie-file "$cookie_file")
+  [ -n "$backups" ] && args+=(--backups "$backups")
+  out=$("$here/smoke.sh" "${args[@]}" 2>/dev/null || true)
   python3 - "$out" <<'PY'
 import json, sys
 try:

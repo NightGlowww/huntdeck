@@ -2,6 +2,7 @@
 
 {{define "content"}}{{with .Data}}
 <h1 class="m-heading">{{T .Title}}</h1>
+{{if .ConfigUnreadable}}<p class="flash err">{{T "These connection settings cannot be read. Restore the saved key from a backup, or enter the connection details again."}}</p>{{end}}
 <div class="fgrid">
 <form method="post" action="/settings/notifications{{if .ID}}/{{.ID}}{{end}}" class="channel-form" id="channel" data-preview="/settings/notifications/preview">
   {{if not .ID}}<input type="hidden" name="kind" value="{{.Kind}}">{{end}}
@@ -11,15 +12,15 @@
     <div class="panel-body profile-form">
       <label class="wide"><span>{{T "Name"}}</span><input type="text" name="name" value="{{.Name}}" maxlength="60" required placeholder="{{T "e.g. Phone"}}"></label>
       {{if eq .Kind "discord"}}
-      <label class="wide"><span>{{T "Webhook URL"}}</span><input type="password" name="url" autocomplete="off" spellcheck="false" maxlength="300" {{if .ID}}placeholder="{{T "saved; paste a new one to replace it"}}"{{else}}required placeholder="{{T "https://discord.com/api/webhooks/…"}}"{{end}}>
+      <label class="wide"><span>{{T "Webhook URL"}}</span><input type="password" name="url" autocomplete="off" spellcheck="false" maxlength="300" {{if .HasCredential}}placeholder="{{T "saved; paste a new one to replace it"}}"{{else}}{{if not .ID}}required {{end}}placeholder="{{T "https://discord.com/api/webhooks/…"}}"{{end}}>
         <span class="muted small">{{T "In Discord: channel settings › Integrations › Webhooks › New Webhook › Copy Webhook URL."}}</span></label>
       {{else if eq .Kind "telegram"}}
-      <label class="wide"><span>{{T "Bot token"}}</span><input type="password" name="token" autocomplete="off" spellcheck="false" maxlength="200" {{if .ID}}placeholder="{{T "saved; paste a new one to replace it"}}"{{else}}required placeholder="123456:ABC…"{{end}}>
+      <label class="wide"><span>{{T "Bot token"}}</span><input type="password" name="token" autocomplete="off" spellcheck="false" maxlength="200" {{if .HasCredential}}placeholder="{{T "saved; paste a new one to replace it"}}"{{else}}{{if not .ID}}required {{end}}placeholder="123456:ABC…"{{end}}>
         <span class="muted small">{{T "Message @BotFather, send /newbot, and copy the token. Then send your bot any message."}}</span></label>
       <label class="wide"><span>{{T "Chat ID"}}</span><input type="text" name="chat_id" value="{{.ChatID}}" maxlength="40" required placeholder="{{T "e.g. 123456789"}}">
         <span class="muted small">{{T "Your user ID (ask @userinfobot), a group's (negative), or @channelname."}}</span></label>
       {{else if eq .Kind "bark"}}
-      <label class="wide"><span>{{T "Device key"}}</span><input type="password" name="device_key" autocomplete="off" spellcheck="false" maxlength="120" {{if .ID}}placeholder="{{T "saved; paste a new one to replace it"}}"{{else}}required placeholder="aBcDeF123456"{{end}}>
+      <label class="wide"><span>{{T "Device key"}}</span><input type="password" name="device_key" autocomplete="off" spellcheck="false" maxlength="120" {{if .HasCredential}}placeholder="{{T "saved; paste a new one to replace it"}}"{{else}}{{if not .ID}}required {{end}}placeholder="aBcDeF123456"{{end}}>
         <span class="muted small">{{T "The last part of the push address Bark shows you: https://api.day.app/<key>/…"}}</span></label>
       <label class="wide"><span>{{T "Group"}}</span><input type="text" name="group" value="{{.Group}}" autocomplete="off" spellcheck="false" maxlength="40" placeholder="{{T "optional; HuntDeck"}}">
         <span class="muted small">{{T "Bark groups notifications by this name, so they don't mix with other apps."}}</span></label>
@@ -34,17 +35,19 @@
       <label class="wide"><span>{{T "Server"}}</span><input type="text" name="server" autocomplete="off" spellcheck="false" maxlength="200" placeholder="{{T "optional; https://api.day.app"}}">
         <span class="muted small">{{T "Leave blank for Bark cloud, or give your own bark-server, like https://bark.example.com."}}</span></label>
       {{else if eq .Kind "serverchan"}}
-      <label class="wide"><span>{{T "SendKey"}}</span><input type="password" name="send_key" autocomplete="off" spellcheck="false" maxlength="120" {{if .ID}}placeholder="{{T "saved; paste a new one to replace it"}}"{{else}}required placeholder="SCT123456T…"{{end}}>
+      <label class="wide"><span>{{T "SendKey"}}</span><input type="password" name="send_key" autocomplete="off" spellcheck="false" maxlength="120" {{if .HasCredential}}placeholder="{{T "saved; paste a new one to replace it"}}"{{else}}{{if not .ID}}required {{end}}placeholder="SCT123456T…"{{end}}>
         <span class="muted small">{{T "From sct.ftqq.com: copy the SendKey of your channel (Server酱). Messages arrive in WeChat."}}</span></label>
       <label class="wide"><span>{{T "Server"}}</span><input type="text" name="server" autocomplete="off" spellcheck="false" maxlength="200" placeholder="{{T "optional; https://sctapi.ftqq.com"}}">
         <span class="muted small">{{T "Leave blank for ServerChan, or give a different address."}}</span></label>
       {{else}}
-      <label class="wide"><span>{{T "URL"}}</span><input type="password" name="url" autocomplete="off" spellcheck="false" maxlength="500" {{if .ID}}placeholder="{{T "saved; enter a new one to replace it"}}"{{else}}required placeholder="{{T "https://example.com/hooks/huntdeck"}}"{{end}}>
+      <label class="wide"><span>{{T "URL"}}</span><input type="password" name="url" autocomplete="off" spellcheck="false" maxlength="500" {{if .HasCredential}}placeholder="{{T "saved; enter a new one to replace it"}}"{{else}}{{if not .ID}}required {{end}}placeholder="{{T "https://example.com/hooks/huntdeck"}}"{{end}}>
         <span class="muted small">{{T "Gets a JSON POST per message (see the README for the format)."}}</span></label>
       <label class="wide"><span>{{T "Signing secret"}}</span><input type="password" name="secret" autocomplete="off" maxlength="200" placeholder="{{if .HasSecret}}{{T "saved; enter a new one to replace it"}}{{else}}{{T "optional"}}{{end}}">
         <span class="muted small">{{T "Signs each request:"}} <code>{{T "X-HuntDeck-Signature: sha256=…"}}</code> {{T "(HMAC of the body)."}}</span></label>
       {{if .HasSecret}}<label class="check"><input type="checkbox" name="clear_secret" value="1"> {{T "Remove the secret"}}</label>{{end}}
       {{end}}
+      {{if or .HasCredential .ConfigUnreadable}}<label class="check"><input type="checkbox" name="clear_credentials" value="1"{{if .ClearCredentials}} checked{{end}}> {{T "Clear saved credentials and disable this channel"}}</label>{{end}}
+      <p class="muted small">{{T "Connection details are saved encrypted and are never shown again."}}</p>
     </div>
   </section>
 

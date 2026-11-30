@@ -94,8 +94,12 @@ func doctorCmd(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 
-	doctorProxy(context.Background(), ok, bad)
-	doctorAI(context.Background(), filepath.Join(dir, "huntdeck.db"), ok, warn)
+	if cfg, err := loadReadOnlyConfig(context.Background(), dir); err != nil {
+		warn("application configuration is unavailable; connection checks were not run")
+	} else {
+		doctorProxy(context.Background(), cfg.Proxy, ok, bad)
+		doctorAI(context.Background(), filepath.Join(dir, "huntdeck.db"), cfg, ok, warn)
+	}
 
 	// The database: presence, schema version against this binary's migrations.
 	dbPath := filepath.Join(dir, "huntdeck.db")
@@ -366,18 +370,12 @@ func doctorFreshness(ctx context.Context, path string, ok, warn, bad func(string
 	doctorRankings(ctx, s, ok, warn)
 }
 
-// doctorProxy checks that a configured proxy is reachable. HUNTDECK_PROXY
+// doctorProxy checks that the application's configured proxy is reachable. It
 // applies to every platform request, so one dead proxy stops all polling, and
 // the failure only showed up as a wall of "giving up after 5 attempts" in the
 // poll history. One dial here says it in a line.
-func doctorProxy(ctx context.Context, ok, bad func(string, ...any)) {
-	raw := strings.TrimSpace(os.Getenv("HUNTDECK_PROXY"))
-	if raw == "" {
-		return
-	}
-	u, err := url.Parse(raw)
-	if err != nil || u.Host == "" {
-		bad("HUNTDECK_PROXY is not a URL: %q", raw)
+func doctorProxy(ctx context.Context, u *url.URL, ok, bad func(string, ...any)) {
+	if u == nil {
 		return
 	}
 	host := u.Host
@@ -389,7 +387,7 @@ func doctorProxy(ctx context.Context, ok, bad func(string, ...any)) {
 	var d net.Dialer
 	conn, err := d.DialContext(ctx, "tcp", host)
 	if err != nil {
-		bad("HUNTDECK_PROXY %s is not reachable (%v): every platform request goes through it", host, err)
+		bad("configured proxy %s is not reachable (%v): every platform request goes through it", host, err)
 		return
 	}
 	_ = conn.Close()
@@ -399,23 +397,22 @@ func doctorProxy(ctx context.Context, ok, bad func(string, ...any)) {
 // doctorAI says whether the optional model is set up and how many readings it has
 // left behind. Silence would be worse: with no endpoint the program pages quietly
 // show only the rules quoted from the policy.
-func doctorAI(ctx context.Context, path string, ok, _ func(string, ...any)) {
-	base, model := strings.TrimSpace(os.Getenv("HUNTDECK_AI_BASE_URL")), strings.TrimSpace(os.Getenv("HUNTDECK_AI_MODEL"))
-	if base == "" || model == "" {
+func doctorAI(ctx context.Context, path string, cfg config.Config, ok, _ func(string, ...any)) {
+	if cfg.AIBaseURL == "" || cfg.AIModel == "" {
 		// Optional, so not a warning: every page works without it.
-		ok("ai policy extraction: off (optional; needs HUNTDECK_AI_BASE_URL and HUNTDECK_AI_MODEL)")
+		ok("ai policy extraction: off (configure it in Integrations > AI policy extraction)")
 		return
 	}
-	d, err := db.Open(ctx, path)
+	d, err := db.OpenReadOnly(ctx, path)
 	if err != nil {
 		return
 	}
 	defer func() { _ = d.Close() }()
-	var n int
-	if err := d.R.QueryRowContext(ctx, "SELECT COUNT(*) FROM program_ai_rules").Scan(&n); err != nil {
+	n, err := store.New(d, nil).CountAIRules(ctx)
+	if err != nil {
 		return
 	}
-	ok("ai policy extraction: on (%s), %d cached reading(s)", model, n)
+	ok("ai policy extraction: on (%s), %d cached reading(s)", cfg.AIModel, n)
 }
 
 // checkDecisionModel reports whether the decision model is configured and, when

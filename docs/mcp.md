@@ -1,65 +1,54 @@
 # HuntDeck over MCP
 
-`huntdeck-mcp` serves a running instance to an agent over the Model Context
-Protocol on stdio: programs, targets, scope checks, changes, disclosed reports
-and a poll trigger, without the agent needing to know the REST API.
+Open **Integrations › MCP server** to create a connection key and copy the client
+configuration. HTTP clients connect to `/mcp/rpc`; the optional `huntdeck-mcp`
+process provides stdio transport. Both expose the same documented tools over
+HuntDeck's APIs and use the existing single access gate, not user accounts.
 
-The instance lists every tool with its arguments at /mcp, rendered from the
-server's own registry, so the page and the server cannot disagree.
+Model-dependent tools use the server's saved and applied configuration. Configure
+the decision model once in HuntDeck; changing it does not require copying model
+keys into each client. A settings restart replaces the server-side MCP instance
+while requests within one lifetime share the call budget.
 
-It adds **no accounts** of its own. It signs in with the instance's access
-password the way a browser does (the same `hd_session` cookie), keeps that
-cookie in memory, and signs in again if the session goes away.
+## Running the stdio client
 
-## Running it
+For a local operational check, generate a private session from the application's
+stored access configuration rather than copying its password:
 
 ```sh
-make build                       # bin/huntdeck and bin/huntdeck-mcp
-HUNTDECK_URL=http://127.0.0.1:8080 \
-HUNTDECK_PASSWORD='…' ./bin/huntdeck-mcp
+make build
+./bin/huntdeck session --data /path/to/data --url http://127.0.0.1:8080 \
+  --to /private/new-session.cookies
+./bin/huntdeck-mcp --url http://127.0.0.1:8080 \
+  --cookie-file /private/new-session.cookies
 ```
 
-`HUNTDECK_URL` defaults to `http://127.0.0.1:8080`; leave
-`HUNTDECK_PASSWORD` out when the instance has no login, and set
-`HUNTDECK_MCP_READONLY=1` to offer only the look-ups (no `huntdeck_poll`,
-and even a client that asks for it by name is refused). Nothing is written to
-disk: the password is read from the environment and never printed.
+The file is created exclusively with mode `0600`; remove it after use. It contains
+an access credential and must not be shared, committed or printed. A bad or
+expired file is refused, never replaced by an old password or token. An explicit
+unprotected-installation file is supported too.
 
+`--url`, `--cookie-file` and `--read-only` configure only this client's transport;
+`--help` lists them. Flags take precedence over compatible client environment
+inputs (`HUNTDECK_URL`, `HUNTDECK_COOKIE_FILE`, `HUNTDECK_MCP_READONLY`). Token/password
+client inputs remain compatible when no cookie file is selected. These are not
+application feature settings. The app's decision-model keys are never sent to
+the client. Unknown or incomplete flags fail instead of silently selecting a
+different instance.
 
-### The interface, and what a failure means
+`--read-only` offers only the look-ups and refuses write tools even if a client
+asks for them by name. It is a client behavior, not a separate role or token scope.
 
-`huntdeck-mcp` reads **only** environment variables — there are no command-line
-flags. `--url` and `--password` are silently absent: the server falls back to
-`http://127.0.0.1:8080` and an empty password, and every tool then reports a
-session problem. If a tool says the password is wrong, the first thing to check
-is that the variables are set at all.
+### Failures
 
-| What happened | What the tool says |
-|---|---|
-| the instance answered, refused the login | `sign in: HTTP 401 (is HUNTDECK_PASSWORD right?)` |
-| no password was given, and the instance needs one | `the instance refused the session (is HUNTDECK_PASSWORD right?)` |
-| nothing listens on the port | `GET http://…/api/v1/status: dial tcp …: connect: connection refused` |
-| the host does not resolve, and a proxy is configured | `…: proxyconnect tcp: dial tcp …: connect: connection refused` — the proxy is named, so it is not mistaken for the instance |
-| the instance is too old for a tool | the API's own 404 or 400, with the path |
+A tool failure is `isError: true` with a concise explanation. A session refusal
+means the access configuration has changed or the session has expired; issue a
+new local session or update the connection key in the client. A connection refusal
+means the selected instance cannot be reached. Large answers are refused rather
+than truncated (8 MiB).
 
-A tool failure is `isError: true` with one text line: the MCP server does not
-invent error codes of its own. A large answer is refused rather than truncated
-(8 MiB), because half a JSON document parses as a broken one.
-### Claude Desktop / other clients
-
-```json
-{
-  "mcpServers": {
-    "huntdeck": {
-      "command": "/path/to/bin/huntdeck-mcp",
-      "env": {
-        "HUNTDECK_URL": "https://huntdeck.example",
-        "HUNTDECK_PASSWORD": "…"
-      }
-    }
-  }
-}
-```
+For desktop clients, prefer the HTTP configuration copied from the MCP page.
+A stdio-capable client can instead launch `huntdeck-mcp` with the arguments above.
 
 ## Tools
 
@@ -114,26 +103,27 @@ same read the web UI does.
 
 ### From inside the container
 
-The image carries the server too, so an agent that can run a command on the
-host reaches the same instance without copying anything:
+The image contains both executables. Generate a temporary session from its data
+volume, pass only the file path, and clean it when the stdio client exits:
 
 ```sh
-# the container's own HUNTDECK_PASSWORD and localhost:8080 are already set
-docker exec -i huntdeck /huntdeck-mcp
-
-# read-only, for an agent that should only look
-docker exec -i -e HUNTDECK_MCP_READONLY=1 huntdeck /huntdeck-mcp
+docker exec -i huntdeck sh -c '
+  hd_session_dir=$(mktemp -d) || exit 1
+  trap "rm -rf \"$hd_session_dir\"" EXIT
+  /huntdeck session --url http://127.0.0.1:8080 --to "$hd_session_dir/session.cookies" || exit 1
+  /huntdeck-mcp --url http://127.0.0.1:8080 --cookie-file "$hd_session_dir/session.cookies"
+'
 ```
 
-A client that wants that as its MCP command uses `docker` as the command and
-`exec -i huntdeck /huntdeck-mcp` as the arguments.
+Add `--read-only` to the client command when only look-ups are wanted. This flow
+does not assume that a password exists in the container environment.
 
 ### huntdeck_policy_check
 
 Ask the decision model whether a testing plan complies with a program's own
 policy text. The policy comes from the instance (the same text its Policy tab
 shows); the plan comes from the caller. Answers `forbidden`, `check_first` or
-`allowed` with P(comply). Needs `HUNTDECK_JEV_KEY`.
+`allowed` with P(comply). Configure the decision model in HuntDeck.
 
 Arguments: `platform`, `handle`, `plan` (all required).
 
@@ -141,7 +131,7 @@ Arguments: `platform`, `handle`, `plan` (all required).
 
 Ask the decision model whether a finding would survive triage, before it is
 submitted. Two probabilities come back: would a triager accept it, and do the
-supplied artefacts prove the impact. Needs `HUNTDECK_JEV_KEY` on the server.
+supplied artefacts prove the impact. Configure the decision model in HuntDeck.
 
 Arguments: `title`, `in_scope`, `impact`, `evidence` (required), `target`,
 `steps` (optional). It changes nothing on the instance.

@@ -8,29 +8,35 @@ import (
 	"time"
 
 	"github.com/mdpsec/huntdeck/internal/ai"
-	"github.com/mdpsec/huntdeck/internal/config"
 )
 
 // aiCheckCmd asks the configured endpoint one question and reports whether the
 // key, the model and the endpoint agree. It is the first thing to run after
-// setting HUNTDECK_AI_*, before any feature depends on them.
+// saving the optional model in the application.
 func aiCheckCmd(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("ai-check", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	_ = fs.Parse(args)
+	data := fs.String("data", "", "application data directory")
+	pos, code, ok := parseFlags(fs, args, stderr)
+	if !ok {
+		return code
+	}
+	if len(pos) != 0 {
+		fmt.Fprintln(stderr, "ai-check: unexpected positional arguments")
+		return 2
+	}
 
-	cfg, err := config.Load(config.OSSource)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	cfg, err := loadReadOnlyConfig(ctx, *data)
 	if err != nil {
 		fmt.Fprintf(stderr, "huntdeck ai-check: %v\n", err)
 		return 1
 	}
 	client := &ai.Client{BaseURL: cfg.AIBaseURL, APIKey: cfg.AIKey.Reveal(), Model: cfg.AIModel}
 	if !client.Configured() {
-		fmt.Fprintln(stderr, "huntdeck ai-check: no endpoint configured (HUNTDECK_AI_BASE_URL and HUNTDECK_AI_MODEL)")
+		fmt.Fprintln(stderr, "huntdeck ai-check: configure the optional model in Integrations > AI policy extraction")
 		return 2
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
 	var out struct {
 		Answer string `json:"answer"`
 	}

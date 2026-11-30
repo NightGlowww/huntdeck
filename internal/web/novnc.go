@@ -60,7 +60,7 @@ func (s *server) routeVNC(mux *http.ServeMux) {
 	mux.HandleFunc("GET /novnc/", func(w http.ResponseWriter, r *http.Request) {
 		switch p := path.Clean(r.URL.Path); {
 		case csp == "":
-			http.Error(w, "noVNC isn't installed (HUNTDECK_NOVNC_DIR)", http.StatusServiceUnavailable)
+			s.renderError(w, r, http.StatusServiceUnavailable, "The login browser viewer is not included in this build.")
 			return
 		case p == "/novnc":
 			http.Redirect(w, r, novncPage, http.StatusFound)

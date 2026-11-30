@@ -1,25 +1,72 @@
-# Configuration
+# Application settings
 
-Environment variables. Every one can also be read from a file via
-`NAME_FILE=/path`, for Docker secrets. See [.env.example](../.env.example).
+Start HuntDeck and configure it from the product. A normal installation needs
+no `.env` file, and saved feature settings remain in the data volume across
+restarts and upgrades.
 
-**Settings › Accounts** sets the platforms' credentials, rates and public-only
-switches, and the proxy, without editing `.env`; **Email › HuntMail › Setup** does
-the same for `HUNTMAIL_*`. A value saved there takes
-precedence over the environment's until you press "Reset to .env". Saved
-values are encrypted in the database with a key HuntDeck keeps beside it
-(`secret.key` in the data directory, readable by HuntDeck only), so a copy of
-the database doesn't give them away; keep the data directory itself private.
-Passwords, tokens and 2FA secrets are never shown again, only whether they're
-set, and seeds never include any of it. Saving restarts HuntDeck in place, once
-no poll is running, and then polls that platform so you see whether it signed
-in. The listen address, data directory, allowed hosts, logging and VNC stay in
-`.env`, as HuntDeck needs them before it starts.
+| What you want to do | Where to do it |
+|---|---|
+| Connect a bounty platform | Settings › Accounts: choose a connection method, enter its details, then save and connect |
+| Set the access password and allowed hostnames | Settings › Application › Access & security |
+| Choose the default language | Settings › Application › Application preferences |
+| Choose the display time zone | Settings › Display |
+| Configure the platform proxy | Settings › Accounts › Proxy and login browser |
+| Choose browser behavior | Settings › Application › Login browser |
+| Configure policy extraction | Integrations › AI policy extraction |
+| Connect the scanner, decision service or report library | Their integration settings |
+| Configure notifications | Settings › Notifications |
+| Set up the catch-all inbox | Email › HuntMail › Setup |
+| Change sync frequency or pause a platform | Settings › Polling |
 
-The `*_INTERVAL` variables are defaults. Intervals changed on the Settings page
-take precedence until you press "Reset" there, and Settings can also disable a
-platform: no scheduled or manual polls and no logins, while its stored programs
-stay browsable.
+A blank saved-secret input keeps the existing value. Replacing it changes the
+stored value; an explicit clear or disconnect removes it. Configuration saved
+in the application never falls back to an old environment value. The page
+separates saved settings, settings waiting to apply, and a connection that has
+actually been used. Applying client settings waits for active synchronization
+rather than requiring the user to restart a container.
+
+Account and feature values live in the encrypted `app_settings` table. Existing
+notification connection JSON is also encrypted. Display time zone and polling
+retain their existing preference records. The encryption key is `secret.key`
+in the data directory; passwords, tokens, webhook addresses and authenticator
+secrets are not returned to forms. Seeds exclude this configuration. Back up the
+whole data volume, including its key, before changing versions.
+
+## Upgrading an existing installation
+
+The first start imports the old encrypted `env.*` settings and legacy environment
+values once. Existing saved values, including explicit clears, take precedence.
+Legacy files and aliases are resolved without discarding read errors. Settings
+and the completion marker commit together, and old overlay rows are removed.
+Subsequent starts, saves and resets use application storage and product defaults.
+Editing an old environment variable no longer changes a configured feature.
+
+The migration keeps existing polling preferences and the login browser's
+previous effective time zone. Existing account sessions are retained. Missing
+or unreadable encryption keys do not silently select another credential or
+remove the access password: restore the matching data/key backup before retrying.
+
+After verifying the migrated installation, remove its legacy feature entries
+from the deployment environment and recreate it only once current polls are
+idle. Deployment checks use private session files generated from the stored
+access configuration, so removing the environment password does not disable
+health checks or require copying the password into scripts. See
+[deployment](deploy.md) for the upgrade and verification workflow.
+
+## Deployment inputs
+
+Only process locations and the read-only deployment boundary remain bootstrap
+inputs: `HUNTDECK_DATA_DIR`, `HUNTDECK_LISTEN`, `HUNTDECK_READ_ONLY`,
+`HUNTDECK_CHROME`, and `HUNTDECK_NOVNC_DIR`. Compose also accepts
+`HUNTDECK_PUBLISH` and `HUNTDECK_DATA_PATH` for host port and volume placement.
+The defaults work without a configuration file; [.env.example](../.env.example)
+is only a deployment reference. These inputs can use `NAME_FILE` where needed.
+
+## Legacy import reference
+
+The names below identify values accepted during the one-time migration. They
+are not a second configuration source after initialization. Use the feature pages
+above for routine configuration; do not put new account credentials in `.env`.
 
 | Variable | Default | Purpose |
 |---|---|---|
@@ -119,7 +166,7 @@ Rules: Edit. HuntDeck uses it for that run only and never stores it; the
 address and key it saves are the two variables above.
 
 
-In `.env`, wrap any value containing `$` in single quotes
+For a legacy `.env` that has not yet been imported, wrap any value containing `$` in single quotes
 (`BC_PASSWORD='pa$$word#1'`): docker compose and shells otherwise treat `$` as
 a variable and silently change the value. Plain `docker run --env-file` is
 different: it keeps quotes as part of the value, so there either leave the
@@ -138,7 +185,7 @@ Without Compose:
 
 ```sh
 docker build -t huntdeck .
-docker run -d --name huntdeck --init --env-file .env \
+docker run -d --name huntdeck --init \
   -p 127.0.0.1:8080:8080 \
   -v huntdeck-data:/data \
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \

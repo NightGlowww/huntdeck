@@ -27,6 +27,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/mdpsec/huntdeck/internal/httpclient"
 )
 
 // Client speaks POST /v1/systemone.
@@ -162,14 +164,16 @@ func (c *Client) Ask(ctx context.Context, state any, questions map[string]Questi
 	}
 	httpClient := c.HTTP
 	if httpClient == nil {
-		transport := http.DefaultTransport.(*http.Transport).Clone()
+		var proxy *url.URL
 		if c.Proxy != "" {
 			u, perr := url.Parse(c.Proxy)
 			if perr != nil {
 				return nil, "", fmt.Errorf("jev: bad proxy %q: %w", c.Proxy, perr)
 			}
-			transport.Proxy = http.ProxyURL(u)
+			proxy = u
 		}
+		transport := httpclient.NewTransport(proxy)
+		defer transport.CloseIdleConnections()
 		timeout := c.Timeout
 		if timeout == 0 {
 			timeout = 20 * time.Second

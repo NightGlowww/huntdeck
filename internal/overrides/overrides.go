@@ -1,12 +1,6 @@
-// Package overrides keeps the settings entered in Settings > Accounts
-// that would otherwise come from the environment (.env): platform
-// credentials, request rates, the proxy. A saved value takes precedence
-// over the environment's until it's reset.
-//
-// Values are stored in the settings table as "env.<NAME>", every one
-// encrypted (internal/secretbox) with the key in the data directory, and
-// seeds never copy them (their settings are an allow-list). Secrets are
-// write-only: nothing here returns one to the UI.
+// Package overrides owns application configuration stored encrypted in SQLite.
+// Legacy environment values are imported explicitly, once; subsequent reads,
+// clears and resets never restore them. Secrets are write-only to the UI.
 package overrides
 
 import (
@@ -17,78 +11,123 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/mdpsec/huntdeck/internal/config"
 	"github.com/mdpsec/huntdeck/internal/secretbox"
 	"github.com/mdpsec/huntdeck/internal/store"
 )
 
-// prefix starts every saved value's settings key.
+// prefix identifies only the old encrypted overlay, consumed by Initialize.
 const prefix = "env."
 
-// Saved reads and writes the saved values.
+var ErrNotInitialized = errors.New("application settings have not been initialized; start HuntDeck to import existing configuration")
+
+// UnreadableError never includes secret values. Runtime callers must reject it:
+// treating an unreadable access password as empty would remove the access gate.
+type UnreadableError struct {
+	Fields         []string
+	KeyUnavailable bool
+	Err            error
+}
+
+func (e *UnreadableError) Error() string {
+	if e.KeyUnavailable {
+		return "application configuration key is unavailable; restore the original key from a backup"
+	}
+	return "application settings cannot be decrypted: " + strings.Join(e.Fields, ", ")
+}
+func (e *UnreadableError) Unwrap() error { return e.Err }
+
 type Saved struct {
 	store   *store.Store
 	keyPath string
 	env     config.Source
 }
 
-// New returns the saved values of the install whose data directory is
-// dataDir, over the environment env.
 func New(st *store.Store, dataDir string, env config.Source) *Saved {
 	return &Saved{store: st, keyPath: filepath.Join(dataDir, secretbox.KeyFile), env: env}
 }
 
-// values returns the saved values that can be read, by variable name, and
-// the names of those that can't (the key file was lost or replaced).
-func (s *Saved) values(ctx context.Context) (map[string]string, []string, error) {
-	rows, err := s.store.Settings(ctx, prefix)
-	if err != nil {
-		return nil, nil, fmt.Errorf("saved settings: %w", err)
-	}
+// Initialized is read-only, including on databases from before this feature.
+func (s *Saved) Initialized(ctx context.Context) (bool, error) {
+	state, err := s.store.AppSettings(ctx)
+	return state.Initialized, err
+}
+func (s *Saved) UpdatedAt(ctx context.Context) (time.Time, error) {
+	state, err := s.store.AppSettings(ctx)
+	return state.UpdatedAt, err
+}
+
+func (s *Saved) decode(rows map[string]string) (map[string]string, []string, error) {
 	vals := map[string]string{}
 	if len(rows) == 0 {
 		return vals, nil, nil
 	}
 	box, err := secretbox.Load(s.keyPath)
-	if err != nil && !errors.Is(err, secretbox.ErrNoKey) {
-		return nil, nil, fmt.Errorf("saved settings: %w", err)
+	if err != nil {
+		names := make([]string, 0, len(rows))
+		for name := range rows {
+			names = append(names, name)
+		}
+		slices.Sort(names)
+		if len(names) > 0 {
+			return vals, names, &UnreadableError{Fields: names, KeyUnavailable: true, Err: err}
+		}
+		return vals, nil, fmt.Errorf("application settings key is unavailable: %w", err)
 	}
 	var unreadable []string
-	for key, sealed := range rows {
-		name := strings.TrimPrefix(key, prefix)
-		if _, ok := config.EditableField(name); !ok {
-			continue // no longer editable: the environment's counts
-		}
-		if box == nil {
+	for name, sealed := range rows {
+		value, openErr := box.Open(name, sealed)
+		if openErr != nil {
 			unreadable = append(unreadable, name)
-			continue
+		} else {
+			vals[name] = value
 		}
-		v, err := box.Open(name, sealed)
-		if err != nil {
-			unreadable = append(unreadable, name)
-			continue
-		}
-		vals[name] = v
 	}
 	slices.Sort(unreadable)
-	return vals, unreadable, nil
+	if len(unreadable) > 0 {
+		return vals, unreadable, &UnreadableError{Fields: unreadable}
+	}
+	return vals, nil, nil
 }
 
-// Source returns the environment with the saved values over it, and the
-// names of saved values that couldn't be read (left to the environment).
+func (s *Saved) source(state store.AppSettingsSnapshot, vals map[string]string) config.Source {
+	// The time zone keeps its original preference owner, including the browser's
+	// inherited default and notification times. Poll schedules are read by Schedule.
+	if timezone, ok := state.Preferences[store.TimezoneSetting]; ok {
+		vals["HUNTDECK_TIMEZONE"] = timezone
+	}
+	return config.BootstrapSource(s.env).Overlay(config.ManagedValues(vals))
+}
+
+// Source never imports or writes. Before initialization it refuses rather than
+// silently operating with an empty gate or an unrelated environment credential.
 func (s *Saved) Source(ctx context.Context) (config.Source, []string, error) {
-	vals, unreadable, err := s.values(ctx)
+	state, err := s.store.AppSettings(ctx)
 	if err != nil {
 		return config.Source{}, nil, err
 	}
-	return s.env.Overlay(vals), unreadable, nil
+	if !state.Initialized {
+		return config.Source{}, nil, ErrNotInitialized
+	}
+	vals, unreadable, err := s.decode(state.Values)
+	if err != nil {
+		return config.Source{}, unreadable, err
+	}
+	bootstrap, err := config.Load(config.BootstrapSource(s.env))
+	if err != nil {
+		return config.Source{}, nil, err
+	}
+	if bootstrap.ReadOnly {
+		for name := range state.Values {
+			if !config.ReadOnlySetting(name) {
+				return config.Source{}, nil, fmt.Errorf("read-only install holds private application configuration: %s", name)
+			}
+		}
+	}
+	return s.source(state, vals), nil, nil
 }
-
-// Config loads the configuration from the environment and the saved values,
-// then checks what only the joined picture can answer: a TOTP secret is often in
-// the environment while the email and password it belongs to are saved here, so
-// the cross-field rules run on the result, not on either source alone.
 func (s *Saved) Config(ctx context.Context) (config.Config, error) {
 	src, _, err := s.Source(ctx)
 	if err != nil {
@@ -98,57 +137,62 @@ func (s *Saved) Config(ctx context.Context) (config.Config, error) {
 	if err != nil {
 		return config.Config{}, err
 	}
-	if err := config.Check(cfg); err != nil {
+	if err = config.Check(cfg); err != nil {
 		return config.Config{}, err
 	}
 	return cfg, nil
 }
 
-// Where a field's value comes from.
 const (
-	FromSaved = "saved" // saved in Settings (maybe "", cleared)
-	FromEnv   = "env"   // the environment, .env or a NAME_FILE
-	FromNone  = ""      // not set
+	FromSaved = "saved"
+	FromEnv   = "env" // legacy compatibility constant; initialized Fields never use it
+	FromNone  = ""
 )
 
-// FieldState is an editable field as Settings shows it. Value is empty
-// for secrets.
 type FieldState struct {
 	config.Field
-	Value      string // the value in force; never a secret's
-	Set        bool   // there's a value in force
-	From       string // FromSaved, FromEnv or FromNone
-	EnvSet     bool   // the environment sets it too
-	Unreadable bool   // saved, but it can't be decrypted
+	Value          string
+	Set            bool
+	From           string
+	EnvSet         bool // retained for callers; always false after initialization
+	Unreadable     bool
+	KeyUnavailable bool
+	UpdatedAt      time.Time
 }
 
-// Fields returns every editable field's state.
 func (s *Saved) Fields(ctx context.Context) ([]FieldState, error) {
-	vals, unreadable, err := s.values(ctx)
+	state, err := s.store.AppSettings(ctx)
 	if err != nil {
 		return nil, err
 	}
+	if !state.Initialized {
+		return nil, ErrNotInitialized
+	}
+	vals, unreadable, err := s.decode(state.Values)
+	var bad *UnreadableError
+	if err != nil && !errors.As(err, &bad) {
+		return nil, err
+	}
+	keyUnavailable := bad != nil && bad.KeyUnavailable
+	if !keyUnavailable && state.EncryptedSecrets {
+		_, keyErr := secretbox.Load(s.keyPath)
+		keyUnavailable = keyErr != nil
+	}
 	out := make([]FieldState, 0, len(config.Editable))
 	for _, f := range config.Editable {
-		st := FieldState{Field: f, Unreadable: slices.Contains(unreadable, f.Name)}
-		envVal, envSet := s.env.Lookup(f)
-		st.EnvSet = envSet
-		v, saved := vals[f.Name]
-		switch {
-		case saved:
-			st.From, st.Set = FromSaved, v != ""
-		case envSet:
-			st.From, st.Set, v = FromEnv, true, envVal
+		st := FieldState{Field: f, Unreadable: slices.Contains(unreadable, f.Name), KeyUnavailable: keyUnavailable, UpdatedAt: state.Updated[f.Name]}
+		value, present := vals[f.Name]
+		if _, sealed := state.Values[f.Name]; sealed {
+			st.From = FromSaved
 		}
+		st.Set = present && value != ""
 		if !f.Secret() {
-			st.Value = v
+			st.Value = value
 		}
 		out = append(out, st)
 	}
 	return out, nil
 }
-
-// On reports whether a switch is on, falling back to its default when unset.
 func (f FieldState) On() bool {
 	v := f.Value
 	if v == "" {
@@ -158,77 +202,82 @@ func (f FieldState) On() bool {
 	return on
 }
 
-// ValidationError is a configuration the change would make invalid; its
-// text names variables, never a secret's value.
 type ValidationError struct{ Err error }
 
 func (e ValidationError) Error() string { return e.Err.Error() }
+func (e ValidationError) Unwrap() error { return e.Err }
 
-// Save applies changes, by variable name: a value to save (an empty one
-// clears it, whatever the environment says), or nil to drop the saved
-// value and go back to the environment's. Nothing is saved if the result
-// wouldn't load (a ValidationError) or a name isn't editable.
+// Save atomically changes initialized application settings. nil restores the
+// product default, never an environment value. Blank secret inputs are handled
+// by the form layer; an explicit empty string really clears the saved value.
 func (s *Saved) Save(ctx context.Context, changes map[string]*string) error {
 	if len(changes) == 0 {
 		return nil
 	}
-	vals, _, err := s.values(ctx)
-	if err != nil {
-		return err
-	}
-	for name, v := range changes {
-		if _, ok := config.EditableField(name); !ok {
-			return fmt.Errorf("saved settings: %s can't be set in Settings", name)
+	return s.store.UpdateAppSettings(ctx, func(state store.AppSettingsSnapshot) (store.AppSettingsUpdate, error) {
+		if !state.Initialized {
+			return store.AppSettingsUpdate{}, ErrNotInitialized
 		}
-		if v == nil {
-			delete(vals, name)
-		} else {
-			vals[name] = *v
-		}
-	}
-	if cfg, err := config.Load(s.env.Overlay(vals)); err != nil {
-		return ValidationError{err}
-	} else if err := config.Check(cfg); err != nil {
-		return ValidationError{err}
-	}
-	box, err := secretbox.LoadOrCreate(s.keyPath)
-	if err != nil {
-		return fmt.Errorf("saved settings: %w", err)
-	}
-	sealed := map[string]string{}
-	for name, v := range changes {
-		if v != nil {
-			if sealed[name], err = box.Seal(name, *v); err != nil {
-				return err
+		vals, unreadable, err := s.decode(state.Values)
+		if err != nil {
+			var bad *UnreadableError
+			if !errors.As(err, &bad) {
+				return store.AppSettingsUpdate{}, err
+			}
+			if _, keyErr := secretbox.Load(s.keyPath); keyErr != nil {
+				return store.AppSettingsUpdate{}, err
+			}
+			for _, name := range unreadable {
+				if _, replaced := changes[name]; !replaced {
+					return store.AppSettingsUpdate{}, err
+				}
 			}
 		}
-	}
-	return s.store.Write(ctx, func(tx *store.Tx) error {
-		for name, v := range changes {
-			var err error
-			if v == nil {
-				err = tx.DeleteSetting(ctx, prefix+name)
+		update := store.AppSettingsUpdate{Values: map[string]*string{}, Preferences: map[string]*string{}}
+		for name, value := range changes {
+			if _, ok := config.ManagedField(name); !ok {
+				return update, fmt.Errorf("%s: %w", name, config.ErrUnmanagedField)
+			}
+			if value == nil {
+				delete(vals, name)
 			} else {
-				err = tx.PutSetting(ctx, prefix+name, sealed[name])
-			}
-			if err != nil {
-				return err
+				vals[name] = *value
 			}
 		}
-		return nil
+		if err = validateChanges(s.env, state, vals, changes, &update); err != nil {
+			return update, ValidationError{Err: err}
+		}
+		box, err := secretbox.Load(s.keyPath)
+		if errors.Is(err, secretbox.ErrNoKey) && !state.EncryptedSecrets {
+			box, err = secretbox.LoadOrCreate(s.keyPath)
+		}
+		if err != nil {
+			return update, fmt.Errorf("application settings key is unavailable: %w", err)
+		}
+		for name, value := range changes {
+			if preferenceOwned(name) {
+				continue
+			}
+			if value == nil {
+				update.Values[name] = nil
+				continue
+			}
+			sealed, sealErr := box.Seal(name, *value)
+			if sealErr != nil {
+				return update, sealErr
+			}
+			update.Values[name] = &sealed
+		}
+		return update, nil
 	})
 }
 
-// pollPrefix marks platforms to poll once the server restarts with their
-// new credentials, so Settings shows straight away whether they work.
+// pollPrefix marks only an explicit account save, never automatic migration.
 const pollPrefix = "accounts.poll."
 
-// PollAfterRestart asks for the platform to be polled after the restart.
 func (s *Saved) PollAfterRestart(ctx context.Context, platformName string) error {
 	return s.store.Write(ctx, func(tx *store.Tx) error { return tx.PutSetting(ctx, pollPrefix+platformName, "1") })
 }
-
-// TakePollAfterRestart returns the platforms to poll now, forgetting them.
 func (s *Saved) TakePollAfterRestart(ctx context.Context) ([]string, error) {
 	rows, err := s.store.Settings(ctx, pollPrefix)
 	if err != nil || len(rows) == 0 {

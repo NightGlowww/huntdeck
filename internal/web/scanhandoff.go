@@ -35,7 +35,7 @@ func (s *server) scanPage(w http.ResponseWriter, r *http.Request) {
 		s.renderError(w, r, http.StatusBadRequest, "Invalid scan selection.")
 		return
 	}
-	d := scanPageData{Selection: selection.Selection, SelectionActive: selection.Selection.Active(), BackURL: selection.BackURL}
+	d := scanPageData{Selection: selection.Selection, SelectionActive: selection.Selection.Active(), BackURL: selection.BackURL, ConnectionSettingsURL: accountsURLWithReturn("scan", "", r.URL.RequestURI())}
 	cfg, err := s.Store.ScanConfigRow(r.Context())
 	if err == nil {
 		d.Config = cfg
@@ -290,6 +290,7 @@ func urlQuery(s string) string {
 }
 
 type scanPageData struct {
+	ConnectionSettingsURL string
 	Selection             store.ScanSelection
 	SelectionActive       bool
 	BackURL               string

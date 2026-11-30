@@ -8,6 +8,12 @@ and the ones that can take `--data` say so.
 ## Looking at what is stored
 
 - **`huntdeck status`** — programs and scope per platform, and the last polls.
+- **`huntdeck session --url URL --to FILE [--data DIR]`** — create a private
+  access-session file for local checks and integrations from the application's
+  saved access configuration. It does not print a password or cookie, does not
+  initialize or migrate the database, and refuses to overwrite an existing file.
+  The Netscape cookie file is created with mode `0600`; delete it after use.
+  Missing or unreadable settings fail without falling back to environment values.
 - **`huntdeck changes [--since 24h] [--limit 200]`** — recent changes, newest first.
 - **`huntdeck reports [--platform h1]`** — read your own reports from the
   configured platforms (HackerOne, Bugcrowd, Intigriti and YesWeHack) now
@@ -26,8 +32,7 @@ and the ones that can take `--data` say so.
   the sentences it writes about a target are supported by the numbers behind
   them. The claims come from the renderer and the evidence from the stored
   inputs: two paths meant to agree. Exits 1 when a sentence reads as
-  unsupported, so a scheduled run can catch a formatting drift. Needs
-  `HUNTDECK_JEV_KEY`.
+  unsupported, so a scheduled run can catch a formatting drift. Uses the decision model configured in the application.
 - **`huntdeck intigriti [-json]`** - your own state on Intigriti: reputation,
   rank, whether the identity check is done, pending invitations and
   applications, and the payouts the researcher API exposes (marked BETA
@@ -40,7 +45,7 @@ and the ones that can take `--data` say so.
   out of scope scores low on both axes, a real but unproven bug scores high on
   the first and low on the second. It also rates the finding's severity on a
   five-level scale (0 informational to 4 critical), which is a Score rather
-  than a choice: the answer can sit between two levels. Needs `HUNTDECK_JEV_KEY`.
+  than a choice: the answer can sit between two levels. Uses the decision model configured in the application.
 - **`huntdeck backtest [-top 10] [-horizon 2160h]`** — descriptive comparisons
   on shared, versioned daily snapshots after the full outcome window completes
   (90 days by default). `-top` accepts 1–100; `-horizon` must be a positive whole
@@ -120,12 +125,12 @@ and the ones that can take `--data` say so.
 
 ## The optional model
 
-- **`huntdeck ai-check`** — asks the configured endpoint one question and reports
+- **`huntdeck ai-check [--data DIR]`** — asks the configured endpoint one question and reports
   whether the key, the model and the endpoint agree.
 - **`huntdeck ai-extract [--platform h1] [--limit 25] [--force] [--clear]`** —
   asks the model for the rules each program's policy states, cached against the
   policy's hash and shown beside the quoted rules. `--clear` drops every cached
-  reading. Without `HUNTDECK_AI_*` it says so and does nothing.
+  reading. Without a model configured in the application it says so and does nothing.
 
 ## Running inside the container
 

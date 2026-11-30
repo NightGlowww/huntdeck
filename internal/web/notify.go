@@ -53,9 +53,10 @@ type notificationsData struct {
 
 type channelRow struct {
 	store.NotifyChannel
-	Where   string // address without secrets
-	Events  string // what it sends, in words
-	Filters string // and for which programs
+	Where            string // address without secrets
+	NeedsCredentials bool
+	Events           string // what it sends, in words
+	Filters          string // and for which programs
 	// Sent, Failed and Waiting count this channel's deliveries.
 	Sent, Failed, Waiting int
 }
@@ -85,10 +86,12 @@ func (s *server) renderNotifications(w http.ResponseWriter, r *http.Request, sta
 		st := stats[c.ID]
 		rules := notify.ParseRules(c.Rules)
 		lang := s.langOf(r)
-		d.Channels = append(d.Channels, channelRow{NotifyChannel: c, Where: notify.ParseConfig(c.Config).Masked(c.Kind),
+		cfg := notify.ParseConfig(c.Config)
+		needsCredentials := c.ConfigUnreadable || !channelCredentialSet(cfg, c.Kind)
+		d.Channels = append(d.Channels, channelRow{NotifyChannel: c, Where: channelWhere(cfg, c.Kind), NeedsCredentials: needsCredentials,
 			Events: eventsTextLang(lang, s.messages, rules), Filters: filtersTextLang(lang, s.messages, rules),
 			Sent: st.Sent, Failed: st.Failed, Waiting: st.Waiting})
-		if c.Enabled {
+		if c.Enabled && !needsCredentials {
 			d.EnabledChannels++
 		}
 		d.Failed += st.Failed

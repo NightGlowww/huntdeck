@@ -2,6 +2,8 @@
 """Exercise the real deploy.sh and idle guard, without a host or Docker daemon."""
 
 import http.server
+from contextlib import closing
+import time
 import json
 import os
 from pathlib import Path
@@ -15,6 +17,7 @@ import urllib.parse
 
 ROOT = Path(__file__).resolve().parent.parent
 SECRET = "fixture-only-password-never-log"
+TOKEN = "v1|1796030400|fixture_nonce.fixture_signature"
 
 
 class Fixture(http.server.BaseHTTPRequestHandler):
@@ -24,7 +27,7 @@ class Fixture(http.server.BaseHTTPRequestHandler):
     def reply(self, status, body=b"", cookie=False):
         self.send_response(status)
         if cookie:
-            self.send_header("Set-Cookie", "hd_session=fixture-only-cookie; Path=/")
+            self.send_header("Set-Cookie", "hd_session=" + TOKEN + "; Path=/; Max-Age=3600; HttpOnly")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -32,13 +35,15 @@ class Fixture(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
         fields = urllib.parse.parse_qs(body.decode())
-        if self.path != "/login" or self.server.scenario == "auth-error" or fields.get("password") != [SECRET]:
+        if self.path != "/login" or self.server.scenario == "legacy-auth-error" or fields.get("password") != [SECRET]:
             self.reply(401, SECRET.encode())
         else:
             self.reply(200, cookie=True)
 
     def do_GET(self):
-        if self.path != "/api/v1/status" or self.headers.get("Cookie") != "hd_session=fixture-only-cookie":
+        expected = "old-fixture-token" if self.server.scenario == "pending-change" else TOKEN
+        protected = self.server.scenario != "pending-open"
+        if self.path != "/api/v1/status" or (protected and self.headers.get("Cookie") != "hd_session=" + expected):
             self.reply(401, SECRET.encode())
             return
         with (self.server.work / "calls").open("a") as log:
@@ -51,7 +56,7 @@ class Fixture(http.server.BaseHTTPRequestHandler):
             return
         runs = []
         if self.server.scenario != "database-error":
-            with sqlite3.connect(self.server.work / "volume" / "huntdeck.db") as conn:
+            with closing(sqlite3.connect(self.server.work / "volume" / "huntdeck.db")) as conn:
                 # The current and v1.10.7 API both project LatestRuns this way.
                 for platform, mode, status, finished in conn.execute(
                     "SELECT platform,mode,status,finished_at FROM poll_runs "
@@ -62,7 +67,7 @@ class Fixture(http.server.BaseHTTPRequestHandler):
 
 
 MOCK = r'''#!/usr/bin/env python3
-import json, os, pathlib, shutil, subprocess, sys
+import io, json, os, pathlib, shutil, subprocess, sys, tarfile, time, urllib.parse
 tool=pathlib.Path(sys.argv[0]).name
 work=pathlib.Path(os.environ["GATE_WORK"])
 scenario=os.environ["GATE_SCENARIO"]
@@ -71,16 +76,18 @@ def event(name):
 if tool in ("go","sleep"):
     sys.exit(0)
 if tool=="sudo":
-    os.execvp(sys.argv[1],sys.argv[1:])
+    args=sys.argv[1:]
+    if args and args[0]=="-n": args=args[1:]
+    os.execvp(args[0],args)
 if tool=="rsync":
     src=sys.argv[-2]
-    if src=="./" or src.endswith("scripts/deploy-idle.py"):
-        dest=work/"remote"/"scripts";dest.mkdir(parents=True,exist_ok=True)
-        shutil.copy2(pathlib.Path(os.environ["GATE_ROOT"])/"scripts"/"deploy-idle.py",dest/"deploy-idle.py")
-    if src=="./" or src.endswith("internal/store/deploy_active_polls.sql"):
-        dest=work/"remote"/"internal"/"store";dest.mkdir(parents=True,exist_ok=True)
-        if scenario!="missing-query":
-            shutil.copy2(pathlib.Path(os.environ["GATE_ROOT"])/"internal"/"store"/"deploy_active_polls.sql",dest/"deploy_active_polls.sql")
+    files=["scripts/deploy-idle.py","scripts/auth_helper.py","scripts/auth-helper.sh",
+           "internal/store/deploy_active_polls.sql","internal/store/appsettings_table.sql","internal/store/appsettings_status.sql","internal/store/appsettings_legacy_schema.sql"]
+    for file in files:
+        if src!="./" and src!=file: continue
+        if scenario=="missing-query" and file=="internal/store/deploy_active_polls.sql": continue
+        dest=work/"remote"/file;dest.parent.mkdir(parents=True,exist_ok=True)
+        shutil.copy2(pathlib.Path(os.environ["GATE_ROOT"])/file,dest)
     sys.exit(0)
 if tool=="docker":
     args=sys.argv[1:]
@@ -88,8 +95,39 @@ if tool=="docker":
         if scenario=="container-error": sys.exit(1)
         if scenario=="no-container": sys.exit(0)
         print("fixture-container")
-    elif args==["inspect","fixture-container"]:
-        print(json.dumps([{"State":{"Running":True},"Config":{"Env":["HUNTDECK_PASSWORD=fixture-only-password-never-log","HUNTDECK_DATA_DIR=/data"]},"Mounts":[{"Type":"bind","Source":str(work/"volume"),"Destination":"/data"}]}]))
+    elif args==["inspect","--format","{{.State.Running}}","fixture-container"]:
+        print("true")
+    elif args==["inspect","--format","{{json .Mounts}}","fixture-container"]:
+        print(json.dumps([{"Type":"bind","Source":str(work/"volume"),"Destination":"/data"}]))
+    elif args[:4]==["exec","fixture-container","sh","-c"]:
+        if "HUNTDECK_DATA_DIR" in args[4]: print("value\n/data",end="")
+        elif "HUNTDECK_PASSWORD" in args[4]:
+            event("legacy-password-read");print("value\nfixture-only-password-never-log",end="")
+        else: sys.exit(98)
+    elif args[:4]==["exec","fixture-container","/huntdeck","session"]:
+        legacy=scenario.startswith("legacy-") or scenario=="migrated-old"
+        if args[-1]=="--help":
+            if scenario=="ambiguous-help":
+                print("configuration unavailable",file=sys.stderr);sys.exit(2)
+            if legacy:
+                print('huntdeck: unknown command "session"',file=sys.stderr);sys.exit(2)
+            sys.exit(0)
+        if scenario=="session-error": sys.exit(1)
+        base=args[args.index("--url")+1];remote=args[args.index("--to")+1]
+        target=work/"container"/pathlib.Path(remote).name;target.parent.mkdir(exist_ok=True)
+        required=scenario!="pending-clear"
+        content="# Netscape HTTP Cookie File\n# HuntDeck-Auth-Required: "+("yes" if required else "no")+"\n"
+        if required:
+            content+="#HttpOnly_"+urllib.parse.urlsplit(base).hostname+"\tFALSE\t/\tFALSE\t"+str(int(time.time())+3600)+"\thd_session\tv1|1796030400|fixture_nonce.fixture_signature\n"
+        target.write_text(content);target.chmod(0o600);event("session-issued")
+    elif args==["exec","fixture-container","/huntdeck","version"]:
+        print("huntdeck v1.10.7 (fixture)" if scenario=="legacy-1.10.7" else "huntdeck v1.11.1 (fixture)")
+    elif args and args[0]=="cp":
+        if scenario=="copy-error": sys.exit(1)
+        source=work/"container"/pathlib.Path(args[1].split(":",1)[1]).name
+        with tarfile.open(fileobj=sys.stdout.buffer,mode="w|") as archive: archive.add(source,arcname=source.name)
+    elif args[:4]==["exec","fixture-container","/bin/rm","--"]:
+        (work/"container"/pathlib.Path(args[-1]).name).unlink(missing_ok=True);event("session-removed")
     elif args[:2]==["compose","build"]:
         expected=["--build-arg","GOPROXY="+os.environ["GOPROXY"],
                   "--build-arg","VERSION="+os.environ["DEPLOY_VERSION"],
@@ -151,17 +189,28 @@ def main():
         thread.start()
         try:
             for mode in ("binary", "full"):
-                for scenario in ("idle", "active", "shadowed", "status-error", "auth-error", "malformed", "database-error", "container-error", "no-container", "missing-query"):
+                for scenario in ("idle", "active", "shadowed", "status-error", "malformed", "database-error", "container-error", "no-container", "missing-query", "session-error", "copy-error", "pending-change", "pending-open", "pending-clear", "legacy-idle", "legacy-empty", "legacy-active", "legacy-shadowed", "migrated-old", "legacy-partial", "legacy-bad-marker", "legacy-broken-db", "legacy-auth-error", "legacy-1.10.7", "legacy-schema81-no-table", "legacy-schema81-no-marker", "legacy-initialized-pre81", "ambiguous-help"):
                     work = scratch / (mode + "-" + scenario)
                     (work / "volume").mkdir(parents=True)
                     (work / "remote").mkdir()
-                    with sqlite3.connect(work / "volume" / "huntdeck.db") as conn:
+                    with closing(sqlite3.connect(work / "volume" / "huntdeck.db")) as conn, conn:
+                        conn.execute("CREATE TABLE schema_migrations(version INTEGER PRIMARY KEY)")
+                        schema = 79 if scenario in ("legacy-1.10.7", "ambiguous-help") else (80 if scenario.startswith("legacy-") and not scenario.startswith("legacy-schema81-") else 81)
+                        conn.execute("INSERT INTO schema_migrations VALUES(?)", (schema,))
                         if scenario != "database-error":
                             conn.execute("CREATE TABLE poll_runs(id INTEGER PRIMARY KEY,platform TEXT,mode TEXT,trigger TEXT,status TEXT,finished_at TEXT)")
-                            if scenario in ("active", "shadowed"):
+                            if scenario in ("active", "shadowed", "legacy-active", "legacy-shadowed"):
                                 conn.execute("INSERT INTO poll_runs VALUES(1,'fake','full','scheduled','running',NULL)")
-                            if scenario == "shadowed":
+                            if scenario in ("shadowed", "legacy-shadowed"):
                                 conn.execute("INSERT INTO poll_runs VALUES(2,'fake','full','program','ok','2026-11-30T00:00:00Z')")
+                        if (not scenario.startswith("legacy-") and scenario != "ambiguous-help") or scenario in ("legacy-empty", "legacy-partial", "legacy-bad-marker", "legacy-schema81-no-marker", "legacy-initialized-pre81"):
+                            conn.execute("CREATE TABLE app_settings(key TEXT PRIMARY KEY,value TEXT)")
+                            if scenario == "legacy-partial":
+                                conn.execute("INSERT INTO app_settings VALUES('HUNTDECK_PASSWORD','sealed-fixture')")
+                            elif scenario not in ("legacy-empty", "legacy-schema81-no-marker"):
+                                conn.execute("INSERT INTO app_settings VALUES('__initialized__',?)", ("bad" if scenario == "legacy-bad-marker" else "1",))
+                    if scenario == "legacy-broken-db":
+                        (work / "volume" / "huntdeck.db").write_bytes(b"broken database")
                     server.scenario, server.work = scenario, work
                     env = dict(os.environ, PATH=str(bindir) + os.pathsep + os.environ["PATH"],
                                GATE_ROOT=str(ROOT), GATE_WORK=str(work), GATE_SCENARIO=scenario,
@@ -175,13 +224,16 @@ def main():
                     )
                     output = completed.stdout + completed.stderr
                     calls = (work / "calls").read_text().splitlines() if (work / "calls").exists() else []
-                    idle = scenario == "idle"
+                    idle = scenario in ("idle", "legacy-idle", "legacy-empty", "legacy-1.10.7")
                     valid = (completed.returncode == 0) == idle and calls.count("up") == int(idle) and "build" in calls
                     if idle:
                         valid = valid and "status" in calls and calls.index("build") < calls.index("status") < calls.index("up")
                     else:
                         valid = valid and "refusing to recreate HuntDeck:" in output
-                    valid = valid and SECRET not in output and "fixture-only-cookie" not in output
+                    valid = valid and SECRET not in output and TOKEN not in output
+                    legacy_expected = scenario in ("legacy-idle", "legacy-empty", "legacy-active", "legacy-shadowed", "legacy-auth-error", "legacy-1.10.7")
+                    valid = valid and calls.count("legacy-password-read") == int(legacy_expected)
+                    valid = valid and not list((work / "container").glob("*.cookies"))
                     if not valid:
                         print(f"FAIL deploy.sh {mode}/{scenario}: exit={completed.returncode}, events={calls}", file=sys.stderr)
                         # Even a broken guard must not expose its captured output.

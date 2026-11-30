@@ -83,7 +83,7 @@ func TestLoadErrors(t *testing.T) {
 		wants []string
 	}{
 		{"both value and file", map[string]string{"HUNTDECK_LISTEN": ":1", "HUNTDECK_LISTEN_FILE": "/x"}, []string{"both set"}},
-		{"missing file", map[string]string{"HUNTDECK_LISTEN_FILE": "/nope"}, []string{`HUNTDECK_LISTEN_FILE: cannot read "/nope"`}},
+		{"missing file", map[string]string{"HUNTDECK_LISTEN_FILE": "/nope"}, []string{`HUNTDECK_LISTEN_FILE: cannot read the configured file`}},
 		{"bad listen", map[string]string{"HUNTDECK_LISTEN": "8080"}, []string{"HUNTDECK_LISTEN"}},
 		{"empty data dir", map[string]string{"HUNTDECK_DATA_DIR": ""}, []string{"HUNTDECK_DATA_DIR"}},
 		{"bad format", map[string]string{"HUNTDECK_LOG_FORMAT": "xml"}, []string{"HUNTDECK_LOG_FORMAT"}},

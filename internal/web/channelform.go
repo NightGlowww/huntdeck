@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/mdpsec/huntdeck/internal/notify"
+	"github.com/mdpsec/huntdeck/internal/secretbox"
 	"github.com/mdpsec/huntdeck/internal/store"
 )
 
@@ -19,21 +20,24 @@ type channelForm struct {
 	ChatID string // Telegram's isn't secret, so it's shown
 	// Bark's group, sound and level: none of them is secret, so the form
 	// shows them back and saving an edit keeps them.
-	Group     string
-	Sound     string
-	Level     string
-	HasSecret bool   // a webhook secret is set
-	Where     string // the saved address, masked
-	Rules     notify.Rules
-	Enabled   bool
-	Instant   bool
-	DigestAt  string
-	Error     string
-	Flash     string
-	Groups    []eventGroup
-	Platforms []string
-	Timezone  string
-	Preview   previewView
+	Group            string
+	Sound            string
+	Level            string
+	HasSecret        bool // a webhook secret is set
+	HasCredential    bool // the channel's required connection credential is saved
+	ConfigUnreadable bool
+	ClearCredentials bool
+	Where            string // the saved address, masked
+	Rules            notify.Rules
+	Enabled          bool
+	Instant          bool
+	DigestAt         string
+	Error            string
+	Flash            string
+	Groups           []eventGroup
+	Platforms        []string
+	Timezone         string
+	Preview          previewView
 }
 
 // eventGroup is a group of event kinds in the form.
@@ -93,7 +97,8 @@ func (s *server) editChannel(w http.ResponseWriter, r *http.Request) {
 	}
 	cfg := notify.ParseConfig(c.Config)
 	f := s.newChannelForm(r, c.Kind)
-	f.ID, f.Name, f.ChatID, f.HasSecret, f.Where = c.ID, c.Name, cfg.ChatID, cfg.Secret != "", cfg.Masked(c.Kind)
+	f.ID, f.Name, f.ChatID, f.HasSecret, f.Where = c.ID, c.Name, cfg.ChatID, cfg.Secret != "", channelWhere(cfg, c.Kind)
+	f.HasCredential, f.ConfigUnreadable = channelCredentialSet(cfg, c.Kind), c.ConfigUnreadable
 	f.Group, f.Sound, f.Level = cfg.Group, cfg.Sound, cfg.Level
 	f.Rules, f.Enabled, f.Instant, f.DigestAt = notify.ParseRules(c.Rules), c.Enabled, c.Instant, c.DigestAt
 	s.renderChannel(w, r, http.StatusOK, f)
@@ -105,7 +110,7 @@ func (s *server) renderChannel(w http.ResponseWriter, r *http.Request, status in
 		s.serverError(w, r, err)
 		return
 	}
-	f.Preview.Disable = !f.Enabled
+	f.Preview.Disable = !f.Enabled || f.ConfigUnreadable
 	s.render(w, r, status, "notification", pageData{Title: f.Title() + " · Notifications", Nav: "notifications", Data: f,
 		Flash: f.Flash, FlashErr: f.Error})
 }
@@ -194,7 +199,8 @@ func (s *server) readDraft(w http.ResponseWriter, r *http.Request) (channelDraft
 		d.c.Kind = oneOf(r.PostFormValue("kind"), store.NotifyDiscord, store.NotifyTelegram, store.NotifyWebhook, store.NotifyBark, store.NotifyServerChan)
 	}
 	f := s.newChannelForm(r, d.c.Kind)
-	f.ID, f.Where, f.HasSecret = d.c.ID, d.cfg.Masked(d.c.Kind), d.cfg.Secret != ""
+	f.ID, f.Where, f.HasSecret = d.c.ID, channelWhere(d.cfg, d.c.Kind), d.cfg.Secret != ""
+	f.HasCredential, f.ConfigUnreadable = channelCredentialSet(d.cfg, d.c.Kind), d.c.ConfigUnreadable
 
 	form := r.PostForm
 	f.Name = strings.TrimSpace(form.Get("name"))
@@ -248,14 +254,60 @@ func (s *server) readDraft(w http.ResponseWriter, r *http.Request) (channelDraft
 	if isTrue(form.Get("clear_secret")) {
 		d.cfg.Secret = ""
 	}
+	f.ClearCredentials = isTrue(form.Get("clear_credentials"))
+	if f.ClearCredentials {
+		switch d.c.Kind {
+		case store.NotifyDiscord, store.NotifyWebhook:
+			d.cfg.URL, d.cfg.Secret = "", ""
+		case store.NotifyTelegram:
+			d.cfg.Token = ""
+		case store.NotifyBark:
+			d.cfg.DeviceKey = ""
+		case store.NotifyServerChan:
+			d.cfg.SendKey = ""
+		}
+		f.Enabled = false
+	}
 	if form.Has("chat_id") {
 		d.cfg.ChatID = f.ChatID
 	}
-	if err := d.cfg.Validate(d.c.Kind); err != nil && d.invalid == "" {
-		d.invalid = sentence(err)
+	if d.invalid == "" {
+		switch {
+		case d.c.ConfigUnreadable && !f.ClearCredentials && !channelCredentialSet(d.cfg, d.c.Kind):
+			d.invalid = "Enter the channel's connection details again before saving."
+		case !f.Enabled && !channelCredentialSet(d.cfg, d.c.Kind):
+			// An explicit clear leaves a disabled connection that can be filled
+			// in later; it must never resurrect its previous credential.
+		default:
+			if err := d.cfg.Validate(d.c.Kind); err != nil {
+				d.invalid = sentence(err)
+			}
+		}
 	}
+	f.Group, f.Sound, f.Level = d.cfg.Group, d.cfg.Sound, d.cfg.Level
 	d.f = f
 	return d, true
+}
+
+func channelCredentialSet(c notify.Config, kind string) bool {
+	switch kind {
+	case store.NotifyDiscord, store.NotifyWebhook:
+		return c.URL != ""
+	case store.NotifyTelegram:
+		return c.Token != ""
+	case store.NotifyBark:
+		return c.DeviceKey != ""
+	case store.NotifyServerChan:
+		return c.SendKey != ""
+	}
+	return false
+}
+
+func channelWhere(c notify.Config, kind string) string {
+	if !channelCredentialSet(c, kind) {
+		return ""
+	}
+	return c.Masked(kind)
 }
 
 // sentence is an error as a sentence for the UI.
@@ -286,6 +338,12 @@ func (s *server) saveChannel(w http.ResponseWriter, r *http.Request) {
 	c.Name, c.Config, c.Rules = f.Name, d.cfg.JSON(), f.Rules.JSON()
 	c.Enabled, c.Instant, c.DigestAt = f.Enabled, f.Instant, f.DigestAt
 	if _, err := s.Store.SaveNotifyChannel(r.Context(), c); err != nil {
+		if errors.Is(err, secretbox.ErrNoKey) {
+			f.ConfigUnreadable = true
+			f.Error = "The saved encryption key is missing. Restore it from a backup before changing this connection."
+			s.renderChannel(w, r, http.StatusBadRequest, f)
+			return
+		}
 		s.serverError(w, r, err)
 		return
 	}
@@ -317,7 +375,7 @@ func (s *server) testChannel(w http.ResponseWriter, r *http.Request) {
 		status, msg = http.StatusBadRequest, sentence(err)
 	default:
 		c := d.c
-		c.Config = d.cfg.JSON()
+		c.Config, c.ConfigUnreadable = d.cfg.JSON(), false
 		if err := s.Notify.Test(r.Context(), c); err != nil {
 			status, msg = http.StatusBadGateway, "The test message to "+name+" failed: "+err.Error()
 		}

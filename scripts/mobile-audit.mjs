@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Actual Chrome/CDP mobile navigation checks. No automation dependencies.
 // node scripts/mobile-audit.mjs --base http://127.0.0.1:8080 --out /tmp/hd-mobile
-// Access password: environment variable HD_PASSWORD (or --password-env NAME).
+// Protected instance: --cookie-file /private/session.cookies (huntdeck session).
 // Reports contain only geometry and booleans; screenshots can contain private
 // program data, so keep the output directory private and never commit it.
 import { spawn } from 'node:child_process';
@@ -9,6 +9,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { assertAccessSession, readSessionCookieFile } from './session-cookie.mjs';
 
 const flag = (name, fallback) => {
   const i = process.argv.indexOf('--' + name);
@@ -16,7 +17,7 @@ const flag = (name, fallback) => {
 };
 const base = flag('base', 'http://127.0.0.1:8080').replace(/\/$/, '');
 const out = flag('out', join(tmpdir(), 'huntdeck-mobile-audit'));
-const password = process.env[flag('password-env', 'HD_PASSWORD')] || '';
+const cookieFile = flag('cookie-file', '');
 const chromePath = flag('chrome', existsSync('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
   ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : 'chromium');
 const widths = [320, 390, 430, 768, 1280];
@@ -33,6 +34,7 @@ let chrome, ws, session, nextId = 0;
 const pending = new Map();
 
 try {
+  const access = cookieFile ? await readSessionCookieFile(cookieFile, base) : { required: false, cookies: [] };
   // Chrome selects a free port and writes it to its private temporary profile.
   chrome = spawn(chromePath, ['--headless=new', '--remote-debugging-port=0',
     '--user-data-dir=' + profile, '--disable-gpu', '--no-first-run', 'about:blank'], { stdio: 'ignore' });
@@ -68,6 +70,11 @@ try {
   ({ sessionId: session } = await send('Target.attachToTarget', { targetId, flatten: true }));
   await send('Page.enable');
   await send('Runtime.enable');
+  await send('Network.enable');
+  for (const cookie of access.cookies) {
+    const result = await send('Network.setCookie', cookie);
+    if (!result.success) throw new Error('The browser could not import the private access session');
+  }
   const ev = async expression => {
     const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
     if (result.exceptionDetails) throw new Error('Browser probe failed');
@@ -148,11 +155,13 @@ try {
   await send('Page.navigate', { url: base + '/login' });
   await until("document.readyState === 'complete' && location.origin !== 'null'");
   await ev("document.cookie='hd_lang=zh;path=/;max-age=31536000'; localStorage.setItem('huntdeck-theme','dark')");
-  if (password) {
-    const body = 'password=' + encodeURIComponent(password) + '&next=%2F';
-    const accepted = await ev(`fetch('/login',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:${JSON.stringify(body)}}).then(r=>r.ok && new URL(r.url).pathname !== '/login')`);
-    if (!accepted) throw new Error('Access password was not accepted');
-  }
+  const authState = await ev(`(async () => {
+    const bare = await fetch('/api/v1/status', {credentials:'omit', redirect:'manual'});
+    const signed = await fetch('/api/v1/status', {credentials:'include', redirect:'manual'});
+    const payload = signed.status === 200 ? await signed.json().catch(() => null) : null;
+    return {bare:bare.status, signed:signed.status, valid:!!payload && typeof payload.version === 'string' && Array.isArray(payload.last_polls)};
+  })()`);
+  assertAccessSession(access.required, authState);
   for (const width of widths) {
     await viewport(width);
     await navigate('/');

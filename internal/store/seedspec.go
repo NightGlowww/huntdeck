@@ -154,6 +154,7 @@ var seedTables = []seedTable{
 
 // seedLeftOut are the tables a seed doesn't hold, and why.
 var seedLeftOut = map[string]string{
+	"app_settings":       "encrypted application configuration and initialization state; never shared",
 	"schema_migrations":  "the seed's own migrations record its version",
 	"count_version":      "kept by triggers",
 	"program_ai_rules":   "a model's reading of the policy; regenerated, never shared",

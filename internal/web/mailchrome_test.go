@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/mdpsec/huntdeck/internal/config"
-	"github.com/mdpsec/huntdeck/internal/overrides"
 )
 
 // TestMailDetailChromeIsTranslated reads the message page's interface copy in
@@ -17,7 +16,7 @@ import (
 func TestMailDetailChromeIsTranslated(t *testing.T) {
 	mail := newFakeMail()
 	src := config.Source{LookupEnv: func(string) (string, bool) { return "", false }, ReadFile: func(string) ([]byte, error) { return nil, os.ErrNotExist }}
-	e := newTestEnv(t, func(d *Deps) { d.Mail, d.Accounts = mail, overrides.New(d.Store, t.TempDir(), src) })
+	e, _, _ := newConfigurationEnv(t, src, func(d *Deps) { d.Mail = mail })
 	c := e.client()
 
 	// The fake serves its own messages under ids m1, m2.

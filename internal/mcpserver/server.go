@@ -30,11 +30,15 @@ type Server struct {
 	Password string
 	// Token is a bearer token from the API page, for a script that has no
 	// password to give. When it is set, no session is made.
-	Token   string // HUNTDECK_PASSWORD, when the instance has one
+	Token   string // the configured stdio bearer credential
 	Version string // reported in initialize
 	// ReadOnly hides the tools that change anything (a poll): an agent
 	// that should only look gets only look-ups.
 	ReadOnly bool
+	// RemoteDecisions is enabled only by the stdio adapter. Model-backed tools
+	// delegate to the instance's MCP endpoint and never need its model key.
+	// The HTTP endpoint keeps this false so forwarding cannot recurse.
+	RemoteDecisions bool
 	// JevURL, JevKey, JevModel and JevProxy are the decision model the
 	// triage tool asks. Empty key means the tool reports that it is not
 	// configured.
@@ -47,7 +51,8 @@ type Server struct {
 	JevWorkspaceID string
 	HTTP           *http.Client
 
-	jar http.CookieJar // the session, kept in memory only
+	jar         http.CookieJar // the session, kept in memory only
+	sessionFile bool           // explicit file authentication never uses legacy defaults
 
 	// mu guards lastPoll: the poll tool asks for at most one poll a minute,
 	// so an agent that loops can't turn into a load test on the platforms.
@@ -178,7 +183,7 @@ func (s *Server) get(ctx context.Context, path string, query url.Values) (string
 		target += "?" + query.Encode()
 	}
 	body, err := s.do(ctx, http.MethodGet, target, nil, "")
-	if errors.Is(err, errUnauthorized) && s.Password != "" {
+	if errors.Is(err, errUnauthorized) && s.canLogin(ctx) {
 		if err := s.login(ctx); err != nil {
 			return "", err
 		}
@@ -189,7 +194,7 @@ func (s *Server) get(ctx context.Context, path string, query url.Values) (string
 
 func (s *Server) post(ctx context.Context, path string) (string, error) {
 	body, err := s.do(ctx, http.MethodPost, s.Base+path, nil, "")
-	if errors.Is(err, errUnauthorized) && s.Password != "" {
+	if errors.Is(err, errUnauthorized) && s.canLogin(ctx) {
 		if err := s.login(ctx); err != nil {
 			return "", err
 		}
@@ -205,7 +210,7 @@ func (s *Server) postText(ctx context.Context, path, contentType, body string) (
 		return s.doRaw(ctx, http.MethodPost, s.Base+path, body, contentType)
 	}
 	out, err := req()
-	if errors.Is(err, errUnauthorized) && s.Password != "" {
+	if errors.Is(err, errUnauthorized) && s.canLogin(ctx) {
 		if err := s.login(ctx); err != nil {
 			return "", err
 		}
@@ -241,10 +246,23 @@ func (s *Server) doRaw(ctx context.Context, method, target, body, contentType st
 		req.Header.Set("Content-Type", contentType)
 	}
 	req.Header.Set("Accept", "application/json")
-	if s.Token != "" {
-		req.Header.Set("Authorization", "Bearer "+s.Token)
+	auth, bound := s.requestAuth(ctx)
+	if auth.token != "" {
+		req.Header.Set("Authorization", "Bearer "+auth.token)
+	} else if auth.session != "" {
+		//nolint:gosec // outgoing Cookie header only; Secure/HttpOnly/SameSite are response attributes, not transmitted here
+		req.AddCookie(&http.Cookie{Name: "hd_session", Value: auth.session})
 	}
-	res, err := s.HTTP.Do(req)
+	client := s.HTTP
+	if bound || auth.token != "" {
+		// A shared HTTP transport must neither attach a stdio session nor save
+		// a caller's response cookies for the next caller. Copy immutable client
+		// options, retaining the thread-safe connection transport and timeout.
+		isolated := *client
+		isolated.Jar = nil
+		client = &isolated
+	}
+	res, err := client.Do(req)
 	if err != nil {
 		var ue *url.Error
 		if errors.As(err, &ue) {
@@ -289,7 +307,7 @@ func readCapped(r io.Reader, max int64) ([]byte, error) {
 
 // login signs in with the access password and keeps the cookie.
 func (s *Server) login(ctx context.Context) error {
-	if s.Password == "" {
+	if !s.canLogin(ctx) {
 		return errUnauthorized
 	}
 	form := url.Values{"password": {s.Password}, "next": {"/"}}

@@ -83,37 +83,33 @@ them.</sub>
 You need Docker with Compose.
 
 ```sh
-git clone https://github.com/mdpsec/huntdeck.git
+git clone https://github.com/NightGlowww/huntdeck.git
 cd huntdeck
-cp .env.example .env    # optional: credentials can go in Settings > Accounts instead
-docker compose pull     # the published image, ghcr.io/mdpsec/huntdeck
-docker compose up -d    # or `docker compose up -d --build` to build it yourself
+docker compose up -d --build
 ```
 
-Open <http://127.0.0.1:8080>. The published image is for x86-64 (amd64);
-on an ARM machine (Apple Silicon, Raspberry Pi, ARM servers) use
-`docker compose up -d --build`.
+Open <http://127.0.0.1:8080>. This fork builds the version you checked out,
+including on Apple Silicon and ARM servers. No `.env` file is required.
 
 1. **It starts with data.** On its first start HuntDeck downloads the public
    starter seed once (about 35 MB): months of history for the public
    programs, so the hunt board and charts aren't empty while it catches up.
-   `HUNTDECK_SEED_URL=off` in `.env` starts empty instead ([seeds](docs/seeds.md)).
-2. **Add your accounts** in Settings › Accounts (saved encrypted) or in
-   `.env`; see [Platforms](#platforms) for what each needs. HuntDeck signs in,
+   The optional starter seed is managed in application settings ([seeds](docs/seeds.md)).
+2. **Connect your accounts** in Settings › Accounts. Choose a connection method
+   and enter its details; see [Platforms](#platforms). HuntDeck signs in,
    imports everything within a few minutes and keeps it fresh from then on.
    Settings › Polling shows whether each credential was accepted.
 3. **Optional:** add a Discord, Telegram, Bark (iOS) or ServerChan (WeChat)
    channel in Settings › Notifications.
 
-HuntDeck has no user accounts, and by default it publishes on `127.0.0.1`
-only. To use it from your phone or another computer, reach it over a private
-network such as Tailscale or WireGuard (set `HUNTDECK_PUBLISH` and add the
-hostname to `HUNTDECK_ALLOWED_HOSTS`). To put a copy on a public address, set
-`HUNTDECK_PASSWORD`: the login page asks for it once and remembers the
-browser, and TLS belongs in front of it. See [Security](#security).
+HuntDeck has no user accounts and publishes on `127.0.0.1` by default. Use a
+private network such as Tailscale or WireGuard to reach it from other devices.
+Manage allowed hostnames and the optional access password in Settings › Application › Access
+& security. See [Security](#security).
 
-Updating: `docker compose pull && docker compose up -d`. The database is
-upgraded in place, with a backup taken first.
+Updating this fork: `git pull && docker compose up -d --build`. The database
+upgrades in place after a backup. Existing feature configuration is imported
+once; later changes belong in the application rather than `.env`.
 
 Backups: `docker compose exec huntdeck /huntdeck backup --to /data/backups/manual.tar.gz`
 writes one file with a consistent database snapshot, the settings key and the
@@ -125,7 +121,7 @@ Using Claude Code, Codex, Cursor or another coding agent with a shell? Paste
 this in and it will set HuntDeck up and check it works:
 
 ````text
-Install HuntDeck (https://github.com/mdpsec/huntdeck), a self-hosted bug bounty
+Install HuntDeck (https://github.com/NightGlowww/huntdeck), a self-hosted bug bounty
 scope tracker, on this machine with Docker Compose, then check it works.
 
 1. Check that `docker` and `docker compose` work. If they don't, stop and tell
@@ -134,44 +130,39 @@ scope tracker, on this machine with Docker Compose, then check it works.
 2. Clone the repo into a new directory (e.g. ~/huntdeck) and `cd` into it.
    Read AGENTS.md (its "Installing it for a user" section), README.md and
    .env.example.
-3. Copy .env.example to .env (`chmod 600 .env`). Ask me which platforms I use
-   (HackerOne, Bugcrowd, Intigriti, YesWeHack) and fill in only the variables
-   for those, as docs/configuration.md describes. Never print, log or repeat
-   my credentials back to me, and never commit .env. If I'd rather not give
-   you credentials, leave them out: I can add them later in
-   Settings > Accounts.
+3. Start without an .env file. Accounts, models, notifications and access
+   protection are configured in the application and saved in its data volume.
+   Never print, log or repeat credentials, and never commit databases or data/.
 4. Keep HuntDeck on localhost: leave HUNTDECK_PUBLISH unset, or set it to
-   127.0.0.1:<port> if 8080 is taken. Don't publish it on 0.0.0.0 or a public
-   interface; it has no login.
-5. Run `docker compose pull`, then `docker compose up -d` (if the pull fails,
-   `docker compose up -d --build`).
+   127.0.0.1:<port> if 8080 is taken. Do not publish it on a public interface.
+5. Run `docker compose up -d --build`.
 6. Keep retrying `curl -fsS http://127.0.0.1:<port>/healthz` until it
    connects and returns {"status":"ok"} (up to two minutes on the first
    start: it downloads and loads the starter seed before it listens), then check `curl -s http://127.0.0.1:<port>/api/v1/status`
    lists programs per platform (empty if the starter seed couldn't be
    downloaded and I gave no credentials yet: that's fine). If something fails, read
    `docker compose logs --tail 100 huntdeck` and fix it.
-7. If I gave credentials, check Settings > Polling at
-   http://127.0.0.1:<port>/settings shows each one as accepted (or what the
-   platform said), and wait for the first poll to finish.
+7. Open Settings > Accounts so I can connect a platform. Verify the save,
+   application and connection states; show the next useful action if a platform
+   needs two-factor verification or refuses a login.
 8. Tell me the URL, how many programs it holds, and, if I want to reach it
    from other devices, how to do that over Tailscale or WireGuard
-   (HUNTDECK_PUBLISH and HUNTDECK_ALLOWED_HOSTS) without exposing it to the
-   internet.
+   (the host port plus Settings > Application > Access & security) without exposing it to
+   the internet.
 ````
 
 ## Platforms
 
 | Platform | What HuntDeck needs | How it reads it |
 |---|---|---|
-| HackerOne | API username and token (`H1_USERNAME`, `H1_TOKEN`); optional website login for private programs' stats and pending invitations | Official Hacker API |
-| Bugcrowd | Email, password and authenticator secret (`BC_EMAIL`, `BC_PASSWORD`, `BC_TOTP_SECRET`), or `BC_PUBLIC_ONLY=true` | The JSON the website uses, signed in from a built-in browser |
-| Intigriti | Personal access token (`IT_TOKEN`); optional website login for what the API lacks | Official researcher API |
-| YesWeHack | Email, password and authenticator secret (`YWH_EMAIL`, `YWH_PASSWORD`, `YWH_TOTP_SECRET`), or `YWH_PUBLIC_ONLY=true` | The API the website uses |
-| VulBox (漏洞盒子) | Account and password (`VB_ACCOUNT`, `VB_PASSWORD`, optional `VB_TOTP_SECRET`), `VB_SESSION` (`vulbox_token`), or `VB_PUBLIC_ONLY=true` | The JSON API the website uses (`vapi.vulbox.com`), signed in via browser/VNC or session token |
-| IssueHunt | User API key (`IH_API_KEY`) from Preferences › API, or `IH_PUBLIC_ONLY=true` | Official REST API (`api.issuehunt.io`) |
-| GObugfree | Email, password and authenticator secret (`GBF_EMAIL`, `GBF_PASSWORD`, `GBF_TOTP_SECRET`), `GBF_TOKEN`, or `GBF_PUBLIC_ONLY=true` | The API (`app.gobugfree.com`) and Keycloak OAuth / login browser |
-| Inspectiv | Email and password (`INS_EMAIL`, `INS_PASSWORD`), or `INS_TOKEN` (40-hex DRF token) | The researcher DRF API (`api.bounty.inspectiv.com`), signed in via browser/VNC or token |
+| HackerOne | API username and token; optional website login for private programs' stats and pending invitations | Official Hacker API |
+| Bugcrowd | Email, password and optional authenticator key, or public programs without an account | The JSON the website uses, signed in from a built-in browser |
+| Intigriti | Personal access token ; optional website login for what the API lacks | Official researcher API |
+| YesWeHack | Email, password and authenticator secret, or public-program mode | The API the website uses |
+| VulBox (漏洞盒子) | Account and password (`VB_ACCOUNT`, `VB_PASSWORD`, optional `VB_TOTP_SECRET`), `VB_SESSION` (`vulbox_token`), or public-program mode | The JSON API the website uses (`vapi.vulbox.com`), signed in via browser/VNC or session token |
+| IssueHunt | User API key from Preferences › API, or public-program mode | Official REST API (`api.issuehunt.io`) |
+| GObugfree | Email, password and authenticator secret, `GBF_TOKEN`, or public-program mode | The API (`app.gobugfree.com`) and Keycloak OAuth / login browser |
+| Inspectiv | Email and password, or `INS_TOKEN` (40-hex DRF token) | The researcher DRF API (`api.bounty.inspectiv.com`), signed in via browser/VNC or token |
 | Anything else | A script of yours that writes a JSON document | [Custom sources](docs/custom-sources.md) |
 
 Your own reports (Reports, Analytics) come with the HackerOne token, the
@@ -229,9 +220,9 @@ meant to be reached only by you:
 
 - The compose file publishes the port on `127.0.0.1` only. From other
   devices, use a private network such as Tailscale or WireGuard, and add the
-  hostname you open it by to `HUNTDECK_ALLOWED_HOSTS`.
-- **On a public address, set `HUNTDECK_PASSWORD` and put TLS in front**
-  (a reverse proxy such as Caddy, nginx or your host's panel): the login page
+  hostname in Settings › Application › Access & security.
+- **Enable an access password in Settings › Application › Access & security** as an
+  additional gate while keeping network access private. The login page
   asks for the password once, keeps a 30-day signed cookie, and limits one
   address to 8 tries per 10 minutes. Changing the password signs every
   browser out. Without a password, anyone who can reach HuntDeck can read
@@ -250,11 +241,11 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
   notification channels you add and your HuntMail Worker if you set one up
   (plus Cloudflare's API, `api.cloudflare.com`, only while HuntDeck sets
   HuntMail up or updates it), and, once, a new install's download of the
-  public starter seed from GitHub (`HUNTDECK_SEED_URL=off` skips it; the
-  request carries nothing of yours).
-- Credentials live in `.env`, or encrypted in the database when entered in
-  Settings › Accounts (the key is `secret.key` in the data directory). They're
-  never logged or shown again.
+  public starter seed from GitHub (optional; the request carries nothing of yours).
+- Account and feature credentials, including notification connections, live
+  encrypted in the database. The key is `secret.key` in the data directory.
+  Secrets are never logged or returned to forms; legacy environment values
+  are imported once and do not remain a fallback.
 - Private program scope is confidential under each platform's terms. Don't
   share your database; a seed (`huntdeck seed export`) holds only public
   programs that were never private, without your account's data. Your own

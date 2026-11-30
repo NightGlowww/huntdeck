@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -20,6 +21,7 @@ import (
 
 type settingsData struct {
 	Tab        string // the open tab's key
+	BackURL    string
 	Tabs       []settingsTab
 	Platforms  []platformRow
 	LatestRuns []store.Run
@@ -42,20 +44,29 @@ type settingsData struct {
 // settingsTab is a tab of the Settings page (?tab=).
 type settingsTab struct {
 	Key, Label string
+	BackURL    string
 	Count      int // shown after the label when not 0
 	On         bool
 }
 
 // settingsTabs are the tabs' keys and labels, the first the default.
-var settingsTabs = []settingsTab{{Key: "polling", Label: "Polling"}, {Key: "accounts", Label: "Accounts"}, {Key: "browser", Label: "Browser"},
+var settingsTabs = []settingsTab{{Key: "polling", Label: "Polling"}, {Key: "accounts", Label: "Accounts"}, {Key: "application", Label: "Application settings"}, {Key: "browser", Label: "Browser"},
 	{Key: "you", Label: "HuntScore"}, {Key: "reports", Label: "Reports"}, {Key: "display", Label: "Display"}}
 
 // URL is the tab's address.
 func (t settingsTab) URL() string {
-	if t.Key == settingsTabs[0].Key {
+	q := url.Values{}
+	if t.Key != settingsTabs[0].Key {
+		q.Set("tab", t.Key)
+	}
+	if back := safeAccountReturn(t.BackURL); back != "" {
+		q.Set("from", back)
+	}
+	if len(q) == 0 {
 		return "/settings"
 	}
-	return "/settings?tab=" + t.Key
+	return "/settings?" + q.Encode()
+
 }
 
 // openTab is the tab a request shows: the one its form is on, for a form
@@ -68,7 +79,9 @@ func openTab(r *http.Request) string {
 		return "reports"
 	case "/settings/timezone":
 		return "display"
-	case "/settings/accounts", "/settings/accounts/reset", "/settings/restart":
+	case "/settings/accounts", "/settings/accounts/reset":
+		return settingsTabOf(r.PostFormValue("group"))
+	case "/settings/restart":
 		return "accounts"
 	}
 	keys := make([]string, len(settingsTabs))
@@ -145,11 +158,12 @@ func (s *server) mailSettingsMoved(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) renderSettings(w http.ResponseWriter, r *http.Request, status int, flashErr string) {
-	d := settingsData{Tab: openTab(r)}
+	r = r.WithContext(context.WithValue(r.Context(), accountReturnKey{}, accountReturn(r)))
+	d := settingsData{Tab: openTab(r), BackURL: accountReturn(r)}
 	d.CanSave = s.Accounts != nil
 	d.DemoSeed = s.demoSeedData(r.Context())
 	d.AI = s.aiStateFor(r.Context())
-	hidden := map[string]bool{"browser": !s.hasBrowser(), "accounts": !d.CanSave}
+	hidden := map[string]bool{"browser": !s.hasBrowser(), "accounts": !d.CanSave, "application": !d.CanSave}
 	if s.ReadOnly {
 		hidden = map[string]bool{"reports": true} // a tour: every tab but the user's reports', with nothing in it
 	}
@@ -161,12 +175,21 @@ func (s *server) renderSettings(w http.ResponseWriter, r *http.Request, status i
 			continue
 		}
 		t.On = t.Key == d.Tab
+		t.BackURL = d.BackURL
 		if t.Key == "polling" {
 			t.Count = len(s.Platforms)
 		}
 		d.Tabs = append(d.Tabs, t)
 	}
 	var err error
+	if s.Accounts != nil {
+		fields, fieldErr := s.Accounts.Fields(r.Context())
+		if fieldErr != nil {
+			s.serverError(w, r, fieldErr)
+			return
+		}
+		r = r.WithContext(context.WithValue(r.Context(), accountFieldsKey{}, fields))
+	}
 	d.LatestRuns, err = s.Store.LatestRuns(r.Context())
 	webs := s.webSyncRows(d.LatestRuns)
 	for _, p := range s.Platforms {
@@ -177,7 +200,7 @@ func (s *server) renderSettings(w http.ResponseWriter, r *http.Request, status i
 		if i := slices.IndexFunc(webs, func(w webSyncRow) bool { return w.Name == p.Name }); i >= 0 {
 			row.Web = &webs[i]
 		}
-		row.SignIn = s.signIns(p, d.LatestRuns, row.Web)
+		row.SignIn = s.signInsWithContext(r.Context(), p, d.LatestRuns, row.Web)
 		if p.Reports != nil && err == nil {
 			row.Reports, err = s.reportsRow(r.Context(), p)
 		}
@@ -186,7 +209,7 @@ func (s *server) renderSettings(w http.ResponseWriter, r *http.Request, status i
 	if d.Tab == "browser" {
 		d.Browser = s.browserTab(d.Platforms)
 	}
-	if err == nil && d.Tab == "accounts" {
+	if err == nil && (d.Tab == "accounts" || d.Tab == "application") {
 		d.Accounts, err = s.accountsTab(r.Context(), d.Platforms, d.Tab)
 	}
 	if err == nil && d.Tab == "polling" {
@@ -248,7 +271,7 @@ func (s *server) saveHuntPreset(w http.ResponseWriter, r *http.Request) {
 // platform field's, from enabled_<name>, quick_<name> and full_<name>, or,
 // for a single platform, from enabled, quick and full. Nothing is saved
 // unless every platform's settings are valid, and unchanged ones aren't
-// saved (so they keep following .env).
+// saved (so the product defaults remain in effect).
 func (s *server) saveSchedule(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 8<<10)
 	if s.Schedule == nil {

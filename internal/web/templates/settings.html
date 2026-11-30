@@ -1,7 +1,8 @@
 {{define "topbar-title"}}<nav class="trail" aria-label="{{T "Back to"}}"><a href="/system">{{T "System"}}</a><span class="sep">/</span><span class="here">{{T .Title}}</span></nav>{{end}}
 
 {{define "content"}}{{with .Data}}
-<header class="page-workbench-head"><div><span class="workbench-kicker">{{T "System"}}</span><h1>{{T "Settings"}}</h1><p>{{T "Runtime, credentials and operator preferences."}}</p></div><a class="button secondary small" href="/system">{{T "System workbench"}}</a></header>
+<header class="page-workbench-head"><div><span class="workbench-kicker">{{T "System"}}</span><h1>{{T "Settings"}}</h1><p>{{T "Platform connections, feature settings and preferences."}}</p></div><a class="button secondary small" href="/system">{{T "System workbench"}}</a></header>
+{{if .BackURL}}<p><a class="link" href="{{.BackURL}}">{{T "Back to the selected workflow"}}</a></p>{{end}}
 <nav class="ptabs" aria-label="{{T "Settings sections"}}">
   {{range .Tabs}}<a href="{{.URL}}"{{if .On}} class="on" aria-current="page"{{end}}>{{T .Label}}{{with .Count}} <span class="count">{{.}}</span>{{end}}</a>{{end}}
 </nav>
@@ -9,7 +10,7 @@
 {{if eq .Tab "polling"}}
 <div class="stack">
 <section class="panel" id="platforms">
-  <div class="panel-head"><h2>{{T "Platforms"}}<span class="count">{{len .Platforms}}</span></h2><span class="aside"><span>{{T "credentials come from"}} {{if .CanSave}}<a href="/settings?tab=accounts">{{T "Accounts"}}</a> {{T "or"}} {{end}}<code>.env</code>{{T ";"}} {{T "intervals start in"}} <code>.env</code> {{T "too, and ones saved here take precedence"}}</span></span></div>
+  <div class="panel-head"><h2>{{T "Platforms"}}<span class="count">{{len .Platforms}}</span></h2><span class="aside">{{if .CanSave}}<a class="link" href="/settings?tab=accounts">{{T "Manage platform connections"}}</a>{{else}}{{T "Connection settings are managed by the owner."}}{{end}}</span></div>
   {{if .Platforms}}
   <form method="post" action="/settings/platform" id="sched">{{range .Platforms}}<input type="hidden" name="platform" value="{{.Name}}">{{with .Web}}<input type="hidden" name="web" value="{{.Name}}">{{end}}{{with .Reports}}<input type="hidden" name="reports" value="{{.Name}}">{{end}}{{end}}</form>
   <div class="table-wrap">
@@ -21,7 +22,7 @@
         <td class="c-name nowrap">{{template "pf" $p.Name}}{{if not $p.Enabled}} <span class="chip disabled">{{T "disabled"}}</span>{{end}}
           {{if $p.CapsCap}}<span class="muted small caps-line">{{TF "%d of %d submissions left this week" $p.CapsRemaining $p.CapsCap}}</span>{{end}}{{if $p.Overridden}}<form method="post" action="/settings/platform/reset" class="inline">
             <input type="hidden" name="platform" value="{{$p.Name}}">
-            <button type="submit" class="ghost small" title="{{TF "Use the intervals from .env (quick %s, full %s) and enable the platform" (interval $p.Default.Quick) (interval $p.Default.Full)}}">{{T "Reset"}}</button>
+            <button type="submit" class="ghost small" title="{{TF "Use the recommended intervals (quick %s, full %s) and enable the platform" (interval $p.Default.Quick) (interval $p.Default.Full)}}">{{T "Reset"}}</button>
           </form>{{end}}</td>
         <td data-label="{{T "Enabled"}}"><label class="toggle"><input type="checkbox" name="enabled_{{$p.Name}}" value="1" form="sched" aria-label="{{TF "Enable %s" $p.Name}}"{{if $p.Enabled}} checked{{end}}> <span class="muted small">{{if $p.Enabled}}{{T "on"}}{{else}}{{T "off"}}{{end}}</span></label></td>
         <td class="c-wide">{{if $p.SignIn}}<div class="signins">{{range $p.SignIn}}{{template "signin" .}}{{end}}</div>{{else}}<span class="zero">—</span>{{end}}</td>
@@ -74,13 +75,13 @@
   {{else}}
   <div class="empty-state">
     <h2>{{T "No platforms configured"}}</h2>
-    <p>{{T "Add credentials for at least one platform"}} {{if .CanSave}}{{T "in"}} <a class="link" href="/settings?tab=accounts">{{T "Accounts"}}</a>{{T ","}} {{T "or"}}{{end}} {{T "to your"}} <code>.env</code> ({{T "see"}} <code>.env.example</code>) {{T "and restart."}}</p>
+    <p>{{T "Connect a platform to start collecting programs and scope."}}</p>{{if .CanSave}}<a class="button small" href="/settings?tab=accounts">{{T "Connect your first platform"}}</a>{{end}}
   </div>
   {{end}}
   <p class="panel-foot">{{T "Intervals take a number and a unit, such as"}} <code>30m</code>, <code>6h</code> {{T "or"}} <code>1d</code>{{T ";"}} <code>off</code> {{T "stops that kind of scheduled poll. Quick polls run every 5m or slower, full polls every 1h or slower, and quick must be more frequent than full."}}
   {{T "A quick poll lists programs and fetches scope for new ones (a few requests). A full poll refreshes every program's scope (about one request per program)."}}
   {{T "A disabled platform isn't polled or logged in to; its stored programs stay browsable."}}
-  <b>{{T "Sign-in"}}</b> {{T "says whether the platform accepted each credential the last time it was used; a rejected one says why"}} ({{if .CanSave}}{{T "fix it in"}} <a class="link" href="/settings?tab=accounts">{{T "Accounts"}}</a>{{else}}<code>.env</code> {{T "and restart"}}{{end}}).
+  <b>{{T "Sign-in"}}</b> {{T "says whether the platform accepted each credential the last time it was used; a rejected one says why"}} {{if .CanSave}}<a class="link" href="/settings?tab=accounts">{{T "Review connection settings"}}</a>{{end}}.
   {{T "A browser sync reads what only the logged-in website shows (Intigriti's API leaves it out), every 6h or slower, once a day by default; it reuses its saved session and opens Chrome only when the platform asks for the password again, and if that login fails it tries again after 1h, then 2h, 4h… While it's on, full polls leave the program stats to it."}}</p>
 </section>
 
@@ -92,7 +93,7 @@
     <p class="cap">{{T "AI policy extraction"}}
       {{if .AI.On}}<span class="chip ok">{{T "on"}}</span> {{TF "%s, %d cached reading(s)" .AI.Model .AI.Readings}}
       {{else}}<span class="chip">{{T "off"}}</span> {{T "the program page shows only the rules quoted from the policy"}}{{end}}</p>
-    <p class="muted small">{{T "To turn it on, set the endpoint, the model and the key on the Model page, then run huntdeck ai-extract (or press the button below): the model reads each policy once and the result is cached against the policy text."}} <a class="link" href="/llm">{{T "Model page"}}</a></p>
+    <p class="muted small">{{T "Configure a model on the Model page, then extract policies here. Each policy is read once until it changes."}} <a class="link" href="/llm">{{T "Model page"}}</a></p>
     {{if .AI.On}}<form method="post" action="/settings/ai/extract" class="inline" data-busy="{{T "Reading…"}}" data-stay-busy><button type="submit" class="small">{{T "Read three policies now"}}</button></form>{{end}}
 
   </div>
@@ -128,7 +129,7 @@
 {{end}}
 </div>
 
-{{else if or (eq .Tab "accounts") (eq .Tab "email")}}{{with .Accounts}}{{template "accounts" .}}{{end}}
+{{else if or (eq .Tab "accounts") (eq .Tab "application") (eq .Tab "email")}}{{with .Accounts}}{{template "accounts" .}}{{end}}
 
 {{else if eq .Tab "browser"}}{{with .Browser}}
 <section class="panel bwr" id="browser">
@@ -172,7 +173,7 @@
   <p class="panel-foot muted small">{{T "Live screen viewing is off by default. Click Watch screen whenever you want to inspect the browser or finish a login, and Hide screen when done."}}</p>
   <script type="module" src="{{static "vncview.js"}}"></script>
   {{else}}
-  <p class="bwr-note muted">{{T "Live browser viewing requires x11vnc and noVNC (built into the Docker image automatically, unless disabled via"}} <code>HUNTDECK_VNC=false</code>{{T ")."}}</p>
+  <p class="bwr-note muted">{{T "Live browser viewing is unavailable. Check the login browser settings or use the official image, which includes the viewer."}}</p>
   {{end}}
 </section>
 {{end}}
@@ -216,7 +217,7 @@
     <div class="zone-field">
       <label for="timezone-input"><span>{{T "Time zone"}}</span></label>
       {{template "zone-picker" .Zone}}
-      <span class="muted small" id="timezone-now">{{TF "Now %s." .Zone.Now}}{{if .Zone.Overrode}} {{TF "Default: %s." .Zone.Default}}{{else}} {{T "The default, from"}} <code>HUNTDECK_TIMEZONE</code>.{{end}}
+      <span class="muted small" id="timezone-now">{{TF "Now %s." .Zone.Now}}{{if .Zone.Overrode}} {{TF "Default: %s." .Zone.Default}}{{else}} {{T "Using the application default."}}{{end}}
         <button type="button" class="linkish" data-combo-fill-tz="timezone-input" hidden>{{T "Use this browser's:"}} <b></b></button></span>
     </div>
     <div class="zone-actions">
@@ -254,7 +255,6 @@
 {{end}}
 {{end}}{{end}}
 
-{{define "signin"}}<div class="signin" title="{{T .NameKey}}: {{T .LabelKey}}{{range .Parts}} · {{T .TextKey}}{{with .When}} {{datetime .}}{{end}}{{with .In}} {{datetime .}}{{end}}{{with .At}} {{datetime .}}{{end}}{{end}}"><span class="chip {{.State}}">{{T .LabelKey}}</span><span class="sn">{{T .NameKey}}</span>{{with .Parts}}<span class="muted small sp">{{range $i, $p := .}}{{if $i}} · {{end}}{{T $p.TextKey}}{{with $p.When}} <span title="{{datetime .}}">{{ago .}}</span>{{end}}{{with $p.In}} <span title="{{datetime .}}">{{until .}}</span>{{end}}{{with $p.At}} {{datetime .}}{{end}}{{end}}</span>{{end}}{{with .Watch}} <a class="link small" href="{{.}}" title="{{T "See the login browser: watch a login, or finish one by hand"}}">{{T "watch"}}</a>{{end}}</div>{{with .Problem}}<div class="signin-why small">{{.}}</div>{{end}}{{end}}
 {{define "lastrun"}}<span class="chip {{.DisplayStatus}}"{{with .Error}} title="{{.}}"{{end}}>{{T .DisplayStatus}}</span> <span class="muted" title="{{datetime .StartedAt}} · {{TF "took %s" (runTook .)}}">{{ago .StartedAt}}<span class="took"> · {{runTook .}}</span></span>{{end}}
 
 {{define "settings-textsize"}}

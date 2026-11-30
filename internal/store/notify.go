@@ -26,19 +26,23 @@ const (
 )
 
 // NotifyChannel is a place notifications go, with what to send there.
-// Config and Rules are JSON the notify package defines.
+// Config and Rules are JSON the notify package defines. Config is decrypted
+// only for internal callers; the database stores its sealed envelope.
 type NotifyChannel struct {
-	ID           int64
-	Name         string
-	Kind         string
-	Config       string
-	Rules        string
-	Enabled      bool
-	Instant      bool       // send each poll's events as it finishes
-	DigestAt     string     // "HH:MM" in the user's time zone, "" for no digest
-	DigestSentAt *time.Time // the last digest slot handled
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	ID     int64
+	Name   string
+	Kind   string
+	Config string
+	// ConfigUnreadable keeps a damaged connection visible for repair. It must
+	// never be queued or sent until its credentials have been saved again.
+	ConfigUnreadable bool
+	Rules            string
+	Enabled          bool
+	Instant          bool       // send each poll's events as it finishes
+	DigestAt         string     // "HH:MM" in the user's time zone, "" for no digest
+	DigestSentAt     *time.Time // the last digest slot handled
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
 
 	// Delivery status, for Settings.
 	LastSentAt   *time.Time
@@ -63,16 +67,29 @@ func (s *Store) NotifyChannels(ctx context.Context) ([]NotifyChannel, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
 	var out []NotifyChannel
 	for rows.Next() {
 		c, err := scanNotifyChannel(rows)
 		if err != nil {
+			_ = rows.Close()
 			return nil, err
 		}
 		out = append(out, c)
 	}
-	return out, rows.Err()
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return nil, err
+	}
+	if len(out) == 0 {
+		return out, nil
+	}
+	box, err := s.notificationReadBox(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		out[i] = openNotifyConfig(out[i], box)
+	}
+	return out, nil
 }
 
 // NotifyChannel returns one channel, or ErrNotFound.
@@ -84,6 +101,11 @@ func (s *Store) NotifyChannel(ctx context.Context, id int64) (*NotifyChannel, er
 	if err != nil {
 		return nil, err
 	}
+	box, err := s.notificationReadBox(ctx)
+	if err != nil {
+		return nil, err
+	}
+	c = openNotifyConfig(c, box)
 	return &c, nil
 }
 
@@ -104,23 +126,52 @@ func scanNotifyChannel(row interface{ Scan(...any) error }) (NotifyChannel, erro
 // SaveNotifyChannel inserts c (ID 0) or updates it, returning its ID.
 // Changing the digest time doesn't resend today's digest.
 func (s *Store) SaveNotifyChannel(ctx context.Context, c NotifyChannel) (int64, error) {
+	keyPath, err := s.notificationKeyPath(ctx)
+	if err != nil {
+		return 0, err
+	}
 	id := c.ID
-	err := s.Write(ctx, func(tx *Tx) error {
+	err = s.Write(ctx, func(tx *Tx) error {
+		kind := c.Kind
+		if id != 0 {
+			if err := tx.tx.QueryRowContext(ctx, `SELECT kind FROM notify_channels WHERE id=?`, id).Scan(&kind); err != nil {
+				if errors.Is(err, sql.ErrNoRows) {
+					return ErrNotFound
+				}
+				return err
+			}
+		}
+		box, err := channelBoxForWrite(ctx, tx.tx, keyPath)
+		if err != nil {
+			return err
+		}
 		if id == 0 {
 			res, err := tx.tx.ExecContext(ctx, `
 				INSERT INTO notify_channels (name, kind, config, rules, enabled, instant, digest_at, digest_sent_at, created_at, updated_at)
 				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-				c.Name, c.Kind, c.Config, c.Rules, b2i(c.Enabled), b2i(c.Instant), c.DigestAt, tsPtr(c.DigestSentAt), tx.now, tx.now)
+				c.Name, kind, "", c.Rules, b2i(c.Enabled), b2i(c.Instant), c.DigestAt, tsPtr(c.DigestSentAt), tx.now, tx.now)
 			if err != nil {
 				return err
 			}
 			id, err = res.LastInsertId()
+			if err != nil {
+				return err
+			}
+			sealed, err := sealNotifyConfig(box, id, kind, c.Config)
+			if err != nil {
+				return err
+			}
+			_, err = tx.tx.ExecContext(ctx, `UPDATE notify_channels SET config=? WHERE id=?`, sealed, id)
+			return err
+		}
+		sealed, err := sealNotifyConfig(box, id, kind, c.Config)
+		if err != nil {
 			return err
 		}
 		res, err := tx.tx.ExecContext(ctx, `
 			UPDATE notify_channels SET name = ?, config = ?, rules = ?, enabled = ?, instant = ?, digest_at = ?,
 				digest_sent_at = COALESCE(?, digest_sent_at), updated_at = ? WHERE id = ?`,
-			c.Name, c.Config, c.Rules, b2i(c.Enabled), b2i(c.Instant), c.DigestAt, tsPtr(c.DigestSentAt), tx.now, id)
+			c.Name, sealed, c.Rules, b2i(c.Enabled), b2i(c.Instant), c.DigestAt, tsPtr(c.DigestSentAt), tx.now, id)
 		if err != nil {
 			return err
 		}

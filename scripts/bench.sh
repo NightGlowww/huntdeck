@@ -11,12 +11,13 @@
 #                                          #   order: what a restart costs;
 #                                          #   with --check, 900 ms each
 #
-# The password comes from HD_PASSWORD, or from /opt/huntdeck/.env on a host
-# where the instance runs. It is used, never printed.
+# Authentication comes from the running container's read-only session command,
+# or an explicit private --cookie-file. No environment password is used.
 set -uo pipefail
 base="${base:-http://127.0.0.1:8080}"
 check=0
 cold=0
+cookie_file=""
 max_page="${max_page:-50}"
 max_api="${max_api:-100}"
 max_first="${max_first:-900}"
@@ -24,21 +25,21 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --check) check=1; shift ;;
     --cold) cold=1; shift ;;
+    --cookie-file) cookie_file="${2:?}"; shift 2 ;;
     --max-page) max_page="$2"; shift 2 ;;
     --max-api) max_api="$2"; shift 2 ;;
     --max-first) max_first="$2"; shift 2 ;;
     *) echo "usage: $0 [--check] [--cold] [--max-page MS] [--max-api MS] [--max-first MS]" >&2; exit 2 ;;
   esac
 done
-pw="${HD_PASSWORD:-}"
-if [ -z "$pw" ] && [ -r /opt/huntdeck/.env ]; then
-  pw=$(sudo grep "^HUNTDECK_PASSWORD=" /opt/huntdeck/.env | cut -d= -f2-)
+here=$(cd -- "$(dirname "$0")" >/dev/null && pwd)
+. "$here/auth-helper.sh"
+trap hd_auth_cleanup EXIT
+if ! hd_auth_prepare "$base" "$cookie_file" verify; then
+  echo "routes did not answer with the saved access settings; refusing a misleading benchmark" >&2
+  exit 1
 fi
-jar=$(mktemp)
-trap 'rm -f "$jar"' EXIT
-if [ -n "$pw" ]; then
-  curl -s -c "$jar" -b "$jar" -o /dev/null -X POST --data-urlencode "password=$pw" -d "next=%2F" "$base/login"
-fi
+jar="$HD_AUTH_COOKIE"
 paths=(
   / /programs /invites /targets /changes /disclosed /queue /stats /settings /api /methodology
   # The settings tabs render their own data: the polling tab once carried a
@@ -66,7 +67,7 @@ if [ "$cold" = 1 ]; then
     if [ "$check" = 1 ]; then
       code="${out% *}"
       # 000 is curl failing to connect: a budget it beats by not answering.
-      case "$code" in 2*|3*) : ;; *) printf "  FAIL (%s)" "$code"; bad=$((bad + 1)) ;; esac
+      case "$code" in 200) : ;; *) printf "  FAIL (%s)" "$code"; bad=$((bad + 1)) ;; esac
       ms=$(ms_of "${out#* }")
       if [ "$ms" -gt "$max_first" ]; then
         printf "  OVER (%s ms > %s ms)" "$ms" "$max_first"
@@ -87,7 +88,7 @@ for p in "${paths[@]}"; do
   done
   if [ "$check" = 1 ]; then
     code="${out% *}"
-    case "$code" in 2*|3*) : ;; *) printf "  FAIL (%s)" "$code"; bad=$((bad + 1)) ;; esac
+    case "$code" in 200) : ;; *) printf "  FAIL (%s)" "$code"; bad=$((bad + 1)) ;; esac
     ms=$(ms_of "$warm")
     limit="$max_page"
     case "$p" in /api/*) limit="$max_api" ;; esac

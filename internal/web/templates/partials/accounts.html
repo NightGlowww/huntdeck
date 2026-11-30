@@ -1,79 +1,96 @@
-{{/* Settings' Accounts tab (accountsData): each platform's credentials and
-   the proxy, saved encrypted over .env's; or (Tab "email") HuntMail's box
-   on its Setup tab. Secrets are never sent back:
-   their inputs start empty and say whether one is set. */}}
-{{define "accounts"}}
-{{with .Restart}}
-<div class="restart-bar" data-restart role="status" aria-live="polite">
+{{define "configuration-apply"}}{{with .}}
+<div class="restart-bar" data-restart role="status" aria-live="polite"
+  data-wait-message="{{T "Settings are saved. They will take effect after the current sync finishes."}}"
+  data-applying-message="{{T "Applying the saved settings…"}}"
+  data-slow-message="{{T "Settings are saved, but applying them is taking longer. Reconnect to check again."}}"
+  data-unreachable-message="{{T "The connection has not returned yet. Your settings are saved; try reconnecting."}}">
   <svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg>
-  <span>{{if .Waiting}}{{T "HuntDeck restarts to use the saved settings once these finish:"}} {{range $i, $r := .Waiting}}{{if $i}}{{T "and"}} {{end}}{{platformLabel $r.Platform}} {{if eq $r.Mode "web"}}{{T "browser sync"}}{{else}}{{T .Mode}} {{T "poll"}}{{end}} ({{T "started"}} <span title="{{datetime $r.StartedAt}}">{{ago $r.StartedAt}}</span>){{end}}.{{else}}{{T "Restarting HuntDeck to use the saved settings…"}}{{end}}</span>
-  {{if .Waiting}}<form method="post" action="/settings/restart" class="inline">
-    <button type="submit" class="secondary small" title="{{T "Stop the running poll now. It shows as interrupted, keeps what it had saved, and the next one picks up from there"}}">{{T "Restart now"}}</button>
-  </form>{{end}}
-</div>
-<script src="{{static "restart.js"}}" defer></script>
+  <span data-restart-message>{{if .Waiting}}{{T "Settings are saved. They will take effect after the current sync finishes."}} {{range $i, $r := .Waiting}}{{if $i}} · {{end}}{{platformLabel $r.Platform}}{{end}}{{else}}{{T "Applying the saved settings…"}}{{end}}</span>
+  <button type="button" class="secondary small" data-restart-retry hidden>{{T "Reconnect"}}</button>
+</div>{{end}}{{end}}
+
+{{define "configuration-feedback"}}
+<p class="acct-feedback" data-config-feedback role="status" aria-live="polite" hidden
+ data-msg-saving="{{T "Saving settings…"}}"
+ data-msg-invalid="{{T "Check the highlighted settings. Nothing was changed."}}"
+ data-msg-verification="{{T "Settings are saved, but the connection check could not be scheduled. Reconnect to try again."}}"
+ data-msg-failed="{{T "The settings could not be saved. Try again in a moment."}}"
+ data-msg-unconfirmed="{{T "The save could not be confirmed. Your edits are still here; reconnect and try again."}}"
+ data-msg-storage="{{T "Saved configuration storage is unavailable. Restore the data backup before changing these settings."}}"
+ data-msg-required="{{T "Enter this value to connect."}}"
+ data-msg-method="{{T "Choose a connection method."}}"
+ data-msg-field="{{T "Check this setting and try again."}}"
+ data-msg-number="{{T "Enter a number within the range shown below."}}"
+ data-msg-totp="{{T "Enter the authenticator setup key, not a six-digit code."}}"
+ data-msg-password="{{T "Use at least eight characters for the access password."}}"
+ data-msg-password-match="{{T "The access passwords do not match."}}"
+ data-msg-pair="{{T "Complete the related fields together."}}"
+ data-msg-timezone="{{T "Choose a valid time zone."}}"
+ data-msg-url="{{T "Enter a valid service address."}}"></p>
 {{end}}
-{{if .Unreadable}}<p class="flash err">{{T "Some saved settings can't be decrypted: the key file"}} <code>{{T "secret.key"}}</code> {{T "in the data directory was lost or replaced. Until they're entered again (or reset), the values in your environment are used."}}</p>{{end}}
-{{if ne .Tab "email"}}<section class="integration-status-strip account-status" aria-label="{{T "Account status"}}">
-  <div><span class="status-label">{{T "Account groups"}}</span><b>{{.Total}}</b><span class="status-hint">{{T "available to configure"}}</span></div>
-  <div><span class="status-label">{{T "Configured"}}</span><b>{{.Configured}}</b><span class="status-hint">{{T "ready for runtime use"}}</span></div>
-  <div><span class="status-label">{{T "Saved overrides"}}</span><b>{{.Saved}}</b><span class="status-hint">{{T "encrypted in data"}}</span></div>
+
+{{define "accounts"}}
+{{template "configuration-apply" .Restart}}
+{{if .KeyUnavailable}}<p class="flash err">{{T "Saved configuration storage is unavailable. Restore the data backup before changing these settings."}} <button type="button" class="linkish" data-config-reload>{{T "Reload settings"}}</button></p>{{else if .Unreadable}}<p class="flash err">{{T "Some connections need to be configured again because their saved credentials could not be read. Open the marked fields below to reconnect them."}}</p>{{end}}
+{{if eq .Tab "accounts"}}<section class="integration-status-strip account-status" aria-label="{{T "Connection settings"}}">
+  <div><span class="status-label">{{T "Connections and services"}}</span><b>{{.Total}}</b><span class="status-hint">{{T "available to configure"}}</span></div>
+  <div><span class="status-label">{{T "Configured"}}</span><b>{{.Configured}}</b><span class="status-hint">{{T "saved connection details"}}</span></div>
+  <div><span class="status-label">{{T "Needs attention"}}</span><b>{{.Attention}}</b><span class="status-hint">{{if .Attention}}{{T "review the marked connections below"}}{{else}}{{T "No connection problems reported"}}{{end}}</span></div>
 </section>{{end}}
 <div class="acct-grid">
 {{range .Groups}}
-<section class="panel acct" id="acct-{{.Key}}">
+{{if and .NewCategory (ne $.Tab "email")}}<h2 class="acct-category">{{T .Category}}</h2>{{end}}
+<section class="panel acct" id="acct-{{.Key}}" data-config-state="{{.StateKey}}">
   <div class="panel-head"><h2 class="nocaps">{{if .Platform}}{{template "pf" .Key}}{{else}}{{T .Label}}{{end}}</h2>
-    <span class="aside">{{T .Aside}}</span></div>
-  {{if .SignIn}}<div class="acct-signin signins">{{range .SignIn}}{{template "signin" .}}{{end}}</div>{{end}}
-  {{if eq .Key "huntmail"}}<div class="acct-signin small">{{with .MailStatus}}{{if .OK}}<span class="chip ok">{{T "connected"}}</span>{{with .Version}} HuntMail {{.}} ·{{end}} {{num .Messages}} {{if eq .Messages 1}}{{T "message"}}{{else}}{{T "messages"}}{{end}}{{with .Newest}}, {{T "the newest"}} <span title="{{datetime .}}">{{ago .}}</span>{{end}} · <a class="link" href="/email">{{T "Email"}}</a>{{else}}<span class="chip failed">{{T "not working"}}</span> {{.Problem}}{{end}}{{else}}<span class="muted">{{T "Your"}} <a class="link" href="https://github.com/mdpsec/huntmail" target="_blank" rel="noopener noreferrer">HuntMail</a>{{T "inbox, a catch-all on your own Cloudflare account, for the Email page and each program's Email tab."}}</span>{{end}}
-</div>{{end}}
-  <form method="post" action="/settings/accounts" class="acct-form" autocomplete="off">
+    <span class="chip {{.State}}" data-connection-state>{{T .StateKey}}</span></div>
+  <div class="acct-signin signins" data-config-signin{{if not .SignIn}} hidden{{end}}>{{range .SignIn}}{{template "signin" .}}{{end}}</div>
+  {{if eq .Key "huntmail"}}<div class="acct-signin small">{{with .MailStatus}}{{if .OK}}<span class="chip ok">{{T "connected"}}</span>{{with .Version}} HuntMail {{.}} ·{{end}} {{num .Messages}} {{if eq .Messages 1}}{{T "message"}}{{else}}{{T "messages"}}{{end}}{{else}}<span class="chip failed">{{T "Needs attention"}}</span> {{T "Review the inbox address and API key, then try again."}}{{end}}{{else}}<span class="muted">{{T "Connect your HuntMail inbox to read mail in HuntDeck."}}</span>{{end}}</div>{{end}}
+  <form method="post" action="/settings/accounts" class="acct-form" id="config-{{.Key}}" autocomplete="off" data-config-form{{if $.KeyUnavailable}} data-config-locked{{end}}>
+    <fieldset class="acct-fields"{{if $.KeyUnavailable}} disabled{{end}}>
     <input type="hidden" name="group" value="{{.Key}}">
-    {{if or (eq .Key "ai") (eq .Key "pojia")}}
-    {{/* The model is not a platform: no API section, no website login, no tuning. */}}
-    <div class="acct-sec"><h3 class="acct-legend">{{if eq .Key "pojia"}}{{T "Endpoint"}}{{else}}{{T "Endpoint and key"}}{{end}}</h3>
-      {{range .Fields}}{{template "acct-field" .}}{{end}}
-    </div>
+    {{if $.BackURL}}<input type="hidden" name="from" value="{{$.BackURL}}">{{end}}
+    {{if .Platform}}
+      <input type="hidden" name="connection_method_before" value="{{.SavedMethod}}">
+      {{if gt (len .Modes) 1}}<div class="acct-field acct-method"><label class="acct-label" for="method-{{.Key}}">{{T "Connect with"}}</label><div class="acct-input"><select id="method-{{.Key}}" name="connection_method" data-connection-method data-current-method="{{.SavedMethod}}">{{range .Modes}}<option value="{{.Key}}"{{if .Selected}} selected{{end}}>{{T .Label}}</option>{{end}}</select></div><p class="acct-help muted small" data-method-change-note>{{T "Changing the connection method removes credentials for the previous method when saved."}}</p><p class="acct-error" id="error-method-{{.Key}}" data-field-error hidden></p></div>{{else}}{{range .Modes}}<input type="hidden" name="connection_method" value="{{.Key}}" data-connection-method>{{end}}{{end}}
+      {{range .Modes}}<div class="acct-sec" data-connection-panel="{{.Key}}" role="group" aria-label="{{T .Label}}">{{if eq .Key "public"}}<p class="muted small">{{T "This connection reads public programs without signing in."}}</p>{{else}}{{range .Fields}}{{template "acct-field" .}}{{end}}{{end}}</div>{{end}}
+      {{if .Website}}<details class="acct-sec acct-more"{{if .WebsiteSet}} open{{end}}><summary>{{T "Website login for additional statistics"}}</summary><p class="muted small">{{T "Optional. Keep the API connection above and add a website login for information the API does not provide."}}</p>{{range .Website}}{{template "acct-field" .}}{{end}}{{if .WebsiteSet}}<button type="submit" class="ghost small" name="disconnect_website" value="1" formnovalidate>{{T "Remove website login"}}</button>{{end}}</details>{{end}}
+      {{if .Advanced}}<details class="acct-sec acct-more"{{if .AdvancedOpen}} open{{end}}><summary>{{T "Sync preferences and request limits"}}</summary>{{range .Advanced}}{{template "acct-field" .}}{{end}}</details>{{end}}
     {{else}}
-    {{$hasAPI := false}}{{$hasWeb := false}}{{$hasAdv := false}}
-    {{range .Fields}}{{if eq (acctSection .Name) "api"}}{{$hasAPI = true}}{{end}}{{if eq (acctSection .Name) "web"}}{{$hasWeb = true}}{{end}}{{if eq (acctSection .Name) "advanced"}}{{$hasAdv = true}}{{end}}{{end}}
-    {{if $hasAPI}}<div class="acct-sec"><h3 class="acct-legend">{{T "API"}}</h3>
-      {{range .Fields}}{{if eq (acctSection .Name) "api"}}{{template "acct-field" .}}{{end}}{{end}}
-    </div>{{end}}
-    {{if $hasWeb}}<div class="acct-sec"><h3 class="acct-legend">{{T "Website login"}} <span class="muted small">{{T "optional: statistics and invitations the API does not share"}}</span></h3>
-      {{range .Fields}}{{if eq (acctSection .Name) "web"}}{{template "acct-field" .}}{{end}}{{end}}
-    </div>{{end}}
-    {{if $hasAdv}}<details class="acct-sec acct-more"{{if not (or $hasAPI $hasWeb)}} open{{end}}><summary>{{T "Rate limits and other tuning"}}</summary>
-      {{range .Fields}}{{if eq (acctSection .Name) "advanced"}}{{template "acct-field" .}}{{end}}{{end}}
-    </details>{{end}}
+      <div class="acct-sec">{{range .Fields}}{{if not .AdvancedControl}}{{template "acct-field" .}}{{end}}{{end}}</div>
+      {{$advanced := false}}{{$invalidAdvanced := false}}{{range .Fields}}{{if .AdvancedControl}}{{$advanced = true}}{{if .ErrorKey}}{{$invalidAdvanced = true}}{{end}}{{end}}{{end}}{{if $advanced}}<details class="acct-sec acct-more"{{if $invalidAdvanced}} open{{end}}><summary>{{T "Advanced settings"}}</summary>{{range .Fields}}{{if .AdvancedControl}}{{template "acct-field" .}}{{end}}{{end}}</details>{{end}}
     {{end}}
-    <div class="acct-actions">
-      <button type="submit" class="small">{{T "Save"}}</button>
-      {{if .Saved}}<button type="submit" formaction="/settings/accounts/reset" class="small secondary" title="{{T "Forget what's saved here and use your environment's (.env) values"}}">{{T "Reset to .env"}}</button>{{end}}
-    </div>
+    {{template "configuration-feedback" .}}
+    <div class="acct-actions"><button type="submit" class="small"{{if .Platform}} name="connect" value="1"{{end}}{{if readOnly}} disabled{{end}}>{{if .Platform}}{{T "Save and connect"}}{{else}}{{T "Save settings"}}{{end}}</button>{{if .Disconnectable}}<details class="acct-disconnect"><summary class="button ghost small">{{T "Disconnect"}}</summary><p class="muted small">{{T "This removes the connection credentials. Stored history and other preferences are kept."}}</p><button type="submit" name="disconnect" value="1" class="small danger" formnovalidate>{{if .Platform}}{{T "Disconnect platform"}}{{else}}{{T "Disconnect service"}}{{end}}</button></details>{{end}}</div>
+    </fieldset>
   </form>
+  <p class="acct-check" data-config-recovery hidden><button type="button" class="linkish" data-config-reload>{{T "Reload settings"}}</button></p>
+  {{if and .Platform .Configured}}<div class="acct-check" data-connection-check>
+    <span class="muted small" data-connection-message data-slow-message="{{T "The connection check is taking longer. You can return later or refresh its status."}}"></span>
+    <button type="button" class="linkish small" data-connection-refresh>{{T "Refresh connection status"}}</button>
+  </div>{{end}}
 </section>
 {{end}}
 </div>
-{{if eq .Tab "email"}}<p class="acct-foot muted small">{{T "The address and API key are saved encrypted in the database, with a key kept beside it in the data directory, and take precedence over your environment's ("}}<code>.env</code>{{T ") until reset. They're never shown again, and seeds and exports never include them. Saving restarts HuntDeck to use them."}}</p>
-{{else}}<p class="acct-foot muted small">{{T "Saved values are encrypted in the database with a key kept beside it in the data directory ("}}<code>{{T "secret.key"}}</code>{{T ", readable by HuntDeck only), and take precedence over your environment's ("}}<code>.env</code>{{T ") until reset. Secrets are never shown again, and seeds and exports never include any of this. Saving restarts HuntDeck to use them once no poll is running (a few seconds), then polls that platform to sign in. The listen address, data directory, allowed hosts and logging stay in"}} <code>.env</code>{{T ": HuntDeck needs them before it starts."}}</p>{{end}}
+<p class="acct-foot muted small">{{T "Sensitive information is encrypted and will not be shown again. Leave a saved secret blank to keep it, enter a new value to replace it, or mark it for removal and save."}}</p>
+<script src="{{static "restart.js"}}" defer></script>
 {{end}}
 
 {{define "acct-field"}}
-<div class="acct-field">
-  <label for="acct-{{.Name}}" class="acct-label">{{T .Label}}<code>{{.Name}}</code></label>
+<div class="acct-field{{if .ErrorKey}} invalid{{end}}"{{if .Provider}} data-configuration-provider="{{.Provider}}"{{end}}>
+  <label for="acct-{{.Name}}" class="acct-label">{{T .Label}}</label>
   <div class="acct-input">
-    {{if eq .Kind "bool"}}<label class="toggle"><input type="checkbox" id="acct-{{.Name}}" name="{{.Name}}" value="true"{{if .On}} checked{{end}}> <span class="muted small">{{if .On}}{{T "on"}}{{else}}{{T "off"}}{{end}}</span></label><input type="hidden" name="{{.Name}}" value="">
-    {{else if .Secret}}<input type="password" id="acct-{{.Name}}" name="{{.Name}}" autocomplete="new-password" spellcheck="false" maxlength="4096"
-      placeholder="{{if .Unreadable}}{{T "enter it again"}}{{else if .Set}}{{T "set · type to replace"}}{{else}}{{T "not set"}}{{end}}">
-      {{if or .Set .Unreadable}}<label class="acct-clear" title="{{T "Clear what is saved here: the field stays empty even if your environment sets it, until you save a value or reset to .env"}}">
-        <input type="checkbox" name="clear_{{.Name}}" value="1">
-        <span class="acct-clear-face">{{T "Clear"}}</span>
-      </label>{{end}}
-    {{else}}<input type="text" id="acct-{{.Name}}" name="{{.Name}}" value="{{.Value}}" spellcheck="false" maxlength="512"{{if eq .Kind "number"}} inputmode="decimal"{{end}}
-      placeholder="{{if .Default}}{{.Default}} {{T "(default)"}}{{else}}{{T "not set"}}{{end}}">{{end}}
+    {{if .Options}}<select id="acct-{{.Name}}" name="{{.Name}}"{{if .ErrorKey}} aria-invalid="true" aria-describedby="error-{{.Name}}"{{end}}>{{range .Options}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{T .Label}}</option>{{end}}</select>
+    {{else if .Multiline}}<textarea id="acct-{{.Name}}" name="{{.Name}}" rows="4" maxlength="8192" spellcheck="false"{{if .ErrorKey}} aria-invalid="true" aria-describedby="error-{{.Name}}"{{end}}>{{.Value}}</textarea>
+    {{else if eq .Kind "bool"}}<label class="toggle"><input type="checkbox" id="acct-{{.Name}}" name="{{.Name}}" value="true"{{if .On}} checked{{end}}> <span class="muted small">{{if .On}}{{T "on"}}{{else}}{{T "off"}}{{end}}</span></label><input type="hidden" name="{{.Name}}" value="">
+    {{else if .Secret}}<input type="password" id="acct-{{.Name}}" name="{{.Name}}" autocomplete="new-password" spellcheck="false" maxlength="4096"{{if .ErrorKey}} aria-invalid="true" aria-describedby="error-{{.Name}}"{{end}}
+      placeholder="{{if .KeyUnavailable}}{{T "Saved value unavailable"}}{{else if .Unreadable}}{{T "Enter again to reconnect"}}{{else if .Set}}{{T "Saved · leave blank to keep"}}{{else}}{{T "Not set"}}{{end}}">
+      {{if and .CanRemove (or .Set .Unreadable)}}<label class="acct-clear" title="{{T "Remove this saved value when you save the form"}}"><input type="checkbox" name="clear_{{.Name}}" value="1"><span class="acct-clear-face">{{T "Remove"}}</span></label>{{end}}
+    {{else}}<input type="text" id="acct-{{.Name}}" name="{{.Name}}" value="{{.Value}}" spellcheck="false" maxlength="512"{{if eq .Kind "number"}} inputmode="decimal"{{end}}{{if .ErrorKey}} aria-invalid="true" aria-describedby="error-{{.Name}}"{{end}}
+      placeholder="{{if .PlaceholderKey}}{{T .PlaceholderKey}}{{else if .Default}}{{.Default}} {{T "(default)"}}{{else}}{{T "Not set"}}{{end}}">{{end}}
   </div>
-  <span class="acct-src small">{{if .Unreadable}}<span class="chip failed">{{T "can't be decrypted"}}</span>{{else if eq .From "saved"}}<span class="src-dot saved" title="{{T "Saved here, encrypted"}}{{if .EnvSet}}{{T "; it takes precedence over your environment's"}}{{end}}"></span>{{else if eq .From "env"}}<span class="chip" title="{{T "Set in your environment (.env)"}}">.env</span>{{end}}</span>
-  {{with .Help}}<p class="acct-help muted small">{{T .}}</p>{{end}}
+  <p class="acct-error" id="error-{{.Name}}" data-field-error{{if not .ErrorKey}} hidden{{end}}>{{if .ErrorKey}}{{T .ErrorKey}}{{end}}</p>
+  {{if and .Unreadable (not .KeyUnavailable)}}<p class="acct-help acct-error">{{T "This saved value could not be read. Enter it again to restore the connection."}}</p>{{end}}
+  {{if eq .Name "HUNTDECK_PASSWORD"}}<label class="acct-help">{{T "Confirm the new access password"}}<input type="password" name="confirm_HUNTDECK_PASSWORD" autocomplete="new-password" maxlength="4096"></label><p class="acct-help muted small">{{T "Changing the access password signs you out after the settings take effect."}}</p>{{end}}
+  {{if .HintKey}}<p class="acct-help muted small">{{T .HintKey}}</p>{{else}}{{with .Help}}<p class="acct-help muted small">{{T .}}</p>{{end}}{{end}}
 </div>
 {{end}}

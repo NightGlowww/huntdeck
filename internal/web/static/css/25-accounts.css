@@ -39,17 +39,25 @@
 .acct-legend .muted { text-transform: none; letter-spacing: 0; font-weight: 500; }
 
 /* A field: label, input, where the value came from, help under it. */
-.acct-field { display: grid; grid-template-columns: minmax(140px, 200px) minmax(0, 1fr) auto;
+.acct-field { display: grid; grid-template-columns: minmax(140px, 200px) minmax(0, 1fr);
   gap: 10px 14px; align-items: center; }
 .acct-field .acct-help { grid-column: 1 / -1; margin: 2px 0 0; }
 .acct-label { font-size: calc(13px * var(--fs, 1)); font-weight: 550; display: grid; gap: 1px; color: var(--text-2); line-height: 1.35; }
 .acct-label code { justify-self: start; padding: 0; background: none; color: var(--muted);
   font-size: calc(10.5px * var(--fs, 1)); font-weight: 400; overflow-wrap: anywhere; }
 .acct-input { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.acct-input input[type="text"], .acct-input input[type="password"] { flex: 1; width: 100%; min-width: 0;
+.acct-input input[type="text"], .acct-input input[type="password"], .acct-input select, .acct-input textarea { flex: 1; width: 100%; min-width: 0;
   font-family: var(--mono); font-size: calc(12.5px * var(--fs, 1)); }
 .acct-help { margin: 0; line-height: 1.45; }
-.acct-actions { display: flex; gap: 10px; padding-top: 2px; }
+.acct-actions { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 2px; }
+.acct-feedback, .acct-error { grid-column: 1 / -1; margin: 0; line-height: 1.5; font-size: 13px; }
+.acct-feedback.bad, .acct-error { color: var(--bad); }
+.acct-error[hidden], .acct-feedback[hidden] { display: none; }
+.acct-field.invalid .acct-input > input { border-color: var(--bad); }
+.acct-form[aria-busy="true"] { opacity: .8; }
+.signin-why p { margin: 4px 0 6px; }
+.signin-why .link { display: inline-flex; padding-block: 5px; }
+.acct-help > input { display: block; width: 100%; margin-top: 6px; }
 
 /* The Clear action beside a saved value: a small ghost button, not a bare
    checkbox. The input stays a checkbox (no script needed) and only its face is
@@ -97,15 +105,18 @@
 @media (min-width: 1180px) and (max-width: 1499px) {
   .acct-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 14px; }
   .acct-form { padding-inline: 14px; }
-  .acct-field { grid-template-columns: minmax(110px, 140px) minmax(0, 1fr) auto; gap: 8px 10px; }
+  .acct-field { grid-template-columns: minmax(110px, 140px) minmax(0, 1fr); gap: 8px 10px; }
 }
 @media (max-width: 760px) {
-  .acct-field { grid-template-columns: minmax(0, 1fr) auto; }
+  .acct-field { grid-template-columns: minmax(0, 1fr); }
   .acct-label { grid-column: 1 / -1; }
   .acct-field .acct-help { grid-column: 1 / -1; }
   .acct-src { justify-content: flex-start; }
   .acct-src:empty { display: none; }
   .restart-bar form { margin-left: 0; }
+  .acct-input input[type="text"], .acct-input input[type="password"], .acct-help input { font-size: 16px; min-height: 44px; }
+  .acct-clear-face, .acct-actions button, .restart-bar button { min-height: 44px; }
+  .signin-why .link { min-height: 44px; align-items: center; }
 }
 /* The Sign-in column carries a whole sentence, which pushed the platform table
    past the panel. Below 1700px the last-run status goes (it is in the poll
@@ -125,3 +136,33 @@
 @media (prefers-reduced-motion: reduce) {
   .button.is-busy::after, button.is-busy::after { animation: none; }
 }
+
+.acct-sec[hidden] { display: none; }
+.acct-disconnect { margin-left: auto; max-width: 340px; }
+.acct-disconnect[open] { flex-basis: 100%; margin-left: 0; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); }
+.acct-disconnect > summary { cursor: pointer; }
+.acct-disconnect p { margin: 8px 0; }
+.acct-input select { min-width: 0; width: 100%; }
+.acct-input textarea { min-height: 100px; resize: vertical; }
+@media (max-width: 760px) {
+ .acct-input select, .acct-input textarea { font-size: 16px; min-height: 44px; }
+ .acct-disconnect > summary, .acct-disconnect button { min-height: 44px; }
+}
+
+.acct-category { grid-column: 1 / -1; margin: 12px 0 0; font-size: 15px; color: var(--text-2); }
+
+.acct-check { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 0 18px 16px; }
+.acct-check button { min-height: 36px; }
+@media (max-width: 760px) { .acct-check button { min-height: 44px; } }
+
+@media (max-width: 950px) { .acct-grid { grid-template-columns: minmax(0, 1fr); } }
+.llm-page .llm-config .acct-field { grid-template-columns: minmax(160px, 220px) minmax(0, 1fr); }
+@media (max-width: 760px) { .llm-page .llm-config .acct-field { grid-template-columns: minmax(0, 1fr); } }
+
+.acct-field[hidden] { display: none; }
+
+.acct-fields { display: contents; border: 0; margin: 0; padding: 0; }
+.acct-fields:disabled { opacity: .65; }
+
+.acct-form > .acct-fields > .acct-actions { margin-top: auto; }
+.acct-check[hidden] { display: none; }

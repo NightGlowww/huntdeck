@@ -11,16 +11,14 @@ import (
 	"time"
 
 	"github.com/mdpsec/huntdeck/internal/config"
-	"github.com/mdpsec/huntdeck/internal/huntmail/setup"
 	"github.com/mdpsec/huntdeck/internal/overrides"
+	"github.com/mdpsec/huntdeck/internal/secretbox"
 	"github.com/mdpsec/huntdeck/internal/store"
 )
 
-// Settings' Accounts tab: the platforms' credentials and the other
-// settings .env holds that can change while HuntDeck runs, saved
-// encrypted over the environment's (internal/overrides). Secrets are
-// write-only: the page says whether one is set, never what it is. Saving
-// restarts the server in-process to use them, once no poll is running.
+// Settings keeps platform connections and application features in the product.
+// Secrets are write-only. Changed settings are applied after active polls finish;
+// an explicit connection action also retries a previously rejected login.
 
 // Restarter restarts the server to apply saved settings.
 type Restarter interface {
@@ -33,21 +31,33 @@ type Restarter interface {
 
 // accountsData is the Accounts tab.
 type accountsData struct {
-	Groups     []accountGroup
-	Restart    *restartState // a restart waiting to apply saved settings
-	Unreadable bool          // saved values can't be decrypted
-	Tab        string        // "accounts", or "email" for HuntMail's box on its Setup tab
+	Groups         []accountGroup
+	BackURL        string
+	Restart        *restartState // a restart waiting to apply saved settings
+	KeyUnavailable bool
+	Unreadable     bool   // saved values can't be decrypted
+	Tab            string // "accounts", or "email" for HuntMail's box on its Setup tab
 	// The status strip: how many groups there are, how many are ready, and how many carry saved values.
-	Configured, Saved, Total int
+	Configured, Saved, Total, Attention int
 }
 
 type accountGroup struct {
-	Key, Label string
-	Platform   bool // a platform's, not the network's
-	Fields     []overrides.FieldState
-	Saved      bool     // some of its values are saved here: it can be reset
-	Polled     bool     // the platform is configured (has credentials or polls public programs)
-	SignIn     []signIn // how its credentials did, from Polling's row
+	Key, Label        string
+	Category          string
+	NewCategory       bool
+	Platform          bool // a platform's, not the network's
+	Fields            []accountField
+	Saved             bool // the group has persisted settings
+	Configured        bool
+	Disconnectable    bool
+	State, StateKey   string
+	SavedMethod       string
+	Modes             []accountMode
+	Website, Advanced []accountField
+	WebsiteSet        bool
+	AdvancedOpen      bool
+	Polled            bool     // the platform is configured (has credentials or polls public programs)
+	SignIn            []signIn // how its credentials did, from Polling's row
 	// Aside is the box's heading note; MailStatus how HuntMail answered
 	// (its box only).
 	Aside      string
@@ -74,21 +84,28 @@ var accountGroups = []string{config.GroupHackerOne, config.GroupBugcrowd, config
 // accountPlatforms are the groups that are platforms, polled once saved.
 var accountPlatforms = []string{config.GroupHackerOne, config.GroupBugcrowd, config.GroupIntigriti, config.GroupYesWeHack, config.GroupVulBox, config.GroupIssueHunt, config.GroupGObugfree, config.GroupInspectiv}
 
-// settingsTabOf is the tab a group's box is on: HuntMail's on its own
-// page's Setup tab ("email"), the rest on Settings › Accounts.
+// settingsTabOf keeps application preferences easy to reach without moving
+// established platform/service links out of the Accounts tab.
 func settingsTabOf(group string) string {
-	if group == config.GroupHuntMail {
+	switch group {
+	case config.GroupHuntMail:
 		return "email"
+	case config.GroupAccess, config.GroupDisplay, config.GroupBrowser, config.GroupSources, config.GroupDeployment:
+		return "application"
+	default:
+		return "accounts"
 	}
-	return "accounts"
 }
 
 // accountsURL is the page a group's box is on, with msg to show there.
 func accountsURL(group, msg string) string {
+	if group == config.GroupAI {
+		return "/llm?msg=" + msg
+	}
 	if settingsTabOf(group) == "email" {
 		return "/email/setup?msg=" + msg + "#acct-" + group
 	}
-	return "/settings?tab=accounts&msg=" + msg + "#acct-" + group
+	return "/settings?tab=" + settingsTabOf(group) + "&msg=" + msg + "#acct-" + group
 }
 
 // accountsTab gathers the Accounts tab, or (tab "email") HuntMail's box
@@ -101,16 +118,37 @@ func (s *server) accountsTab(ctx context.Context, rows []platformRow, tab string
 		}
 	} else {
 		var err error
-		if fields, err = s.Accounts.Fields(ctx); err != nil {
+		if fields, err = s.accountFields(ctx); err != nil {
 			return nil, err
 		}
 	}
-	d := &accountsData{Tab: tab}
-	for _, key := range accountGroups {
+	locked := configurationStorageUnavailable(fields)
+	if locked {
+		for i := range fields {
+			fields[i].KeyUnavailable = true
+		}
+	}
+	d := &accountsData{Tab: tab, BackURL: accountReturnFromContext(ctx), KeyUnavailable: locked}
+	if s.Restart != nil {
+		if pending, runs := s.Restart.Pending(ctx); pending {
+			d.Restart = &restartState{Waiting: runs}
+		}
+	}
+	groups := append([]string(nil), accountGroups...)
+	if tab == "application" {
+		groups = []string{config.GroupAccess, config.GroupDisplay, config.GroupBrowser, config.GroupSources, config.GroupDeployment}
+	}
+	for _, f := range fields {
+		if f.Group != config.GroupAI && !slices.Contains(groups, f.Group) {
+			groups = append(groups, f.Group)
+		}
+	}
+	lastCategory := ""
+	for _, key := range groups {
 		if settingsTabOf(key) != tab {
 			continue
 		}
-		g := accountGroup{Key: key, Label: "Proxy and login browser", Aside: "every platform's traffic", Platform: slices.Contains(accountPlatforms, key)}
+		g := accountGroup{Key: key, Label: accountGroupLabel(key), Aside: "", Platform: slices.Contains(accountPlatforms, key)}
 		switch {
 		case g.Platform:
 			g.Label, g.Aside = platformLabel(key), "not set up"
@@ -130,25 +168,31 @@ func (s *server) accountsTab(ctx context.Context, rows []platformRow, tab string
 			if f.Group != key {
 				continue
 			}
-			g.Fields = append(g.Fields, f)
+			g.Fields = append(g.Fields, fieldView(f, accountDraftFrom(ctx)))
 			g.Saved = g.Saved || f.From == overrides.FromSaved || f.Unreadable
 			d.Unreadable = d.Unreadable || f.Unreadable
+			d.KeyUnavailable = d.KeyUnavailable || f.KeyUnavailable
 		}
 		if i := slices.IndexFunc(rows, func(r platformRow) bool { return r.Name == key }); i >= 0 {
 			g.Polled, g.SignIn, g.Aside = true, rows[i].SignIn, "polled"
 		}
+		g.Category = groupCategory(key)
+		g.NewCategory = g.Category != lastCategory
+		lastCategory = g.Category
+		g.prepareMethods(accountDraftFrom(ctx))
+		g.Configured = connectionConfigured(key, g.Fields)
+		g.Disconnectable = g.Configured && (g.Platform || key == config.GroupHuntMail || key == config.GroupPojia || key == config.GroupScan || key == config.GroupJev)
+		g.connectionState(d.Restart != nil)
+		if g.State == "failed" {
+			d.Attention++
+		}
 		d.Groups = append(d.Groups, g)
 		d.Total++
-		if g.Polled {
+		if g.Configured {
 			d.Configured++
 		}
 		if g.Saved {
 			d.Saved++
-		}
-	}
-	if s.Restart != nil {
-		if pending, runs := s.Restart.Pending(ctx); pending {
-			d.Restart = &restartState{Waiting: runs}
 		}
 	}
 	return d, nil
@@ -157,7 +201,7 @@ func (s *server) accountsTab(ctx context.Context, rows []platformRow, tab string
 // accountChanges reads a group's form: the fields whose value it changes.
 // An empty secret keeps the saved one; its "clear_" box clears it. Text
 // fields and switches change when they differ from the value in force, so
-// untouched ones keep following .env.
+// untouched ones keep the currently saved values.
 func accountChanges(r *http.Request, fields []overrides.FieldState, group string) map[string]*string {
 	changes := map[string]*string{}
 	for _, f := range fields {
@@ -173,7 +217,10 @@ func accountChanges(r *http.Request, fields []overrides.FieldState, group string
 		if !sent && !clearing {
 			continue
 		}
-		v := strings.TrimSpace(r.PostFormValue(f.Name))
+		v := r.PostFormValue(f.Name)
+		if !strings.HasSuffix(f.Name, "PASSWORD") {
+			v = strings.TrimSpace(v)
+		}
 		switch f.Kind {
 		case config.KindSecret:
 			switch {
@@ -200,16 +247,18 @@ func accountChanges(r *http.Request, fields []overrides.FieldState, group string
 
 // formGroup is the group a form is for, from accountGroups.
 func formGroup(r *http.Request) (string, bool) {
-	i := slices.Index(accountGroups, r.PostFormValue("group"))
-	if i < 0 {
-		return "", false
+	group := r.PostFormValue("group")
+	for _, field := range config.Editable {
+		if field.Group == group {
+			return group, true
+		}
 	}
-	return accountGroups[i], true
+	return "", false
 }
 
 // saveAccounts saves one group's form.
 func (s *server) saveAccounts(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, 16<<10)
+	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 	group, ok := formGroup(r)
 	if s.Accounts == nil || !ok {
 		s.renderSettings(w, r, http.StatusNotFound, "Those settings can't be changed here.")
@@ -220,12 +269,23 @@ func (s *server) saveAccounts(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	s.applyAccounts(w, r, group, accountChanges(r, fields, group), "accounts-saved")
+	if r.PostFormValue("disconnect") == "1" || r.PostFormValue("disconnect_website") == "1" {
+		changes := disconnectChanges(fields, group, r.PostFormValue("disconnect_website") == "1")
+		s.applyAccounts(w, r, group, changes, "accounts-disconnected")
+		return
+	}
+	if draft := connectionMethodProblem(r, fields, group); draft != nil {
+		s.accountProblem(w, r, group, draft, http.StatusBadRequest, "validation")
+		return
+	}
+	changes := accountChanges(r, fields, group)
+	applyConnectionMethod(r, fields, group, changes)
+	s.applyAccounts(w, r, group, changes, "accounts-saved")
 }
 
-// resetAccounts drops a group's saved values, going back to .env's.
+// resetAccounts is the legacy route for restoring application defaults.
 func (s *server) resetAccounts(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, 16<<10)
+	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 	group, ok := formGroup(r)
 	if s.Accounts == nil || !ok {
 		s.renderSettings(w, r, http.StatusNotFound, "Those settings can't be changed here.")
@@ -244,33 +304,69 @@ func (s *server) resetAccounts(w http.ResponseWriter, r *http.Request) {
 // group's platform to be polled after the restart, so its sign-in shows.
 func (s *server) applyAccounts(w http.ResponseWriter, r *http.Request, group string, changes map[string]*string, msg string) {
 	if len(changes) == 0 {
-		http.Redirect(w, r, accountsURL(group, "accounts-unchanged"), http.StatusSeeOther)
+		if isAccountPlatform(group) && r.PostFormValue("connect") == "1" {
+			fields, err := s.Accounts.Fields(r.Context())
+			if err != nil {
+				s.serverError(w, r, err)
+				return
+			}
+			var views []accountField
+			for _, field := range fields {
+				if field.Group == group {
+					views = append(views, fieldView(field, nil))
+				}
+			}
+			if !connectionConfigured(group, views) {
+				s.accountProblem(w, r, group, validationDraft(r, fields, group, nil), http.StatusBadRequest, "validation")
+				return
+			}
+			if err := s.Accounts.PollAfterRestart(r.Context(), group); err != nil {
+				s.accountProblem(w, r, group, validationDraft(r, fields, group, nil), http.StatusServiceUnavailable, "verification")
+				return
+			}
+			if s.Restart != nil {
+				s.Restart.Restart(false)
+			}
+			s.accountRedirect(w, r, group, "accounts-reconnecting")
+		} else {
+			s.accountRedirect(w, r, group, "accounts-unchanged")
+		}
+		return
+	}
+	if password, changed := changes["HUNTDECK_PASSWORD"]; changed && password != nil && *password != "" && r.PostFormValue("confirm_HUNTDECK_PASSWORD") != *password {
+		fields, _ := s.Accounts.Fields(r.Context())
+		draft := validationDraft(r, fields, group, nil)
+		draft.Invalid["HUNTDECK_PASSWORD"] = "The access passwords do not match."
+		s.accountProblem(w, r, group, draft, http.StatusBadRequest, "validation")
 		return
 	}
 	err := s.Accounts.Save(r.Context(), changes)
 	var invalid overrides.ValidationError
 	switch {
 	case errors.As(err, &invalid):
-		msg := "Not saved: " + strings.ReplaceAll(invalid.Error(), "\n", "; ") + "."
-		if settingsTabOf(group) == "email" {
-			s.renderMailSetup(w, r, http.StatusBadRequest, mailSetupView{Name: setup.DefaultName}, msg)
-		} else {
-			s.renderSettings(w, r, http.StatusBadRequest, msg)
-		}
+		fields, _ := s.Accounts.Fields(r.Context())
+		draft := validationDraft(r, fields, group, invalid)
+		s.accountProblem(w, r, group, draft, http.StatusBadRequest, "validation")
 		return
 	case err != nil:
-		s.serverError(w, r, err)
+		fields, _ := s.Accounts.Fields(r.Context())
+		code := "save"
+		if configurationStorageUnavailable(fields) || errors.Is(err, secretbox.ErrNoKey) {
+			code = "storage"
+		}
+		s.accountProblem(w, r, group, validationDraft(r, fields, group, nil), http.StatusInternalServerError, code)
 		return
 	}
-	if slices.Contains(accountPlatforms, group) {
+	if slices.Contains(accountPlatforms, group) && r.PostFormValue("disconnect") != "1" {
 		if err := s.Accounts.PollAfterRestart(r.Context(), group); err != nil {
 			s.Log.Warn("accounts: platform not marked to poll after the restart", "platform", group, "err", err)
+			msg = "accounts-check-unavailable"
 		}
 	}
 	if s.Restart != nil {
 		s.Restart.Restart(false)
 	}
-	http.Redirect(w, r, accountsURL(group, msg), http.StatusSeeOther)
+	s.accountRedirect(w, r, group, msg)
 }
 
 // restartNow restarts without waiting for running polls.
@@ -286,13 +382,15 @@ func (s *server) restartNow(w http.ResponseWriter, r *http.Request) {
 // restartStatus tells the Accounts tab's script whether the restart is
 // still waiting (it reloads the page once it isn't).
 func (s *server) restartStatus(w http.ResponseWriter, r *http.Request) {
-	pending := false
+	pending, waiting := false, false
 	if s.Restart != nil {
-		pending, _ = s.Restart.Pending(r.Context())
+		var runs []store.Run
+		pending, runs = s.Restart.Pending(r.Context())
+		waiting = len(runs) > 0
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	_ = json.NewEncoder(w).Encode(map[string]bool{"pending": pending})
+	_ = json.NewEncoder(w).Encode(map[string]bool{"pending": pending, "waiting": waiting})
 }
 
 // mailStatus asks HuntMail for its overview, briefly: Settings shows

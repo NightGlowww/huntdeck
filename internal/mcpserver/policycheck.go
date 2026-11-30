@@ -14,8 +14,11 @@ import (
 // own policy. The policy comes from the instance (the same text its Policy tab
 // shows); the plan comes from the caller.
 func (s *Server) policyCheck(ctx context.Context, args map[string]any) (string, error) {
+	if s.RemoteDecisions {
+		return s.remoteDecision(ctx, "huntdeck_policy_check", args)
+	}
 	if s.JevKey == "" {
-		return "", fmt.Errorf("no decision model configured: set HUNTDECK_JEV_KEY (Settings > Accounts > Decision model)")
+		return "", fmt.Errorf("no decision model configured: open Settings > Accounts > Decision model")
 	}
 	platform, handle := stringArg(args, "platform"), stringArg(args, "handle")
 	plan := stringArg(args, "plan")
@@ -41,7 +44,7 @@ func (s *Server) policyCheck(ctx context.Context, args map[string]any) (string, 
 	client := &jev.Client{BaseURL: s.JevURL, Key: s.JevKey, Model: s.JevModel, Proxy: s.JevProxy, Provider: s.JevProvider, AccountID: s.JevAccountID, WorkspaceID: s.JevWorkspaceID}
 	a, err := policycheck.Check(ctx, client, platform+"/"+handle, policy, plan)
 	if err != nil {
-		return "", err
+		return "", s.decisionError(err)
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s · %s\n%s", a.Call, a.Model, a.Why)
@@ -56,5 +59,5 @@ func (s *Server) policyCheck(ctx context.Context, args map[string]any) (string, 
 	if len(a.Unknown) > 0 {
 		fmt.Fprintf(&b, "\n  not answered: %s", strings.Join(a.Unknown, ", "))
 	}
-	return b.String(), nil
+	return s.redactDecisionText(b.String()), nil
 }

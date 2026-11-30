@@ -125,7 +125,7 @@ func TestBrowserTab(t *testing.T) {
 	// Without VNC, live view is absent and the note explains why.
 	withoutVNC := newTestEnv(t, func(d *Deps) { d.Browser = &fakeBrowser{} })
 	_, noVNCBody := withoutVNC.do(withoutVNC.client(), "GET", "/settings?tab=browser", nil, nil)
-	if strings.Contains(noVNCBody, `data-vnc`) || !strings.Contains(noVNCBody, `HUNTDECK_VNC=false`) {
+	if strings.Contains(noVNCBody, `data-vnc`) || !strings.Contains(noVNCBody, `Live browser viewing is unavailable.`) {
 		t.Errorf("expected non-live note without VNC")
 	}
 	// Read-only copies never expose browser status.

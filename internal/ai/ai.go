@@ -18,6 +18,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/mdpsec/huntdeck/internal/httpclient"
 )
 
 // Client is one OpenAI-compatible endpoint.
@@ -132,7 +134,9 @@ func (c *Client) post(ctx context.Context, body request) (*response, error) {
 	}
 	hc := c.HTTP
 	if hc == nil {
-		hc = &http.Client{Timeout: 60 * time.Second}
+		transport := httpclient.NewTransport(nil)
+		defer transport.CloseIdleConnections()
+		hc = &http.Client{Timeout: 60 * time.Second, Transport: transport}
 	}
 	res, err := hc.Do(req)
 	if err != nil {

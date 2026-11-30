@@ -17,8 +17,9 @@ type tool struct {
 	// Write is set on the tools that change something; a read-only
 	// server leaves them out.
 	Write bool
-	// Local marks a tool that answers without asking the instance: the JSON
-	// sweep parses what the fake answered, and there is no fake in its path.
+	// Local marks model-backed text rather than an ordinary JSON API lookup.
+	// HTTP executes these locally; stdio delegates them. The JSON API sweep
+	// skips them because its generic JSON fixture cannot stand in for a model.
 	Local bool
 	Call  func(ctx context.Context, s *Server, args map[string]any) (string, error)
 }
@@ -305,7 +306,7 @@ var tools = []tool{
 			"bounty":   prop("boolean", "Only currently bounty-eligible targets on paying programs"),
 			"one":      prop("boolean", "One row per program, its best target only"),
 			"explain":  prop("boolean", "With true, each row carries its factor breakdown: what each input did to its score"),
-		}, ""),
+		}),
 		Call: func(ctx context.Context, s *Server, args map[string]any) (string, error) {
 			// The same filters the page's chips set: a tool that ignores them
 			// answers a different question than the one asked.
@@ -341,7 +342,7 @@ var tools = []tool{
 			"rev":    prop("string", "1 to reverse the sort"),
 			"limit":  prop("integer", "How many platforms to return (default 50, at most 100)"),
 			"offset": prop("integer", "Skip this many"),
-		}, ""),
+		}),
 		Call: func(ctx context.Context, s *Server, args map[string]any) (string, error) {
 			q := query(args, "q", "bounty", "sort", "rev")
 			if n := numberArg(args, "limit", 0); n > 0 {
@@ -378,7 +379,7 @@ var tools = []tool{
 	},
 	{
 		Name:        "huntdeck_triage",
-		Description: "Ask the decision model whether a finding would survive triage, before it is submitted. Two probabilities come back: would a triager accept it, and do the supplied artefacts prove the impact. Needs HUNTDECK_JEV_KEY.",
+		Description: "Ask the decision model whether a finding would survive triage, before it is submitted. Two probabilities come back: would a triager accept it, and do the supplied artefacts prove the impact. Uses the decision model saved in HuntDeck Settings.",
 		Local:       true,
 		Schema: object(map[string]any{
 			"title":    prop("string", "the finding in one line"),
@@ -394,7 +395,7 @@ var tools = []tool{
 	},
 	{
 		Name:        "huntdeck_policy_check",
-		Description: "Ask the decision model whether a testing plan complies with a program's own policy text. The policy comes from the instance; the plan comes from you. Answers forbidden, check_first or allowed with P(comply). Needs HUNTDECK_JEV_KEY.",
+		Description: "Ask the decision model whether a testing plan complies with a program's own policy text. The policy comes from the instance; the plan comes from you. Answers forbidden, check_first or allowed with P(comply). Uses the decision model saved in HuntDeck Settings.",
 		Local:       true,
 		Schema: object(map[string]any{
 			"platform": prop("string", "hackerone, bugcrowd, intigriti, yeswehack, vulbox, issuehunt, gobugfree, inspectiv, independent or custom"),
@@ -429,7 +430,7 @@ func (s *Server) callTool(ctx context.Context, name string, args map[string]any)
 			continue
 		}
 		if s.ReadOnly && t.Write {
-			return "", fmt.Errorf("%s changes the instance, and this server is read-only (HUNTDECK_MCP_READONLY)", name)
+			return "", fmt.Errorf("%s changes the instance, and this client is read-only", name)
 		}
 		return t.Call(ctx, s, args)
 	}

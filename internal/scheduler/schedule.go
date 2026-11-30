@@ -101,8 +101,8 @@ func FormatInterval(d time.Duration) string {
 	return out
 }
 
-// Schedule holds every platform's polling settings: defaults from the
-// environment, overridden by settings saved in the UI. Saving wakes the
+// Schedule holds every platform's polling settings: product defaults,
+// replaced by settings saved in the UI. Saving wakes the
 // scheduler, so changes apply without a restart.
 type Schedule struct {
 	st       *store.Store
@@ -170,7 +170,7 @@ func (s *Schedule) Get(platform string) Settings {
 	return s.defaults[platform]
 }
 
-// Default returns a platform's settings from the environment.
+// Default returns a platform's product defaults.
 func (s *Schedule) Default(platform string) Settings { return s.defaults[platform] }
 
 // Overridden reports whether a platform uses settings saved in the UI.

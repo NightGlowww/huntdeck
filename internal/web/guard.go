@@ -35,8 +35,8 @@ func hostGuard(allowed []string, next http.Handler) http.Handler {
 		w.WriteHeader(http.StatusMisdirectedRequest)
 		_, _ = w.Write([]byte("HuntDeck doesn't recognise the hostname in this request.\n\n" +
 			"If you reach HuntDeck through a hostname (for example a tailnet or LAN name),\n" +
-			"add it to HUNTDECK_ALLOWED_HOSTS and restart. Requests by IP address and\n" +
-			"localhost always work.\n"))
+			"open the existing allowed address or localhost, then add the hostname in\n" +
+			"Settings > Application > Access & security.\n"))
 	})
 }
 

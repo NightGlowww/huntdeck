@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mdpsec/huntdeck/internal/httpclient"
 	"github.com/mdpsec/huntdeck/internal/store"
 )
 
@@ -42,7 +43,7 @@ type Notifier struct {
 
 // New returns a notifier with a 20-second HTTP timeout.
 func New(st *store.Store, log *slog.Logger, timezone string) *Notifier {
-	return &Notifier{Store: st, Log: log, Client: &http.Client{Timeout: 20 * time.Second},
+	return &Notifier{Store: st, Log: log, Client: &http.Client{Timeout: 20 * time.Second, Transport: httpclient.NewTransport(nil)},
 		TelegramAPI: "https://api.telegram.org", Timezone: timezone}
 }
 
@@ -83,7 +84,7 @@ func (n *Notifier) channels(ctx context.Context) ([]store.NotifyChannel, error) 
 	}
 	var out []store.NotifyChannel
 	for _, c := range all {
-		if c.Enabled {
+		if c.Enabled && !c.ConfigUnreadable {
 			out = append(out, c)
 		}
 	}
@@ -123,6 +124,9 @@ func route(chans []store.NotifyChannel, events []Event) ([]store.OutboxMessage, 
 	var outbox []store.OutboxMessage
 	var pending []store.PendingEvent
 	for _, c := range chans {
+		if c.ConfigUnreadable {
+			continue
+		}
 		rules := ParseRules(c.Rules)
 		var matched []Event
 		for _, e := range events {
@@ -357,6 +361,9 @@ func retryAt(now time.Time, attempt int, err error) time.Time {
 // gone out in all.
 func (n *Notifier) deliver(ctx context.Context, c store.NotifyChannel, kind string, events []Event, at time.Time, skip int,
 	base string, loc *time.Location) (int, error) {
+	if c.ConfigUnreadable {
+		return skip, &sendError{msg: "notification settings cannot be decrypted; restore the saved key or configure the channel again", permanent: true}
+	}
 	cfg := ParseConfig(c.Config)
 	if c.Kind == store.NotifyWebhook {
 		body, err := webhookBody(kind, events, at, base)

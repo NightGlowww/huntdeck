@@ -13,7 +13,7 @@ import (
 
 // healthcheck lets Docker probe the server without curl in the image.
 func healthcheck(_, stderr io.Writer) int {
-	cfg, err := config.Load(config.OSSource)
+	cfg, err := config.Load(config.BootstrapSource(config.OSSource))
 	if err != nil {
 		fmt.Fprintf(stderr, "healthcheck: invalid configuration: %v\n", err)
 		return 1

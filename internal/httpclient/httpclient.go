@@ -35,7 +35,7 @@ type Options struct {
 	MaxBackoff    time.Duration // cap on any single delay; default 2m
 	Timeout       time.Duration // per attempt; default 30s
 	MaxBodyBytes  int64         // default 32 MiB
-	Proxy         *url.URL      // optional HTTP(S) proxy, e.g. Burp
+	Proxy         *url.URL      // explicit HTTP(S) proxy; nil means direct, never environment-derived
 	UserAgent     string        // default "HuntDeck/<version>"
 
 	// Jar, if set, stores cookies across requests (for platforms with a
@@ -100,10 +100,7 @@ func New(o Options) *Client {
 		o.Sleep = sleepCtx
 	}
 
-	tr := http.DefaultTransport.(*http.Transport).Clone()
-	if o.Proxy != nil {
-		tr.Proxy = http.ProxyURL(o.Proxy)
-	}
+	tr := NewTransport(o.Proxy)
 	allowed := map[string]bool{}
 	for _, h := range o.RedirectHosts {
 		allowed[strings.ToLower(h)] = true

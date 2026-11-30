@@ -14,10 +14,13 @@ fails=0
 say() { printf '%-24s %s\n' "$1" "$2"; }
 pass() { say "$1" "fails, as it should"; }
 blind() { say "$1" "DID NOT FAIL: the gate is blind"; fails=$((fails + 1)); }
+auth_file=$(mktemp)
+trap 'rm -f "$auth_file"' EXIT
+printf '# Netscape HTTP Cookie File\n# HuntDeck-Auth-Required: no\n' > "$auth_file"
 
 # 1. bench against nothing. A refused connection takes no time, which is
 #    exactly how it used to pass.
-if base=http://127.0.0.1:1 "$root/scripts/bench.sh" --check >/tmp/gates-bench.log 2>&1; then
+if base=http://127.0.0.1:1 "$root/scripts/bench.sh" --cookie-file "$auth_file" --check >/tmp/gates-bench.log 2>&1; then
   blind "bench --check"
 elif grep -q 'did not answer' /tmp/gates-bench.log; then
   pass "bench --check"
@@ -33,7 +36,7 @@ printf '<html><body><h1>not huntdeck</h1></body></html>' > "$dir/index.html"
 ( cd "$dir" && exec python3 -m http.server "$port" --bind 127.0.0.1 >/dev/null 2>&1 ) &
 srv=$!
 for _ in $(seq 1 25); do curl -fs -o /dev/null "http://127.0.0.1:$port/" && break; sleep 0.2; done
-if "$root/scripts/smoke.sh" --url "http://127.0.0.1:$port" >/tmp/gates-smoke.log 2>&1; then
+if "$root/scripts/smoke.sh" --url "http://127.0.0.1:$port" --cookie-file "$auth_file" >/tmp/gates-smoke.log 2>&1; then
   blind "smoke (content)"
 elif grep -q 'without data-page' /tmp/gates-smoke.log; then
   pass "smoke (content)"

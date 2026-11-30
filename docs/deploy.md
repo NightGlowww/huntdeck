@@ -1,26 +1,20 @@
 # Deploying HuntDeck
 
-Three shapes, from the least to the most work. All end with the same thing:
-one container, a data volume, and a reverse proxy that terminates TLS.
+This fork is delivered as one source-built container with a persistent data
+volume. The default host binding is localhost. A new installation needs no
+`.env` file: open the product to connect accounts and configure features.
 
-## 1. The published image
-
-The shortest path, and the one the README describes:
-
-```sh
-docker compose pull && docker compose up -d
-```
-
-`image: ghcr.io/mdpsec/huntdeck:latest` comes with Chrome (for website logins)
-and noVNC (for watching them). Nothing needs a compiler.
-
-## 2. Built on the host
-
-For a fork, a patch, or a host that would rather build:
+## 1. Build this checkout
 
 ```sh
 docker compose up -d --build
 ```
+
+The default image name is `huntdeck:local`. It contains this fork's code, Chrome
+or Chromium, and the optional browser viewer. The upstream published image is a
+different distribution and does not include this fork's changes.
+
+## 2. Adjust a source build
 
 The build needs Docker Hub (base images), `proxy.golang.org` (modules),
 `dl.google.com` (Chrome) and `github.com` (noVNC). Where one of those is slow
@@ -59,14 +53,34 @@ services:
 `--mode full` instead rsyncs the whole checkout and lets the host build
 (`docker compose build`). `--dry-run` prints every command without running it.
 
+### Application configuration upgrade
+
+Version 2 imports functional configuration into the application database on the
+first start. Keep the existing deployment inputs available for this first start;
+do not delete a credential source before the import and effective-configuration
+comparison succeed. Access protection, proxy routing and sync intervals must
+remain equivalent. The `secret.key` file is part of the configuration backup.
+
+Once the stored configuration is verified, remove functional variables and their
+legacy file/alias references from the host environment or Compose overrides.
+Keep only deployment locations and port/volume placement where needed, then
+recreate the container after the complete active-poll census is idle. Recheck
+access with a newly generated private session and confirm the same settings
+survive without the old inputs. Store any rollback copy of the old environment
+encrypted, not as a second plaintext `.env.bak`.
+
+The source build for this fork is `docker compose up -d --build`. It uses
+`huntdeck:local`; `docker compose pull` does not install this fork's changes.
+
 ### Recreate only after polls finish
 
 Both deploy modes finish building first, then run `scripts/deploy-idle.py`
 immediately before `docker compose up`, in the same remote shell. The guard
 requires the existing container to be running, host Python 3, and the same sudo
-access already used for Docker. It reads the running container's access password
-in memory and authenticates against `http://127.0.0.1:8080/api/v1/status`; it does
-not print the password, cookies or response body, or send requests elsewhere.
+access already used for Docker. It asks the current container's `huntdeck session`
+command for a private cookie file and verifies it against loopback status. It
+never prints a password, cookie or response body. Temporary files in the container
+and on the host are removed after use.
 
 The API's `last_polls` is **not** a complete active-poll census: it selects the
 latest row per platform/mode, while a normal poll and a single-program refresh
@@ -75,14 +89,18 @@ The guard therefore also locates the container's mounted database through Docker
 and opens it read-only, including its live WAL. It counts **all** rows with
 `status='running'` or no `finished_at`, without a history limit. This works with
 the already-running v1.10.7 binary; no new endpoint is required.
-The query belongs to `internal/store/deploy_active_polls.sql`; both deploy modes
-ship that resource, and the Python helper only loads and executes it read-only.
+The queries belong to `internal/store/deploy_active_polls.sql` and the
+`appsettings_*.sql` resources; both deploy modes ship them and the helpers use
+read-only connections. An old binary may use a temporary legacy authentication
+bridge only when it explicitly lacks `session`, the schema is 1–80, and no
+application configuration has been migrated. Missing/corrupt modern metadata
+never re-enables the old environment password.
 
 The default URL remains `http://127.0.0.1:8080`. If `HUNTDECK_PUBLISH` selects a
 different loopback port, pass the same origin to `--url`, for example
 `--url http://127.0.0.1:8081` for `HUNTDECK_PUBLISH=127.0.0.1:8081`. The guard,
 health checks, smoke and performance records all use this URL. Only an HTTP
-loopback origin is accepted; the guard never sends the password to a public URL.
+loopback origin is accepted; the guard stays on loopback and does not expose the stored password.
 
 Active polls are checked every five seconds for up to 300 seconds. Change the
 deadline with `--idle-timeout SECONDS`; `0` performs one check and refuses if busy.
@@ -125,7 +143,9 @@ A deploy is not a release until the smoke run after it passes: the restart is
 the part that fails, and it fails after the script has already said done.
 
 For mobile shell changes, also run `node scripts/mobile-audit.mjs --base URL
---out /tmp/huntdeck-mobile` (the access password comes from `HD_PASSWORD`).
+--out /tmp/huntdeck-mobile --cookie-file /private/session.cookies`. Generate
+the private file with `huntdeck session` or `scripts/auth_helper.py`; remove it
+after the check.
 It uses Chrome's native CDP interface to check phone, tablet and desktop
 navigation, touch targets, stacking, scroll/focus restoration, and empty states.
 The JSON report contains geometry and pass/fail results; screenshots can contain
@@ -153,7 +173,7 @@ exits 1, so it can gate a deploy.
 HuntDeck has **no accounts** by design. There are two ways to keep a copy on a
 public address private, and one of them is enough:
 
-- **`HUNTDECK_PASSWORD`** (recommended): the app's own login page, one
+- **Access password in Settings › Application › Access & security**: the app's own login page, one
   password, one signed cookie (30 days, 8 attempts per 10 minutes). Localized,
   themed, and it holds the session so the browser does not ask twice.
 - **The proxy's HTTP Basic Auth** (1Panel's *网站 → 密码访问*, nginx
@@ -162,7 +182,7 @@ public address private, and one of them is enough:
 
 Running both means two prompts for one page. Choose one. If the image predates
 the login page (`/login` answers 404), the proxy's Basic Auth is the only gate
-that exists — set `HUNTDECK_PASSWORD` when you deploy a build that has it, then
+that exists — enable the access password in the application, then
 turn the proxy gate off.
 
 Keep the port published to `127.0.0.1` either way; the proxy is what faces the
@@ -246,7 +266,7 @@ Three layers, each cheap and each visible in the logs:
    `/opt/1panel/apps/openresty/openresty/conf/http.d/huntdeck-ratelimit.conf`,
    used by a `location = /login` block in the site's proxy config. Scans of
    `/login` cost the scanner, not the owner: the budget is per address.
-2. **The app**: `HUNTDECK_PASSWORD`'s login counts wrong passwords per
+2. **The app**: the access-password login counts wrong passwords per
    client address (8 per 10 minutes), and separately across all addresses
 (20 per minute) so a distributed spray — or a proxy hiding everyone behind
 one address — slows to a crawl without locking the owner out for long.
@@ -286,8 +306,9 @@ pages, and the MCP server — and exits non-zero on the first thing that is
 wrong:
 
 ```sh
-HD_PASSWORD='…' scripts/smoke.sh --url https://huntdeck.example --mcp bin/huntdeck-mcp
-# or: HD_PASSWORD='…' make smoke URL=https://huntdeck.example
+scripts/smoke.sh --url http://127.0.0.1:8080 --mcp bin/huntdeck-mcp
+# For a check outside the deployment host, supply a private session file:
+scripts/smoke.sh --url https://huntdeck.example --cookie-file /private/session.cookies
 ```
 
 `--backups DIR` adds one more check: a `huntdeck-backup-*.tar.gz` in `DIR`
@@ -315,11 +336,11 @@ and again when it recovers (no repeats while it stays up or down):
 
 ```sh
 # one run, cron-friendly: exit 0 healthy, 1 not
-HD_PASSWORD='…' scripts/watch.sh --url https://huntdeck.example \
+scripts/watch.sh --url https://huntdeck.example --cookie-file /private/session.cookies \
   --alert-webhook https://hooks.example/…
 
 # keep watching in the foreground (every 5 minutes)
-HD_PASSWORD='…' scripts/watch.sh --url https://huntdeck.example --every 300 \
+scripts/watch.sh --url https://huntdeck.example --cookie-file /private/session.cookies --every 300 \
   --alert-bark DEVICE_KEY --alert-serverchan SCT…
 ```
 
@@ -342,8 +363,7 @@ elsewhere: one file per watched instance when a host watches several.
 Cron example on the host itself:
 
 ```
-*/5 * * * * cd /opt/huntdeck && set -a && . ./.env && set +a && HD_PASSWORD="$HUNTDECK_PASSWORD" \
-  HD_ALERT_BARK=… scripts/watch.sh --url http://127.0.0.1:8080 >/var/log/huntdeck-watch.log 2>&1
+*/5 * * * * cd /opt/huntdeck && scripts/watch.sh --url http://127.0.0.1:8080 >/var/log/huntdeck-watch.log 2>&1
 ```
 
 ## Backing it up
