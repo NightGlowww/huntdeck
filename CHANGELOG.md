@@ -15,6 +15,14 @@ start) stay compatible within a major version.
 - HuntDeck Public has a shorter banner with a single self-hosting link.
   Feedback and the optional X account link are in the sidebar.
 
+## [2.0.1] - 2026-11-30
+
+### Fixed
+
+- Deployment and maintenance checks read private session files through the
+  running container, including tmpfs mounts that Docker's archive-copy endpoint
+  cannot see. Version 2.0.0 applied its data migration but failed this final check.
+
 ## [2.0.0] - 2026-11-30
 
 ### Added
@@ -407,7 +415,7 @@ The first public release.
   it begins with months of history for the public programs
   (`HUNTDECK_SEED_URL=off` to start empty).
 
-[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.0.1...HEAD
 [1.10.7]: https://github.com/NightGlowww/huntdeck/compare/v1.10.6...v1.10.7
 
 [1.11.0]: https://github.com/NightGlowww/huntdeck/compare/v1.10.7...v1.11.0
@@ -415,3 +423,5 @@ The first public release.
 [1.11.1]: https://github.com/NightGlowww/huntdeck/compare/v1.11.0...v1.11.1
 
 [2.0.0]: https://github.com/NightGlowww/huntdeck/compare/v1.11.1...v2.0.0
+
+[2.0.1]: https://github.com/NightGlowww/huntdeck/compare/v2.0.0...v2.0.1

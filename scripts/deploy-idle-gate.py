@@ -67,13 +67,19 @@ class Fixture(http.server.BaseHTTPRequestHandler):
 
 
 MOCK = r'''#!/usr/bin/env python3
-import io, json, os, pathlib, shutil, subprocess, sys, tarfile, time, urllib.parse
+import json, os, pathlib, shutil, subprocess, sys, time, urllib.parse
 tool=pathlib.Path(sys.argv[0]).name
 work=pathlib.Path(os.environ["GATE_WORK"])
 scenario=os.environ["GATE_SCENARIO"]
 def event(name):
     with (work/"calls").open("a") as log: log.write(name+"\n")
 if tool in ("go","sleep"):
+    sys.exit(0)
+if tool=="stat":
+    # The runtime image uses GNU stat. Preserve its two metadata reads when
+    # this fixture runs on macOS, whose system stat uses different switches.
+    info=pathlib.Path(sys.argv[-1]).stat()
+    print(format(info.st_mode & 0o7777,"o") if sys.argv[2]=="%a" else info.st_size)
     sys.exit(0)
 if tool=="sudo":
     args=sys.argv[1:]
@@ -100,7 +106,11 @@ if tool=="docker":
     elif args==["inspect","--format","{{json .Mounts}}","fixture-container"]:
         print(json.dumps([{"Type":"bind","Source":str(work/"volume"),"Destination":"/data"}]))
     elif args[:4]==["exec","fixture-container","sh","-c"]:
-        if "HUNTDECK_DATA_DIR" in args[4]: print("value\n/data",end="")
+        if len(args)>5 and args[-2]=="huntdeck-session-read":
+            if scenario=="read-error": sys.exit(1)
+            source=work/"container"/pathlib.Path(args[-1]).name
+            sys.exit(subprocess.call(["sh","-c",args[4],args[-2],str(source)]))
+        elif "HUNTDECK_DATA_DIR" in args[4]: print("value\n/data",end="")
         elif "HUNTDECK_PASSWORD" in args[4]:
             event("legacy-password-read");print("value\nfixture-only-password-never-log",end="")
         else: sys.exit(98)
@@ -123,9 +133,7 @@ if tool=="docker":
     elif args==["exec","fixture-container","/huntdeck","version"]:
         print("huntdeck v1.10.7 (fixture)" if scenario=="legacy-1.10.7" else "huntdeck v1.11.1 (fixture)")
     elif args and args[0]=="cp":
-        if scenario=="copy-error": sys.exit(1)
-        source=work/"container"/pathlib.Path(args[1].split(":",1)[1]).name
-        with tarfile.open(fileobj=sys.stdout.buffer,mode="w|") as archive: archive.add(source,arcname=source.name)
+        event("forbidden-docker-archive");sys.exit(98)
     elif args[:4]==["exec","fixture-container","/bin/rm","--"]:
         (work/"container"/pathlib.Path(args[-1]).name).unlink(missing_ok=True);event("session-removed")
     elif args[:2]==["compose","build"]:
@@ -180,7 +188,7 @@ def main():
         scratch = Path(scratch)
         bindir = scratch / "bin"
         bindir.mkdir()
-        for name in ("ssh", "sudo", "docker", "rsync", "go", "sleep"):
+        for name in ("ssh", "sudo", "docker", "rsync", "go", "sleep", "stat"):
             executable = bindir / name
             executable.write_text(MOCK)
             executable.chmod(0o700)
@@ -189,7 +197,7 @@ def main():
         thread.start()
         try:
             for mode in ("binary", "full"):
-                for scenario in ("idle", "active", "shadowed", "status-error", "malformed", "database-error", "container-error", "no-container", "missing-query", "session-error", "copy-error", "pending-change", "pending-open", "pending-clear", "legacy-idle", "legacy-empty", "legacy-active", "legacy-shadowed", "migrated-old", "legacy-partial", "legacy-bad-marker", "legacy-broken-db", "legacy-auth-error", "legacy-1.10.7", "legacy-schema81-no-table", "legacy-schema81-no-marker", "legacy-initialized-pre81", "ambiguous-help"):
+                for scenario in ("idle", "active", "shadowed", "status-error", "malformed", "database-error", "container-error", "no-container", "missing-query", "session-error", "read-error", "pending-change", "pending-open", "pending-clear", "legacy-idle", "legacy-empty", "legacy-active", "legacy-shadowed", "migrated-old", "legacy-partial", "legacy-bad-marker", "legacy-broken-db", "legacy-auth-error", "legacy-1.10.7", "legacy-schema81-no-table", "legacy-schema81-no-marker", "legacy-initialized-pre81", "ambiguous-help"):
                     work = scratch / (mode + "-" + scenario)
                     (work / "volume").mkdir(parents=True)
                     (work / "remote").mkdir()

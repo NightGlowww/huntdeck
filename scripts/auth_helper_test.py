@@ -9,7 +9,6 @@ import os
 from pathlib import Path
 import subprocess
 import sqlite3
-import tarfile
 import tempfile
 import threading
 import time
@@ -52,20 +51,14 @@ class FakeDocker:
             self.files[target] = cookie_bytes(base, self.required)
             return subprocess.CompletedProcess(args, 0, TOKEN.encode() if self.failure == "stdout" else b"", b"")
         if args[0] == "cp":
-            if self.failure == "copy":
-                raise AuthError("copy failed")
-            path = args[1].split(":", 1)[1]
-            stream = io.BytesIO()
-            with tarfile.open(fileobj=stream, mode="w") as archive:
-                info = tarfile.TarInfo(Path(path).name)
-                info.mode = 0o600
-                if self.failure == "symlink-tar":
-                    info.type, info.linkname = tarfile.SYMTYPE, "/fixture/never-extract"
-                    archive.addfile(info)
-                else:
-                    info.size = len(self.files[path])
-                    archive.addfile(info, io.BytesIO(self.files[path]))
-            return subprocess.CompletedProcess(args, 0, stream.getvalue(), b"")
+            raise AssertionError("session transfer used Docker's archive API")
+        if args[0] == "exec" and args[2:4] == ("sh", "-c") and args[-2] == "huntdeck-session-read":
+            if self.failure in ("read", "symlink", "mode", "size"):
+                raise AuthError("session read rejected")
+            body = self.files[args[-1]]
+            if self.failure == "oversized-output":
+                body = b"x" * 16385
+            return subprocess.CompletedProcess(args, 0, body, b"")
         if args[0] == "exec" and args[2] == "/bin/rm":
             if self.failure == "cleanup":
                 return subprocess.CompletedProcess(args, 1, b"", b"")
@@ -138,7 +131,7 @@ class AuthTests(unittest.TestCase):
         self.assertTrue(verify_session(target, self.base)[1])
 
     def test_failures_do_not_leave_usable_host_cookie(self):
-        for failure in ("config", "stdout", "copy", "symlink-tar", "cleanup"):
+        for failure in ("config", "stdout", "read", "symlink", "mode", "size", "oversized-output", "cleanup"):
             with self.subTest(failure=failure):
                 docker, target = FakeDocker(failure), self.root / failure
                 with self.assertRaises(AuthError):

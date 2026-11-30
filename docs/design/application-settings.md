@@ -76,3 +76,10 @@ reference before removing legacy deployment inputs, then repeat verification
 after recreation. The exact deployed version, commit and verification result
 belong in the published release notes. Previous database/key and encrypted
 environment backups are kept together for rollback.
+
+The first production rollout exposed a Docker integration difference: its archive
+copy endpoint did not see the session file inside the running container's tmpfs.
+The application and migration were healthy, while the post-deployment smoke
+correctly failed. Version 2.0.1 transfers the bounded private file from inside
+the running mount namespace, keeps its contents out of terminal output, and
+retains permission, type, size, authentication and cleanup checks.

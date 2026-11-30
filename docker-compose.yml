@@ -4,7 +4,7 @@ services:
     build:
       context: .
       args:
-        VERSION: v2.0.0
+        VERSION: v2.0.1
     restart: unless-stopped
     init: true # reaps the login browser's child processes
     ports:

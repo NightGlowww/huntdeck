@@ -8,7 +8,6 @@ its existing access cookie. No password is read from .env or Docker metadata.
 import argparse
 from contextlib import closing, contextmanager
 import http.cookiejar
-import io
 import json
 import os
 from pathlib import Path
@@ -16,7 +15,6 @@ import stat
 import sqlite3
 import subprocess
 import sys
-import tarfile
 import tempfile
 import time
 import urllib.error
@@ -306,18 +304,21 @@ def issue_session(base, destination, docker):
         issued = True
         if result.stdout:
             raise AuthError("the session command produced unexpected output")
-        archive = docker.run("cp", docker.container + ":" + remote, "-").stdout
-        if len(archive) > 131072:
+        # Docker's archive API can fail on a read-only rootfs with tmpfs /tmp.
+        # Read inside that mount namespace instead; stdout stays captured in
+        # Python. The path is a separate argument, never interpolated into sh.
+        transfer = '''set -eu
+file=$1
+[ ! -L "$file" ] && [ -f "$file" ]
+[ "$(stat -c %a -- "$file")" = 600 ]
+size=$(stat -c %s -- "$file")
+case "$size" in ''|*[!0-9]*) exit 1 ;; esac
+[ "$size" -le 16384 ]
+head -c 16385 -- "$file"
+'''
+        body = docker.run("exec", docker.container, "sh", "-c", transfer, "huntdeck-session-read", remote).stdout
+        if len(body) > 16384:
             raise AuthError("unexpected session transfer")
-        try:
-            with tarfile.open(fileobj=io.BytesIO(archive), mode="r:*") as tar:
-                entries = tar.getmembers()
-                if len(entries) != 1 or not entries[0].isfile() or entries[0].size > 16384:
-                    raise ValueError()
-                with tar.extractfile(entries[0]) as source:
-                    body = source.read(16385)
-        except (tarfile.TarError, ValueError, OSError):
-            raise AuthError("invalid session transfer") from None
         write_private(destination, body)
         local_created = True
         try:
