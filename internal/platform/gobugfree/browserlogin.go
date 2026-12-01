@@ -176,6 +176,9 @@ func (c *Client) browserLogin(ctx context.Context) error {
 				return clickKeycloakSubmit(ctx, p)
 			}},
 			"totp": {Sends: "the 2FA code", Do: func(ctx context.Context, p weblogin.Page) error {
+				if err := c.chooseOTPCredential(ctx, p); err != nil {
+					return err
+				}
 				code, err := c.account.Code(ctx)
 				if err != nil {
 					return err
@@ -217,6 +220,83 @@ func clickKeycloakSubmit(ctx context.Context, p weblogin.Page) error {
 		return p.Click(ctx, sel)
 	}
 	return p.Press(ctx)
+}
+
+// otpDeviceLabel is the name this install gives the authenticator whose secret
+// it holds: the Device Name field of GObugfree's setup page. Keycloak lists
+// every authenticator of the account on the one-time-code page and checks the
+// code only against the selected one, so with a second app enrolled the
+// default selection is that other app and a code from HuntDeck's secret reads
+// as "This code is not valid".
+const otpDeviceLabel = "HuntDeck"
+
+type pageEvaluator interface {
+	Eval(ctx context.Context, expr string, result any) error
+}
+
+// chooseOTPCredential selects, on the one-time-code page, the authenticator
+// that holds this install's secret. The page offers a choice only when the
+// account has more than one; otherwise this does nothing. It never fails the
+// sign-in: a page it cannot read is left as it was.
+func (c *Client) chooseOTPCredential(ctx context.Context, p weblogin.Page) error {
+	return c.chooseOTPCredentialOn(ctx, p)
+}
+
+func (c *Client) chooseOTPCredentialOn(ctx context.Context, p pageEvaluator) error {
+	var out struct {
+		Chosen string   `json:"chosen"`
+		Labels []string `json:"labels"`
+	}
+	expr := chooseOTPCredentialScript(otpDeviceLabel)
+	if err := p.Eval(ctx, expr, &out); err != nil {
+		c.log.Debug("gobugfree: the 2FA page's authenticator list is unreadable", "err", err)
+		return nil
+	}
+	if out.Chosen != "" {
+		c.log.Info("gobugfree: chose the authenticator for the 2FA code",
+			"device", out.Chosen, "offered", strings.Join(out.Labels, " | "))
+	}
+	return nil
+}
+
+func chooseOTPCredentialScript(target string) string {
+	want, _ := json.Marshal(strings.ToLower(strings.TrimSpace(target)))
+	return `(() => {
+		const want = ` + string(want) + `;
+		const norm = s => (s || '').replace(/\s+/g, ' ').trim().toLowerCase();
+		const labelOf = el => {
+			if (!el) return '';
+			if (el.labels && el.labels.length) return norm(el.labels[0].textContent);
+			const forId = el.id ? [...document.getElementsByTagName('label')].find(l => l.htmlFor === el.id || l.getAttribute('for') === el.id) : null;
+			if (forId) return norm(forId.textContent);
+			const near = el.closest('label, .pf-c-radio, .radio, .form-check');
+			return norm(near ? near.textContent : (el.getAttribute('aria-label') || ''));
+		};
+		const pick = el => {
+			el.click();
+			if (!el.checked) el.checked = true;
+			el.dispatchEvent(new Event('change', {bubbles: true}));
+			return labelOf(el);
+		};
+		const choose = (sel, option) => {
+			option.selected = true;
+			sel.value = option.value;
+			sel.dispatchEvent(new Event('change', {bubbles: true}));
+			return norm(option.textContent);
+		};
+		const radios = [...document.querySelectorAll('input[type=radio][name*=redential]')];
+		const select = document.querySelector('select[name*=redential]');
+		const labels = radios.map(labelOf).concat(select ? [...select.options].map(o => norm(o.textContent)) : []).filter(Boolean);
+		const namedRadio = want ? radios.find(el => labelOf(el).includes(want)) : null;
+		if (namedRadio) return {chosen: pick(namedRadio), labels: labels};
+		const namedOption = want && select ? [...select.options].find(o => norm(o.textContent).includes(want)) : null;
+		if (namedOption) return {chosen: choose(select, namedOption), labels: labels};
+		if (!radios.length && !(select && select.options.length)) return {chosen: '', labels: labels};
+		// The page lists authenticators but none carries our name: the newest
+		// enrollment is the last listed, and the one this install made.
+		if (radios.length) return {chosen: pick(radios[radios.length - 1]), labels: labels};
+		return {chosen: choose(select, select.options[select.options.length - 1]), labels: labels};
+	})()`
 }
 
 type deviceAuthResponse struct {

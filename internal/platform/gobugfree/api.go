@@ -124,6 +124,89 @@ func (c *Client) doJSON(ctx context.Context, method, path string, body any, into
 	}
 }
 
+func (c *Client) getHTML(ctx context.Context, path string) ([]byte, error) {
+	return c.doHTML(ctx, path, true, true)
+}
+
+func (c *Client) getHTMLNoRefuse(ctx context.Context, path string) ([]byte, error) {
+	return c.doHTML(ctx, path, false, false)
+}
+
+func (c *Client) doHTML(ctx context.Context, path string, allowRenew, markRefused bool) ([]byte, error) {
+	u := c.base.String() + path
+	renewed := false
+	for {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+		if err != nil {
+			return nil, err
+		}
+		req.Header.Set("Accept", "text/html")
+		if !c.publicOnly {
+			if tok := c.currentAccessToken(); tok != "" {
+				req.Header.Set("Authorization", "Bearer "+tok)
+			}
+		}
+
+		res, err := c.http.Do(ctx, req)
+		if err != nil {
+			return nil, err
+		}
+
+		if c.authenticated() && isHTMLAuthFailure(res) {
+			if allowRenew && !renewed {
+				renewed = true
+				if rerr := c.renewSession(ctx); rerr != nil {
+					return nil, rerr
+				}
+				continue
+			}
+			if markRefused && !c.canBrowserLogin() {
+				c.cred.Refused("GObugfree session expired or invalid: set a fresh GBF_TOKEN", true)
+			}
+			return nil, ErrSessionExpired
+		}
+
+		if !c.authenticated() && (res.StatusCode == http.StatusUnauthorized || (res.StatusCode >= 300 && res.StatusCode < 400)) {
+			return nil, fmt.Errorf("gobugfree: HTTP %d", res.StatusCode)
+		}
+
+		if res.StatusCode == http.StatusNotFound {
+			return nil, errNotFound
+		}
+		if res.StatusCode < 200 || res.StatusCode >= 300 {
+			return nil, decodeStatusError(res)
+		}
+
+		if c.authenticated() {
+			c.cred.Accepted()
+		}
+		return res.Body, nil
+	}
+}
+
+func isHTMLAuthFailure(res *httpclient.Response) bool {
+	if res.StatusCode == http.StatusUnauthorized {
+		return true
+	}
+	if res.StatusCode >= 300 && res.StatusCode < 400 {
+		return true
+	}
+	if res.StatusCode != http.StatusOK {
+		return false
+	}
+	low := bytes.ToLower(res.Body)
+	if bytes.Contains(low, []byte("data-program-scope")) || bytes.Contains(low, []byte("data-public-engagement")) {
+		return false
+	}
+	if !bytes.Contains(low, []byte("<form")) {
+		return false
+	}
+	return bytes.Contains(low, []byte("openid-connect")) ||
+		bytes.Contains(low, []byte("kc-form-login")) ||
+		bytes.Contains(low, []byte("login-actions/authenticate")) ||
+		bytes.Contains(low, []byte("/auth/realms/"))
+}
+
 func (c *Client) attachHeaders(req *http.Request, hasBody bool) {
 	req.Header.Set("Accept", "application/json")
 	if !c.publicOnly {

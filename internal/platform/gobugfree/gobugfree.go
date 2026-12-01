@@ -311,15 +311,18 @@ func (c *Client) KeepAlive(ctx context.Context) error {
 	}
 	ok, reason2, err := c.sessionCheck(ctx)
 	if err != nil {
+		c.cred.Refused("GObugfree session check failed after renew: "+err.Error(), false)
 		return err
 	}
 	if !ok {
 		if reason2 != "" {
 			reason = reason2
 		}
+		msg := "GObugfree no longer accepts the session (" + reason + ")"
 		if !c.canBrowserLogin() {
-			c.cred.Refused("GObugfree no longer accepts the session ("+reason+"): set a fresh GBF_TOKEN", true)
+			msg += ": set a fresh GBF_TOKEN"
 		}
+		c.cred.Refused(msg, !c.canBrowserLogin())
 		return ErrSessionExpired
 	}
 	return nil
@@ -428,10 +431,17 @@ func (c *Client) applyTokenInput(raw string) error {
 	if len(s) > 7 && strings.EqualFold(s[:7], "Cookie:") {
 		s = strings.TrimSpace(s[7:])
 	}
-	if strings.HasPrefix(s, "refresh_token=") {
-		rt := strings.TrimSpace(strings.TrimPrefix(s, "refresh_token="))
+	if len(s) >= len("refresh_token=") && strings.EqualFold(s[:len("refresh_token=")], "refresh_token=") {
+		rt := strings.TrimSpace(s[len("refresh_token="):])
 		if rt == "" {
 			return errors.New("gobugfree: GBF_TOKEN refresh_token value is empty")
+		}
+		if _, sub := parseJWTClaims(rt); sub != "" {
+			c.stateMu.Lock()
+			if c.accountHandle == "" {
+				c.accountHandle = sub
+			}
+			c.stateMu.Unlock()
 		}
 		c.setTokens("", rt)
 		return nil
