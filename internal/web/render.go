@@ -298,6 +298,8 @@ func loadTemplates(zone func() *time.Location, version string, readOnly bool, li
 			"reasons": func(rs []string) string { return reasonsText(lang, messages, rs) },
 			// Requirement chips' tooltips.
 			"reqTitle": func(s string) string { return reqTitle(lang, s) },
+			// Test credential action notes.
+			"credNote": func(s string) string { return credNote(lang, s) },
 			// The column tooltips' fixed sentences (programcells.go,
 			// statsbounties.go) read in the page's language too.
 			"validMonthTitle": func(p string) string { return messages.T(lang, validMonthTitle(p)) },

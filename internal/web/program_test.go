@@ -19,7 +19,10 @@ func TestRequirementsShown(t *testing.T) {
 	e := newTestEnv(t)
 	c := e.client()
 	_, body := e.do(c, "GET", "/programs", nil, nil)
-	for _, want := range []string{`<span class="chip req" title="3.0 or higher past-year Signal`, `>Signal 3.0</span>`,
+	// acme hands out test credentials: they show first, its requirements
+	// behind "+N".
+	for _, want := range []string{`<span class="chip creds" title="Test credentials available from the platform">creds</span>`,
+		`Signal 3.0: 3.0 or higher past-year Signal`,
 		`ID check: Identity-verified`, `<span class="chip req" title="Researchers apply and must be accepted before testing">Apply</span>`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("programs list lacks %q", want)

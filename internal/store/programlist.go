@@ -466,9 +466,12 @@ func (s *Store) Programs(ctx context.Context, f ProgramFilter) ([]ProgramListIte
 }
 
 // testAccountsCond is true for programs whose latest profile lists scope
-// entries with test credentials, or a pool of them for the whole program.
+// entries with test credentials, or a pool of them for the whole program,
+// or whose test credentials HuntDeck read (offered now, or a set held):
+// the only way Bugcrowd's show.
 const testAccountsCond = `(COALESCE(json_array_length(p.profile, '$.credential_scopes'), 0) > 0
-	OR COALESCE(json_type(p.profile, '$.credential_pool'), '') = 'object')`
+	OR COALESCE(json_type(p.profile, '$.credential_pool'), '') = 'object'
+	OR EXISTS (SELECT 1 FROM test_credentials tc WHERE tc.program_id = p.id AND (tc.offered = 1 OR tc.held = 1)))`
 
 // selectProgramList reads the cached scope counts kept on each program
 // (see RefreshScopeCounts) plus the latest stats snapshots.

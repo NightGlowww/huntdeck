@@ -1811,6 +1811,214 @@
         }
       }
     },
+    "/api/v1/programs/{platform}/{handle}/credentials": {
+      "get": {
+        "tags": [
+          "Programs"
+        ],
+        "operationId": "testCredentials",
+        "summary": "A program's test credentials",
+        "description": "The test accounts a program hands out (for some of its scope entries on HackerOne; for the whole program on Bugcrowd, as one entry with scope_id \"program\"), and the set you hold for each: username, password and every other value as the platform names them (fields), with the program's notes. HackerOne needs its website login (H1_EMAIL, H1_PASSWORD), Bugcrowd its login; elsewhere `supported` is false. A read is kept, sealed with the data directory's key, and served for 6 hours; after that, or with refresh=1, the platform is asked again (a program not known to offer any is read only with refresh=1 or ask). Unless ask=0, it then asks for them the way you would, once each: it claims a set where the pool has some left and you hold none (or Bugcrowd can top yours up); answers a program's question (an inquiry) with two of your HackerOne email aliases when it asks only who you are, and leaves one asking for more (a phone, documents, a company, payment) to you (status needs_manual); and requests a set on Bugcrowd when none are left. Then it reads again: `actions` says what this call did, each entry's `status` where it stands now, `last_action` what HuntDeck last did about it. An empty pool isn't claimed from again for a day (and given up after a week, `gave_up`), and a request isn't repeated for 30 days. A daily pass does the same for HackerOne's bounty programs and the Bugcrowd programs you're in. `accounts` reads each held set's fields as logins, one item per login identified (HackerOne's username1/password1-style fields grouped; Bugcrowd's free text such as \"Org: … Username: … Password: …\" read, several logins in one value split): username, email, password, url and anything else identified in `extra`. An item that isn't a login says so (`parsed` false, `parse_note` saying why, never a value), and every item keeps the original text in `raw`; `fields` stay the source of truth. `changed_at` says the program rotated a set's values, `gone_at` that it revoked or took it back. If a read fails, `error` says why and the credentials are from the read before. The values are secrets: no other endpoint, list, CSV or seed has them (the program page's Credentials tab shows them too), answers are never cached, and a read-only copy doesn't serve this.",
+        "parameters": [
+          {
+            "name": "platform",
+            "in": "path",
+            "required": true,
+            "description": "The platform.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "hackerone"
+          },
+          {
+            "name": "handle",
+            "in": "path",
+            "required": true,
+            "description": "The program's handle on it.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "acme"
+          },
+          {
+            "name": "refresh",
+            "in": "query",
+            "required": false,
+            "description": "Read them from the platform now, even if the stored read is fresh.",
+            "schema": {
+              "type": "boolean"
+            },
+            "example": true
+          },
+          {
+            "name": "ask",
+            "in": "query",
+            "required": false,
+            "description": "Ask for credentials where they can be had (claim, answer an inquiry, request), then read again. Default true; ask=0 only reads.",
+            "schema": {
+              "type": "boolean"
+            },
+            "example": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The program's test credentials (an empty list when it hands out none).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestCredentials"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such program.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The platform refused or failed, and nothing was stored before (code platform_error).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The platform's website login isn't set up (code no_login).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/programs/{platform}/{handle}/credentials/claim": {
+      "post": {
+        "tags": [
+          "Programs"
+        ],
+        "operationId": "claimTestCredentials",
+        "summary": "Claim test credentials",
+        "description": "Claims one set of test credentials from the program's pool on the platform (\"Get credentials\" on HackerOne and Bugcrowd; on Bugcrowd the entry is scope_id \"program\"), for the scope entry named by scope, or the first that hands them out and you don't hold. It reads the program first: if you already hold a set for that entry, it's returned and nothing is claimed; if you hold one for another of its entries, the claim is refused (code already_held) unless another=1. Answers the program's test credentials, as the GET does, with claimed true.",
+        "parameters": [
+          {
+            "name": "platform",
+            "in": "path",
+            "required": true,
+            "description": "The platform.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "hackerone"
+          },
+          {
+            "name": "handle",
+            "in": "path",
+            "required": true,
+            "description": "The program's handle on it.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "acme"
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "description": "The scope entry: its identifier or the platform's ID for it (scope_identifier or scope_id). Default: the first that hands them out and you don't hold.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "https://app.example.com"
+          },
+          {
+            "name": "another",
+            "in": "query",
+            "required": false,
+            "description": "Claim even though you hold a set for another of the program's entries.",
+            "schema": {
+              "type": "boolean"
+            },
+            "example": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Claimed (claimed is true), or you already held a set for the entry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestCredentials"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such program, or no scope entry by that name (code no_scope).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not claimed: you hold a set for another entry (already_held), the entry hands none out (not_offered), or the pool is empty (none_left).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "HuntDeck can't claim this platform's test credentials (code unsupported).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The platform refused or failed (code platform_error).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The platform's website login isn't set up (code no_login).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/targets": {
       "get": {
         "tags": [

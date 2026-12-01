@@ -41,6 +41,7 @@ type configured struct {
 	platform.Platform
 	fullInterval, quickInterval time.Duration
 	concurrency                 int
+	autoAccept                  bool // accept invitations as they come
 }
 
 // buildPlatforms returns every platform that has credentials configured.
@@ -79,7 +80,7 @@ func buildPlatforms(cfg config.Config, host *weblogin.Host) ([]configured, error
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, configured{Platform: c, fullInterval: h.FullInterval, quickInterval: h.QuickInterval, concurrency: h.Concurrency})
+		out = append(out, configured{Platform: c, fullInterval: h.FullInterval, quickInterval: h.QuickInterval, concurrency: h.Concurrency, autoAccept: h.AutoAccept})
 	}
 	if b := cfg.Bugcrowd; b.Enabled() {
 		o := bugcrowd.Options{
@@ -110,7 +111,7 @@ func buildPlatforms(cfg config.Config, host *weblogin.Host) ([]configured, error
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, configured{Platform: c, fullInterval: b.FullInterval, quickInterval: b.QuickInterval, concurrency: b.Concurrency})
+		out = append(out, configured{Platform: c, fullInterval: b.FullInterval, quickInterval: b.QuickInterval, concurrency: b.Concurrency, autoAccept: b.AutoAccept})
 	}
 	if it := cfg.Intigriti; it.Enabled() {
 		// The web login keeps its session in this jar, saved in the data
@@ -145,7 +146,7 @@ func buildPlatforms(cfg config.Config, host *weblogin.Host) ([]configured, error
 		if it.Email != "" {
 			host.Register(intigriti.Name, intigriti.WebHome, jar)
 		}
-		out = append(out, configured{Platform: c, fullInterval: it.FullInterval, quickInterval: it.QuickInterval, concurrency: it.Concurrency})
+		out = append(out, configured{Platform: c, fullInterval: it.FullInterval, quickInterval: it.QuickInterval, concurrency: it.Concurrency, autoAccept: it.AutoAccept})
 	}
 	if y := cfg.YesWeHack; y.Enabled() {
 		o := yeswehack.Options{

@@ -31,6 +31,9 @@ type fakeSite struct {
 	fail     bool // GraphQL answers 500
 	queries  []string
 	authSent bool // an Authorization header reached the website
+	// extra answers queries before the rest (with whether the session is
+	// signed in), if it says it handles them.
+	extra func(query string, vars map[string]any, signedIn bool) (any, bool)
 }
 
 func newFakeSite(t *testing.T) *fakeSite {
@@ -75,6 +78,12 @@ func (f *fakeSite) serve(w http.ResponseWriter, r *http.Request) {
 		var me any
 		if sess != "" {
 			me = map[string]any{"id": "Z2lkOi8v"}
+		}
+		if f.extra != nil {
+			if out, ok := f.extra(body.Query, body.Variables, sess != ""); ok {
+				_ = json.NewEncoder(w).Encode(out)
+				return
+			}
 		}
 		switch {
 		case strings.HasPrefix(body.Query, "mutation AcceptSoftLaunchInvitation"):

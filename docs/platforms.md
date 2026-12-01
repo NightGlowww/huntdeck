@@ -8,6 +8,17 @@ What HuntDeck reads from each platform, and how.
   hackerone.com program pages, asked anonymously about once a day (three
   programs per request, one request a second). That endpoint is unofficial:
   if HackerOne changes it, stats stop updating and polls carry on.
+  With the website login, the same endpoint also reads the test
+  credentials a program hands out for scope entries, and the set you
+  claimed for each, when the API asks for a program's and once a day for
+  bounty programs (one request, kept 6 hours). As a hacker would, HuntDeck
+  claims a set ("Get credentials") where a pool has some left and you hold
+  none, and answers a program's credential question once with two of your
+  `@wearehackerone.com` aliases when it asks only who you are; one asking
+  for more is left to you. Each claim or answer is one request, then one
+  read to see what came back. A claim that gets no set is tried at most
+  daily and given up after a week; a program with nothing new for a week
+  is read weekly.
   Bugcrowd (rewarded reports, average payout, validation time) and
   YesWeHack (reports submitted, first response) stats come from their
   program pages, one request per program a day. Intigriti's API has none,
@@ -36,6 +47,13 @@ What HuntDeck reads from each platform, and how.
   (many US-government VDPs, for example) withhold scope from logged-in
   accounts until you accept their terms on bugcrowd.com; HuntDeck lists them
   without scope until you do.
+  Test credentials come from the brief's Credentials section
+  (`credentials.json`), when the API asks for a program's and once a day
+  for the programs you're in: HuntDeck presses "Get credentials" when a set
+  is available (or yours can be topped up) and "Request credentials" when
+  none are left, once, with the brief page's own form token. A "Get
+  credentials" that gets no set is tried at most daily and given up after
+  a week; a program with nothing new for a week is read weekly.
 - **Intigriti** uses the official researcher API with a personal access token,
   plus its public program pages for stats (see above). With `IT_EMAIL` and
   `IT_PASSWORD`, a daily browser sync reads the logged-in web app instead,

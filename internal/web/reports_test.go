@@ -199,9 +199,14 @@ func TestResolvedReports(t *testing.T) {
 	now := time.Now().UTC()
 	at := func(daysAgo int) time.Time { return now.Add(-time.Duration(daysAgo) * 24 * time.Hour) }
 	sub := func(daysAgo int) *time.Time { v := at(daysAgo); return &v }
+	// The bounty is this month's ("so far"), even on its first days.
+	paid := at(2)
+	if month := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC); paid.Before(month) {
+		paid = now
+	}
 	e.fake.SetResolutions(
 		platform.Resolution{ID: "201", ProgramHandle: "acme", SubmittedAt: sub(14), ActivityAt: at(4), Action: platform.ActionResolved},
-		platform.Resolution{ID: "202", ProgramHandle: "acme", SubmittedAt: sub(20), ActivityAt: at(2), Action: platform.ActionBounty, Bounty: ptrTo(2500.0)},
+		platform.Resolution{ID: "202", ProgramHandle: "acme", SubmittedAt: sub(20), ActivityAt: paid, Action: platform.ActionBounty, Bounty: ptrTo(2500.0)},
 		platform.Resolution{ID: "203", ProgramHandle: "acme", SubmittedAt: sub(150), ActivityAt: at(120), Action: platform.ActionResolved},
 	)
 	if _, err := e.syncer.Poll(ctx, e.fake, syncer.Options{Mode: syncer.ModeFull, Trigger: "manual"}); err != nil {

@@ -11,6 +11,7 @@ import (
 	"github.com/mdpsec/huntdeck/internal/scheduler"
 	"github.com/mdpsec/huntdeck/internal/store"
 	"github.com/mdpsec/huntdeck/internal/syncer"
+	"github.com/mdpsec/huntdeck/internal/testcreds"
 	"github.com/mdpsec/huntdeck/internal/web"
 )
 
@@ -25,6 +26,9 @@ type backgroundPoller struct {
 	sched     *scheduler.Schedule
 	platforms []configured
 	wg        sync.WaitGroup
+	// creds asks for a joined program's test credentials; nil in a
+	// read-only copy. Set before the server starts.
+	creds *testcreds.Keeper
 }
 
 func (b *backgroundPoller) find(platformName string) *configured {
@@ -76,7 +80,8 @@ const (
 )
 
 // AcceptInvite accepts the invitation on the platform, then refreshes that
-// one program (listing, scope and stats) in the background. It waits for
+// one program (listing, scope and stats) and asks for its test credentials
+// in the background. It waits for
 // the accept itself up to acceptWait, and returns web.ErrStillAccepting if
 // it takes longer (a browser sign-in): it carries on regardless.
 func (b *backgroundPoller) AcceptInvite(platformName, handle string) error {
@@ -105,6 +110,7 @@ func (b *backgroundPoller) AcceptInvite(platformName, handle string) error {
 			return
 		}
 		b.refreshProgram(target, handle)
+		b.credentialsAfterJoin(platformName, handle)
 	}()
 	select {
 	case err := <-done:
@@ -120,20 +126,20 @@ func (b *backgroundPoller) AcceptInvite(platformName, handle string) error {
 	}
 }
 
-// refreshProgram polls just the program and its stats now, beside any
+// refreshProgram polls just the programs and their stats now, beside any
 // poll of the platform that's running, waiting only for another refresh
 // of the platform to finish.
-func (b *backgroundPoller) refreshProgram(target *configured, handle string) {
+func (b *backgroundPoller) refreshProgram(target *configured, handles ...string) {
 	giveUp := time.Now().Add(refreshPatience)
 	for {
-		run, err := b.syncer.RefreshPrograms(b.ctx, target.Platform, []string{handle})
+		run, err := b.syncer.RefreshPrograms(b.ctx, target.Platform, handles)
 		switch {
 		case err == nil:
-			b.log.Info("accepted program refreshed", "platform", target.Name(), "program", handle, "status", run.Status)
+			b.log.Info("accepted program refreshed", "platform", target.Name(), "programs", handles, "status", run.Status)
 			return
 		case !errors.Is(err, store.ErrRunInProgress) || time.Now().After(giveUp):
 			if b.ctx.Err() == nil {
-				b.log.Warn("accepted program not refreshed; the next poll will", "platform", target.Name(), "program", handle, "err", err)
+				b.log.Warn("accepted program not refreshed; the next poll will", "platform", target.Name(), "programs", handles, "err", err)
 			}
 			return
 		}
@@ -143,4 +149,159 @@ func (b *backgroundPoller) refreshProgram(target *configured, handle string) {
 		case <-time.After(refreshRetry):
 		}
 	}
+}
+
+// When the daily test-credential pass runs: first a while after start
+// (polls come first), then daily. A program read within the day is
+// skipped, so a restart doesn't read them all again.
+const (
+	credentialPassDelay = 15 * time.Minute
+	credentialPassEvery = 24 * time.Hour
+)
+
+// runCredentialPass runs the keeper's daily pass until ctx ends.
+func runCredentialPass(ctx context.Context, log *slog.Logger, k *testcreds.Keeper) {
+	wait := credentialPassDelay
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(wait):
+		}
+		start := time.Now()
+		res := k.AutoAll(ctx)
+		log.Info("test credentials: daily pass done", "programs", res.Programs, "read", res.Read, "quiet", res.Quiet, "failed", res.Failed,
+			"actions", res.Actions, "took", time.Since(start).Round(time.Second))
+		wait = credentialPassEvery
+	}
+}
+
+// joinRecheck is how long after joining a program whose credentials were
+// asked for (and haven't come) they're read again; after that, the daily
+// pass reads them.
+const joinRecheck = time.Hour
+
+// credentialsAfterJoin reads a newly joined program's test credentials and
+// asks for them (claim, answer, request; then reads again), and if any are
+// still on their way, reads them once more after joinRecheck.
+func (b *backgroundPoller) credentialsAfterJoin(platformName, handle string) {
+	if b.creds == nil {
+		return
+	}
+	for attempt := 0; ; attempt++ {
+		v, err := b.creds.Get(b.ctx, platformName, handle, true, true)
+		if err != nil || !v.Supported {
+			if err != nil && b.ctx.Err() == nil {
+				b.log.Warn("joined program's test credentials not read", "platform", platformName, "program", handle, "err", err)
+			}
+			return
+		}
+		statuses := map[string]int{}
+		waiting := false
+		for _, c := range v.Credentials {
+			statuses[c.Status]++
+			waiting = waiting || c.Status == testcreds.StatusPending || c.Status == testcreds.StatusAvailable
+		}
+		b.log.Info("joined program's test credentials", "platform", platformName, "program", handle,
+			"actions", len(v.Actions), "statuses", statuses)
+		if !waiting || attempt > 0 {
+			return
+		}
+		select {
+		case <-b.ctx.Done():
+			return
+		case <-time.After(joinRecheck):
+		}
+	}
+}
+
+// Accepting invitations as they come (a platform's autoAccept): the
+// invitations polls list are looked for this often, the first time a
+// while after start, and one the platform refused isn't tried again for
+// autoAcceptBackoff.
+const (
+	autoAcceptDelay   = 2 * time.Minute
+	autoAcceptEvery   = 5 * time.Minute
+	autoAcceptBackoff = 6 * time.Hour
+)
+
+// runAutoAccept accepts the pending invitations of the platforms set to
+// accept them as they come, until ctx ends: each is accepted, the programs
+// accepted are refreshed together, and each one's test credentials are
+// asked for. It reads only the store to find them: polls list invitations.
+func (b *backgroundPoller) runAutoAccept() {
+	on := false
+	for _, t := range b.platforms {
+		on = on || (t.autoAccept && syncer.CanAcceptInvites(t.Platform))
+	}
+	if !on {
+		return
+	}
+	failed := map[string]time.Time{} // platform/handle: not before
+	wait := autoAcceptDelay
+	for {
+		select {
+		case <-b.ctx.Done():
+			return
+		case <-time.After(wait):
+		}
+		wait = autoAcceptEvery
+		if !b.autoAcceptOnce(failed) {
+			return
+		}
+	}
+}
+
+// autoAcceptOnce accepts the invitations pending now (see runAutoAccept);
+// false when ctx ended.
+func (b *backgroundPoller) autoAcceptOnce(failed map[string]time.Time) bool {
+	for i := range b.platforms {
+		target := &b.platforms[i]
+		name := target.Name()
+		if !target.autoAccept || !syncer.CanAcceptInvites(target.Platform) || !b.sched.Enabled(name) {
+			continue
+		}
+		handles, err := b.store.PendingInvites(b.ctx, name)
+		if err != nil {
+			b.log.Warn("pending invitations not read", "platform", name, "err", err)
+			continue
+		}
+		var joined []string
+		for _, h := range handles {
+			key := name + "/" + h
+			if until, ok := failed[key]; ok && time.Now().Before(until) {
+				continue
+			}
+			ctx, cancel := context.WithTimeout(b.ctx, acceptTimeout)
+			err := b.syncer.AcceptInvite(ctx, target.Platform, h)
+			cancel()
+			if b.ctx.Err() != nil {
+				return false
+			}
+			if err != nil {
+				failed[key] = time.Now().Add(autoAcceptBackoff)
+				b.log.Warn("invitation not accepted automatically; trying again later", "platform", name, "program", h, "err", err)
+				continue
+			}
+			delete(failed, key)
+			b.log.Info("invitation accepted automatically", "platform", name, "program", h)
+			joined = append(joined, h)
+		}
+		if len(joined) == 0 {
+			continue
+		}
+		b.wg.Add(1)
+		go func() {
+			defer b.wg.Done()
+			b.refreshProgram(target, joined...)
+			for _, h := range joined {
+				b.wg.Add(1)
+				go func() {
+					defer b.wg.Done()
+					b.credentialsAfterJoin(name, h)
+				}()
+			}
+		}()
+	}
+	return true
 }

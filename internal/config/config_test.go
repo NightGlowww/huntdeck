@@ -160,13 +160,13 @@ func TestHackerOneConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := cfg.HackerOne
-	if h.Enabled() || h.FullInterval != 6*time.Hour || h.QuickInterval != 15*time.Minute || h.RatePerSecond != 5 || h.Concurrency != 4 {
+	if h.Enabled() || h.FullInterval != 6*time.Hour || h.QuickInterval != 15*time.Minute || h.RatePerSecond != 5 || h.Concurrency != 4 || h.AutoAccept {
 		t.Errorf("defaults: %+v", h)
 	}
 
 	cfg, err = Load(source(map[string]string{
 		"H1_USERNAME": "me", "H1_TOKEN_FILE": "/run/secrets/h1", "H1_FULL_INTERVAL": "0",
-		"H1_QUICK_INTERVAL": "30m", "H1_RATE": "2.5", "H1_CONCURRENCY": "2", "HUNTDECK_PROXY": "http://127.0.0.1:8081",
+		"H1_QUICK_INTERVAL": "30m", "H1_RATE": "2.5", "H1_CONCURRENCY": "2", "H1_AUTO_ACCEPT": "true", "HUNTDECK_PROXY": "http://127.0.0.1:8081",
 		"HUNTDECK_ALLOWED_HOSTS": " HuntDeck.Tailnet.ts.net, ,lan-box ",
 	}, map[string]string{"/run/secrets/h1": "tok-xyz\n"}))
 	if err != nil {
@@ -174,7 +174,7 @@ func TestHackerOneConfig(t *testing.T) {
 	}
 	h = cfg.HackerOne
 	if !h.Enabled() || h.Token.Reveal() != "tok-xyz" || h.FullInterval != 0 || h.QuickInterval != 30*time.Minute ||
-		h.RatePerSecond != 2.5 || h.Concurrency != 2 || cfg.Proxy == nil || cfg.Proxy.Host != "127.0.0.1:8081" {
+		h.RatePerSecond != 2.5 || h.Concurrency != 2 || !h.AutoAccept || cfg.Proxy == nil || cfg.Proxy.Host != "127.0.0.1:8081" {
 		t.Errorf("parsed: %+v proxy=%v", h, cfg.Proxy)
 	}
 	if strings.Join(cfg.AllowedHosts, ",") != "huntdeck.tailnet.ts.net,lan-box" {

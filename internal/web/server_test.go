@@ -91,7 +91,7 @@ func TestPagesRenderAndEscape(t *testing.T) {
 		{"/programs", []string{"Acme Corp", "2 open programs</span>", "$41,500"}},
 		{"/programs?sort=paid90", []string{`class="sort on" href="/programs?rev=1&amp;sort=paid90"`}},
 		{"/programs?sort=paid90&rev=1", []string{`class="sort on rev" href="/programs?sort=paid90"`, `class="sort" href="/programs?sort=scope"`}},
-		{"/programs?creds=1", []string{"1 program</span>", "Acme Corp", `creds: Test credentials available from the platform">+`}},
+		{"/programs?creds=1", []string{"1 program</span>", "Acme Corp", `<span class="chip creds" title="Test credentials available from the platform">creds</span>`}},
 		{"/stats", []string{`<section class="panel ov-tiles ov-highlights" aria-label="All platforms">`, `<a class="ov-plat" href="/stats/fake"`, `<span class="ov-plat">All platforms</span>`,
 			`<span class="l">Paid programs</span>`, `<span class="l">Free programs</span>`, `<span class="l">New scope</span>`, `<span class="l">Wildcards in scope</span>`, `<span class="ov-n">$42k</span>`, `<span class="ov-n">340</span>`,
 			"line from ", `aria-label="Open programs at each month&#39;s end"`, `<div class="ov-legend">`, "Changed under 5%", `aria-label="Open programs paying no bounties at each month&#39;s end"`}},
