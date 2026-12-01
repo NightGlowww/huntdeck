@@ -15,6 +15,33 @@ start) stay compatible within a major version.
 - HuntDeck Public has a shorter banner with a single self-hosting link.
   Feedback and the optional X account link are in the sidebar.
 
+## [2.0.2] - 2026-12-02
+
+### Added
+
+- GObugfree: parse SSR engagement detail HTML pages (in-scope and out-of-scope
+  assets, CHF and multi-currency bounty tables, testing rules, qualified and
+  non-qualified vulnerabilities, Legal Safe Harbor, and engagement notes) along
+  with public mode HTML support.
+- UI/UX: redesign Settings › Accounts into a Master–Detail workbench
+  (`data-acct-workbench`) with unified status and per-provider detail panes.
+
+### Changed
+
+- Localization: translate HuntScore (`狩猎评分`) and HuntQueue (`狩猎队列`)
+  consistently in Chinese across settings, tables, methodology, tooltips, and
+  OpenAPI descriptions, with proportional CJK + `tabular-nums` chip spacing
+  (e.g. `重新开放 6 小时前`).
+
+### Fixed
+
+- GObugfree: map paused public program badges accurately, select the enrolled
+  Keycloak TOTP authenticator when multiple authenticators exist (with hardened
+  credential matching), match payout reports accurately, and report KeepAlive
+  session state reliably.
+- UI/UX: remove redundant hover `title` tooltips on expanded sidebar links and
+  fix Settings › Polling sign-in column wrapping and clipping.
+
 ## [2.0.1] - 2026-11-30
 
 ### Fixed
@@ -415,7 +442,7 @@ The first public release.
   it begins with months of history for the public programs
   (`HUNTDECK_SEED_URL=off` to start empty).
 
-[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.0.1...HEAD
+[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.0.2...HEAD
 [1.10.7]: https://github.com/NightGlowww/huntdeck/compare/v1.10.6...v1.10.7
 
 [1.11.0]: https://github.com/NightGlowww/huntdeck/compare/v1.10.7...v1.11.0
@@ -425,3 +452,5 @@ The first public release.
 [2.0.0]: https://github.com/NightGlowww/huntdeck/compare/v1.11.1...v2.0.0
 
 [2.0.1]: https://github.com/NightGlowww/huntdeck/compare/v2.0.0...v2.0.1
+
+[2.0.2]: https://github.com/NightGlowww/huntdeck/compare/v2.0.1...v2.0.2

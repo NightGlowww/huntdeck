@@ -211,10 +211,15 @@ func TestResolvedReports(t *testing.T) {
 	if _, body := e.do(c, http.MethodGet, "/programs/fake/acme", nil, nil); strings.Contains(body, `id="resolved"`) {
 		t.Error("the overview repeats the resolved panel")
 	}
+	// Report 202 (2 days ago) sits in the prior month on the 1st-2nd of a month.
+	bountyTip := "$2,500 shown"
+	if y1, m1, _ := now.Date(); func() bool { y2, m2, _ := at(2).Date(); return y1 == y2 && m1 == m2 }() {
+		bountyTip = "$2,500 shown (so far)"
+	}
 	_, body := e.do(c, http.MethodGet, "/programs/fake/acme?tab=stats", nil, nil)
 	for _, want := range []string{`id="resolved"`, "Resolved reports <span class=\"count\">3</span>", "Resolved · 90 days</dt><dd>2</dd>",
 		"▲ &#43;1", "10d", "$2,500", `<div class="mchart">`, "resolved (so far)", "dashed: this month so far", "Submitted per month", "dashed: still filling in",
-		"Bounties per month", "$2,500 shown (so far)", "Days to resolve"} {
+		"Bounties per month", bountyTip, "Days to resolve"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("program page lacks %q", want)
 		}
@@ -228,7 +233,7 @@ func TestResolvedReports(t *testing.T) {
 	// and days to resolve per month.
 	_, body = e.do(c, http.MethodGet, "/stats", nil, nil)
 	for _, want := range []string{`aria-label="Valid reports per month"`, " resolved (so far)", `aria-label="Bounties shown per month"`,
-		"$2,500 shown (so far)", `aria-label="Median days to resolve, by the month resolved"`, `data-label="Days to resolve · `} {
+		bountyTip, `aria-label="Median days to resolve, by the month resolved"`, `data-label="Days to resolve · `} {
 		if !strings.Contains(body, want) {
 			t.Errorf("stats page lacks %q", want)
 		}
