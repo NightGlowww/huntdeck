@@ -116,7 +116,7 @@ func (s *Store) estimatedPaidDays(ctx context.Context, since time.Time, args []a
 		return err
 	}
 	err = s.each(ctx, `SELECT a.program_id, a.accepted_at FROM accepted_reports a JOIN programs p ON p.id = a.program_id
-		WHERE p.removed_at IS NULL AND p.accepted_since IS NOT NULL AND `+payablePriority+` AND `+statsScope+`
+		WHERE p.removed_at IS NULL AND p.accepted_since IS NOT NULL AND a.before_window = 0 AND `+payablePriority+` AND `+statsScope+`
 		ORDER BY a.accepted_at`, args, func(rows *sql.Rows) error {
 		var id int64
 		var at string

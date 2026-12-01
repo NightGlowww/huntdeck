@@ -30,27 +30,41 @@ func TestFetchAcceptedForOneProgram(t *testing.T) {
 	for _, p := range pages {
 		got = append(got, p.Reports...)
 	}
-	// The third item has no usable acceptance day; the last one was
-	// accepted before the window (an old disclosure).
-	if len(got) != 3 {
-		t.Fatalf("got %d reports, want 3: %+v", len(got), got)
+	// The feed is ordered by latest state: a report accepted in January and
+	// disclosed in the window sits among the window's reports, and doesn't
+	// end it. The fourth item has no usable acceptance day; the last one,
+	// on the second page, was accepted and disclosed before the window.
+	if pages[0].Past || !pages[1].Past {
+		t.Errorf("past = %v, %v; want only the second page", pages[0].Past, pages[1].Past)
 	}
-	open, fixed, old := got[0], got[1], got[2]
+	if len(got) != 5 {
+		t.Fatalf("got %d reports, want 5: %+v", len(got), got)
+	}
+	open, fixed, disclosed, old, older := got[0], got[1], got[2], got[3], got[4]
 	if open.ID != "5b0d0000-0000-4000-8000-000000000001" || open.ProgramHandle != "acme-bb" || open.Priority != 3 ||
 		!open.AcceptedAt.Equal(time.Date(2026, 10, 23, 0, 0, 0, 0, time.UTC)) || open.ResolvedAt != nil || open.Bounty != nil ||
-		open.SubmittedAt == nil || !open.SubmittedAt.Equal(time.Date(2026, 10, 20, 8, 30, 27, 0, time.UTC)) || open.Reporter != "hunter-one" {
+		open.SubmittedAt == nil || !open.SubmittedAt.Equal(time.Date(2026, 10, 20, 8, 30, 27, 0, time.UTC)) || open.Reporter != "hunter-one" ||
+		open.BeforeWindow {
 		t.Errorf("open report = %+v", open)
 	}
 	if fixed.Priority != 1 || fixed.Bounty == nil || *fixed.Bounty != 1600 || fixed.ResolvedAt == nil ||
 		!fixed.ResolvedAt.Equal(time.Date(2026, 10, 24, 17, 46, 51, 826e6, time.UTC)) {
 		t.Errorf("resolved report = %+v", fixed)
 	}
-	if !old.AcceptedAt.Equal(time.Date(2026, 4, 27, 0, 0, 0, 0, time.UTC)) || old.ResolvedAt == nil {
+	if !disclosed.BeforeWindow || disclosed.Bounty == nil || *disclosed.Bounty != 6000 ||
+		!disclosed.AcceptedAt.Equal(time.Date(2026, 1, 6, 0, 0, 0, 0, time.UTC)) {
+		t.Errorf("report disclosed in the window = %+v", disclosed)
+	}
+	if !old.AcceptedAt.Equal(time.Date(2026, 4, 27, 0, 0, 0, 0, time.UTC)) || old.ResolvedAt == nil || old.BeforeWindow {
 		t.Errorf("report from the window's first days = %+v", old)
+	}
+	if !older.BeforeWindow || older.Bounty == nil {
+		t.Errorf("older disclosure = %+v", older)
 	}
 }
 
-func TestFetchAcceptedFeedStopsAtTheWindow(t *testing.T) {
+func TestFetchAcceptedFeedMarksTheWindowsEnd(t *testing.T) {
+	t.Parallel()
 	f := newFake(t)
 	c := f.client(t, Options{})
 	var got []platform.AcceptedReport
@@ -59,13 +73,13 @@ func TestFetchAcceptedFeedStopsAtTheWindow(t *testing.T) {
 			t.Errorf("since = %v, want %v", p.Since, want)
 		}
 		got = append(got, p.Reports...)
-		return true, nil
+		return !p.Past, nil // as the syncer reads the all-programs feed
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 1 || got[0].ProgramHandle != "acme-bb" || got[0].Priority != 2 {
-		t.Errorf("got %+v; want only the acme-bb report", got)
+	if len(got) != 2 || got[0].ProgramHandle != "acme-bb" || got[0].Priority != 2 || got[0].BeforeWindow || !got[1].BeforeWindow {
+		t.Errorf("got %+v; want the acme-bb report, then one before the window", got)
 	}
 	if n := f.hit("/crowdstream.json"); n != 1 {
 		t.Errorf("fetched %d pages; want 1 (the second report is before the window)", n)

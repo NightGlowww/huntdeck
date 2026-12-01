@@ -306,6 +306,39 @@ type apiDisclosedRow struct {
 	Program  apiProgramRef `json:"program"`
 }
 
+// apiPaidListJSON is one page of paid reports (the Paid page).
+type apiPaidListJSON struct {
+	Total   int          `json:"total"`
+	Reports []apiPaidRow `json:"reports"`
+}
+
+// apiPaidRow is a report a platform shows a bounty for. A disclosed one has
+// its title, link and severity; the rest only the amount (none when the
+// program hides it), the program and when.
+type apiPaidRow struct {
+	ID          string     `json:"id"`
+	Title       string     `json:"title,omitempty"`
+	URL         string     `json:"url,omitempty"`
+	Severity    string     `json:"severity,omitempty"` // a Bugcrowd priority as one: P1 critical to P5 none
+	Priority    string     `json:"priority,omitempty"` // Bugcrowd's, "P1" to "P5"
+	Bounty      *float64   `json:"bounty,omitempty"`   // absent when the program hides the amount
+	SubmittedAt *time.Time `json:"submitted_at,omitempty"`
+	PaidAt      time.Time  `json:"paid_at"`
+	// PaidAtDisclosed says paid_at is the disclosure: the report's
+	// resolution wasn't seen, so when it was paid isn't known.
+	PaidAtDisclosed bool `json:"paid_at_is_disclosure,omitempty"`
+	// PaidAtResolution says paid_at is the report's resolution (or another
+	// activity after its bounty): it was paid on or before, and
+	// days_to_paid is the most it took.
+	PaidAtResolution bool          `json:"paid_at_is_resolution,omitempty"`
+	DaysToPaid       *int          `json:"days_to_paid,omitempty"`
+	Reporter         string        `json:"reporter,omitempty"`
+	Disclosed        bool          `json:"disclosed"`
+	SourceURL        string        `json:"source_url,omitempty"` // the program's Hacktivity (HackerOne) or CrowdStream (Bugcrowd)
+	Currency         string        `json:"currency,omitempty"`
+	Program          apiProgramRef `json:"program"`
+}
+
 // apiMatchJSON is one program's verdict on a host, and the rule that
 // decided it (or lists it).
 type apiMatchJSON struct {

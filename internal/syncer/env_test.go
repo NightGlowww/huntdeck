@@ -4,12 +4,12 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"path/filepath"
+	"os"
 	"slices"
 	"testing"
 	"time"
 
-	"github.com/mdpsec/huntdeck/internal/db"
+	"github.com/mdpsec/huntdeck/internal/db/dbtest"
 	"github.com/mdpsec/huntdeck/internal/platform"
 	"github.com/mdpsec/huntdeck/internal/platform/fake"
 	"github.com/mdpsec/huntdeck/internal/scope"
@@ -24,22 +24,13 @@ type env struct {
 	clock time.Time
 }
 
+// TestMain removes the migrated template database after the tests.
+func TestMain(m *testing.M) { os.Exit(dbtest.Main(m)) }
+
 func newEnv(t testing.TB) *env {
 	t.Helper()
-	ctx := context.Background()
-	d, err := db.Open(ctx, filepath.Join(t.TempDir(), "test.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = d.Close() })
-	migs, err := db.Migrations()
-	if err != nil {
-		t.Fatal(err)
-	}
+	d := dbtest.Open(t)
 	log := slog.New(slog.DiscardHandler)
-	if _, err := d.Migrate(ctx, migs, t.TempDir(), log); err != nil {
-		t.Fatal(err)
-	}
 	e := &env{t: t, fake: fake.New(), clock: time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC)}
 	e.store = store.New(d, func() time.Time { return e.clock })
 	e.sync = New(e.store, log, 3)

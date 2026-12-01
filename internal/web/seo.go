@@ -45,7 +45,7 @@ var aiTrainingCrawlers = []string{"GPTBot", "ClaudeBot", "CCBot", "Google-Extend
 // (endless combinations of one list, each a fresh page to build; the plain
 // list and every program page are in the sitemaps), CSV downloads, and the
 // read-only copy's empty invites tour.
-var crawlerSkips = []string{"/?", "/programs?", "/stats?", "/targets?", "/changes?", "/disclosed?", "/invites", "/*.csv$"}
+var crawlerSkips = []string{"/?", "/programs?", "/stats?", "/targets?", "/changes?", "/disclosed?", "/paid?", "/invites", "/*.csv$"}
 
 // robots serves robots.txt.
 func (s *server) robots(w http.ResponseWriter, _ *http.Request) {
@@ -85,7 +85,7 @@ func (s *server) llms(w http.ResponseWriter, r *http.Request) {
 		"HuntDeck itself is free to self-host: run your own copy and it adds your private programs and invites.\n\n## Pages\n\n")
 	for _, p := range []struct{ path, name string }{
 		{"/", "Hunt board"}, {"/programs", "Programs"}, {"/targets", "Targets"}, {"/changes", "Changes"},
-		{"/stats", "Stats"}, {"/disclosed", "Disclosed reports"},
+		{"/stats", "Stats"}, {"/disclosed", "Disclosed reports"}, {"/paid", "Paid reports"},
 	} {
 		nav := strings.TrimPrefix(p.path, "/")
 		if nav == "" {
@@ -108,7 +108,7 @@ func (s *server) llms(w http.ResponseWriter, r *http.Request) {
 }
 
 // sitemapPages are a published copy's own pages, besides its programs'.
-var sitemapPages = []string{"/", "/programs", "/stats", "/targets", "/changes", "/disclosed", "/methodology", "/api"}
+var sitemapPages = []string{"/", "/programs", "/stats", "/targets", "/changes", "/disclosed", "/paid", "/methodology", "/api"}
 
 // The sitemap is an index (/sitemap.xml) of small sitemaps: the pages,
 // then each platform's programs, sitemapChunk to a file
@@ -257,6 +257,7 @@ var pageTitles = map[string]string{
 	"/targets":   "Bug bounty targets: in-scope wildcards, domains and URLs",
 	"/changes":   "Bug bounty scope changes, as platforms publish them",
 	"/disclosed": "Disclosed bug bounty reports",
+	"/paid":      "Bug bounties paid: every reward HackerOne and Bugcrowd show",
 	"/api":       "Bug bounty scope API: programs, targets and stats",
 }
 
@@ -340,6 +341,7 @@ var pageDescriptions = map[string]string{
 	"targets":     "In-scope targets from public bug bounty programs: wildcards, domains, URLs, apps and IP ranges, filterable and ready to copy.",
 	"changes":     "Scope, bounty and policy changes across public bug bounty programs, as the platforms publish them.",
 	"disclosed":   "Publicly disclosed bug bounty reports, across programs and platforms.",
+	"paid":        "Every bug bounty HackerOne and Bugcrowd show as paid, disclosed or not: amount, program and when, newest first.",
 	"methodology": "How HuntDeck's numbers are worked out: where each comes from on each platform, what is an estimate, and how HuntScore ranks programs.",
 	"api":         "HuntDeck's REST and plain-text API: programs, scope, targets and stats from public bug bounty programs.",
 }

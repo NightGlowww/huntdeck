@@ -278,3 +278,151 @@ func TestAcceptedFeedMarksProgramsListing(t *testing.T) {
 		}
 	}
 }
+
+// Disclosed reports' timelines are read once each, and date them on Paid
+// by their first bounty, else their resolution, else their disclosure.
+func TestTimelinesAreReadOnce(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.seed()
+	day := func(n int) time.Time { return e.clock.Add(time.Duration(-n) * 24 * time.Hour) }
+	e.fake.SetDisclosures(
+		disclosure("1", "acme", "high", "XSS", day(1), 0), // amount hidden
+		disclosure("2", "acme", "low", "XSS", day(2), 300),
+		disclosure("3", "acme", "medium", "IDOR", day(3), 500), // timeline not shown
+		disclosure("4", "acme", "low", "XSS", day(4), 0),       // never paid
+	)
+	e.fake.SetTimelines(
+		platform.Timeline{ID: "1", BountyAt: ptr(day(300)), ResolvedAt: ptr(day(200)), Bounties: 2},
+		platform.Timeline{ID: "2", ResolvedAt: ptr(day(50))},
+		platform.Timeline{ID: "4", ResolvedAt: ptr(day(60))},
+	)
+	if run := e.poll(ModeQuick, 0); run.Status != store.RunOK {
+		t.Fatalf("poll: %s %s", run.Status, run.Error)
+	}
+	if n := e.fake.TimelineAsks(); n != 4 {
+		t.Errorf("asked for %d timelines, want 4", n)
+	}
+	ctx := context.Background()
+	rows, total, err := e.store.Paid(ctx, store.PaidFilter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, r := range rows {
+		got[r.ReportID] = fmt.Sprintf("%s by-disclosure=%v hidden=%v", r.PaidAt.Format(time.DateOnly), r.ByDisclosure, r.Bounty == nil)
+	}
+	want := map[string]string{
+		"1": day(300).Format(time.DateOnly) + " by-disclosure=false hidden=true",
+		"2": day(50).Format(time.DateOnly) + " by-disclosure=false hidden=false",
+		"3": day(3).Format(time.DateOnly) + " by-disclosure=true hidden=false",
+	}
+	if total != 3 || fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("paid (%d):\n got %v\nwant %v", total, got, want)
+	}
+
+	// Read once: a later poll asks only for a newly disclosed report.
+	e.fake.SetDisclosures(append([]platform.Disclosure{disclosure("5", "acme", "low", "XSS", e.clock, 0)},
+		disclosure("1", "acme", "high", "XSS", day(1), 0))...)
+	e.poll(ModeQuick, 0)
+	if n := e.fake.TimelineAsks(); n != 5 {
+		t.Errorf("asked for %d timelines in all, want 5", n)
+	}
+}
+
+// A program's feed also lists older reports that were disclosed: its
+// whole feed is read once, keeping them (Paid lists their bounties) but
+// out of its stats, which count its window only.
+func TestAcceptedOlderDisclosuresAreKeptOutOfTheWindow(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	ctx := context.Background()
+	e.seed()
+	day := func(n int) time.Time { return e.clock.Add(time.Duration(n) * 24 * time.Hour) }
+	since := day(-182)
+	poll := func(mode string) {
+		t.Helper()
+		e.clock = e.clock.Add(time.Minute)
+		if _, err := e.sync.Poll(ctx, fake.Accepting{Platform: e.fake}, Options{Mode: mode, Trigger: "manual"}); err != nil {
+			t.Fatalf("Poll: %v", err)
+		}
+	}
+	e.fake.SetAccepted(since,
+		platform.AcceptedReport{ID: "w1", ProgramHandle: "acme", AcceptedAt: day(-3), Priority: 2, Bounty: ptr(1500.0)},
+		platform.AcceptedReport{ID: "w2", ProgramHandle: "acme", AcceptedAt: day(-30), Priority: 3},
+		platform.AcceptedReport{ID: "old1", ProgramHandle: "acme", AcceptedAt: day(-400), Priority: 1, Bounty: ptr(6000.0)},
+		platform.AcceptedReport{ID: "old2", ProgramHandle: "acme", AcceptedAt: day(-900), Priority: 4},
+	)
+	poll(ModeFull)
+	acme, err := e.store.Program(ctx, "fake", "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum, err := e.store.ProgramAccepted(ctx, acme.ID, e.clock, 24)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sum.Total != 2 || sum.Since == nil || !sum.Since.Equal(since) {
+		t.Errorf("stats count %d reports since %v; want the window's 2 since %v", sum.Total, sum.Since, since)
+	}
+	rows, _, err := e.store.Paid(ctx, store.PaidFilter{Sort: "bounty"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var paid []string
+	for _, r := range rows {
+		paid = append(paid, r.ReportID)
+	}
+	if strings.Join(paid, ",") != "old1,w1" {
+		t.Errorf("paid = %v; want the older disclosure's bounty too", paid)
+	}
+
+	// Read once: later polls read the all-programs feed to the window's end
+	// only, and programs' windows weekly.
+	asks := len(e.fake.AcceptedRequests())
+	poll(ModeQuick)
+	e.clock = day(1)
+	poll(ModeFull)
+	if got := e.fake.AcceptedRequests()[asks:]; strings.Join(got, ",") != "*,*" {
+		t.Errorf("requests after = %v; want one feed page per poll", got)
+	}
+}
+
+// Took on Paid: an undisclosed report dated by its resolution took at most
+// that (it was paid on or before), and sorts after reports whose payment
+// date is known; a Bugcrowd report accepted the day it was submitted took
+// 0 days, though its date has no time.
+func TestPaidTook(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	ctx := context.Background()
+	e.seed()
+	day := func(n int) time.Time { return e.clock.Add(time.Duration(n) * 24 * time.Hour) }
+	sub := func(n int) *time.Time { v := day(n); return &v }
+	e.fake.SetResolutions(
+		platform.Resolution{ID: "r1", ProgramHandle: "acme", SubmittedAt: sub(-2000), ActivityAt: day(-2), Action: platform.ActionResolved, Bounty: ptr(500.0)},
+		platform.Resolution{ID: "r2", ProgramHandle: "acme", SubmittedAt: sub(-300), ActivityAt: day(-10), Action: platform.ActionBounty, Bounty: ptr(200.0)},
+		platform.Resolution{ID: "r3", ProgramHandle: "acme", SubmittedAt: sub(-50), ActivityAt: day(-40), Action: platform.ActionBounty},
+	)
+	submitted := time.Date(day(-3).Year(), day(-3).Month(), day(-3).Day(), 15, 4, 0, 0, time.UTC)
+	accepted := time.Date(submitted.Year(), submitted.Month(), submitted.Day(), 0, 0, 0, 0, time.UTC)
+	e.fake.SetAccepted(day(-182),
+		platform.AcceptedReport{ID: "a1", ProgramHandle: "acme", SubmittedAt: &submitted, AcceptedAt: accepted, Bounty: ptr(900.0)}) // no priority
+	if run := e.poll(ModeFull, 0); run.Status != store.RunOK {
+		t.Fatalf("poll: %s %s", run.Status, run.Error)
+	}
+	if _, err := e.sync.Poll(ctx, fake.Accepting{Platform: e.fake}, Options{Mode: ModeFull, Trigger: "manual"}); err != nil {
+		t.Fatal(err)
+	}
+	rows, _, err := e.store.Paid(ctx, store.PaidFilter{Sort: "took"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, r := range rows {
+		got = append(got, fmt.Sprintf("%s:%d:%v", r.ReportID, r.Days(), r.ByResolution))
+	}
+	if want := "r2:290:false,r3:10:false,a1:0:false,r1:1998:true"; strings.Join(got, ",") != want {
+		t.Errorf("took order = %s\nwant %s", strings.Join(got, ","), want)
+	}
+}

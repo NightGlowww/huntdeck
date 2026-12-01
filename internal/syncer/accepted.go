@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/mdpsec/huntdeck/internal/platform"
@@ -17,7 +18,10 @@ import (
 // usually needs a page or two. A report accepted long ago and resolved
 // today doesn't come back to the top of that feed, so full polls also read
 // each program's own feed: once for its history (the platform's window,
-// six months on Bugcrowd), then again weekly, a batch at a time.
+// six months on Bugcrowd), then again weekly, a batch at a time. A
+// program's feed also lists its older reports that were disclosed; full
+// polls read each program's whole feed once for them (acceptedHistoryPerPoll
+// programs at a time), and from then on only its window.
 const (
 	acceptedFeedPages    = 10
 	acceptedProgramPages = 100 // 20 a page
@@ -25,6 +29,8 @@ const (
 	// acceptedRefreshPerPoll bounds the weekly re-reads one full poll does;
 	// programs never read are always read.
 	acceptedRefreshPerPoll = 100
+	// acceptedHistoryPerPoll bounds the whole-feed reads one full poll does.
+	acceptedHistoryPerPoll = 50
 )
 
 // syncAccepted reads new accepted reports and, in full polls, the feeds of
@@ -37,10 +43,18 @@ func (s *Syncer) syncAccepted(ctx context.Context, log *slog.Logger, af platform
 		return 0, fmt.Errorf("accepted reports: %w", err)
 	}
 	err = af.FetchAccepted(ctx, nil, acceptedFeedPages, func(page platform.AcceptedPage) (bool, error) {
-		n, seen, err := s.saveAccepted(ctx, known, page.Reports)
+		// Older disclosures are left to the programs' own feeds, which mark
+		// them against the programs' windows.
+		var inWindow []platform.AcceptedReport
+		for _, r := range page.Reports {
+			if !r.BeforeWindow {
+				inWindow = append(inWindow, r)
+			}
+		}
+		n, seen, err := s.saveAccepted(ctx, known, inWindow)
 		added += n
 		// A page of reports already stored means the rest are too.
-		return seen == 0 || n > 0, err
+		return (seen == 0 || n > 0) && !page.Past, err
 	})
 	if added > 0 { // whatever was saved, even before an error
 		err = errors.Join(err, s.store.Write(ctx, func(tx *store.Tx) error { return tx.MarkAcceptedListed(ctx, platformName) }))
@@ -53,14 +67,25 @@ func (s *Syncer) syncAccepted(ctx context.Context, log *slog.Logger, af platform
 	if err != nil {
 		return added, wrapAccepted(err)
 	}
+	history, err := s.store.AcceptedHistoryDue(ctx, platformName, acceptedHistoryPerPoll)
+	if err != nil {
+		return added, wrapAccepted(err)
+	}
+	// Each program once: its window, or its whole feed if that's due too.
+	whole := map[int64]bool{}
 	var todo []store.ProgramRef
-	for _, p := range due {
-		if _, ok := ids[p.Handle]; ok {
-			todo = append(todo, p)
+	for _, list := range [][]store.ProgramRef{due, history} {
+		for _, p := range list {
+			if _, ok := ids[p.Handle]; ok && !slices.ContainsFunc(todo, func(q store.ProgramRef) bool { return q.ID == p.ID }) {
+				todo = append(todo, p)
+			}
 		}
 	}
+	for _, p := range history {
+		whole[p.ID] = true
+	}
 	if len(todo) > 0 {
-		log.Info("reading accepted reports per program", "programs", len(todo))
+		log.Info("reading accepted reports per program", "programs", len(todo), "whole feeds", len(whole))
 	}
 	for _, p := range todo {
 		if ctx.Err() != nil {
@@ -74,10 +99,17 @@ func (s *Syncer) syncAccepted(ctx context.Context, log *slog.Logger, af platform
 			}
 			n, _, err := s.saveAccepted(ctx, map[string]int64{p.Handle: p.ID}, page.Reports)
 			added += n
-			return true, err
+			return whole[p.ID] || !page.Past, err
 		})
 		if err == nil {
-			err = s.store.Write(ctx, func(tx *store.Tx) error { return tx.MarkAcceptedSynced(ctx, p.ID, since) })
+			err = s.store.Write(ctx, func(tx *store.Tx) error {
+				if whole[p.ID] {
+					if err := tx.MarkAcceptedHistory(ctx, p.ID); err != nil {
+						return err
+					}
+				}
+				return tx.MarkAcceptedSynced(ctx, p.ID, since)
+			})
 		}
 		if err != nil {
 			return added, fmt.Errorf("accepted reports for %s: %w", p.Handle, err)

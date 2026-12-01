@@ -95,6 +95,10 @@
       "summary": "列出已披露报告",
       "description": "跨项目的已披露报告（HackerOne Hacktivity），筛选同已披露页，最新在前。"
     },
+    "listPaid": {
+      "summary": "列出已付报告",
+      "description": "平台公开显示赏金的每份报告（无论是否披露），跨项目汇总：HackerOne Hacktivity（已解决报告，含项目隐藏具体金额的报告，此时不含 bounty）与 Bugcrowd CrowdStream（显示金额的已接受报告），默认最新在前。已披露的含标题、链接与严重程度；其余仅含金额、项目、猎人与时间。Intigriti 与 YesWeHack 仅公开总数，故不在此列。筛选与已付页一致；min 会排除隐藏金额的报告。"
+    },
     "listStats": {
       "summary": "项目统计",
       "description": "项目的公开数字（近 90 天支出与报告数、平均与最高赏金、响应）以及按币种汇总的合计。支持项目筛选；合计覆盖筛选命中的全部项目（不止本页），口径与统计页一致。"
@@ -135,6 +139,7 @@
     "bounty": "1：仅付费项目；vdp：不付费的项目。",
     "comment": "1：在 XML 声明后添加 <!-- generated_at=<RFC 3339 时间> -->。响应头 X-HuntDeck-Generated-At 始终携带该时间。",
     "creds": "1：提供测试凭据。",
+    "disclosed": "1：仅限已公开披露的报告。",
     "download": "1：作为文件下载（纯文本）。",
     "format": "纯文本（每行一个）或 JSON。",
     "handle": "项目在平台上的 handle，与 /api/v1/invites 给出的一致。",
@@ -146,6 +151,7 @@
     "kind": "要列出的类型：roots 为范围内的可注册域名；all 为除 roots 外的全部地址类型。非地址类资产列出其范围条目：apps（安卓与 iOS）、android、ios、windows、executable、source_code、hardware、smart_contract、ai_model 或 other。",
     "launched": "上线于……之内。",
     "limit": "返回条数，最多 1,000。",
+    "min": "赏金至少为该值，按项目币种计算。",
     "mode": "轮询的彻底程度。",
     "new": "新增范围内资产于……之内。",
     "noreq": "1：已知除账户外无其他门槛。",

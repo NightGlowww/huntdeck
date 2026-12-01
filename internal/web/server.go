@@ -322,6 +322,7 @@ func NewHandler(d Deps) (http.Handler, error) {
 	mux.HandleFunc("GET /programs/{platform}/{handle}/og.png", s.programOGImage)
 	mux.HandleFunc("GET /changes/{id}", s.change)
 	mux.HandleFunc("GET /disclosed", s.disclosed)
+	mux.HandleFunc("GET /paid", s.paid)
 	mux.HandleFunc("GET /reports", s.myReports)
 	mux.HandleFunc("GET /reports/analytics", s.reportsAnalytics)
 	mux.HandleFunc("GET /reports.csv", s.myReportsCSV)
@@ -452,6 +453,7 @@ func (s *server) apiRoutes() []apiRoute {
 		{"POST /api/tokens/delete-bulk", s.deleteAPITokens},
 		{"GET /api/v1/changes", s.apiChanges},
 		{"GET /api/v1/disclosed", s.apiDisclosed},
+		{"GET /api/v1/paid", s.apiPaid},
 		{"GET /api/v1/reports", s.apiMyReports},
 		{"GET /api/v1/reports/analytics", s.apiReportsAnalytics},
 		{"GET /api/v1/stats", s.apiStats},

@@ -41,7 +41,8 @@ copy adds yours.
   task creation.
 - **Public program stats.** Bounties paid, reports received and resolved in
   the last 90 days, average bounty, response times, disclosed reports,
-  charted over time.
+  charted over time, and a feed of every bounty HackerOne and Bugcrowd show
+  as paid, disclosed or not.
 - **Straight into your tools.** Plain-text target lists for recon pipelines,
   Burp, ZAP and Caido scope files, CSV, Atom feeds, a scope check for
   subfinder output (`… | curl --data-binary @- …/api/v1/match?format=txt`),

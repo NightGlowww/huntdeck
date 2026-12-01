@@ -26,8 +26,8 @@ type ProgramStatsRow struct {
 // accepted reports (acc) since its parameters; see reportsSinceArgs.
 const reportsSince = `WITH res AS (SELECT program_id, COUNT(*) AS n FROM (
 		SELECT program_id FROM resolved_reports WHERE resolved_at >= ?
-		UNION ALL SELECT program_id FROM accepted_reports WHERE resolved_at >= ?) GROUP BY program_id),
-	acc AS (SELECT program_id, COUNT(*) AS n FROM accepted_reports WHERE accepted_at >= ? GROUP BY program_id) `
+		UNION ALL SELECT program_id FROM accepted_reports WHERE before_window = 0 AND resolved_at >= ?) GROUP BY program_id),
+	acc AS (SELECT program_id, COUNT(*) AS n FROM accepted_reports WHERE before_window = 0 AND accepted_at >= ? GROUP BY program_id) `
 
 // reportsSinceArgs are reportsSince's parameters for the 90 days to now.
 func reportsSinceArgs(now time.Time) []any {

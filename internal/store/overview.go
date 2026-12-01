@@ -240,7 +240,7 @@ func (s *Store) monthSeries(ctx context.Context, now, start time.Time, months in
 			}},
 		{`SELECT p.platform, p.id, a.accepted_at, a.submitted_at, a.resolved_at, a.bounty, ` + paidUSD + ` FROM accepted_reports a
 			JOIN programs p ON p.id = a.program_id WHERE (a.accepted_at >= :start OR a.resolved_at >= :start)
-				AND p.accepted_since IS NOT NULL AND` + live, // as the programs' own rows count them (MarkAcceptedListed)
+				AND p.accepted_since IS NOT NULL AND a.before_window = 0 AND` + live, // as the programs' own rows count them (MarkAcceptedListed)
 			func(rows *sql.Rows) error {
 				var p, at string
 				var id int64

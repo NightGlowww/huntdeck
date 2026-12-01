@@ -18,8 +18,9 @@
 //   - stats: one /statistics per program in full polls, about daily;
 //   - accepted reports (CrowdStream): a page or two of the all-programs
 //     feed every poll; in full polls one request per 20 reports in a
-//     program's six-month window, for every program once and then weekly
-//     (see crowdstream.go).
+//     program's six-month window, for every program once and then weekly,
+//     and its whole feed once, older disclosures back to 2017 included,
+//     50 programs a full poll (see crowdstream.go).
 //
 // Three modes: public only (no credentials); a session cookie copied from a
 // browser; or email + password (+ TOTP secret) through Bugcrowd's Okta

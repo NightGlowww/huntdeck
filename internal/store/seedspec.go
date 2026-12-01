@@ -74,7 +74,7 @@ var seedTables = []seedTable{
 			"removed_at", "scope_hash", "scope_synced_at", "scope_unavailable_at", "scope_changed_at", "n_in_scope", "n_out_scope",
 			"n_wildcards", "n_domains", "n_urls", "n_ips", "n_cidrs", "stats_at", "policy", "profile", "req_known", "req_min_signal",
 			"req_id_verified", "req_cleared", "req_application", "scope_checked_at", "n_disclosed", "disclosures_synced_at",
-			"scope_history_at", "state_history_at", "resolutions_synced_at", "accepted_synced_at", "accepted_since", "rewards",
+			"scope_history_at", "state_history_at", "resolutions_synced_at", "accepted_synced_at", "accepted_since", "accepted_history_at", "rewards",
 			"bounty_min", "bounty_max", "announcements_at", "req_eea", "req_two_factor", "testing_known", "test_rate_limit",
 			"test_user_agent", "test_header", "test_no_automation", "test_platform_email", "collaboration", "industry", "country",
 			"triage_service", "report_cost", "req_terms", "bounty_splitting", "offers_swag", "safe_harbor_level",
@@ -126,7 +126,7 @@ var seedTables = []seedTable{
 		Cols: []string{"id", "program_id", "report_id", "title", "severity", "weakness", "cve_ids", "substate", "bounty",
 			"submitted_at", "disclosed_at", "votes", "url", "reporter=''", "summary",
 			`raw=CASE WHEN json_valid(raw) THEN json_remove(raw, '$.relationships.reporter') ELSE '{}' END`,
-			"first_seen_at", "updated_at"},
+			"first_seen_at", "updated_at", "resolved_at", "bounty_awarded_at", "bounties_awarded", "timeline_at"},
 	},
 	{
 		Name: "leaderboard_months", Where: seedOfPublic,
@@ -140,7 +140,7 @@ var seedTables = []seedTable{
 	{
 		Name: "accepted_reports", Where: seedOfPublic,
 		Cols: []string{"id", "program_id", "report_id", "submitted_at", "accepted_at", "resolved_at", "priority", "bounty",
-			"reporter=''", "first_seen_at", "updated_at"},
+			"reporter=''", "first_seen_at", "updated_at", "before_window"},
 	},
 	{
 		// Only where the platforms' all-programs feeds were read up to,

@@ -316,13 +316,13 @@ func (s *Store) ResolvedByMonth(ctx context.Context, programIDs []int64, now tim
 		WHERE submitted_at >= ? AND program_id IN (`+in+`) GROUP BY 1, 3
 		UNION ALL
 		SELECT program_id, 'r', substr(resolved_at, 1, 7), COUNT(*) FROM accepted_reports
-		WHERE resolved_at >= ? AND program_id IN (`+in+`) GROUP BY 1, 3
+		WHERE before_window = 0 AND resolved_at >= ? AND program_id IN (`+in+`) GROUP BY 1, 3
 		UNION ALL
 		SELECT program_id, 's', substr(submitted_at, 1, 7), COUNT(*) FROM accepted_reports
-		WHERE submitted_at >= ? AND program_id IN (`+in+`) GROUP BY 1, 3
+		WHERE before_window = 0 AND submitted_at >= ? AND program_id IN (`+in+`) GROUP BY 1, 3
 		UNION ALL
 		SELECT program_id, 'a', substr(accepted_at, 1, 7), COUNT(*) FROM accepted_reports
-		WHERE accepted_at >= ? AND program_id IN (`+in+`) GROUP BY 1, 3`, args...)
+		WHERE before_window = 0 AND accepted_at >= ? AND program_id IN (`+in+`) GROUP BY 1, 3`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -412,11 +412,11 @@ func (s *Store) ReportTimes(ctx context.Context, programIDs []int64, since time.
 	rows, err := s.db.R.QueryContext(ctx, `
 		SELECT program_id, 'r', resolved_at FROM resolved_reports WHERE resolved_at >= ? AND program_id IN (`+in+`)
 		UNION ALL
-		SELECT program_id, 'r', resolved_at FROM accepted_reports WHERE resolved_at >= ? AND program_id IN (`+in+`)
+		SELECT program_id, 'r', resolved_at FROM accepted_reports WHERE before_window = 0 AND resolved_at >= ? AND program_id IN (`+in+`)
 		UNION ALL
-		SELECT program_id, 'a', accepted_at FROM accepted_reports WHERE accepted_at >= ? AND program_id IN (`+in+`)
+		SELECT program_id, 'a', accepted_at FROM accepted_reports WHERE before_window = 0 AND accepted_at >= ? AND program_id IN (`+in+`)
 		UNION ALL
-		SELECT program_id, 'p', accepted_at FROM accepted_reports a WHERE accepted_at >= ? AND program_id IN (`+in+`)
+		SELECT program_id, 'p', accepted_at FROM accepted_reports a WHERE a.before_window = 0 AND accepted_at >= ? AND program_id IN (`+in+`)
 			AND `+payablePriority+`
 		ORDER BY 1, 3`, args...)
 	if err != nil {

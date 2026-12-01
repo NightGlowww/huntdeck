@@ -367,7 +367,7 @@ const payablePriority = `COALESCE(a.priority, 0) < 5`
 // 90 days, where its platform lists them for the whole 90 days (nil
 // otherwise). It needs the start of the 90 days twice.
 const paidAcceptedExpr = `CASE WHEN p.accepted_since IS NOT NULL AND p.accepted_since <= ? THEN
-	(SELECT COUNT(*) FROM accepted_reports a WHERE a.program_id = p.id AND a.accepted_at >= ? AND ` + payablePriority + `) END`
+	(SELECT COUNT(*) FROM accepted_reports a WHERE a.before_window = 0 AND a.program_id = p.id AND a.accepted_at >= ? AND ` + payablePriority + `) END`
 
 // newScopeCond needs the start of the window as its argument.
 const newScopeCond = `EXISTS (SELECT 1 FROM scope_entries e WHERE e.program_id = p.id AND e.in_scope = 1
@@ -496,13 +496,13 @@ const selectProgramList = `
 			ps.bounties_paid_90d, ps.bounties_paid, ps.reports_90d, COALESCE(ps.currency, ''), ` + testAccountsCond + `, p.n_disclosed, ` + resumedAt + ` AS resumed_at,
 			p.hunt_detail, p.ignored, ` + tagsColumn + `, ` + requirementColumns + `,
 			p.currency, p.rewards, p.bounty_min, p.bounty_max, ps.top_bounty_high, ps.reports_7d, ps.reports_month,
-			CASE WHEN p.accepted_since IS NOT NULL THEN (SELECT COUNT(*) FROM accepted_reports a WHERE a.program_id = p.id AND a.accepted_at >= ?) END,
+			CASE WHEN p.accepted_since IS NOT NULL THEN (SELECT COUNT(*) FROM accepted_reports a WHERE a.before_window = 0 AND a.program_id = p.id AND a.accepted_at >= ?) END,
 			ps.first_response_hours, ps.validation_hours,
 			(SELECT COUNT(*) FROM scope_entries e WHERE e.program_id = p.id AND e.in_scope = 1 AND e.removed_at IS NULL
 				AND e.added_bound = 0 AND e.added_at >= ?) AS fresh,
 			CASE WHEN p.resolutions_synced_at IS NOT NULL OR p.accepted_since IS NOT NULL THEN
 				(SELECT COUNT(*) FROM resolved_reports r WHERE r.program_id = p.id AND r.resolved_at >= ?)
-				+ (SELECT COUNT(*) FROM accepted_reports a WHERE a.program_id = p.id AND a.resolved_at >= ?)
+				+ (SELECT COUNT(*) FROM accepted_reports a WHERE a.before_window = 0 AND a.program_id = p.id AND a.resolved_at >= ?)
 				ELSE ` + validEstimate + ` END AS resolved90,
 			p.resolutions_synced_at IS NULL AND p.accepted_since IS NULL AND ` + validEstimate + ` IS NOT NULL, ps.accepted_reports,
 			` + appCount + `, ` + apiCount + `,

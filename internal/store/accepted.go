@@ -48,10 +48,38 @@ func (t *Tx) MarkAcceptedSynced(ctx context.Context, programID int64, since *tim
 	_, err := t.tx.ExecContext(ctx, `UPDATE programs SET accepted_synced_at = ?1,
 		accepted_since = CASE
 			WHEN NOT EXISTS (SELECT 1 FROM accepted_reports WHERE program_id = ?3) THEN accepted_since
-			WHEN ?2 IS NULL THEN COALESCE(accepted_since, (SELECT MIN(accepted_at) FROM accepted_reports WHERE program_id = ?3))
+			WHEN ?2 IS NULL THEN COALESCE(accepted_since, (SELECT MIN(accepted_at) FROM accepted_reports WHERE program_id = ?3 AND before_window = 0))
 			WHEN accepted_since IS NULL OR ?2 < accepted_since THEN ?2
 			ELSE accepted_since END
 		WHERE id = ?3`, t.now, tsPtr(since), programID)
+	return err
+}
+
+// AcceptedHistoryDue returns up to limit of the platform's live programs
+// whose whole accepted-report feed, older disclosures included, hasn't
+// been read.
+func (s *Store) AcceptedHistoryDue(ctx context.Context, platformName string, limit int) ([]ProgramRef, error) {
+	rows, err := s.db.R.QueryContext(ctx, `SELECT id, platform, handle, name, url, private, state FROM programs
+		WHERE platform = ? AND removed_at IS NULL AND accepted_history_at IS NULL ORDER BY id LIMIT ?`, platformName, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []ProgramRef
+	for rows.Next() {
+		var r ProgramRef
+		if err := rows.Scan(&r.ID, &r.Platform, &r.Handle, &r.Name, &r.URL, &r.Private, &r.State); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// MarkAcceptedHistory records that a program's whole accepted-report feed
+// was read.
+func (t *Tx) MarkAcceptedHistory(ctx context.Context, programID int64) error {
+	_, err := t.tx.ExecContext(ctx, `UPDATE programs SET accepted_history_at = ? WHERE id = ?`, t.now, programID)
 	return err
 }
 
@@ -65,9 +93,9 @@ func (t *Tx) MarkAcceptedSynced(ctx context.Context, programID int64, since *tim
 // (MarkAcceptedSynced).
 func (t *Tx) MarkAcceptedListed(ctx context.Context, platformName string) error {
 	_, err := t.tx.ExecContext(ctx, `UPDATE programs
-		SET accepted_since = (SELECT MIN(a.accepted_at) FROM accepted_reports a WHERE a.program_id = programs.id)
+		SET accepted_since = (SELECT MIN(a.accepted_at) FROM accepted_reports a WHERE a.program_id = programs.id AND a.before_window = 0)
 		WHERE platform = ? AND accepted_since IS NULL
-			AND EXISTS (SELECT 1 FROM accepted_reports a WHERE a.program_id = programs.id)`, platformName)
+			AND EXISTS (SELECT 1 FROM accepted_reports a WHERE a.program_id = programs.id AND a.before_window = 0)`, platformName)
 	return err
 }
 
@@ -81,7 +109,8 @@ func (t *Tx) CrowdStreamShared(ctx context.Context, programID int64) (bool, erro
 
 // SaveAccepted stores one accepted report against a program and reports
 // whether it was new. A report seen again takes its latest resolution,
-// priority and shown bounty.
+// priority and shown bounty; one ever seen within a window stays counted
+// as in it (before_window).
 func (t *Tx) SaveAccepted(ctx context.Context, programID int64, r platform.AcceptedReport) (bool, error) {
 	var priority any
 	if r.Priority > 0 {
@@ -89,10 +118,10 @@ func (t *Tx) SaveAccepted(ctx context.Context, programID int64, r platform.Accep
 	}
 	res, err := t.tx.ExecContext(ctx, `
 		INSERT INTO accepted_reports (program_id, report_id, submitted_at, accepted_at, resolved_at, priority, bounty,
-			reporter, first_seen_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			reporter, before_window, first_seen_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (program_id, report_id) DO NOTHING`,
-		programID, r.ID, tsPtr(r.SubmittedAt), ts(r.AcceptedAt), tsPtr(r.ResolvedAt), priority, r.Bounty, r.Reporter, t.now, t.now)
+		programID, r.ID, tsPtr(r.SubmittedAt), ts(r.AcceptedAt), tsPtr(r.ResolvedAt), priority, r.Bounty, r.Reporter, r.BeforeWindow, t.now, t.now)
 	if err != nil {
 		return false, err
 	}
@@ -106,9 +135,10 @@ func (t *Tx) SaveAccepted(ctx context.Context, programID int64, r platform.Accep
 			priority = COALESCE(?3, priority),
 			bounty = COALESCE(?4, bounty),
 			reporter = CASE WHEN ?5 <> '' THEN ?5 ELSE reporter END,
+			before_window = MIN(before_window, ?9),
 			updated_at = ?6
 		WHERE program_id = ?7 AND report_id = ?8`,
-		tsPtr(r.SubmittedAt), tsPtr(r.ResolvedAt), priority, r.Bounty, r.Reporter, t.now, programID, r.ID)
+		tsPtr(r.SubmittedAt), tsPtr(r.ResolvedAt), priority, r.Bounty, r.Reporter, t.now, programID, r.ID, r.BeforeWindow)
 	return false, err
 }
 
@@ -157,7 +187,7 @@ func (s *Store) ProgramAccepted(ctx context.Context, programID int64, now time.T
 	sum.Since, sum.SyncedAt = parseTSPtr(since), parseTSPtr(synced)
 	rows, err := s.db.R.QueryContext(ctx, `
 		SELECT submitted_at, accepted_at, resolved_at, priority, bounty FROM accepted_reports
-		WHERE program_id = ? ORDER BY accepted_at`, programID)
+		WHERE program_id = ? AND before_window = 0 ORDER BY accepted_at`, programID)
 	if err != nil {
 		return sum, err
 	}
