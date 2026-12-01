@@ -68,7 +68,7 @@ var reasonShapes = []reasonShape{
 	{re: regexp.MustCompile(`^No other program lists it$`), zh: "没有其他项目列出它"},
 	{re: regexp.MustCompile(`^Also listed by (\d+) other programs?$`), zh: "另有 %s 个项目也列出"},
 	{re: regexp.MustCompile(`^Program HuntScore (\d+) \(competition (\d+), payout (\d+), response (\d+)\)$`),
-		zh: "项目 HuntScore %s（竞争 %s，赏金 %s，响应 %s）"},
+		zh: "项目狩猎评分 %s（竞争 %s，赏金 %s，响应 %s）"},
 }
 
 // swap reorders groups for a translation whose words come in another

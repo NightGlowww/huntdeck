@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/mdpsec/huntdeck/internal/huntscore"
+	"github.com/mdpsec/huntdeck/internal/i18n"
 	"github.com/mdpsec/huntdeck/internal/store"
 )
 
@@ -54,21 +55,43 @@ func huntBand(score float64) string {
 	return "lo"
 }
 
+func huntLabelLang(lang string, m *i18n.Bundle, k string) string {
+	return m.T(lang, huntLabels[k])
+}
+
+func huntMetricLabelLang(lang string, m *i18n.Bundle, k string) string {
+	return m.T(lang, huntMetricLabels[k])
+}
+
+func huntHintLang(lang string, m *i18n.Bundle, k string) string {
+	return m.T(lang, huntHints[k])
+}
+
+func huntGateLang(lang string, m *i18n.Bundle, g string) string {
+	return m.T(lang, huntGates[g])
+}
+
 // huntTitle is a one-line summary of a score's parts, for tooltips.
 func huntTitle(d *store.HuntDetail) string {
+	return huntTitleLang(i18n.English, nil, d)
+}
+
+// huntTitleLang is huntTitle in lang.
+func huntTitleLang(lang string, m *i18n.Bundle, d *store.HuntDetail) string {
 	if d == nil {
 		return ""
 	}
 	var parts []string
 	for _, p := range d.Parts {
-		s := fmt.Sprintf("%s %.0f", huntLabels[p.Key], p.Score)
+		s := fmt.Sprintf("%s %.0f", huntLabelLang(lang, m, p.Key), p.Score)
 		if !p.Known {
-			s += " (unknown)"
+			s = m.TF(lang, "%s (unknown)", s)
 		}
 		parts = append(parts, s)
 	}
-	t := "HuntScore " + fmt.Sprintf("%.0f", d.Score) + ": " + strings.Join(parts, " · ") + " · " + d.Confidence + " confidence"
-	if g := huntGates[d.Gate]; g != "" {
+	conf := m.TF(lang, "%s confidence", m.T(lang, d.Confidence))
+	t := m.TF(lang, "HuntScore %.0f: %s · %s", d.Score, strings.Join(parts, " · "), conf)
+	if g := huntGateLang(lang, m, d.Gate); g != "" {
 		t += " · " + g
 	}
 	return t
@@ -76,9 +99,14 @@ func huntTitle(d *store.HuntDetail) string {
 
 // huntWeights describes a preset's weights, e.g. "Fresh 35% · Competition 30% · …".
 func huntWeights(p huntscore.Preset) string {
+	return huntWeightsLang(i18n.English, nil, p)
+}
+
+// huntWeightsLang is huntWeights in lang.
+func huntWeightsLang(lang string, m *i18n.Bundle, p huntscore.Preset) string {
 	var out []string
 	for _, k := range []string{huntscore.Fresh, huntscore.Competition, huntscore.Payout, huntscore.Response} {
-		out = append(out, fmt.Sprintf("%s %.0f%%", huntLabels[k], p.Weights[k]*100))
+		out = append(out, fmt.Sprintf("%s %.0f%%", huntLabelLang(lang, m, k), p.Weights[k]*100))
 	}
 	return strings.Join(out, " · ")
 }
@@ -92,6 +120,11 @@ type huntBar struct {
 
 // huntBars draws a score's parts as four small bars (viewBox 0 0 28 14).
 func huntBars(d *store.HuntDetail) []huntBar {
+	return huntBarsLang(i18n.English, nil, d)
+}
+
+// huntBarsLang is huntBars in lang.
+func huntBarsLang(lang string, m *i18n.Bundle, d *store.HuntDetail) []huntBar {
 	if d == nil {
 		return nil
 	}
@@ -100,7 +133,7 @@ func huntBars(d *store.HuntDetail) []huntBar {
 	for i, p := range d.Parts {
 		bh := math.Max(1, math.Round(p.Score/100*h*10)/10)
 		out = append(out, huntBar{X: float64(i) * (w + gap), Y: h - bh, H: bh, Key: p.Key,
-			Title: fmt.Sprintf("%s %.0f", huntLabels[p.Key], p.Score)})
+			Title: fmt.Sprintf("%s %.0f", huntLabelLang(lang, m, p.Key), p.Score)})
 	}
 	return out
 }
