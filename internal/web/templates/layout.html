@@ -127,8 +127,8 @@
       <a href="/email"{{if or (eq .Nav "email") (eq .Nav "emailstats")}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-inbox"/></svg><span class="label">{{T "Email"}}</span></a>
       {{- $sysOpen := or (eq .Nav "system") (eq .Nav "settings") (eq .Nav "notifications") (eq .Nav "methodology") (eq .Nav "logs")}}
       <div class="nav-group-head">
-        <a class="nav-group-link" href="/system"{{if eq .Nav "system"}} aria-current="page"{{end}} title="{{T "System"}}"><svg class="i" aria-hidden="true"><use href="#i-cog"/></svg><span class="group-label">{{T "System"}}</span></a>
-        <button type="button" class="nav-group-toggle" data-nav-toggle-section="system" aria-expanded="{{if $sysOpen}}true{{else}}false{{end}}" aria-controls="nav-sec-system" aria-label="{{T "Toggle section"}}" title="{{T "Toggle section"}}"><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button>
+        <a class="nav-group-link" href="/system"{{if eq .Nav "system"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-cog"/></svg><span class="group-label">{{T "System"}}</span></a>
+        <button type="button" class="nav-group-toggle" data-nav-toggle-section="system" aria-expanded="{{if $sysOpen}}true{{else}}false{{end}}" aria-controls="nav-sec-system" aria-label="{{T "Toggle section"}}"><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button>
       </div>
       <div class="nav-section" id="nav-sec-system" data-nav-section="system"{{if not $sysOpen}} hidden{{end}}>
         <a href="/settings"{{if eq .Nav "settings"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg><span class="label">{{T "Settings"}}</span></a>
@@ -140,8 +140,8 @@
       </div>
       {{- $intOpen := or (eq .Nav "integrations") (eq .Nav "api") (eq .Nav "mcp") (eq .Nav "pojia") (eq .Nav "scan") (eq .Nav "llm")}}
       <div class="nav-group-head">
-        <a class="nav-group-link" href="/integrations"{{if eq .Nav "integrations"}} aria-current="page"{{end}} title="{{T "Integrations"}}"><svg class="i" aria-hidden="true"><use href="#i-layers"/></svg><span class="group-label">{{T "Integrations"}}</span></a>
-        <button type="button" class="nav-group-toggle" data-nav-toggle-section="integrations" aria-expanded="{{if $intOpen}}true{{else}}false{{end}}" aria-controls="nav-sec-integrations" aria-label="{{T "Toggle section"}}" title="{{T "Toggle section"}}"><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button>
+        <a class="nav-group-link" href="/integrations"{{if eq .Nav "integrations"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-layers"/></svg><span class="group-label">{{T "Integrations"}}</span></a>
+        <button type="button" class="nav-group-toggle" data-nav-toggle-section="integrations" aria-expanded="{{if $intOpen}}true{{else}}false{{end}}" aria-controls="nav-sec-integrations" aria-label="{{T "Toggle section"}}"><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button>
       </div>
       <div class="nav-section" id="nav-sec-integrations" data-nav-section="integrations"{{if not $intOpen}} hidden{{end}}>
         <a href="/api"{{if eq .Nav "api"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-code"/></svg><span class="label">{{T "API"}}</span></a>

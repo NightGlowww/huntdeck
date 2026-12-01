@@ -95,47 +95,11 @@
   border-right-color: transparent; border-radius: 50%; animation: hd-spin .7s linear infinite; }
 @keyframes hd-spin { to { transform: rotate(360deg); } }
 
-/* A little air between the sign-in badge and its sentence. */
-#platforms .signins .chip { margin-right: 7px; }
-
-/* ---- Layouts: after every base rule, never before ---- */
-@media (min-width: 1500px) {
-  .acct-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-}
-@media (min-width: 1180px) and (max-width: 1499px) {
-  .acct-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 14px; }
-  .acct-form { padding-inline: 14px; }
-  .acct-field { grid-template-columns: minmax(110px, 140px) minmax(0, 1fr); gap: 8px 10px; }
-}
-@media (max-width: 760px) {
-  .acct-field { grid-template-columns: minmax(0, 1fr); }
-  .acct-label { grid-column: 1 / -1; }
-  .acct-field .acct-help { grid-column: 1 / -1; }
-  .acct-src { justify-content: flex-start; }
-  .acct-src:empty { display: none; }
-  .restart-bar form { margin-left: 0; }
-  .acct-input input[type="text"], .acct-input input[type="password"], .acct-help input { font-size: 16px; min-height: 44px; }
-  .acct-clear-face, .acct-actions button, .restart-bar button { min-height: 44px; }
-  .signin-why .link { min-height: 44px; align-items: center; }
-}
-/* The Sign-in column carries a whole sentence, which pushed the platform table
-   past the panel. Below 1700px the last-run status goes (it is in the poll
-   history right below) and the line truncates, its text staying in the title. */
-@media (max-width: 1700px) {
-  #platforms .pollc > span { display: none; }
-  #platforms .c-wide { max-width: 260px; }
-  #platforms .c-wide .signins > * { display: block; min-width: 0; overflow: hidden;
-    text-overflow: ellipsis; white-space: nowrap; }
-}
-@media (max-width: 1500px) {
-  #platforms .c-wide { max-width: 300px; }
-}
-@media (max-width: 1200px) {
-  #platforms .c-wide { max-width: 220px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .button.is-busy::after, button.is-busy::after { animation: none; }
-}
+/* Spacing inside .signin uses flex gap rather than extra chip margin. */
+#platforms .c-wide { min-width: 0; white-space: normal; }
+#platforms .c-wide .signin { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; white-space: normal; }
+#platforms .c-wide .signin .chip { margin-right: 0; flex: none; white-space: nowrap; }
+#platforms .c-wide .signin a.link { white-space: nowrap; flex: none; }
 
 .acct-sec[hidden] { display: none; }
 .acct-disconnect { margin-left: auto; max-width: 340px; }
@@ -144,25 +108,91 @@
 .acct-disconnect p { margin: 8px 0; }
 .acct-input select { min-width: 0; width: 100%; }
 .acct-input textarea { min-height: 100px; resize: vertical; }
-@media (max-width: 760px) {
- .acct-input select, .acct-input textarea { font-size: 16px; min-height: 44px; }
- .acct-disconnect > summary, .acct-disconnect button { min-height: 44px; }
-}
-
 .acct-category { grid-column: 1 / -1; margin: 12px 0 0; font-size: 15px; color: var(--text-2); }
-
 .acct-check { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 0 18px 16px; }
 .acct-check button { min-height: 36px; }
-@media (max-width: 760px) { .acct-check button { min-height: 44px; } }
-
-@media (max-width: 950px) { .acct-grid { grid-template-columns: minmax(0, 1fr); } }
 .llm-page .llm-config .acct-field { grid-template-columns: minmax(160px, 220px) minmax(0, 1fr); }
-@media (max-width: 760px) { .llm-page .llm-config .acct-field { grid-template-columns: minmax(0, 1fr); } }
-
 .acct-field[hidden] { display: none; }
-
 .acct-fields { display: contents; border: 0; margin: 0; padding: 0; }
 .acct-fields:disabled { opacity: .65; }
-
 .acct-form > .acct-fields > .acct-actions { margin-top: auto; }
 .acct-check[hidden] { display: none; }
+
+/* ---------- Accounts Master-Detail Workbench ---------- */
+.acct-workbench { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 20px; align-items: start; margin-top: 16px; }
+.acct-rail { position: sticky; top: calc(72px + var(--db-h)); display: grid; gap: 4px; min-width: 0; padding: 10px;
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.acct-rail-head { margin: 8px 8px 3px; color: var(--muted); font-size: calc(11px * var(--fs, 1)); font-weight: 700;
+  letter-spacing: .07em; text-transform: uppercase; }
+.acct-rail-head:first-child { margin-top: 2px; }
+.acct-nav-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; min-height: 36px;
+  padding: 6px 10px; border: 1px solid transparent; border-radius: 8px; color: var(--text-2); text-decoration: none;
+  font-size: calc(13px * var(--fs, 1)); font-weight: 500;
+  transition: background-color .14s ease, border-color .14s ease, color .14s ease; }
+.acct-nav-item:hover { background: var(--surface-2); color: var(--text); }
+.acct-nav-item.on,
+.acct-nav-item[aria-current="true"] { background: var(--accent-weak); border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
+  color: var(--text); font-weight: 600; }
+.acct-nav-label { display: inline-flex; align-items: center; gap: 7px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acct-nav-label .pf { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.acct-svc-dot { width: 8px; height: 8px; border-radius: 2px; background: var(--muted); flex: none; }
+.acct-nav-item .chip { flex: none; max-width: 118px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: calc(11px * var(--fs, 1)); }
+.acct-workbench .acct-grid { grid-template-columns: minmax(0, 1fr); max-width: 840px; }
+.acct-workbench.is-ready .acct-category { display: none; }
+.acct-workbench .acct[hidden] { display: none; }
+.acct:focus { outline: none; }
+.acct:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---- Layouts: after every base rule, never before ---- */
+@media (min-width: 1500px) {
+  .acct-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .acct-workbench .acct-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (min-width: 1180px) and (max-width: 1499px) {
+  .acct-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 14px; }
+  .acct-form { padding-inline: 14px; }
+  .acct-field { grid-template-columns: minmax(110px, 140px) minmax(0, 1fr); gap: 8px 10px; }
+  .acct-workbench .acct-grid { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .acct-workbench .acct-form { padding-inline: 18px; }
+  .acct-workbench .acct-field { grid-template-columns: minmax(140px, 200px) minmax(0, 1fr); gap: 10px 14px; }
+}
+/* Below 1700px the last-run status goes (it is in the poll history right below),
+   while Sign-in badges, labels, timestamps and actions wrap cleanly without clipping. */
+@media (max-width: 1700px) {
+  #platforms .pollc > span { display: none; }
+  #platforms .c-wide .signin { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; white-space: normal; }
+  #platforms .c-wide .signin a.link { white-space: nowrap; flex: none; }
+}
+@media (max-width: 959px) {
+  .acct-workbench { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .acct-rail { position: static; display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; overflow-x: auto;
+    max-width: 100%; padding: 8px; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+  .acct-rail-head { display: none; }
+  .acct-nav-item { flex: none; min-height: 44px; padding: 6px 12px; border: 1px solid var(--border);
+    background: var(--surface-2); white-space: nowrap; }
+  .acct-nav-item.on,
+  .acct-nav-item[aria-current="true"] { background: var(--accent-weak); border-color: var(--accent); }
+  .acct-nav-item .chip { max-width: none; }
+  .acct-workbench .acct-grid { max-width: none; }
+}
+@media (max-width: 950px) { .acct-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  .acct-field,
+  .acct-workbench .acct-field,
+  .llm-page .llm-config .acct-field { grid-template-columns: minmax(0, 1fr); }
+  .acct-label { grid-column: 1 / -1; }
+  .acct-field .acct-help { grid-column: 1 / -1; }
+  .acct-src { justify-content: flex-start; }
+  .acct-src:empty { display: none; }
+  .restart-bar form { margin-left: 0; }
+  .acct-input input[type="text"], .acct-input input[type="password"], .acct-help input,
+  .acct-input select, .acct-input textarea { font-size: 16px; min-height: 44px; }
+  .acct-clear-face, .acct-actions button, .restart-bar button,
+  .acct-disconnect > summary, .acct-disconnect button,
+  .acct-check button { min-height: 44px; }
+  .signin-why .link { min-height: 44px; align-items: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .button.is-busy::after, button.is-busy::after { animation: none; }
+}

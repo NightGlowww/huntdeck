@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"golang.org/x/net/html"
 )
 
 func TestNavGroupStylesAndMarkup(t *testing.T) {
@@ -131,14 +133,60 @@ func TestNavGroupStylesAndMarkup(t *testing.T) {
 		t.Error("GET /: double chevron (.group-chev) must not be rendered inside nav-group-link")
 	}
 	for _, want := range []string{
-		`<a class="nav-group-link" href="/system" title="System"><svg class="i" aria-hidden="true"><use href="#i-cog"/></svg><span class="group-label">System</span></a>`,
-		`<a class="nav-group-link" href="/integrations" title="Integrations"><svg class="i" aria-hidden="true"><use href="#i-layers"/></svg><span class="group-label">Integrations</span></a>`,
+		`<a class="nav-group-link" href="/system"><svg class="i" aria-hidden="true"><use href="#i-cog"/></svg><span class="group-label">System</span></a>`,
+		`<a class="nav-group-link" href="/integrations"><svg class="i" aria-hidden="true"><use href="#i-layers"/></svg><span class="group-label">Integrations</span></a>`,
 		`data-nav-toggle-section="system"`,
 		`data-nav-toggle-section="integrations"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("GET /: missing structured nav-group-link markup %s", want)
 		}
+	}
+	for _, unwanted := range []string{`title="System"`, `title="Integrations"`, `title="Toggle section"`} {
+		if strings.Contains(body, unwanted) {
+			t.Errorf("GET /: redundant sidebar tooltip %s must not be rendered", unwanted)
+		}
+	}
+
+	doc, err := html.Parse(strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var mainNav *html.Node
+	walkHTML(doc, func(n *html.Node) {
+		if n.Type == html.ElementNode && n.Data == "nav" && attrVal(n, "id") == "main-nav" {
+			mainNav = n
+		}
+	})
+	if mainNav == nil {
+		t.Fatal("GET /: missing #main-nav")
+	}
+	walkHTML(mainNav, func(n *html.Node) {
+		if n.Type != html.ElementNode {
+			return
+		}
+		if n.Data == "button" && hasClass(n, "nav-group-toggle") {
+			if hasAttribute(n, "title") {
+				t.Errorf("nav-group-toggle %q must not have redundant title attribute", attrVal(n, "data-nav-toggle-section"))
+			}
+			if attrVal(n, "aria-label") == "" {
+				t.Errorf("nav-group-toggle %q must keep aria-label", attrVal(n, "data-nav-toggle-section"))
+			}
+		}
+		if n.Data == "a" {
+			href := attrVal(n, "href")
+			if hasAttribute(n, "title") && !strings.Contains(attrVal(n, "title"), "Found a bug") {
+				t.Errorf("expanded sidebar nav link %q must not have redundant title attribute %q", href, attrVal(n, "title"))
+			}
+		}
+	})
+
+	appJS, err := fs.ReadFile(staticFS, "static/app.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(appJS), "syncTitles") || !strings.Contains(string(appJS), "autoTitle") {
+		t.Error("app.js must only set auto titles on .nav a when sidebar is folded")
 	}
 }
 

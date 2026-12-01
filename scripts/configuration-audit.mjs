@@ -66,6 +66,7 @@ try {
  await viewport(390);await navigate('/settings?tab=accounts');
  await ev("document.cookie='hd_lang=zh;path=/';location.reload()");await until("document.readyState==='complete' && !!document.querySelector('#config-gobugfree')");await wait(250);
  check('mobile settings fit the viewport',await ev('document.documentElement.scrollWidth<=391'));
+ if(await ev("!!document.querySelector('[data-acct-pick=gobugfree]')"))await click('[data-acct-pick="gobugfree"]');
  check('normal configuration copy contains no environment instructions',await ev("!(/\\.env|GBF_EMAIL|INS_TOKEN|HUNTDECK_PASSWORD/.test(document.body.innerText))"));
  check('stored secondary login is hidden without losing its values',await ev("document.querySelector('#config-gobugfree [data-connection-panel=login]').hidden"));
  await ev("document.querySelector('#config-gobugfree .acct-more').open=true");

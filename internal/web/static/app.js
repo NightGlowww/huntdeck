@@ -1270,17 +1270,37 @@ mount((root) => {
 // shows on hover.
 (() => {
   const btn = document.querySelector("[data-side-toggle]");
-  if (!btn) return;
   const root = document.documentElement;
-  for (const a of document.querySelectorAll(".nav a")) {
-    const label = a.querySelector(".label");
-    if (label && !a.title) a.title = label.textContent.trim();
+  const wide = window.matchMedia("(min-width: 1101px)");
+  const narrow = window.matchMedia("(max-width: 1100px) and (min-width: 701px)");
+  const syncTitles = () => {
+    const folded = (root.dataset.side === "min" && wide.matches) || narrow.matches;
+    for (const a of document.querySelectorAll(".nav a")) {
+      const label = a.querySelector(".label, .group-label");
+      if (!label) continue;
+      if (folded) {
+        if (!a.title) {
+          a.title = label.textContent.trim();
+          a.dataset.autoTitle = "1";
+        }
+      } else if (a.dataset.autoTitle) {
+        a.removeAttribute("title");
+        delete a.dataset.autoTitle;
+      }
+    }
+  };
+  wide.addEventListener("change", syncTitles);
+  narrow.addEventListener("change", syncTitles);
+  if (!btn) {
+    syncTitles();
+    return;
   }
   const show = () => {
     const min = root.dataset.side === "min";
     btn.setAttribute("aria-pressed", String(min));
     btn.title = min ? t("Show the sidebar's names") : t("Fold the sidebar to its icons");
     btn.setAttribute("aria-label", min ? t("Unfold the sidebar") : t("Fold the sidebar"));
+    syncTitles();
   };
   show();
   btn.addEventListener("click", () => {

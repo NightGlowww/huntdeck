@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -11,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"golang.org/x/net/html"
 
 	"github.com/mdpsec/huntdeck/internal/config"
 	"github.com/mdpsec/huntdeck/internal/overrides"
@@ -189,5 +192,77 @@ func TestAccountsTab(t *testing.T) {
 	res, _ = e.do(c, "POST", "/settings/restart", url.Values{}, http.Header{"Sec-Fetch-Site": {"cross-site"}})
 	if res.StatusCode != http.StatusForbidden {
 		t.Errorf("cross-site restart: %d", res.StatusCode)
+	}
+}
+
+func TestAccountsWorkbenchAndPollingSignInCSS(t *testing.T) {
+	e, _, _ := newAccountsEnv(t)
+	c := e.client()
+
+	_, accounts := e.do(c, http.MethodGet, "/settings?tab=accounts", nil, nil)
+	for _, want := range []string{
+		`class="acct-workbench" data-acct-workbench`,
+		`class="acct-rail"`,
+		`data-acct-pick="hackerone"`,
+		`data-acct-pick="gobugfree"`,
+		`data-acct-pick="network"`,
+		`data-rail-state="hackerone"`,
+		`data-rail-state="network"`,
+		`class="pf pf-hackerone"`,
+		`class="acct-rail-head"`,
+	} {
+		if !strings.Contains(accounts, want) {
+			t.Errorf("accounts workbench missing %s", want)
+		}
+	}
+
+	doc, err := html.Parse(strings.NewReader(accounts))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var picks, cards int
+	walkHTML(doc, func(n *html.Node) {
+		if n.Type != html.ElementNode {
+			return
+		}
+		if n.Data == "a" && attrVal(n, "data-acct-pick") != "" {
+			picks++
+		}
+		if n.Data == "section" && hasClass(n, "acct") {
+			cards++
+		}
+	})
+	if picks == 0 || picks != cards {
+		t.Errorf("rail nav items (%d) must match detail cards (%d)", picks, cards)
+	}
+
+	_, app := e.do(c, http.MethodGet, "/settings?tab=application", nil, nil)
+	if strings.Contains(app, `data-acct-workbench`) || strings.Contains(app, `class="acct-rail"`) {
+		t.Error("application tab must retain its grid layout without acct-workbench")
+	}
+
+	accountsCSS, err := fs.ReadFile(staticFS, "static/css/25-accounts.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cssText := string(accountsCSS)
+	rules := parseCSS(cssText, "25-accounts.css")
+	var hasFlexSignin, hasNowrapAction, hasHiddenRule bool
+	for _, r := range rules {
+		if strings.Contains(r.sel, "#platforms") && strings.Contains(r.sel, "> *") && r.props["text-overflow"] == "ellipsis" {
+			t.Errorf("25-accounts.css must not clip %q with ellipsis", r.sel)
+		}
+		if r.sel == "#platforms .c-wide .signin" && r.props["display"] == "flex" && r.props["flex-wrap"] == "wrap" && r.props["white-space"] == "normal" {
+			hasFlexSignin = true
+		}
+		if r.sel == "#platforms .c-wide .signin a.link" && r.props["white-space"] == "nowrap" && r.props["flex"] == "none" {
+			hasNowrapAction = true
+		}
+		if r.sel == ".acct-workbench .acct[hidden]" && r.props["display"] == "none" {
+			hasHiddenRule = true
+		}
+	}
+	if !hasFlexSignin || !hasNowrapAction || !hasHiddenRule {
+		t.Errorf("25-accounts.css missing expected rules: flexSignin=%v nowrapAction=%v hiddenRule=%v", hasFlexSignin, hasNowrapAction, hasHiddenRule)
 	}
 }

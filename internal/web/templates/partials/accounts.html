@@ -36,7 +36,14 @@
   <div><span class="status-label">{{T "Connections and services"}}</span><b>{{.Total}}</b><span class="status-hint">{{T "available to configure"}}</span></div>
   <div><span class="status-label">{{T "Configured"}}</span><b>{{.Configured}}</b><span class="status-hint">{{T "saved connection details"}}</span></div>
   <div><span class="status-label">{{T "Needs attention"}}</span><b>{{.Attention}}</b><span class="status-hint">{{if .Attention}}{{T "review the marked connections below"}}{{else}}{{T "No connection problems reported"}}{{end}}</span></div>
-</section>{{end}}
+</section>
+<div class="acct-workbench" data-acct-workbench>
+<nav class="acct-rail" aria-label="{{T "Platform accounts"}}">
+{{range .Groups}}
+{{if .NewCategory}}<div class="acct-rail-head">{{T .Category}}</div>{{end}}
+<a class="acct-nav-item" href="#acct-{{.Key}}" data-acct-pick="{{.Key}}"><span class="acct-nav-label">{{if .Platform}}{{template "pf" .Key}}{{else}}<span class="acct-svc-dot" aria-hidden="true"></span><span>{{T .Label}}</span>{{end}}</span><span class="chip {{.State}}" data-rail-state="{{.Key}}">{{T .StateKey}}</span></a>
+{{end}}
+</nav>{{end}}
 <div class="acct-grid">
 {{range .Groups}}
 {{if and .NewCategory (ne $.Tab "email")}}<h2 class="acct-category">{{T .Category}}</h2>{{end}}
@@ -71,6 +78,7 @@
 </section>
 {{end}}
 </div>
+{{if eq .Tab "accounts"}}</div>{{end}}
 <p class="acct-foot muted small">{{T "Sensitive information is encrypted and will not be shown again. Leave a saved secret blank to keep it, enter a new value to replace it, or mark it for removal and save."}}</p>
 <script src="{{static "restart.js"}}" defer></script>
 {{end}}

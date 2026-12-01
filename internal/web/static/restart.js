@@ -18,6 +18,66 @@
       }
     };
     const signIn = () => location.assign("/login?next=" + encodeURIComponent(location.pathname + location.search + location.hash));
+    const workbench = root.querySelector("[data-acct-workbench]");
+    const picks = workbench ? [...workbench.querySelectorAll("[data-acct-pick]")] : [];
+    const panels = workbench ? [...workbench.querySelectorAll(".acct-grid > .acct[id]")] : [];
+    const selectCard = (key, { updateHash = false, focusCard = false } = {}) => {
+      if (!workbench || !key) return false;
+      const activePanel = panels.find(panel => panel.id === "acct-" + key);
+      if (!activePanel) return false;
+      for (const panel of panels) panel.hidden = panel !== activePanel;
+      for (const pick of picks) {
+        const active = pick.dataset.acctPick === key;
+        pick.classList.toggle("on", active);
+        if (active) {
+          pick.setAttribute("aria-current", "true");
+          const rail = pick.closest(".acct-rail");
+          if (rail && rail.scrollWidth > rail.clientWidth) {
+            const left = pick.offsetLeft - rail.offsetLeft;
+            const right = left + pick.offsetWidth;
+            if (left < rail.scrollLeft) rail.scrollLeft = Math.max(0, left - 8);
+            else if (right > rail.scrollLeft + rail.clientWidth) rail.scrollLeft = right - rail.clientWidth + 8;
+          }
+        } else {
+          pick.removeAttribute("aria-current");
+        }
+      }
+      if (updateHash) history.replaceState(history.state, "", location.pathname + location.search + "#acct-" + encodeURIComponent(key));
+      if (focusCard) {
+        if (!activePanel.hasAttribute("tabindex")) activePanel.setAttribute("tabindex", "-1");
+        activePanel.focus({ preventScroll: true });
+      }
+      return true;
+    };
+    const keyFromHash = (rawHash = location.hash) => {
+      if (!rawHash || rawHash === "#") return "";
+      let id;
+      try { id = decodeURIComponent(rawHash.slice(1)); } catch { return ""; }
+      if (!id) return "";
+      const target = document.getElementById(id);
+      const card = target?.closest(".acct-grid > .acct[id]");
+      if (!card || !workbench?.contains(card)) return "";
+      return card.id.slice("acct-".length);
+    };
+    if (workbench && panels.length) {
+      workbench.classList.add("is-ready");
+      const initialKey = keyFromHash()
+        || panels.find(panel => panel.querySelector(".acct-field.invalid"))?.id.slice("acct-".length)
+        || panels.find(panel => panel.dataset.configState === "Needs attention" || panel.querySelector("[data-connection-state].failed"))?.id.slice("acct-".length)
+        || panels[0].id.slice("acct-".length);
+      selectCard(initialKey);
+      for (const pick of picks) {
+        pick.addEventListener("click", event => {
+          if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          selectCard(pick.dataset.acctPick, { updateHash: true, focusCard: true });
+        }, { signal });
+      }
+      window.addEventListener("hashchange", () => {
+        const key = keyFromHash();
+        if (key) selectCard(key);
+      }, { signal });
+    }
     root.addEventListener("click", event => {
       if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const link = event.target.closest?.(".signin-why a");
@@ -26,8 +86,17 @@
       if (destination.origin !== location.origin || destination.pathname !== location.pathname || destination.searchParams.get("tab") !== new URLSearchParams(location.search).get("tab")) return;
       let target;
       try { target = document.getElementById(decodeURIComponent(destination.hash.slice(1))); } catch { return; }
-      if (!target?.matches(".acct-input input, .acct-input select, .acct-input textarea")) return;
+      if (!target) return;
+      const targetCard = target.closest(".acct-grid > .acct[id]");
+      if (target.matches(".acct-grid > .acct[id]") && workbench?.contains(target)) {
+        event.preventDefault(); event.stopPropagation();
+        selectCard(target.id.slice("acct-".length), { updateHash: true, focusCard: true });
+        target.scrollIntoView({ block: "nearest", behavior: "instant" });
+        return;
+      }
+      if (!target.matches(".acct-input input, .acct-input select, .acct-input textarea")) return;
       event.preventDefault(); event.stopPropagation();
+      if (targetCard && workbench?.contains(targetCard)) selectCard(targetCard.id.slice("acct-".length));
       for (let parent = target.parentElement; parent; parent = parent.parentElement) {
         if (parent.tagName === "DETAILS") parent.open = true;
         if (parent.hasAttribute("data-connection-panel")) { parent.hidden = false; for (const field of parent.querySelectorAll("input, select, textarea")) field.disabled = false; }
@@ -150,7 +219,15 @@
           card.dataset.configState = updated.dataset.configState;
           const label = card.querySelector("[data-connection-state]");
           const nextLabel = updated.querySelector("[data-connection-state]");
-          if (label && nextLabel) { label.className = nextLabel.className; label.textContent = nextLabel.textContent; }
+          if (label && nextLabel) {
+            label.className = nextLabel.className;
+            label.textContent = nextLabel.textContent;
+            const railState = workbench?.querySelector(`[data-rail-state="${CSS.escape(card.id.slice("acct-".length))}"]`);
+            if (railState) {
+              railState.className = nextLabel.className;
+              railState.textContent = nextLabel.textContent;
+            }
+          }
           const detail = card.querySelector("[data-config-signin]");
           const nextDetail = updated.querySelector("[data-config-signin]");
           if (detail && nextDetail) { detail.hidden = nextDetail.hidden; detail.innerHTML = nextDetail.innerHTML; }
