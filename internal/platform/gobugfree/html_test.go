@@ -1,0 +1,218 @@
+package gobugfree
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/mdpsec/huntdeck/internal/scope"
+)
+
+func TestParseEngagementHTML_FullFixture(t *testing.T) {
+	d, err := parseEngagementHTML(readFixture(t, "engagement_detail_acme.html"))
+	if err != nil {
+		t.Fatalf("parseEngagementHTML: %v", err)
+	}
+	if d.Locked {
+		t.Fatal("expected Locked=false")
+	}
+	if d.OrgSlug != "acme" || d.Slug != "acme-bounty" || d.OrgName != "Acme AG" || d.Title != "Acme Bug Bounty" {
+		t.Errorf("unexpected identity fields: %+v", d)
+	}
+	if d.Kind != "bug_bounty" || d.Status != "active" || d.RequiredVerificationLevel != "identity" {
+		t.Errorf("unexpected metadata: kind=%q status=%q verif=%q", d.Kind, d.Status, d.RequiredVerificationLevel)
+	}
+	if !strings.Contains(d.OrgAbout, "Acme AG develops enterprise cloud software.") {
+		t.Errorf("unexpected OrgAbout: %q", d.OrgAbout)
+	}
+	if len(d.Scope) != 7 {
+		t.Fatalf("got %d scope entries, want 7: %+v", len(d.Scope), d.Scope)
+	}
+	if d.Scope[1].Pattern != "my.dev.example.ch: Portal" || !d.Scope[1].InScope || d.Scope[1].Kind != "Web" {
+		t.Errorf("unexpected scope[1]: %+v", d.Scope[1])
+	}
+	if d.Scope[6].Pattern != "legacy.example.com" || d.Scope[6].InScope {
+		t.Errorf("unexpected out-of-scope entry: %+v", d.Scope[6])
+	}
+	if len(d.Bounty) != 4 {
+		t.Fatalf("got %d bounty tiers, want 4", len(d.Bounty))
+	}
+	if d.Bounty[0].Severity != "critical" || d.Bounty[0].Min != 2000 || d.Bounty[0].Max != 3000 || d.Bounty[0].Currency != "CHF" {
+		t.Errorf("unexpected critical bounty: %+v", d.Bounty[0])
+	}
+	if d.Program.ScopeNotes == "" || d.Program.RulesText == "" || d.Program.SafeHarbor == "" || d.Program.Notes == "" {
+		t.Errorf("expected non-empty program text fields: %+v", d.Program)
+	}
+	if len(d.Program.TestingAllowed) != 1 || len(d.Program.TestingDisallowed) != 2 {
+		t.Errorf("unexpected testing rules: allowed=%v disallowed=%v", d.Program.TestingAllowed, d.Program.TestingDisallowed)
+	}
+	if len(d.Program.QualifiedVulns) != 2 || len(d.Program.NonQualifiedVulns) != 1 || len(d.Program.Procedure) != 2 {
+		t.Errorf("unexpected lists: qualified=%v nonQualified=%v procedure=%v",
+			d.Program.QualifiedVulns, d.Program.NonQualifiedVulns, d.Program.Procedure)
+	}
+
+	detail := buildScopeDetail(d)
+	if detail.Facts == nil || detail.Facts.SafeHarbor != "full" || detail.Facts.OffersBounty == nil || !*detail.Facts.OffersBounty {
+		t.Errorf("unexpected Facts: %+v", detail.Facts)
+	}
+	if detail.Requirements == nil || !detail.Requirements.IDVerified {
+		t.Errorf("unexpected Requirements: %+v", detail.Requirements)
+	}
+	if len(detail.Rewards) != 1 || detail.Rewards[0].Critical.Max != 3000 || detail.Rewards[0].Low.Min != 100 {
+		t.Errorf("unexpected Rewards: %+v", detail.Rewards)
+	}
+	for _, want := range []string{
+		"## Scope Notes",
+		"## Rules",
+		"## Testing Allowed",
+		"## Testing Disallowed",
+		"## Qualified Vulnerabilities",
+		"## Non-Qualified Vulnerabilities",
+		"## Procedure",
+		"## Notes",
+		"## Safe Harbor",
+	} {
+		if !strings.Contains(detail.Policy, want) {
+			t.Errorf("Policy missing %q", want)
+		}
+	}
+
+	entries := convertScopeEntries(d.Scope, true)
+	byIdent := map[string]struct {
+		inScope bool
+		typ     string
+		instr   string
+	}{}
+	for _, e := range entries {
+		byIdent[e.Identifier] = struct {
+			inScope bool
+			typ     string
+			instr   string
+		}{e.InScope, e.AssetType, e.Instruction}
+	}
+	if got, ok := byIdent["my.dev.example.ch"]; !ok || !got.inScope || got.typ != scope.AssetDomain || !strings.Contains(got.instr, "Portal") {
+		t.Errorf("unexpected my.dev.example.ch: %+v ok=%v", got, ok)
+	}
+	if got, ok := byIdent["example-bank/id655514846"]; !ok || !got.inScope || !strings.Contains(got.instr, "Apple app") {
+		t.Errorf("unexpected example-bank/id655514846: %+v ok=%v", got, ok)
+	}
+	if got, ok := byIdent["https://example.ch:8443/api"]; !ok || !got.inScope || got.typ != scope.AssetAPI {
+		t.Errorf("unexpected https://example.ch:8443/api: %+v ok=%v", got, ok)
+	}
+	if got, ok := byIdent["legacy.example.com"]; !ok || got.inScope {
+		t.Errorf("expected out-of-scope legacy.example.com, got %+v ok=%v", got, ok)
+	}
+}
+
+func TestParseEngagementHTML_Locked(t *testing.T) {
+	d, err := parseEngagementHTML(readFixture(t, "engagement_detail_locked.html"))
+	if err != nil {
+		t.Fatalf("parseEngagementHTML locked: %v", err)
+	}
+	if !d.Locked {
+		t.Fatal("expected Locked=true for locked fixture")
+	}
+
+	inviteHTML := `<!doctype html><html><body><main><h2>By invitation only</h2></main></body></html>`
+	d2, err := parseEngagementHTML([]byte(inviteHTML))
+	if err != nil {
+		t.Fatalf("parseEngagementHTML invite: %v", err)
+	}
+	if !d2.Locked {
+		t.Fatal("expected Locked=true for By invitation only heading")
+	}
+}
+
+func TestParseEngagementHTML_BountyVariantsAndEdgeCases(t *testing.T) {
+	raw := `<!doctype html><html><body>
+	<div class="gbf-program-hero">
+		<div class="gbf-program-hero-titles">
+			<h2 class="gbf-program-hero-title">Sample VDP</h2>
+			<span class="gbf-badge">Paused</span>
+		</div>
+		<div class="gbf-program-hero-tags">
+			<span class="gbf-program-hero-tag">VDP</span>
+			<span class="gbf-program-hero-tag" data-level-tag="background">Requires: Background check</span>
+		</div>
+	</div>
+	<section data-program-scope>
+		<div>
+			<h3>In Scope</h3>
+			<div data-scope-asset="">
+				<div><span class="gbf-tag">API</span> <span>api.example.net</span></div>
+				<div data-scope-asset-description><p>Fallback title</p></div>
+			</div>
+		</div>
+	</section>
+	<section>
+		<div data-bounty-table="">
+			<table class="gbf-table">
+				<thead><tr><th>Severity</th><th>Reward</th></tr></thead>
+				<tbody>
+					<tr><td><span class="gbf-severity">Critical</span></td><td>USD 1,000+</td></tr>
+					<tr><td><span class="gbf-severity">High</span></td><td>EUR 500</td></tr>
+					<tr><td><span class="gbf-severity">Medium</span></td><td>£250 – £400</td></tr>
+				</tbody>
+			</table>
+		</div>
+	</section>
+	</body></html>`
+
+	d, err := parseEngagementHTML([]byte(raw))
+	if err != nil {
+		t.Fatalf("parseEngagementHTML: %v", err)
+	}
+	if d.Status != "paused" || d.Kind != "vdp" || d.RequiredVerificationLevel != "background_check" {
+		t.Errorf("unexpected metadata: status=%q kind=%q verif=%q", d.Status, d.Kind, d.RequiredVerificationLevel)
+	}
+	if len(d.Scope) != 1 || d.Scope[0].Pattern != "api.example.net" || d.Scope[0].Kind != "API" {
+		t.Errorf("unexpected fallback scope asset: %+v", d.Scope)
+	}
+	if len(d.Bounty) != 3 {
+		t.Fatalf("got %d bounty tiers, want 3: %+v", len(d.Bounty), d.Bounty)
+	}
+	if d.Bounty[0].Min != 1000 || d.Bounty[0].Max != 0 || d.Bounty[0].Currency != "USD" {
+		t.Errorf("unexpected 1,000+ tier: %+v", d.Bounty[0])
+	}
+	if d.Bounty[1].Min != 0 || d.Bounty[1].Max != 500 || d.Bounty[1].Currency != "EUR" {
+		t.Errorf("unexpected single-amount tier: %+v", d.Bounty[1])
+	}
+	if d.Bounty[2].Min != 250 || d.Bounty[2].Max != 400 || d.Bounty[2].Currency != "GBP" {
+		t.Errorf("unexpected GBP range tier: %+v", d.Bounty[2])
+	}
+
+	detail := buildScopeDetail(d)
+	if detail.Requirements == nil || !detail.Requirements.IDVerified || !detail.Requirements.Cleared {
+		t.Errorf("expected IDVerified+Cleared for background_check, got %+v", detail.Requirements)
+	}
+	if len(detail.Rewards) != 1 || detail.Rewards[0].Critical.Max != 1000 || detail.Rewards[0].High.Max != 500 || detail.Rewards[0].Medium.Min != 250 {
+		t.Errorf("unexpected RewardRow: %+v", detail.Rewards)
+	}
+}
+
+func TestCleanScopePattern(t *testing.T) {
+	tests := []struct {
+		raw        string
+		wantClean  string
+		wantPrefix string
+		wantParen  string
+	}{
+		{"Website: app.example.com", "app.example.com", "Website", ""},
+		{"my.dev.example.ch: Portal", "my.dev.example.ch", "Portal", ""},
+		{"example-bank/id655514846: Apple app", "example-bank/id655514846", "Apple app", ""},
+		{"id.example.com (only misconfigurations)", "id.example.com", "", "only misconfigurations"},
+		{"IAM: id.example.com (only misconfigurations)", "id.example.com", "IAM", "only misconfigurations"},
+		{"https://example.ch:8443", "https://example.ch:8443", "", ""},
+		{"https://example.ch:8443/api", "https://example.ch:8443/api", "", ""},
+		{"example.ch:8443", "example.ch:8443", "", ""},
+		{"https://example.ch", "https://example.ch", "", ""},
+		{"www.example.(com|ch)", "www.example.(com|ch)", "", ""},
+		{"Verification process API", "Verification process API", "", ""},
+	}
+	for _, tc := range tests {
+		clean, pref, paren := cleanScopePattern(tc.raw)
+		if clean != tc.wantClean || pref != tc.wantPrefix || paren != tc.wantParen {
+			t.Errorf("cleanScopePattern(%q) = (%q, %q, %q), want (%q, %q, %q)",
+				tc.raw, clean, pref, paren, tc.wantClean, tc.wantPrefix, tc.wantParen)
+		}
+	}
+}

@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="UTF-8"><title>Acme Bug Bounty | Acme AG | GObugfree.com</title></head>
+<body data-public-engagement="acme/acme-bounty">
+<main class="flex-1">
+  <h1 class="sr-only">Acme Bug Bounty</h1>
+  <div class="gbf-program-hero">
+    <div class="gbf-program-hero-head">
+      <img src="/public/engagements/acme/acme-bounty/logo" alt="Acme AG" class="gbf-program-hero-logo">
+      <div class="gbf-program-hero-text">
+        <div class="gbf-program-hero-titles">
+          <h2 class="gbf-program-hero-title">Acme Bug Bounty</h2>
+          <span><span class="gbf-badge gbf-badge-customer">Active</span></span>
+        </div>
+        <div class="gbf-program-hero-tags">
+          <span class="gbf-program-hero-tag">Acme AG</span>
+          <span class="gbf-program-hero-tag">Bug Bounty</span>
+          <span class="gbf-program-hero-tag">Public</span>
+          <span class="gbf-program-hero-tag" data-level-tag="identity">Requires: ID verification</span>
+        </div>
+        <div class="gbf-program-hero-summary" data-program-about>
+          <div class="gbf-prose" data-prose><p>Acme AG develops enterprise cloud software.</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="p-6">
+    <section data-program-scope>
+      <h2 class="text-lg font-semibold mb-4">Scope</h2>
+      <div class="space-y-6">
+        <div data-program-scope-notes>
+          <div class="gbf-prose" data-prose><p>All unlisted subdomains are out of scope.</p></div>
+        </div>
+        <div>
+          <h3 class="font-semibold mb-3">In Scope</h3>
+          <div class="space-y-2">
+            <div data-scope-asset="Website: app.example.com">
+              <div class="flex items-center gap-2"><span class="gbf-tag">Web</span> <span>Website: app.example.com</span></div>
+              <div data-scope-asset-description><div class="gbf-prose" data-prose><p>Main web application</p></div></div>
+            </div>
+            <div data-scope-asset="my.dev.example.ch: Portal">
+              <div class="flex items-center gap-2"><span class="gbf-tag">Web</span> <span>my.dev.example.ch: Portal</span></div>
+              <div data-scope-asset-description><div class="gbf-prose" data-prose><p>Developer portal</p></div></div>
+            </div>
+            <div data-scope-asset="example-bank/id655514846: Apple app">
+              <div class="flex items-center gap-2"><span class="gbf-tag">Mobile</span> <span>example-bank/id655514846: Apple app</span></div>
+              <div data-scope-asset-description><div class="gbf-prose" data-prose><p>iOS mobile app</p></div></div>
+            </div>
+            <div data-scope-asset="*.api.example.org">
+              <div class="flex items-center gap-2"><span class="gbf-tag">API</span> <span>*.api.example.org</span></div>
+              <div data-scope-asset-description><div class="gbf-prose" data-prose><p>Public API</p></div></div>
+            </div>
+            <div data-scope-asset="www.example.(com|ch)">
+              <div class="flex items-center gap-2"><span class="gbf-tag">Web</span> <span>www.example.(com|ch)</span></div>
+              <div data-scope-asset-description><div class="gbf-prose" data-prose><p>Regional sites</p></div></div>
+            </div>
+            <div data-scope-asset="https://example.ch:8443/api">
+              <div class="flex items-center gap-2"><span class="gbf-tag">API</span> <span>https://example.ch:8443/api</span></div>
+              <div data-scope-asset-description><div class="gbf-prose" data-prose><p>Ported API</p></div></div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <h3 class="font-semibold mb-3">Out of Scope</h3>
+          <div class="space-y-2">
+            <div data-scope-asset="legacy.example.com">
+              <div class="flex items-center gap-2"><span class="gbf-tag">Web</span> <span>legacy.example.com</span></div>
+              <div data-scope-asset-description><div class="gbf-prose" data-prose><p>Out-of-scope legacy portal</p></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section data-program-rules>
+      <h2 class="text-lg font-semibold mb-4">Testing Rules</h2>
+      <div class="mb-4" data-program-rules-text>
+        <div class="gbf-prose" data-prose><p>Respect rate limits and report only reproducible issues.</p></div>
+      </div>
+      <ul class="space-y-2">
+        <li><span><svg aria-label="check" data-src="/static/check.svg"></svg></span> <span>Manual testing of listed domains</span></li>
+        <li><span><svg aria-label="x" data-src="/static/x.svg"></svg></span> <span>Social engineering</span></li>
+        <li><span><svg aria-label="x" data-src="/static/x.svg"></svg></span> <span>Denial-of-service attacks</span></li>
+      </ul>
+    </section>
+
+    <section data-program-vulns>
+      <h2 class="text-lg font-semibold mb-4">Qualified Vulnerabilities</h2>
+      <div class="grid">
+        <div data-program-qualified>
+          <h3>Typical Examples</h3>
+          <div class="gbf-prose" data-prose><p>Eligible vulnerability classes:</p></div>
+          <ul>
+            <li><span><svg aria-label="bug" data-src="/static/bug.svg"></svg></span> Cross Site Scripting (XSS)</li>
+            <li><span><svg aria-label="bug" data-src="/static/bug.svg"></svg></span> Remote Code Execution (RCE)</li>
+          </ul>
+        </div>
+        <div data-program-non-qualified>
+          <h3>Non-Qualified</h3>
+          <div class="gbf-prose" data-prose><p>Out-of-scope classes:</p></div>
+          <ul>
+            <li><span><svg aria-label="x" data-src="/static/x.svg"></svg></span> Self-XSS</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2 class="text-lg font-semibold mb-4">Bounty Table</h2>
+      <div data-bounty-table="CHF">
+        <div class="gbf-card">
+          <table class="gbf-table">
+            <thead><tr><th>Severity</th><th>CVSS Range</th><th>Reward Range</th></tr></thead>
+            <tbody>
+              <tr><td><span class="gbf-severity gbf-severity-critical">Critical</span></td><td>9.0 – 10.0</td><td>CHF 2,000 – 3,000</td></tr>
+              <tr><td><span class="gbf-severity gbf-severity-high">High</span></td><td>7.0 – 8.9</td><td>CHF 1,000 – 2,000</td></tr>
+              <tr><td><span class="gbf-severity gbf-severity-medium">Medium</span></td><td>4.0 – 6.9</td><td>CHF 500 – 1,000</td></tr>
+              <tr><td><span class="gbf-severity gbf-severity-low">Low</span></td><td>0.1 – 3.9</td><td>CHF 100 – 500</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2 class="text-lg font-semibold mb-4">How It Works</h2>
+      <ol>
+        <li>Read the program definitions</li>
+        <li>Submit clear reproduction steps</li>
+      </ol>
+    </section>
+
+    <section data-program-notes>
+      <h2 class="text-lg font-semibold mb-4">Additional information</h2>
+      <div class="gbf-prose" data-prose>
+        <p><strong>Cost control</strong></p>
+        <p>The program may pause if the budget is exhausted.</p>
+      </div>
+    </section>
+
+    <section class="last:pb-8">
+      <h2 class="text-lg font-semibold mb-4">Legal Safe Harbor</h2>
+      <div class="gbf-prose" data-prose><p>Authorized security research is covered by the safe harbor statement.</p></div>
+    </section>
+  </div>
+</main>
+</body>
+</html>

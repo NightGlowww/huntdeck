@@ -13,29 +13,35 @@ type engagementListJSON struct {
 	Items []json.RawMessage `json:"items"`
 }
 
+type badgeJSON struct {
+	Text  string `json:"text"`
+	Color string `json:"color"`
+}
+
 type engagementItemJSON struct {
-	ID             string   `json:"id"`
-	OrgSlug        string   `json:"orgSlug"`
-	OrgName        string   `json:"orgName"`
-	Slug           string   `json:"slug"`
-	Title          string   `json:"title"`
-	Kind           string   `json:"kind"`
-	Visibility     string   `json:"visibility"`
-	Hidden         bool     `json:"hidden"`
-	Status         string   `json:"status"`
-	Summary        string   `json:"summary"`
-	Industry       string   `json:"industry"`
-	ScopeKinds     []string `json:"scopeKinds"`
-	RewardCurrency string   `json:"rewardCurrency"`
-	RewardMin      float64  `json:"rewardMin"`
-	RewardMax      float64  `json:"rewardMax"`
-	StartsOn       string   `json:"startsOn"`
-	EndsOn         string   `json:"endsOn"`
-	Member         bool     `json:"member"`
-	Locked         bool     `json:"locked"`
-	Invited        bool     `json:"invited"`
-	InvitedAt      string   `json:"invitedAt"`
-	UpdatedAt      string   `json:"updatedAt"`
+	ID             string      `json:"id"`
+	OrgSlug        string      `json:"orgSlug"`
+	OrgName        string      `json:"orgName"`
+	Slug           string      `json:"slug"`
+	Title          string      `json:"title"`
+	Kind           string      `json:"kind"`
+	Visibility     string      `json:"visibility"`
+	Hidden         bool        `json:"hidden"`
+	Status         string      `json:"status"`
+	Summary        string      `json:"summary"`
+	Industry       string      `json:"industry"`
+	ScopeKinds     []string    `json:"scopeKinds"`
+	Badges         []badgeJSON `json:"badges"`
+	RewardCurrency string      `json:"rewardCurrency"`
+	RewardMin      float64     `json:"rewardMin"`
+	RewardMax      float64     `json:"rewardMax"`
+	StartsOn       string      `json:"startsOn"`
+	EndsOn         string      `json:"endsOn"`
+	Member         bool        `json:"member"`
+	Locked         bool        `json:"locked"`
+	Invited        bool        `json:"invited"`
+	InvitedAt      string      `json:"invitedAt"`
+	UpdatedAt      string      `json:"updatedAt"`
 }
 
 // ListPrograms implements platform.Platform.
@@ -142,7 +148,7 @@ func (c *Client) toProgram(item engagementItemJSON, raw json.RawMessage, public 
 		Name:           name,
 		URL:            c.engagementURL(orgSlug, slug, public),
 		Private:        private,
-		State:          mapProgramState(item.Status),
+		State:          mapProgramStateWithBadges(item.Status, item.Badges),
 		OffersBounty:   offersBounty,
 		Currency:       currency,
 		Industry:       strings.TrimSpace(item.Industry),
@@ -176,6 +182,21 @@ func (c *Client) recordMeta(handle string, item engagementItemJSON) {
 			m.Title = strings.TrimSpace(item.Title)
 		}
 	})
+}
+
+func mapProgramStateWithBadges(status string, badges []badgeJSON) string {
+	if strings.TrimSpace(status) != "" {
+		return mapProgramState(status)
+	}
+	for _, b := range badges {
+		switch strings.ToLower(strings.TrimSpace(b.Text)) {
+		case "paused":
+			return platform.StatePaused
+		case "closed", "ended", "archived":
+			return platform.StateClosed
+		}
+	}
+	return platform.StateOpen
 }
 
 func mapProgramState(status string) string {

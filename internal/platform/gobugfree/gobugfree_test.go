@@ -101,6 +101,14 @@ func TestCredentialsAndTokenFormats(t *testing.T) {
 			wantRefresh: refreshJWT,
 		},
 		{
+			name:        "refresh_token= prefix sets account handle cleanly",
+			opts:        Options{Token: "refresh_token=" + refreshJWT},
+			wantLen:     1,
+			wantName:    "API token",
+			wantAcct:    "sample_user",
+			wantRefresh: refreshJWT,
+		},
+		{
 			name:       "session cookie value",
 			opts:       Options{Token: "session=synthetic-session-cookie"},
 			wantLen:    1,
@@ -149,17 +157,27 @@ func TestCredentialsAndTokenFormats(t *testing.T) {
 
 func TestPublicModeProgramsAndScope(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Accept") != "application/json" {
-			t.Errorf("expected Accept: application/json, got %q", r.Header.Get("Accept"))
-		}
 		if r.Header.Get("Authorization") != "" {
 			t.Errorf("unexpected Authorization header in public mode")
 		}
 		switch r.URL.Path {
 		case "/public/engagements":
+			if r.Header.Get("Accept") != "application/json" {
+				t.Errorf("expected Accept: application/json, got %q", r.Header.Get("Accept"))
+			}
 			_, _ = w.Write(readFixture(t, "public_engagements.json"))
 		case "/public/engagements/acme/acme-bounty":
-			_, _ = w.Write(readFixture(t, "engagement_detail_acme.json"))
+			if r.Header.Get("Accept") != "text/html" {
+				t.Errorf("expected Accept: text/html, got %q", r.Header.Get("Accept"))
+			}
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = w.Write(readFixture(t, "engagement_detail_acme.html"))
+		case "/public/engagements/globex/globex-private":
+			if r.Header.Get("Accept") != "text/html" {
+				t.Errorf("expected Accept: text/html, got %q", r.Header.Get("Accept"))
+			}
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = w.Write(readFixture(t, "engagement_detail_locked.html"))
 		default:
 			t.Errorf("unexpected path: %s", r.URL.Path)
 			w.WriteHeader(http.StatusNotFound)
@@ -193,11 +211,18 @@ func TestPublicModeProgramsAndScope(t *testing.T) {
 	if len(entries) == 0 {
 		t.Fatal("expected parsed scope entries")
 	}
-	if detail.Requirements == nil || !detail.Requirements.IDVerified || !detail.Requirements.Terms {
+	if detail.Requirements == nil || !detail.Requirements.IDVerified {
 		t.Errorf("unexpected Requirements: %+v", detail.Requirements)
 	}
 	if detail.Facts == nil || detail.Facts.SafeHarbor != "full" || detail.Facts.OffersBounty == nil || !*detail.Facts.OffersBounty {
 		t.Errorf("unexpected Facts: %+v", detail.Facts)
+	}
+	if len(detail.Rewards) != 1 || detail.Rewards[0].Critical.Max != 3000 {
+		t.Errorf("unexpected Rewards: %+v", detail.Rewards)
+	}
+
+	if _, _, err := c.FetchScopeDetail(context.Background(), platform.Program{Handle: "globex--globex-private"}); !errors.Is(err, platform.ErrScopeUnavailable) {
+		t.Fatalf("expected ErrScopeUnavailable for locked public engagement, got %v", err)
 	}
 }
 
@@ -708,6 +733,312 @@ func TestInvitesReportsAndStats(t *testing.T) {
 			t.Error("expected missing program to be skipped in statsMap")
 		}
 	})
+}
+
+func TestPublicListingPausedBadge(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/public/engagements" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		_, _ = w.Write([]byte(`{
+			"items": [
+				{
+					"orgSlug": "acme",
+					"orgName": "Acme AG",
+					"slug": "acme-paused",
+					"title": "Acme Paused",
+					"kind": "bug_bounty",
+					"locked": true,
+					"badges": [{"text": "Paused", "color": "gray"}]
+				},
+				{
+					"orgSlug": "globex",
+					"orgName": "Globex GmbH",
+					"slug": "globex-open",
+					"title": "Globex Open",
+					"kind": "bug_bounty",
+					"locked": false,
+					"badges": [{"text": "Increased Bounties", "color": "green"}]
+				}
+			]
+		}`))
+	}))
+	defer srv.Close()
+
+	c := newTestClient(t, Options{BaseURL: srv.URL, PublicOnly: true})
+	listing, err := c.ListPrograms(context.Background())
+	if err != nil {
+		t.Fatalf("ListPrograms: %v", err)
+	}
+	if len(listing.Programs) != 2 {
+		t.Fatalf("got %d programs, want 2", len(listing.Programs))
+	}
+	if listing.Programs[0].State != platform.StatePaused {
+		t.Errorf("expected StatePaused from badge, got %q", listing.Programs[0].State)
+	}
+	if listing.Programs[1].State != platform.StateOpen {
+		t.Errorf("expected StateOpen, got %q", listing.Programs[1].State)
+	}
+}
+
+func TestAuthenticatedSSREnrichmentAndFallbacks(t *testing.T) {
+	t.Run("merges SSR HTML when authenticated JSON has empty scope/bounty/program", func(t *testing.T) {
+		var authHTMLHits atomic.Int32
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path != "/engagements/acme/acme-bounty" {
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+			if strings.Contains(r.Header.Get("Accept"), "text/html") {
+				authHTMLHits.Add(1)
+				w.Header().Set("Content-Type", "text/html; charset=utf-8")
+				_, _ = w.Write(readFixture(t, "engagement_detail_acme.html"))
+				return
+			}
+			_, _ = w.Write([]byte(`{
+				"orgSlug": "acme",
+				"orgName": "Acme JSON Org",
+				"slug": "acme-bounty",
+				"title": "Acme JSON Title",
+				"kind": "bug_bounty",
+				"status": "active",
+				"requiredVerificationLevel": "background_check",
+				"locked": false,
+				"briefingAccessible": true,
+				"ndaRequired": true,
+				"leaderboard": [{"rank": 1, "handle": "hunter1", "points": 50}]
+			}`))
+		}))
+		defer srv.Close()
+
+		c := newTestClient(t, Options{BaseURL: srv.URL, Token: "sample-access"})
+		entries, detail, err := c.FetchScopeDetail(context.Background(), platform.Program{Handle: "acme--acme-bounty"})
+		if err != nil {
+			t.Fatalf("FetchScopeDetail: %v", err)
+		}
+		if authHTMLHits.Load() != 1 {
+			t.Errorf("expected 1 authenticated HTML fetch, got %d", authHTMLHits.Load())
+		}
+		if len(entries) == 0 {
+			t.Fatal("expected merged scope entries from SSR HTML")
+		}
+		if len(detail.Rewards) != 1 || detail.Rewards[0].Critical.Max != 3000 {
+			t.Errorf("expected merged bounty table, got %+v", detail.Rewards)
+		}
+		// Preserves JSON-authoritative fields without overwriting.
+		if detail.Requirements == nil || !detail.Requirements.Cleared || !detail.Requirements.Terms {
+			t.Errorf("expected JSON background_check+NDA requirements preserved, got %+v", detail.Requirements)
+		}
+		if detail.Facts == nil || detail.Facts.SafeHarbor != "full" {
+			t.Errorf("expected SafeHarbor from SSR HTML, got %+v", detail.Facts)
+		}
+
+		// StatsFetcher also benefits from merged leaderboard + SSR profile/rewards.
+		statsMap := map[string]platform.ProgramStats{}
+		err = c.FetchProgramStats(context.Background(), []string{"acme--acme-bounty"}, func(_ []string, m map[string]platform.ProgramStats) error {
+			for k, v := range m {
+				statsMap[k] = v
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatalf("FetchProgramStats: %v", err)
+		}
+		st := statsMap["acme--acme-bounty"]
+		if st.HackersThanked == nil || *st.HackersThanked != 1 || st.Currency != "CHF" || st.Profile.FAQ == "" {
+			t.Errorf("unexpected merged ProgramStats: %+v", st)
+		}
+	})
+
+	t.Run("falls back to public SSR HTML when authenticated HTML redirects to Keycloak", func(t *testing.T) {
+		var publicHits atomic.Int32
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case "/engagements/acme/acme-bounty":
+				if strings.Contains(r.Header.Get("Accept"), "text/html") {
+					w.Header().Set("Location", "https://id.example.com/auth")
+					w.WriteHeader(http.StatusFound)
+					return
+				}
+				_, _ = w.Write([]byte(`{"orgSlug":"acme","slug":"acme-bounty","kind":"bug_bounty","locked":false}`))
+			case "/public/engagements/acme/acme-bounty":
+				publicHits.Add(1)
+				w.Header().Set("Content-Type", "text/html; charset=utf-8")
+				_, _ = w.Write(readFixture(t, "engagement_detail_acme.html"))
+			default:
+				w.WriteHeader(http.StatusNotFound)
+			}
+		}))
+		defer srv.Close()
+
+		c := newTestClient(t, Options{BaseURL: srv.URL, Token: "sample-access"})
+		entries, detail, err := c.FetchScopeDetail(context.Background(), platform.Program{Handle: "acme--acme-bounty"})
+		if err != nil {
+			t.Fatalf("FetchScopeDetail: %v", err)
+		}
+		if publicHits.Load() != 1 || len(entries) == 0 || len(detail.Rewards) != 1 {
+			t.Fatalf("expected public fallback merge, publicHits=%d entries=%d rewards=%d",
+				publicHits.Load(), len(entries), len(detail.Rewards))
+		}
+		if creds := c.Credentials(); len(creds) != 1 || creds[0].Stuck || creds[0].Failure != "" {
+			t.Errorf("expected credential to stay healthy after public fallback, got %+v", creds)
+		}
+	})
+
+	t.Run("getHTML in authenticated mode refreshes once on Keycloak login form", func(t *testing.T) {
+		expFuture := time.Now().Add(time.Hour).Unix()
+		oldAccess := makeTestJWT(t, "Bearer", "sample_user", expFuture)
+		newAccess := makeTestJWT(t, "Bearer", "sample_user", expFuture+600)
+		refreshTok := makeTestJWT(t, "Refresh", "sample_user", expFuture+3600)
+
+		var tokenCalls atomic.Int32
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case "/engagements/acme/acme-bounty":
+				w.Header().Set("Content-Type", "text/html; charset=utf-8")
+				if r.Header.Get("Authorization") != "Bearer "+newAccess {
+					_, _ = w.Write([]byte(`<html><body><form action="https://id.example.com/protocol/openid-connect/auth"></form></body></html>`))
+					return
+				}
+				_, _ = w.Write(readFixture(t, "engagement_detail_acme.html"))
+			case "/protocol/openid-connect/token":
+				tokenCalls.Add(1)
+				_ = json.NewEncoder(w).Encode(tokenResponse{AccessToken: newAccess, RefreshToken: refreshTok, ExpiresIn: 300})
+			default:
+				w.WriteHeader(http.StatusNotFound)
+			}
+		}))
+		defer srv.Close()
+
+		c := newTestClient(t, Options{BaseURL: srv.URL, IDURL: srv.URL, Token: oldAccess})
+		c.setTokens(oldAccess, refreshTok)
+		body, err := c.getHTML(context.Background(), "/engagements/acme/acme-bounty")
+		if err != nil {
+			t.Fatalf("getHTML: %v", err)
+		}
+		if tokenCalls.Load() != 1 || !strings.Contains(string(body), "data-program-scope") {
+			t.Errorf("unexpected tokenCalls=%d or body", tokenCalls.Load())
+		}
+	})
+
+	t.Run("supports alternate JSON key aliases without SSR call", func(t *testing.T) {
+		var htmlHits atomic.Int32
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if strings.Contains(r.Header.Get("Accept"), "text/html") {
+				htmlHits.Add(1)
+			}
+			_, _ = w.Write([]byte(`{
+				"orgSlug": "acme",
+				"slug": "acme-bounty",
+				"kind": "bug_bounty",
+				"locked": false,
+				"scopeEntries": [{"target": "api.example.com", "assetType": "api", "inScope": true}],
+				"bountyLevels": [{"severity": "high", "min": 500, "max": 1000, "currency": "CHF"}],
+				"program": {"rules": "Follow disclosure rules."}
+			}`))
+		}))
+		defer srv.Close()
+
+		c := newTestClient(t, Options{BaseURL: srv.URL, Token: "sample-access"})
+		entries, detail, err := c.FetchScopeDetail(context.Background(), platform.Program{Handle: "acme--acme-bounty"})
+		if err != nil {
+			t.Fatalf("FetchScopeDetail: %v", err)
+		}
+		if htmlHits.Load() != 0 {
+			t.Errorf("expected no SSR HTML call when JSON aliases populated data, got %d", htmlHits.Load())
+		}
+		if len(entries) != 1 || entries[0].Identifier != "api.example.com" || entries[0].AssetType != scope.AssetAPI {
+			t.Errorf("unexpected entries: %+v", entries)
+		}
+		if len(detail.Rewards) != 1 || detail.Rewards[0].High.Max != 1000 || !strings.Contains(detail.Policy, "Follow disclosure rules.") {
+			t.Errorf("unexpected detail: %+v", detail)
+		}
+	})
+}
+
+func TestKeepAlivePostRenewFailureRecordsRefused(t *testing.T) {
+	expFuture := time.Now().Add(time.Hour).Unix()
+	oldAccess := makeTestJWT(t, "Bearer", "sample_user", expFuture)
+	newAccess := makeTestJWT(t, "Bearer", "sample_user", expFuture+600)
+	refreshTok := makeTestJWT(t, "Refresh", "sample_user", expFuture+3600)
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/settings":
+			if r.Header.Get("Authorization") != "Bearer "+newAccess {
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+			// Post-renew settings lacks userId/handle -> sessionCheck returns ok=false.
+			_, _ = w.Write([]byte(`{}`))
+		case "/protocol/openid-connect/token":
+			_ = json.NewEncoder(w).Encode(tokenResponse{
+				AccessToken:  newAccess,
+				RefreshToken: refreshTok,
+				ExpiresIn:    300,
+			})
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	c := newTestClient(t, Options{
+		BaseURL:  srv.URL,
+		IDURL:    srv.URL,
+		Email:    "sample@example.com",
+		Password: "secret",
+		WebHost:  weblogin.NewHost(weblogin.Chrome{}),
+	})
+	c.setTokens(oldAccess, refreshTok)
+
+	err := c.KeepAlive(context.Background())
+	if !errors.Is(err, ErrSessionExpired) {
+		t.Fatalf("KeepAlive: got %v, want ErrSessionExpired", err)
+	}
+	creds := c.Credentials()
+	if len(creds) != 1 || creds[0].Failure == "" || creds[0].LastFail == nil {
+		t.Fatalf("expected Failure and LastFail recorded after post-renew sessionCheck failure, got %+v", creds)
+	}
+}
+
+func TestMatchPayoutsDuplicateTitles(t *testing.T) {
+	items := []reportItemJSON{
+		{ID: "r1", Title: "XSS in search", OrgSlug: "acme", EngagementSlug: "acme-bounty", EngagementTitle: "Acme Bug Bounty"},
+		{ID: "r2", Title: "XSS in search", OrgSlug: "globex", EngagementSlug: "globex-private", EngagementTitle: "Globex Private"},
+		{ID: "r3", Title: "Unique SSRF", OrgSlug: "acme", EngagementSlug: "acme-bounty", EngagementTitle: "Acme Bug Bounty"},
+		{ID: "r4", Title: "IDOR in billing", OrgSlug: "acme", EngagementSlug: "acme-bounty", EngagementTitle: "Acme Bug Bounty"},
+		{ID: "r5", Title: "IDOR in billing", OrgSlug: "globex", EngagementSlug: "globex-private", EngagementTitle: "Globex Private"},
+	}
+	payouts := []payoutEntry{
+		// Ambiguous duplicate title without reportId or program -> must NOT cross-assign.
+		{Title: "XSS in search", Payment: platform.ReportPayment{Ref: "p-ambig", Amount: 500, Currency: "CHF"}},
+		// Duplicate title scoped by program name -> assigns only to r2.
+		{Title: "XSS in search", ProgramName: "Globex Private", Payment: platform.ReportPayment{Ref: "p-scoped", Amount: 750, Currency: "CHF"}},
+		// Unique title without reportId -> assigns to r3.
+		{Title: "Unique SSRF", Payment: platform.ReportPayment{Ref: "p-unique", Amount: 1200, Currency: "CHF"}},
+		// r4 matched by ID, leaving r5 as unique unmatched report with "IDOR in billing".
+		{ReportID: "r4", Title: "IDOR in billing", Payment: platform.ReportPayment{Ref: "p-id", Amount: 400, Currency: "CHF"}},
+		{Title: "IDOR in billing", Payment: platform.ReportPayment{Ref: "p-rem", Amount: 600, Currency: "CHF"}},
+	}
+
+	got := matchPayouts(items, payouts)
+	if len(got["r1"]) != 0 {
+		t.Errorf("expected r1 to receive 0 payouts, got %+v", got["r1"])
+	}
+	if len(got["r2"]) != 1 || got["r2"][0].Ref != "p-scoped" {
+		t.Errorf("expected r2 to receive p-scoped only, got %+v", got["r2"])
+	}
+	if len(got["r3"]) != 1 || got["r3"][0].Ref != "p-unique" {
+		t.Errorf("expected r3 to receive p-unique, got %+v", got["r3"])
+	}
+	if len(got["r4"]) != 1 || got["r4"][0].Ref != "p-id" {
+		t.Errorf("expected r4 to receive p-id, got %+v", got["r4"])
+	}
+	if len(got["r5"]) != 1 || got["r5"][0].Ref != "p-rem" {
+		t.Errorf("expected r5 to receive p-rem, got %+v", got["r5"])
+	}
 }
 
 func fastTestHTTPClient(baseRaw string, jar http.CookieJar) *httpclient.Client {

@@ -34,7 +34,12 @@ type engagementDetailJSON struct {
 	EndsOn                    string            `json:"endsOn"`
 	UpdatedAt                 string            `json:"updatedAt"`
 	Scope                     []scopeEntryJSON  `json:"scope"`
+	ScopeEntries              []scopeEntryJSON  `json:"scopeEntries"`
+	Assets                    []scopeEntryJSON  `json:"assets"`
+	Targets                   []scopeEntryJSON  `json:"targets"`
 	Bounty                    []bountyEntryJSON `json:"bounty"`
+	BountyLevels              []bountyEntryJSON `json:"bountyLevels"`
+	Rewards                   []bountyEntryJSON `json:"rewards"`
 	Program                   programBodyJSON   `json:"program"`
 	Leaderboard               []leaderboardJSON `json:"leaderboard"`
 }
@@ -42,7 +47,11 @@ type engagementDetailJSON struct {
 type scopeEntryJSON struct {
 	ScopeEntryID string `json:"scopeEntryId"`
 	Pattern      string `json:"pattern"`
+	Target       string `json:"target"`
+	Value        string `json:"value"`
 	Kind         string `json:"kind"`
+	AssetType    string `json:"assetType"`
+	Type         string `json:"type"`
 	InScope      bool   `json:"inScope"`
 	Description  string `json:"description"`
 	Instructions string `json:"instructions"`
@@ -60,6 +69,7 @@ type programBodyJSON struct {
 	Summary           string   `json:"summary"`
 	ScopeNotes        string   `json:"scopeNotes"`
 	RulesText         string   `json:"rulesText"`
+	Rules             string   `json:"rules"`
 	TestingAllowed    []string `json:"testingAllowed"`
 	TestingDisallowed []string `json:"testingDisallowed"`
 	QualifiedText     string   `json:"qualifiedText"`
@@ -115,16 +125,130 @@ func (c *Client) FetchScopeDetail(ctx context.Context, p platform.Program) ([]pl
 }
 
 func (c *Client) fetchEngagementDetail(ctx context.Context, orgSlug, slug string) (engagementDetailJSON, error) {
-	prefix := "/public/engagements/"
-	if c.authenticated() {
-		prefix = "/engagements/"
+	publicPath := "/public/engagements/" + url.PathEscape(orgSlug) + "/" + url.PathEscape(slug)
+	if !c.authenticated() {
+		body, err := c.getHTML(ctx, publicPath)
+		if err != nil {
+			return engagementDetailJSON{}, fmt.Errorf("gobugfree: engagement %s/%s detail: %w", orgSlug, slug, err)
+		}
+		d, err := parseEngagementHTML(body)
+		if err != nil {
+			return engagementDetailJSON{}, fmt.Errorf("gobugfree: engagement %s/%s detail: %w", orgSlug, slug, err)
+		}
+		return d, nil
 	}
-	path := prefix + url.PathEscape(orgSlug) + "/" + url.PathEscape(slug)
+
+	authPath := "/engagements/" + url.PathEscape(orgSlug) + "/" + url.PathEscape(slug)
 	var d engagementDetailJSON
-	if err := c.getJSON(ctx, path, &d); err != nil {
+	if err := c.getJSON(ctx, authPath, &d); err != nil {
 		return engagementDetailJSON{}, fmt.Errorf("gobugfree: engagement %s/%s detail: %w", orgSlug, slug, err)
 	}
+	normalizeEngagementDetail(&d)
+
+	needsSSR := (!d.Locked || d.BriefingAccessible) &&
+		(len(d.Scope) == 0 || (len(d.Bounty) == 0 && strings.TrimSpace(d.Program.SafeHarbor) == "" && strings.TrimSpace(d.Program.RulesText) == ""))
+	if !needsSSR {
+		return d, nil
+	}
+
+	if parsed, ok := c.fetchSSRDetail(ctx, authPath, publicPath); ok {
+		mergeEngagementDetail(&d, parsed)
+	}
 	return d, nil
+}
+
+func (c *Client) fetchSSRDetail(ctx context.Context, authPath, publicPath string) (engagementDetailJSON, bool) {
+	hasContent := func(p engagementDetailJSON) bool {
+		return !p.Locked || len(p.Scope) > 0 || len(p.Bounty) > 0 ||
+			strings.TrimSpace(p.Program.RulesText) != "" || strings.TrimSpace(p.Program.SafeHarbor) != ""
+	}
+	for _, path := range []string{authPath, publicPath} {
+		if path == "" {
+			continue
+		}
+		body, err := c.getHTMLNoRefuse(ctx, path)
+		if err != nil || len(body) == 0 {
+			continue
+		}
+		p, err := parseEngagementHTML(body)
+		if err != nil || !hasContent(p) {
+			continue
+		}
+		return p, true
+	}
+	return engagementDetailJSON{}, false
+}
+
+func normalizeEngagementDetail(d *engagementDetailJSON) {
+	if len(d.Scope) == 0 {
+		switch {
+		case len(d.ScopeEntries) > 0:
+			d.Scope = d.ScopeEntries
+		case len(d.Assets) > 0:
+			d.Scope = d.Assets
+		case len(d.Targets) > 0:
+			d.Scope = d.Targets
+		}
+	}
+	for i := range d.Scope {
+		d.Scope[i].Pattern = firstNonEmpty(d.Scope[i].Pattern, d.Scope[i].Target, d.Scope[i].Value)
+		d.Scope[i].Kind = firstNonEmpty(d.Scope[i].Kind, d.Scope[i].AssetType, d.Scope[i].Type)
+	}
+	if len(d.Bounty) == 0 {
+		switch {
+		case len(d.BountyLevels) > 0:
+			d.Bounty = d.BountyLevels
+		case len(d.Rewards) > 0:
+			d.Bounty = d.Rewards
+		}
+	}
+	d.Program.RulesText = firstNonEmpty(d.Program.RulesText, d.Program.Rules)
+}
+
+func mergeEngagementDetail(dst *engagementDetailJSON, src engagementDetailJSON) {
+	dst.OrgSlug = firstNonEmpty(dst.OrgSlug, src.OrgSlug)
+	dst.OrgName = firstNonEmpty(dst.OrgName, src.OrgName)
+	dst.OrgAbout = firstNonEmpty(dst.OrgAbout, src.OrgAbout)
+	dst.Slug = firstNonEmpty(dst.Slug, src.Slug)
+	dst.Title = firstNonEmpty(dst.Title, src.Title)
+	dst.Kind = firstNonEmpty(dst.Kind, src.Kind)
+	dst.Status = firstNonEmpty(dst.Status, src.Status)
+	dst.Summary = firstNonEmpty(dst.Summary, src.Summary)
+	dst.RequiredVerificationLevel = firstNonEmpty(dst.RequiredVerificationLevel, src.RequiredVerificationLevel)
+	dst.NDARequired = dst.NDARequired || src.NDARequired
+
+	if len(dst.Scope) == 0 && len(src.Scope) > 0 {
+		dst.Scope = src.Scope
+	}
+	if len(dst.Bounty) == 0 && len(src.Bounty) > 0 {
+		dst.Bounty = src.Bounty
+	}
+	if len(dst.Leaderboard) == 0 && len(src.Leaderboard) > 0 {
+		dst.Leaderboard = src.Leaderboard
+	}
+
+	dst.Program.Summary = firstNonEmpty(dst.Program.Summary, src.Program.Summary)
+	dst.Program.ScopeNotes = firstNonEmpty(dst.Program.ScopeNotes, src.Program.ScopeNotes)
+	dst.Program.RulesText = firstNonEmpty(dst.Program.RulesText, src.Program.RulesText)
+	if len(dst.Program.TestingAllowed) == 0 && len(src.Program.TestingAllowed) > 0 {
+		dst.Program.TestingAllowed = src.Program.TestingAllowed
+	}
+	if len(dst.Program.TestingDisallowed) == 0 && len(src.Program.TestingDisallowed) > 0 {
+		dst.Program.TestingDisallowed = src.Program.TestingDisallowed
+	}
+	dst.Program.QualifiedText = firstNonEmpty(dst.Program.QualifiedText, src.Program.QualifiedText)
+	if len(dst.Program.QualifiedVulns) == 0 && len(src.Program.QualifiedVulns) > 0 {
+		dst.Program.QualifiedVulns = src.Program.QualifiedVulns
+	}
+	dst.Program.NonQualifiedText = firstNonEmpty(dst.Program.NonQualifiedText, src.Program.NonQualifiedText)
+	if len(dst.Program.NonQualifiedVulns) == 0 && len(src.Program.NonQualifiedVulns) > 0 {
+		dst.Program.NonQualifiedVulns = src.Program.NonQualifiedVulns
+	}
+	if len(dst.Program.Procedure) == 0 && len(src.Program.Procedure) > 0 {
+		dst.Program.Procedure = src.Program.Procedure
+	}
+	dst.Program.Notes = firstNonEmpty(dst.Program.Notes, src.Program.Notes)
+	dst.Program.SafeHarbor = firstNonEmpty(dst.Program.SafeHarbor, src.Program.SafeHarbor)
 }
 
 var (
@@ -136,7 +260,25 @@ var (
 	trailingNoteRE = regexp.MustCompile(`^(.*?)\s+\(([^()]+)\)$`)
 )
 
-// cleanScopePattern strips leading descriptive prefixes (e.g. "Website: ") and
+func looksLikeTarget(s string) bool {
+	s = strings.TrimSpace(s)
+	if s == "" || strings.ContainsAny(s, " \t") {
+		return false
+	}
+	if strings.Contains(s, "://") || strings.Contains(s, ".") || strings.Contains(s, "*") {
+		return true
+	}
+	if _, err := netip.ParsePrefix(s); err == nil {
+		return true
+	}
+	if _, err := netip.ParseAddr(s); err == nil {
+		return true
+	}
+	return strings.Contains(s, "/")
+}
+
+// cleanScopePattern strips leading descriptive prefixes (e.g. "Website: "),
+// trailing ": <label>" suffixes (e.g. "my.dev.example.ch: Portal"), and
 // trailing parenthetical notes (e.g. " (only misconfigurations)") so the target
 // parses cleanly with internal/scope while preserving notes for Instruction.
 func cleanScopePattern(raw string) (cleaned, prefixNote, parenNote string) {
@@ -144,23 +286,36 @@ func cleanScopePattern(raw string) (cleaned, prefixNote, parenNote string) {
 	if s == "" {
 		return "", "", ""
 	}
+	if m := trailingNoteRE.FindStringSubmatch(s); m != nil {
+		if cand := strings.TrimSpace(m[1]); cand != "" {
+			s = cand
+			parenNote = strings.TrimSpace(m[2])
+		}
+	}
+	var labelNotes []string
 	if m := prefixLabelRE.FindStringSubmatch(s); m != nil {
 		label := strings.TrimSpace(m[1])
+		rest := strings.TrimSpace(m[2])
 		low := strings.ToLower(label)
-		if low != "http" && low != "https" && low != "ftp" {
-			prefixNote = label
-			s = strings.TrimSpace(m[2])
+		firstTok := rest
+		if sp := strings.IndexAny(firstTok, " \t"); sp >= 0 {
+			firstTok = firstTok[:sp]
+		}
+		firstTok = strings.TrimSuffix(firstTok, ":")
+		if low != "http" && low != "https" && low != "ftp" && !strings.Contains(label, ".") && !strings.Contains(label, "://") && looksLikeTarget(firstTok) {
+			labelNotes = append(labelNotes, label)
+			s = rest
 		}
 	}
-	if m := trailingNoteRE.FindStringSubmatch(s); m != nil {
-		cand := strings.TrimSpace(m[1])
-		if cand != "" {
-			cleaned = cand
-			parenNote = strings.TrimSpace(m[2])
-			return cleaned, prefixNote, parenNote
+	if idx := strings.LastIndex(s, ": "); idx > 0 {
+		left := strings.TrimSpace(s[:idx])
+		right := strings.TrimSpace(s[idx+2:])
+		if left != "" && right != "" && !strings.ContainsAny(left, " \t") && !looksLikeTarget(right) {
+			labelNotes = append(labelNotes, right)
+			s = left
 		}
 	}
-	return s, prefixNote, parenNote
+	return s, joinNotes(labelNotes...), parenNote
 }
 
 func convertScopeEntries(items []scopeEntryJSON, offersBounty bool) []platform.ScopeEntry {
