@@ -1,14 +1,17 @@
 /* ---------- chips and tags ---------- */
 .chips { display: inline-flex; flex-wrap: wrap; gap: 4px; vertical-align: middle; }
-.chip { display: inline-flex; align-items: center; height: 19px; padding: 0 6px; border-radius: 4px; background: var(--surface-3); color: var(--text-2);
+.chip { display: inline-flex; align-items: center; gap: 4px; height: 19px; padding: 0 6px; border-radius: 4px; background: var(--surface-3); color: var(--text-2);
   font: 600 calc(10.5px * var(--fs, 1))/1 var(--mono); letter-spacing: .02em; text-transform: uppercase; white-space: nowrap; }
+.chip .when { color: inherit; font: inherit; font-variant-numeric: tabular-nums; }
 .chip.bbp, .chip.yes, .chip.ok, .chip.in, .chip.new { background: var(--good-weak); color: var(--good); }
 .chip.vdp { background: var(--info-weak); color: var(--info); }
 .chip.private { background: var(--priv-weak); color: var(--priv); }
 .chip.paused, .chip.partial, .chip.running { background: var(--warn-weak); color: var(--warn); }
 .chip.closed, .chip.removed, .chip.failed, .chip.out { background: var(--bad-weak); color: var(--bad); }
 .chip.creds { background: var(--info-weak); color: var(--info); }
-.chip.resumed, .chip.joined { background: var(--good-weak); color: var(--good); }
+.chip.resumed, .chip.joined { background: var(--good-weak); color: var(--good); gap: 0.35em;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; letter-spacing: 0.01em; text-transform: none; }
+html[lang="zh"] .chip { font-family: var(--sans); font-variant-numeric: tabular-nums; letter-spacing: 0.01em; text-transform: none; }
 .chip.waiting { background: var(--warn-weak); color: var(--warn); }
 .chip.req { background: var(--surface-3); color: var(--text-2); }
 col.w-req { width: 176px; }

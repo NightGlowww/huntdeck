@@ -351,7 +351,7 @@ func TestChineseDisclosedMatchAPI(t *testing.T) {
 func TestChineseMethodologyPage(t *testing.T) {
 	e := newTestEnv(t)
 	_, zh := e.do(e.client(), "GET", "/methodology", nil, http.Header{"Accept-Language": {"zh-CN"}})
-	for _, want := range []string{"一览", "公开、统计与估算", "累计支付", "HuntScore", "API 中：估算与新鲜度"} {
+	for _, want := range []string{"一览", "公开、统计与估算", "累计支付", "狩猎评分", "狩猎队列", "API 中：估算与新鲜度"} {
 		if !strings.Contains(zh, want) {
 			t.Errorf("the Chinese Methodology page lacks %q", want)
 		}
@@ -559,7 +559,7 @@ func TestChineseTargetReasons(t *testing.T) {
 		{"Root domain new to the program", "根域对该项目是新的"},
 		{"No other program lists it", "没有其他项目列出它"},
 		{"Also listed by 3 other programs", "另有 3 个项目也列出"},
-		{"Program HuntScore 46 (competition 1, payout 8, response 4)", "项目 HuntScore 46（竞争 1，赏金 8，响应 4）"},
+		{"Program HuntScore 46 (competition 1, payout 8, response 4)", "项目狩猎评分 46（竞争 1，赏金 8，响应 4）"},
 	}
 	for _, tt := range tests {
 		if got := reasonText("zh", m, tt.in); got != tt.want {

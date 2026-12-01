@@ -48,7 +48,7 @@
           <a class="name" href="/programs/{{.Platform}}/{{.Handle}}" title="{{.Name}}">{{.Name}}</a>
           {{if not .OffersBounty}}<span class="chip vdp" title="{{T "Vulnerability disclosure, no bounties"}}">VDP</span>{{end}}
           {{if .InvitePending}}<span class="chip waiting" title="{{with .InvitedAt}}{{TF "Invited %s; " (datetime .)}}{{end}}{{T "not accepted yet"}}{{if not ($.Data.Accept $i)}}{{TF ": accept it on %s" (platformLabel .Platform)}}{{end}}">{{T "pending"}}</span>{{else if and .Private (not $.Data.Invites)}}<span class="chip private">{{T "private"}}</span>{{end}}
-          {{if and $.Data.Invites (not .InvitePending)}}{{with .JoinedAt}}<span class="chip joined" title="Accepted {{datetime .}} ({{ago .}})">{{T "joined"}}</span>{{end}}{{end}}
+          {{if and $.Data.Invites (not .InvitePending)}}{{with .JoinedAt}}<span class="chip joined" title="{{TF "Accepted %s (%s)" (datetime .) (ago .)}}">{{T "joined"}}</span>{{end}}{{end}}
           {{if ne .State "open"}}<span class="chip {{.State}}">{{T .State}}</span>{{end}}
           {{if .RemovedAt}}<span class="chip removed">{{T "gone"}}</span>{{end}}
           {{with .ResumedAt}}{{if recent .}}<span class="chip resumed" title="{{TF "Back open %s after being paused or closed" (datetime .)}}">{{T "resumed"}} <span class="when" data-ago data-at="{{iso .}}">{{ago .}}</span></span>{{end}}{{end}}
