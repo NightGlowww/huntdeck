@@ -1,0 +1,50 @@
+{{define "content"}}{{with .Data}}
+<div class="plist">
+{{template "rail" .RailView}}
+
+<section class="panel ptable">
+  <div class="activef">
+    <span class="total">{{num .Pager.Total}} {{plural .Pager.Total "report" "reports"}}</span>
+    <span class="what">{{T "paid"}}{{with .Sum}} <span title="{{$.Data.SumFull}}{{if $.Data.Hidden}}{{if eq $.Data.Hidden 1}}{{TF ", and %s bounty whose amount isn't shown" (num $.Data.Hidden)}}{{else}}{{TF ", and %s bounties whose amount isn't shown" (num $.Data.Hidden)}}{{end}}{{end}}">{{.}}</span> {{T "in all"}}{{end}}
+      {{- if not .Filter.Platform}} {{T "on HackerOne and Bugcrowd"}}{{end}}{{if not .Filter.DisclosedOnly}}{{T ", disclosed or not"}}{{end}}</span>
+    {{template "pills" .}}
+    <span class="quick">
+      <a class="qv{{if eq .Filter.Sort "new"}} on{{end}}" href="{{.SortURL "new"}}">{{T "Newest"}}</a>
+      <a class="qv{{if eq .Filter.Sort "bounty"}} on{{end}}" href="{{.SortURL "bounty"}}">{{T "Biggest bounties"}}</a>
+      <a class="qv{{if eq .Filter.Sort "took"}} on{{end}}" href="{{.SortURL "took"}}">{{T "Took longest"}}</a>
+    </span>
+  </div>
+{{if .Rows}}
+  <div class="table-wrap">
+  <table class="fixed flist dlist paylist cards">
+    <thead><tr>
+      <th class="c-prog">{{T "Program"}}</th>
+      <th class="c-report">{{T "Report"}}</th>
+      <th class="c-sev" title="{{T "Bugcrowd's priorities as severities: P1 critical, P2 high, P3 medium, P4 low, P5 none"}}">{{T "Severity"}}</th>
+      <th class="c-bounty num"><a class="sort{{if eq .Filter.Sort "bounty"}} on{{end}}" href="{{.SortURL "bounty"}}">{{T "Bounty"}}</a></th>
+      <th class="c-took num"><a class="sort{{if eq .Filter.Sort "took"}} on{{end}}" href="{{.SortURL "took"}}" title="{{T "Days from submission to the date under Paid. ≤ marks an undisclosed HackerOne report dated by its resolution: it was paid on or before, so it took at most that. Longest first lists known payment dates, then the ≤ ones"}}">{{T "Took"}}</a></th>
+      <th class="c-date"><a class="sort{{if eq .Filter.Sort "new"}} on{{end}}" href="{{.SortURL "new"}}" title="{{T "A disclosed HackerOne report: its first bounty awarded, from its timeline. Undisclosed: its latest bounty awarded, or its resolution, which it was paid on or before. Bugcrowd: accepted"}}">{{T "Paid"}}</a></th>
+    </tr></thead>
+    <tbody>
+    {{range .Rows}}{{$r := .}}
+      <tr{{if .Disclosed}}{{with httpURL .URL}} data-href="{{.}}" data-ext{{end}}{{else if $.Data.SourceURL .}} data-href="{{$.Data.SourceURL .}}" data-ext{{else}} data-href="/programs/{{.Program.Platform}}/{{.Program.Handle}}?tab=stats"{{end}}>
+        <td class="c-prog">{{template "pname" (plink .Program "?tab=stats")}}</td>
+        <td class="c-report"{{if .Disclosed}} title="{{.Title}}{{with .Reporter}}&#10;{{TF "by %s" .}}{{end}}"{{end}}>{{if .Disclosed}}<a class="link" href="{{.URL}}" target="_blank" rel="noopener noreferrer nofollow">{{.Title}}</a>{{else if $.Data.SourceURL .}}<a class="link" href="{{$.Data.SourceURL $r}}" target="_blank" rel="noopener noreferrer nofollow" title="{{TF "Not disclosed: the platform shows the bounty, not the report. Opens %s" ($.Data.SourceName $r)}}">{{T "Not disclosed"}}</a>{{else}}<span class="muted" title="{{T "The platform shows the bounty, not the report"}}">{{T "Not disclosed"}}</span>{{end}}{{with .Reporter}} <span class="muted small">{{TF "by %s" .}}</span>{{end}}</td>
+        <td class="c-sev">{{with .SevKey}}<span class="sev {{.}}"{{if not $r.Severity}} title="{{TF "Bugcrowd P%d" $r.Priority}}"{{end}}>{{T .}}</span>{{else}}<span class="zero">—</span>{{end}}</td>
+        <td class="c-bounty num nowrap" data-label="{{T "Bounty"}}">{{with amount .Bounty .Currency}}<span title="{{amountFull $r.Bounty $r.Currency}}">{{.}}</span>{{else}}<span class="zero" title="{{T "Bounty paid; the program doesn't show how much"}}">—</span>{{end}}</td>
+        <td class="c-took num" data-label="{{T "Took"}}">{{if ge .Days 0}}{{if .ByResolution}}<span title="{{T "At most: dated by its resolution, and it was paid on or before"}}">{{TF "≤ %sd" (num .Days)}}</span>{{else}}{{TF "%sd" (num .Days)}}{{end}}{{else if .ByDisclosure}}<span class="zero" title="{{T "Not known: the platform shows when it was disclosed, not when it was paid"}}">—</span>{{else}}<span class="zero" title="{{T "Submission date not shown"}}">—</span>{{end}}</td>
+        <td class="c-date nowrap"><span class="when{{if fresh .PaidAt}} fresh{{end}}" title="{{if .ByDisclosure}}{{TF "disclosed %s: when it was paid isn't shown, only that it was" (datetime .PaidAt)}}{{else if .ByResolution}}{{TF "resolved %s: paid on or before" (datetime .PaidAt)}}{{else}}{{TF "paid %s" (datetime .PaidAt)}}{{end}}{{with .SubmittedAt}}&#10;{{TF "submitted %s" (datetime .)}}{{end}}">{{date .PaidAt}}</span></td>
+      </tr>
+    {{end}}
+    </tbody>
+  </table>
+  </div>
+  {{template "pager" .Pager}}
+{{else if .Pager.Beyond}}
+  {{template "past-end" .Pager}}
+{{else}}
+  <div class="empty-state">{{T "No paid reports match these filters."}}{{if hasFilters .Pills}} <a class="link" href="{{.ClearURL}}">{{T "Clear filters"}}</a>{{end}}</div>
+{{end}}
+</section>
+</div>
+{{end}}{{end}}

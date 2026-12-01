@@ -28,6 +28,8 @@ type Platform struct {
 	checks          map[string]int
 	since           *time.Time
 	disclosed       []platform.Disclosure
+	timelines       map[string]platform.Timeline
+	timelineAsks    int
 	discAsks        []string // "*" for the all-programs feed, else the handle
 	discErr         error
 	history         map[string][]platform.ScopeVersion
@@ -360,7 +362,14 @@ func (a Accepting) FetchAccepted(_ context.Context, p *platform.Program, maxPage
 		f.mu.Unlock()
 		lo := min(page*DisclosurePage, len(all))
 		hi := min(lo+DisclosurePage, len(all))
-		more, err := save(platform.AcceptedPage{Reports: append([]platform.AcceptedReport(nil), all[lo:hi]...), Since: since})
+		pg := platform.AcceptedPage{Reports: append([]platform.AcceptedReport(nil), all[lo:hi]...), Since: since}
+		for i, r := range pg.Reports {
+			// Before the window: an older disclosure, as CrowdStream lists them.
+			if !since.IsZero() && r.AcceptedAt.Before(since) {
+				pg.Reports[i].BeforeWindow, pg.Past = true, true
+			}
+		}
+		more, err := save(pg)
 		if err != nil || !more || hi-lo < DisclosurePage {
 			return err
 		}
@@ -373,6 +382,41 @@ func (f *Platform) SetDisclosures(d ...platform.Disclosure) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.disclosed = d
+}
+
+// SetTimelines replaces the disclosed reports' timelines; reports without
+// one come back not found.
+func (f *Platform) SetTimelines(t ...platform.Timeline) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.timelines = map[string]platform.Timeline{}
+	for _, x := range t {
+		x.Found = true
+		f.timelines[x.ID] = x
+	}
+}
+
+// TimelineAsks returns how many reports FetchTimelines was asked for.
+func (f *Platform) TimelineAsks() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.timelineAsks
+}
+
+// FetchTimelines implements platform.TimelineFetcher.
+func (f *Platform) FetchTimelines(_ context.Context, ids []string) ([]platform.Timeline, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.timelineAsks += len(ids)
+	out := make([]platform.Timeline, 0, len(ids))
+	for _, id := range ids {
+		t, ok := f.timelines[id]
+		if !ok {
+			t = platform.Timeline{ID: id}
+		}
+		out = append(out, t)
+	}
+	return out, nil
 }
 
 // FailDisclosures makes FetchDisclosures fail (nil clears it).

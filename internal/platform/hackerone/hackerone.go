@@ -15,7 +15,11 @@
 //
 // Disclosed reports (hacktivity.go): every poll reads the newest page or so
 // of Hacktivity; a program's full history costs one request per 50 reports,
-// fetched once per program.
+// fetched once per program. Each disclosed report's timeline (timelines.go)
+// is read once, from the same GraphQL endpoint as the stats: one request
+// per three reports, at most one per second (the syncer asks for at most
+// 300 a quick poll and 3,000 a full one, so a first backfill of about
+// 11,000 reports spreads over a few hours).
 package hackerone
 
 import (

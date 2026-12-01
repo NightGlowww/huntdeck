@@ -7,7 +7,14 @@ What HuntDeck reads from each platform, and how.
   aren't in that API, so they come from the GraphQL endpoint behind
   hackerone.com program pages, asked anonymously about once a day (three
   programs per request, one request a second). That endpoint is unofficial:
-  if HackerOne changes it, stats stop updating and polls carry on.
+  if HackerOne changes it, stats stop updating and polls carry on. The
+  same endpoint, also anonymously, gives each disclosed report's timeline
+  once (three reports per request, one request a second): when it was
+  resolved and when its bounty was awarded, which Hacktivity doesn't say
+  once a report is public. The first polls after an upgrade read the
+  reports already stored, newest first (300 per quick poll, 3,000 per full
+  poll: about 11,000 reports in all, so a few hours); after that, only
+  newly disclosed ones.
   Bugcrowd (rewarded reports, average payout, validation time) and
   YesWeHack (reports submitted, first response) stats come from their
   program pages, one request per program a day. Intigriti's API has none,
@@ -35,7 +42,11 @@ What HuntDeck reads from each platform, and how.
   session can never make your private programs look removed. Some programs
   (many US-government VDPs, for example) withhold scope from logged-in
   accounts until you accept their terms on bugcrowd.com; HuntDeck lists them
-  without scope until you do.
+  without scope until you do. Accepted reports come from each program's
+  CrowdStream: the last six months, read weekly, and older reports that
+  were disclosed, back to 2017, read once per program (in full polls, 50
+  programs at a time, one request per 20 reports). Paid lists the older
+  ones' bounties; a program's stats count its six months only.
 - **Intigriti** uses the official researcher API with a personal access token,
   plus its public program pages for stats (see above). With `IT_EMAIL` and
   `IT_PASSWORD`, a daily browser sync reads the logged-in web app instead,

@@ -285,6 +285,11 @@ func (s *Syncer) poll(ctx context.Context, log *slog.Logger, p platform.Platform
 		run.DisclosuresNew, err = s.syncDisclosures(ctx, log, df, p.Name(), ids, o.Mode == ModeFull)
 		statsErr = errors.Join(statsErr, err)
 	}
+	if tf, ok := p.(platform.TimelineFetcher); ok && ctx.Err() == nil {
+		s.step(run.ID, "Report timelines", 0)
+		_, err := s.syncTimelines(ctx, log, tf, p.Name(), o.Mode == ModeFull)
+		statsErr = errors.Join(statsErr, err)
+	}
 	if rf, ok := p.(platform.ResolutionFetcher); ok && ctx.Err() == nil {
 		s.step(run.ID, "Resolved reports", 0)
 		var err error

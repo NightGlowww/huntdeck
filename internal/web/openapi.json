@@ -2439,7 +2439,7 @@
           {
             "name": "sort",
             "in": "query",
-            "description": "Order.",
+            "description": "Order: `new` (disclosed, newest first; the default), `bounty` (biggest first) or `votes` (most upvoted first).",
             "schema": {
               "type": "string",
               "enum": [
@@ -2480,6 +2480,137 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DisclosedList"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/v1/paid": {
+      "get": {
+        "tags": [
+          "Activity"
+        ],
+        "operationId": "listPaid",
+        "summary": "List paid reports",
+        "description": "Every report a platform shows a bounty for, disclosed or not, across programs: HackerOne Hacktivity (resolved reports, including those whose program hides the amount: they have no `bounty`) and Bugcrowd CrowdStream (accepted reports that show an amount), newest first. A disclosed one has its title, link and severity; the rest only the amount, the program, the hunter and when. Intigriti and YesWeHack publish totals only, so they have none. The Paid page's filters; `min` leaves out hidden amounts.",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Program name or handle, hunter, or a disclosed report's title contains.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "platform",
+            "in": "query",
+            "description": "Only this platform's programs.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "hackerone",
+                "bugcrowd",
+                "intigriti",
+                "yeswehack",
+                "vulbox",
+                "issuehunt",
+                "gobugfree",
+                "inspectiv"
+              ]
+            }
+          },
+          {
+            "name": "visibility",
+            "in": "query",
+            "description": "Only public programs, or only the private ones you were invited to.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "public",
+                "private"
+              ]
+            }
+          },
+          {
+            "name": "min",
+            "in": "query",
+            "description": "At least this bounty, in the program's currency.",
+            "schema": {
+              "type": "number",
+              "minimum": 0
+            },
+            "example": 5000
+          },
+          {
+            "name": "disclosed",
+            "in": "query",
+            "description": "1: only reports that were made public.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            }
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "description": "Paid (resolved on HackerOne, accepted on Bugcrowd) within (7d, 30d, 90d, 365d) or since a date.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "30d"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "Order: `new` (paid, newest first; the default), `bounty` (biggest first) or `took` (longest from submission to paid first: reports whose payment date is known, then those dated by their resolution, flagged `paid_at_is_resolution`, then those with no known time).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "new",
+                "bounty",
+                "took"
+              ],
+              "default": "new"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many to return, at most 1,000.",
+            "schema": {
+              "type": "integer",
+              "default": 100,
+              "maximum": 1000,
+              "minimum": 1
+            },
+            "example": 5
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "How many to skip, for the next page.",
+            "schema": {
+              "type": "integer",
+              "default": 0,
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaidList"
                 }
               }
             }
@@ -3638,7 +3769,7 @@
           {
             "name": "sort",
             "in": "query",
-            "description": "Order.",
+            "description": "Order: `new` (disclosed, newest first; the default), `bounty` (biggest first) or `votes` (most upvoted first).",
             "schema": {
               "type": "string",
               "enum": [

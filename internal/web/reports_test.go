@@ -10,6 +10,7 @@ import (
 
 	"github.com/mdpsec/huntdeck/internal/platform"
 	"github.com/mdpsec/huntdeck/internal/platform/fake"
+	"github.com/mdpsec/huntdeck/internal/store"
 	"github.com/mdpsec/huntdeck/internal/syncer"
 )
 
@@ -257,5 +258,189 @@ func TestResolvedReports(t *testing.T) {
 	}
 	if err := json.Unmarshal([]byte(body), &p); err != nil || p.Resolved.Total != 3 || p.Resolved.Last90d != 2 || len(p.Resolved.Months) != 24 {
 		t.Errorf("api resolved = %+v, %v", p.Resolved, err)
+	}
+}
+
+func TestPaidPage(t *testing.T) {
+	t.Parallel()
+	e := newTestEnv(t)
+	c := e.client()
+	ctx := context.Background()
+	now := time.Now().UTC()
+	at := func(daysAgo int) time.Time { return now.Add(-time.Duration(daysAgo) * 24 * time.Hour) }
+	sub := func(daysAgo int) *time.Time { v := at(daysAgo); return &v }
+	// 101 is disclosed with its bounty already; seen resolved too, it
+	// counts once, as the disclosed one.
+	e.fake.SetResolutions(
+		platform.Resolution{ID: "101", ProgramHandle: "acme", SubmittedAt: sub(30), ActivityAt: at(5), Action: platform.ActionBounty, Bounty: ptrTo(1337.0)},
+		platform.Resolution{ID: "202", ProgramHandle: "acme", SubmittedAt: sub(20), ActivityAt: at(2), Action: platform.ActionBounty, Bounty: ptrTo(2500.0)},
+		platform.Resolution{ID: "203", ProgramHandle: "acme", SubmittedAt: sub(150), ActivityAt: at(120), Action: platform.ActionResolved},
+		// Paid, the amount hidden: listed without one.
+		platform.Resolution{ID: "204", ProgramHandle: "acme", SubmittedAt: sub(60), ActivityAt: at(40), Action: platform.ActionBounty},
+	)
+	e.fake.SetAccepted(at(182),
+		platform.AcceptedReport{ID: "a1", ProgramHandle: "acme", SubmittedAt: sub(9), AcceptedAt: at(3), Priority: 1, Bounty: ptrTo(30000.0)},
+		platform.AcceptedReport{ID: "a2", ProgramHandle: "acme", SubmittedAt: sub(30), AcceptedAt: at(20), Priority: 3},
+	)
+	if _, err := e.syncer.Poll(ctx, fake.Accepting{Platform: e.fake}, syncer.Options{Mode: syncer.ModeFull, Trigger: "manual"}); err != nil {
+		t.Fatal(err)
+	}
+
+	res, body := e.do(c, http.MethodGet, "/paid", nil, nil)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("status %d", res.StatusCode)
+	}
+	for _, want := range []string{`href="/paid" aria-current="page"`, "4 reports", "Not disclosed", "$30,000", "$2,500",
+		`Stored XSS via &lt;script&gt;alert(1)&lt;/script&gt; in name`, `href="/programs/fake/acme?tab=stats"`, `title="Bounty paid; the program doesn`, `<span class="sev critical" title="Bugcrowd P1">critical</span>`, "18d", "by hunter-example"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("page lacks %q", want)
+		}
+	}
+
+	for _, tt := range []struct {
+		query string
+		want  []string
+	}{
+		{"", []string{"202", "a1", "101", "204"}},
+		{"sort=bounty", []string{"a1", "202", "101", "204"}},
+		{"sort=took", []string{"101", "204", "202", "a1"}},
+		{"disclosed=1", []string{"101"}},
+		{"min=2500", []string{"202", "a1"}},
+		{"since=7d&min=10000", []string{"a1"}},
+		{"q=hunter-example", []string{"101"}},
+		{"visibility=private", nil},
+		{"limit=1&offset=1", []string{"a1"}},
+	} {
+		_, body := e.do(c, http.MethodGet, "/api/v1/paid?"+tt.query, nil, nil)
+		var out struct {
+			Total   int `json:"total"`
+			Reports []struct {
+				ID        string   `json:"id"`
+				Bounty    *float64 `json:"bounty"`
+				Disclosed bool     `json:"disclosed"`
+				URL       string   `json:"url"`
+				Days      *int     `json:"days_to_paid"`
+				Priority  string   `json:"priority"`
+				Severity  string   `json:"severity"`
+				Program   struct {
+					Handle string `json:"handle"`
+				} `json:"program"`
+			} `json:"reports"`
+		}
+		if err := json.Unmarshal([]byte(body), &out); err != nil {
+			t.Fatalf("%s: %v: %s", tt.query, err, body)
+		}
+		var ids []string
+		for _, r := range out.Reports {
+			ids = append(ids, r.ID)
+			if r.Program.Handle != "acme" || r.Disclosed != (r.URL != "") || r.Days == nil {
+				t.Errorf("%s: row %+v", tt.query, r)
+			}
+			if (r.Bounty == nil) != (r.ID == "204") {
+				t.Errorf("%s: %s bounty %v", tt.query, r.ID, r.Bounty)
+			}
+			if r.ID == "a1" && (r.Priority != "P1" || r.Severity != "critical") {
+				t.Errorf("a1 priority %q", r.Priority)
+			}
+		}
+		total := len(tt.want)
+		if tt.query == "limit=1&offset=1" {
+			total = 4
+		}
+		if strings.Join(ids, ",") != strings.Join(tt.want, ",") || out.Total != total {
+			t.Errorf("%s: ids %v total %d, want %v", tt.query, ids, out.Total, tt.want)
+		}
+	}
+}
+
+func TestPaidSource(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		platform, handle, name, link string
+	}{
+		{"hackerone", "acme", "Hacktivity", "https://hackerone.com/acme/hacktivity"},
+		{"bugcrowd", "acme-corp", "CrowdStream", "https://bugcrowd.com/engagements/acme-corp/crowdstream"},
+		{"bugcrowd", "a/b", "CrowdStream", "https://bugcrowd.com/engagements/a%2Fb/crowdstream"},
+		{"intigriti", "acme", "", ""},
+		{"fake", "acme", "", ""},
+	} {
+		name, link := paidSource(store.ProgramRef{Platform: tt.platform, Handle: tt.handle})
+		if name != tt.name || link != tt.link {
+			t.Errorf("%s/%s: %q %q, want %q %q", tt.platform, tt.handle, name, link, tt.name, tt.link)
+		}
+	}
+}
+
+// A disclosed report whose resolution wasn't seen is dated by its
+// disclosure: how long it took to be paid isn't known.
+func TestPaidByDisclosure(t *testing.T) {
+	t.Parallel()
+	e := newTestEnv(t)
+	c := e.client()
+	_, body := e.do(c, http.MethodGet, "/api/v1/paid", nil, nil)
+	var out struct {
+		Reports []struct {
+			ID           string `json:"id"`
+			ByDisclosure bool   `json:"paid_at_is_disclosure"`
+			Days         *int   `json:"days_to_paid"`
+		} `json:"reports"`
+	}
+	if err := json.Unmarshal([]byte(body), &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Reports) != 1 || out.Reports[0].ID != "101" || !out.Reports[0].ByDisclosure || out.Reports[0].Days != nil {
+		t.Errorf("api: %s", body)
+	}
+	_, body = e.do(c, http.MethodGet, "/paid", nil, nil)
+	for _, want := range []string{"Not known: the platform shows when it was disclosed", "when it was paid isn"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("page lacks %q", want)
+		}
+	}
+}
+
+// An undisclosed report dated by its resolution was paid on or before it:
+// Took is the most it took.
+func TestPaidByResolution(t *testing.T) {
+	t.Parallel()
+	e := newTestEnv(t)
+	c := e.client()
+	now := time.Now().UTC()
+	at := func(daysAgo int) time.Time { return now.Add(-time.Duration(daysAgo) * 24 * time.Hour) }
+	sub := at(400)
+	e.fake.SetResolutions(platform.Resolution{ID: "205", ProgramHandle: "acme", SubmittedAt: &sub, ActivityAt: at(10), Action: platform.ActionResolved, Bounty: ptrTo(100.0)})
+	if _, err := e.syncer.Poll(context.Background(), e.fake, syncer.Options{Mode: syncer.ModeFull, Trigger: "manual"}); err != nil {
+		t.Fatal(err)
+	}
+	_, body := e.do(c, http.MethodGet, "/api/v1/paid?q=acme&sort=took", nil, nil)
+	var out struct {
+		Reports []struct {
+			ID         string `json:"id"`
+			Resolution bool   `json:"paid_at_is_resolution"`
+			Days       *int   `json:"days_to_paid"`
+		} `json:"reports"`
+	}
+	if err := json.Unmarshal([]byte(body), &out); err != nil {
+		t.Fatal(err)
+	}
+	var found bool
+	for _, r := range out.Reports {
+		if r.ID == "205" {
+			found = true
+			if !r.Resolution || r.Days == nil || *r.Days != 390 {
+				t.Errorf("205: %+v", r)
+			}
+		} else if r.Resolution {
+			t.Errorf("%s marked dated by its resolution", r.ID)
+		}
+	}
+	if !found {
+		t.Fatalf("205 not listed: %s", body)
+	}
+	_, body = e.do(c, http.MethodGet, "/paid", nil, nil)
+	for _, want := range []string{"≤ 390d", ": paid on or before"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("page lacks %q", want)
+		}
 	}
 }

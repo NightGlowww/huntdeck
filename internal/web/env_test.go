@@ -8,12 +8,15 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/mdpsec/huntdeck/internal/db"
+	"github.com/mdpsec/huntdeck/internal/db/dbtest"
 	"github.com/mdpsec/huntdeck/internal/logging"
 	"github.com/mdpsec/huntdeck/internal/notify"
 	"github.com/mdpsec/huntdeck/internal/platform"
@@ -67,18 +70,82 @@ type testEnv struct {
 func newTestEnv(t *testing.T, with ...func(*Deps)) *testEnv {
 	t.Helper()
 	ctx := context.Background()
-	d, err := db.Open(ctx, filepath.Join(t.TempDir(), "web.db"))
+	// Every environment starts from the same database: migrated and polled
+	// once per test run (envTemplate), copied here. Under the race detector
+	// building it takes seconds, and there are well over a hundred tests.
+	tmpl, err := envTemplate()
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(t.TempDir(), "web.db")
+	if err := dbtest.CopyFile(tmpl, file); err != nil {
+		t.Fatal(err)
+	}
+	d, err := db.Open(ctx, file)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = d.Close() })
-	migs, _ := db.Migrations()
 	log := slog.New(slog.DiscardHandler)
-	if _, err := d.Migrate(ctx, migs, t.TempDir(), log); err != nil {
-		t.Fatal(err)
-	}
 	st := store.New(d, nil)
+	f := testFake()
+	testFakeLater(f)
+	sy := syncer.New(st, log, 2)
+	e := newTestEnvOn(t, st, f, sy, log, with...)
+	e.db = d
+	return e
+}
 
+// envTemplate builds, once per test run, the database every test
+// environment starts from: migrated, then polled from testFake twice (the
+// second after testFakeLater, so it records changes). It returns the
+// file's path; TestMain removes it.
+var envTemplate = sync.OnceValues(func() (string, error) {
+	ctx := context.Background()
+	dir, err := os.MkdirTemp("", "huntdeck-web-test-")
+	if err != nil {
+		return "", err
+	}
+	file := filepath.Join(dir, "template.db")
+	if err := dbtest.CopyTemplate(file); err != nil {
+		return "", err
+	}
+	d, err := db.Open(ctx, file)
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = d.Close() }()
+	log := slog.New(slog.DiscardHandler)
+	st := store.New(d, nil)
+	f := testFake()
+	sy := syncer.New(st, log, 2)
+	if _, err := sy.Poll(ctx, f, syncer.Options{Mode: syncer.ModeFull, Trigger: "manual"}); err != nil {
+		return "", err
+	}
+	testFakeLater(f)
+	if _, err := sy.Poll(ctx, f, syncer.Options{Mode: syncer.ModeFull, Trigger: "manual"}); err != nil {
+		return "", err
+	}
+	// Closed (and so checkpointed) before it's copied: the file alone holds it all.
+	if err := d.Close(); err != nil {
+		return "", err
+	}
+	return file, nil
+})
+
+// TestMain removes the template databases after the tests.
+func TestMain(m *testing.M) {
+	code := m.Run()
+	if file, err := envTemplate(); err == nil {
+		_ = os.RemoveAll(filepath.Dir(file))
+	}
+	dbtest.Cleanup()
+	os.Exit(code)
+}
+
+// testFake is the fake platform every test environment polls first: two
+// programs with scope, stats and disclosed reports.
+func testFake() *fake.Platform {
 	f := fake.New()
 	acme := platform.Program{Handle: "acme", Name: "Acme Corp", FastPayments: true,
 		Policy: "## Program rules\n\n* Use your `@wearehackerone.com` alias\n* See [docs](https://docs.example.com)\n\n<img src=x onerror=alert(1)>", URL: "https://platform.example/acme", State: platform.StateOpen, OffersBounty: true,
@@ -126,18 +193,21 @@ func newTestEnv(t *testing.T, with ...func(*Deps)) *testEnv {
 			URL: "https://platform.example/reports/101", Reporter: "hunter-example", Summary: "Script runs in the admin panel."},
 		platform.Disclosure{ID: "102", ProgramHandle: "acme", Title: "Open redirect", Severity: "low", Weakness: "Open Redirect",
 			DisclosedAt: disclosedAt.Add(-48 * time.Hour), URL: "https://platform.example/reports/102"})
-	sy := syncer.New(st, log, 2)
-	if _, err := sy.Poll(ctx, f, syncer.Options{Mode: syncer.ModeFull, Trigger: "manual"}); err != nil {
-		t.Fatal(err)
-	}
+	return f
+}
+
+// testFakeLater is what changes on the fake platform before the second poll.
+func testFakeLater(f *fake.Platform) {
 	f.SetScope("acme",
 		platform.ScopeEntry{PlatformID: "1", InScope: true, AssetType: scope.AssetWildcard, Identifier: "*.acme.example", BountyEligible: true, MaxSeverity: "critical"},
 		platform.ScopeEntry{PlatformID: "2", InScope: false, AssetType: scope.AssetURL, Identifier: "admin.acme.example"},
 		platform.ScopeEntry{PlatformID: "4", InScope: true, AssetType: scope.AssetURL, Identifier: "https://api.acme.example/v2", BountyEligible: true})
-	if _, err := sy.Poll(ctx, f, syncer.Options{Mode: syncer.ModeFull, Trigger: "manual"}); err != nil {
-		t.Fatal(err)
-	}
+}
 
+// newTestEnvOn serves st, polled from f by sy.
+func newTestEnvOn(t *testing.T, st *store.Store, f *fake.Platform, sy *syncer.Syncer, log *slog.Logger, with ...func(*Deps)) *testEnv {
+	t.Helper()
+	ctx := context.Background()
 	p := &fakePoller{}
 	sched, err := scheduler.NewSchedule(ctx, st, map[string]scheduler.Settings{
 		"fake": {Enabled: true, Quick: 15 * time.Minute, Full: 6 * time.Hour}})
@@ -160,7 +230,7 @@ func newTestEnv(t *testing.T, with ...func(*Deps)) *testEnv {
 	}
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
-	return &testEnv{t: t, srv: srv, store: st, db: d, poller: p, sched: sched, fake: f, syncer: sy}
+	return &testEnv{t: t, srv: srv, store: st, poller: p, sched: sched, fake: f, syncer: sy}
 }
 
 // client returns an HTTP client that doesn't follow redirects.

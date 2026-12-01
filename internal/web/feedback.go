@@ -27,7 +27,7 @@ func feedbackPage(address, page string) string {
 // feedbackPages are the first path segments of HuntDeck's pages, the
 // only ones a feedback link may say it came from.
 var feedbackPages = map[string]bool{"": true, "programs": true, "invites": true, "stats": true, "targets": true, "changes": true,
-	"disclosed": true, "methodology": true, "api": true, "settings": true, "match": true, "search": true}
+	"disclosed": true, "paid": true, "methodology": true, "api": true, "settings": true, "match": true, "search": true}
 
 // feedbackFrom is the page a feedback link came from, if it's one of
 // HuntDeck's, else "". The page shows it and puts it in the message, so

@@ -169,6 +169,26 @@ type DisclosureFetcher interface {
 // fetch the next.
 type DisclosureSaver func(page []Disclosure) (more bool, err error)
 
+// TimelineFetcher is implemented by platforms that show a disclosed
+// report's timeline (HackerOne): when it was resolved and its bounties
+// awarded, which the disclosure feed doesn't say.
+type TimelineFetcher interface {
+	// FetchTimelines reads the timelines of the reports with these IDs and
+	// returns one per ID, in order; on an error, those read before it. A
+	// report the platform doesn't show (not disclosed, or gone) comes back
+	// with Found false.
+	FetchTimelines(ctx context.Context, ids []string) ([]Timeline, error)
+}
+
+// Timeline is what a disclosed report's timeline shows.
+type Timeline struct {
+	ID         string
+	Found      bool
+	ResolvedAt *time.Time // its first resolution
+	BountyAt   *time.Time // its first bounty awarded
+	Bounties   int        // bounties awarded, bonuses included
+}
+
 // Disclosure is one publicly disclosed report: what the platform lists
 // about it and a link, never the write-up.
 type Disclosure struct {
@@ -237,6 +257,10 @@ type AcceptedPage struct {
 	// Since is where the feed's complete window starts: every report
 	// accepted since then is listed. Zero when the feed doesn't say.
 	Since time.Time
+	// Past says the page reaches reports listed before Since (the feed
+	// orders them by their latest state, accepted or disclosed): the pages
+	// after it hold only older disclosures.
+	Past bool
 }
 
 // AcceptedReport is a report the platform lists as accepted, without
@@ -250,6 +274,9 @@ type AcceptedReport struct {
 	Priority      int        // 1 (critical) to 5 (informational); 0 if not given
 	Bounty        *float64   // when shown, in the program's currency
 	Reporter      string
+	// BeforeWindow says it was accepted before the feed's window: an older
+	// report listed because it was disclosed.
+	BeforeWindow bool
 }
 
 // ThanksFetcher is implemented by platforms that list each program's

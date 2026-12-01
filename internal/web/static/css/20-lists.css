@@ -61,6 +61,8 @@ table.fixed.flist td.asset { white-space: nowrap; }
 .dlist th.c-bounty { width: 104px; }
 .dlist th.c-votes { width: 76px; }
 .dlist th.c-date { width: 116px; }
+/* Paid shares Disclosed's columns (.dlist); Took sits where Votes does. */
+.paylist th.c-took { width: 96px; } /* "≤ 2,123d" */
 @media (max-width: 1600px) {
   .dlist th.c-prog { width: 210px; }
   .dlist th.c-weak { width: 180px; }

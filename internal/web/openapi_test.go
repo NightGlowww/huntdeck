@@ -147,6 +147,8 @@ func TestAPIResponsesFitSchemas(t *testing.T) {
 		{"GET", "/api/v1/changes?program=acme", "", 404, "Error"},
 		{"GET", "/api/v1/disclosed", "", 200, "DisclosedList"},
 		{"GET", "/api/v1/disclosed?severity=critical", "", 200, "DisclosedList"},
+		{"GET", "/api/v1/paid", "", 200, "PaidList"},
+		{"GET", "/api/v1/paid?sort=bounty&min=100&since=3650d", "", 200, "PaidList"},
 		{"GET", "/api/v1/stats?state=all", "", 200, "StatsList"},
 		{"GET", "/api/v1/stats/platforms", "", 200, "StatsOverview"},
 		{"GET", "/api/v1/stats/platforms/fake", "", 200, "StatsPlatform"},

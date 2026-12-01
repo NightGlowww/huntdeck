@@ -156,7 +156,7 @@ func (s *Store) ScoreData(ctx context.Context, since time.Time) (ScoreData, erro
 			p.n_in_scope, p.n_wildcards, p.n_domains, p.n_urls, p.n_ips, p.n_cidrs, p.rewards,
 			COALESCE(NULLIF(p.currency, ''), ps.currency, ''), COALESCE(ps.currency, ''), ps.captured_at, p.stats_at, p.accepted_synced_at,
 			ps.reports_90d, ps.reports_7d, ps.reports_month,
-			CASE WHEN p.accepted_since IS NOT NULL THEN (SELECT COUNT(*) FROM accepted_reports a WHERE a.program_id = p.id AND a.accepted_at >= ?) END,
+			CASE WHEN p.accepted_since IS NOT NULL THEN (SELECT COUNT(*) FROM accepted_reports a WHERE a.before_window = 0 AND a.program_id = p.id AND a.accepted_at >= ?) END,
 			ps.bounties_paid_90d, ps.avg_bounty_high, p.bounty_max, ps.top_bounty_high, ps.response_efficiency, ps.first_response_hours, ps.validation_hours,
 			ps.rewarded_90d, ps.counted_days
 		FROM programs p

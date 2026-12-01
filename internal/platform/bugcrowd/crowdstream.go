@@ -19,9 +19,10 @@ import (
 //
 // 20 items a page, with pagination_meta{total_pages,totalCount} and a
 // cutoff_date_label: "6 months" for one program, "7 days" for all. Items
-// accepted within that window come first, latest accepted first; after them
-// come older reports that were disclosed, newest disclosure first, back to
-// 2017. Each item has the report's id, engagement_path, created_at
+// come by their latest state (submission_state_date_text, "Accepted on" or
+// "Disclosed on" a day), newest first: the reports accepted in the window,
+// with older ones disclosed in it among them, then older disclosures back
+// to 2017. Each item has the report's id, engagement_path, created_at
 // (submitted, RFC 3339), accepted_at (a day: "23 Oct 2026"), closed_at
 // (resolved, RFC 3339, or null), substate ("unresolved", "resolved"),
 // priority (1 to 5), sometimes amount ("$600") and researcher_username.
@@ -49,16 +50,20 @@ type itemJSON struct {
 	Amount     *string `json:"amount"`
 	Researcher string  `json:"researcher_username"`
 	Pinned     bool    `json:"is_pinned"`
+	// StateDate is the latest state and its day, "Accepted on 23 Oct 2026"
+	// or "Disclosed on 9 May 2024": the feed's order.
+	StateDate string `json:"submission_state_date_text"`
 }
 
 // windowSlack keeps reports accepted on the window's first day, which the
 // feed may count by its own clock.
 const windowSlack = 48 * time.Hour
 
-// FetchAccepted implements platform.AcceptedFetcher. It stops at the first
-// report accepted before the window, so disclosed reports older than it are
-// never fetched. A program whose feed can't be read at all is skipped
-// without an error, unless the session or the WAF is the reason.
+// FetchAccepted implements platform.AcceptedFetcher, to the last page or
+// until save says stop: a page that reaches reports listed before the
+// window says so (Past), and the reports in it accepted before the window
+// are marked (BeforeWindow). A program whose feed can't be read at all is
+// skipped without an error, unless the session or the WAF is the reason.
 func (c *Client) FetchAccepted(ctx context.Context, p *platform.Program, maxPages int, save platform.AcceptedSaver) error {
 	base := c.base.String() + "/crowdstream.json"
 	what := "all programs"
@@ -77,18 +82,21 @@ func (c *Client) FetchAccepted(ctx context.Context, p *platform.Program, maxPage
 			}
 			return fmt.Errorf("bugcrowd: crowdstream %s page %d: %w", what, n, err)
 		}
-		page, end := c.acceptedPage(res)
-		more, err := save(page)
-		if err != nil || !more || end || len(res.Results) == 0 || n >= res.Meta.TotalPages {
+		more, err := save(c.acceptedPage(res))
+		if err != nil || !more || len(res.Results) == 0 || n >= res.Meta.TotalPages {
 			return err
 		}
 	}
 	return nil
 }
 
-// acceptedPage converts one page; end is true once it reaches reports
-// accepted before the window.
-func (c *Client) acceptedPage(res crowdstreamJSON) (page platform.AcceptedPage, end bool) {
+// acceptedPage converts one page. The feed is ordered by each report's
+// latest state, so one accepted long ago but disclosed in the window sits
+// among the window's reports: the page is Past once a report's state is
+// before the window, not its acceptance (2026-11-29: Atlassian's feed had
+// one accepted in January and disclosed in July, 83 window reports before
+// its end).
+func (c *Client) acceptedPage(res crowdstreamJSON) (page platform.AcceptedPage) {
 	if since, ok := window(res.Cutoff, c.now()); ok {
 		page.Since = since
 	}
@@ -97,15 +105,30 @@ func (c *Client) acceptedPage(res crowdstreamJSON) (page platform.AcceptedPage, 
 		if !ok {
 			continue
 		}
-		if !page.Since.IsZero() && r.AcceptedAt.Before(page.Since.Add(-windowSlack)) {
-			if !it.Pinned {
-				end = true
+		if !page.Since.IsZero() {
+			cut := page.Since.Add(-windowSlack)
+			r.BeforeWindow = r.AcceptedAt.Before(cut)
+			if it.stateDay(r.AcceptedAt).Before(cut) && !it.Pinned {
+				page.Past = true
 			}
-			continue
 		}
 		page.Reports = append(page.Reports, r)
 	}
-	return page, end
+	return page
+}
+
+// stateDay is the day of the item's latest state ("Disclosed on 9 May
+// 2024"), or accepted if the feed doesn't say.
+func (it itemJSON) stateDay(accepted time.Time) time.Time {
+	_, day, ok := strings.Cut(it.StateDate, " on ")
+	if !ok {
+		return accepted
+	}
+	t, err := time.Parse("2 Jan 2006", strings.TrimSpace(day))
+	if err != nil {
+		return accepted
+	}
+	return t.UTC()
 }
 
 // report converts one item; ok is false for items without an ID, a
