@@ -67,6 +67,8 @@ var credentialFields = []Field{
 		Help: "The authenticator app's secret (base32), if 2FA is on."},
 	{Name: "H1_RATE", Group: GroupHackerOne, Label: "Requests per second", Kind: KindNumber, Default: "5", Help: "0.1 to 10."},
 	{Name: "H1_CONCURRENCY", Group: GroupHackerOne, Label: "Parallel scope fetches", Kind: KindNumber, Default: "4", Help: "1 to 16."},
+	{Name: "H1_AUTO_ACCEPT", Group: GroupHackerOne, Label: "Accept invitations as they come", Kind: KindBool,
+		Help: "Accepts each new invitation by itself (a few minutes after a poll lists it), then reads the program and asks for its test credentials. Off: you accept them on the Board. Needs the website login."},
 
 	{Name: "BC_EMAIL", Group: GroupBugcrowd, Label: "Email", Kind: KindText,
 		Help: "Signs in in the login browser; HuntDeck signs in again by itself whenever the session ends."},
@@ -79,6 +81,8 @@ var credentialFields = []Field{
 	{Name: "BC_RATE", Group: GroupBugcrowd, Label: "Requests per second", Kind: KindNumber, Default: "1",
 		Help: "0.1 to 3. Bugcrowd's firewall blocks fast clients for hours."},
 	{Name: "BC_CONCURRENCY", Group: GroupBugcrowd, Label: "Parallel scope fetches", Kind: KindNumber, Default: "2", Help: "1 to 4."},
+	{Name: "BC_AUTO_ACCEPT", Group: GroupBugcrowd, Label: "Accept invitations as they come", Kind: KindBool,
+		Help: "Accepts each new invitation by itself (a few minutes after a poll lists it), then reads the program and asks for its test credentials. Off: you accept them on the Board."},
 
 	{Name: "IT_TOKEN", Group: GroupIntigriti, Label: "API token", Kind: KindSecret,
 		Help: "A personal access token, from your Intigriti profile > Personal access tokens."},
@@ -89,6 +93,8 @@ var credentialFields = []Field{
 		Help: "The authenticator app's secret (base32), if 2FA is on."},
 	{Name: "IT_RATE", Group: GroupIntigriti, Label: "Requests per second", Kind: KindNumber, Default: "2", Help: "0.1 to 10."},
 	{Name: "IT_CONCURRENCY", Group: GroupIntigriti, Label: "Parallel scope fetches", Kind: KindNumber, Default: "2", Help: "1 to 8."},
+	{Name: "IT_AUTO_ACCEPT", Group: GroupIntigriti, Label: "Accept invitations as they come", Kind: KindBool,
+		Help: "Accepts each new invitation by itself (a few minutes after a poll lists it), then reads the program and asks for its test credentials. Off: you accept them on the Board. Needs the web login."},
 
 	{Name: "YWH_EMAIL", Group: GroupYesWeHack, Label: "Email", Kind: KindText,
 		Help: "For private invites. Signs in in the login browser; the token then renews itself."},

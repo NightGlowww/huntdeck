@@ -89,6 +89,7 @@ above for routine configuration; do not put new account credentials in `.env`.
 | `H1_QUICK_INTERVAL` | `15m` | List programs and fetch new ones only (`0` disables) |
 | `H1_RATE` | `5` | Requests per second (HackerOne allows 10) |
 | `H1_CONCURRENCY` | `4` | Parallel scope fetches |
+| `H1_AUTO_ACCEPT` | `false` | Accept HackerOne invitations by themselves: a few minutes after a poll finds one, HuntDeck accepts it (as **Accept** does), refreshes the program and asks for its test credentials, reading them again an hour later if they're on their way. Ignored programs are skipped; one the platform refuses is tried again after 6 hours. Off: you accept them yourself (needs the website login) |
 | `BC_EMAIL`, `BC_PASSWORD` | — | Bugcrowd login, for private programs and pending invitations (listed with their scope, and accepted from HuntDeck). It runs in the login browser (a Bugcrowd tab in Settings › Browser), ticking Okta's "remember me" boxes; the session is saved in the data directory, and HuntDeck signs in again by itself when it ends; it also reads your own reports (Reports, Analytics) |
 | `BC_TOTP_SECRET` | — | Base32 secret of your Bugcrowd authenticator app (needed if 2FA is on) |
 | `BC_SESSION` | — | Alternative to a password: the `_bugcrowd_session` cookie from your browser (lasts about 14 days) |
@@ -97,9 +98,11 @@ above for routine configuration; do not put new account credentials in `.env`.
 | `BC_QUICK_INTERVAL` | `30m` | List Bugcrowd programs and fetch new ones only (`0` disables) |
 | `BC_RATE` | `1` | Bugcrowd requests per second (its WAF blocks faster clients for hours) |
 | `BC_CONCURRENCY` | `2` | Parallel Bugcrowd scope fetches |
+| `BC_AUTO_ACCEPT` | `false` | Accept Bugcrowd invitations by themselves: a few minutes after a poll finds one, HuntDeck accepts it (as **Accept** does), refreshes the program and asks for its test credentials, reading them again an hour later if they're on their way. Ignored programs are skipped; one the platform refuses is tried again after 6 hours. Off: you accept them yourself (needs the login) |
 | `IT_TOKEN` | — | Intigriti personal access token |
 | `IT_FULL_INTERVAL`, `IT_QUICK_INTERVAL` | `6h`, `15m` | Intigriti polling (`0` disables) |
 | `IT_RATE`, `IT_CONCURRENCY` | `2`, `2` | Intigriti request rate and parallel fetches |
+| `IT_AUTO_ACCEPT` | `false` | Accept Intigriti invitations by themselves: a few minutes after a poll finds one, HuntDeck accepts it (as **Accept** does), refreshes the program and asks for its test credentials, reading them again an hour later if they're on their way. Ignored programs are skipped; one the platform refuses is tried again after 6 hours. Off: you accept them yourself (needs the web login) |
 | `IT_EMAIL`, `IT_PASSWORD`, `IT_TOTP_SECRET` | — | Optional Intigriti web login, for what the API lacks (hunters, response times, payouts, updates, the brief's out-of-scope, severity and FAQ sections, test credentials, terms and collaboration, and which invitations you haven't accepted yet). It runs as a browser sync, once a day by default (Settings › Polling, the browser sync under Intigriti). The first login runs a windowed Chrome; use a residential `HUNTDECK_PROXY`, as the login page scores visitors with reCAPTCHA. The session is saved in the data directory (`sessions/`, owner-only), so restarts don't log in again; changing `IT_EMAIL` clears it, and the new account signs in afresh. `IT_TOKEN` must be the same account's. Quote values containing `#` or `$` in single quotes; it is also what reads your own reports (Reports, Analytics) |
 | `HUNTDECK_CHROME` | on `PATH` | The Chrome or Chromium for that login (the image includes Google Chrome; Chromium when built for arm64) |
 | `HUNTDECK_CHROME_TIMEZONE` | `HUNTDECK_TIMEZONE` | The browser's clock: match it to the proxy's country |

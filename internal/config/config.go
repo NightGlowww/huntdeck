@@ -153,6 +153,7 @@ type HackerOne struct {
 	QuickInterval time.Duration // H1_QUICK_INTERVAL: list programs, fetch new ones only; 0 disables
 	RatePerSecond float64       // H1_RATE: request budget (API allows 10/s)
 	Concurrency   int           // H1_CONCURRENCY: parallel scope fetches
+	AutoAccept    bool          // H1_AUTO_ACCEPT: accept invitations as they come
 }
 
 // Enabled reports whether HackerOne credentials are configured.
@@ -170,6 +171,7 @@ type Bugcrowd struct {
 	QuickInterval time.Duration // BC_QUICK_INTERVAL
 	RatePerSecond float64       // BC_RATE: Bugcrowd's WAF blocks fast clients
 	Concurrency   int           // BC_CONCURRENCY
+	AutoAccept    bool          // BC_AUTO_ACCEPT: accept invitations as they come
 }
 
 // Enabled reports whether Bugcrowd should be polled.
@@ -187,6 +189,7 @@ type Intigriti struct {
 	QuickInterval time.Duration // IT_QUICK_INTERVAL
 	RatePerSecond float64       // IT_RATE
 	Concurrency   int           // IT_CONCURRENCY
+	AutoAccept    bool          // IT_AUTO_ACCEPT: accept invitations as they come
 }
 
 // Enabled reports whether Intigriti should be polled.
@@ -472,6 +475,7 @@ func Load(src Source) (Config, error) {
 		QuickInterval: r.duration("H1_QUICK_INTERVAL", 15*time.Minute),
 		RatePerSecond: r.float("H1_RATE", 5, 0.1, 10),
 		Concurrency:   r.int("H1_CONCURRENCY", 4, 1, 16),
+		AutoAccept:    r.bool("H1_AUTO_ACCEPT", false),
 	}
 
 	cfg.Bugcrowd = Bugcrowd{
@@ -484,6 +488,7 @@ func Load(src Source) (Config, error) {
 		QuickInterval: r.duration("BC_QUICK_INTERVAL", 30*time.Minute),
 		RatePerSecond: r.float("BC_RATE", 1, 0.1, 3),
 		Concurrency:   r.int("BC_CONCURRENCY", 2, 1, 4),
+		AutoAccept:    r.bool("BC_AUTO_ACCEPT", false),
 	}
 
 	cfg.Intigriti = Intigriti{
@@ -495,6 +500,7 @@ func Load(src Source) (Config, error) {
 		QuickInterval: r.duration("IT_QUICK_INTERVAL", 15*time.Minute),
 		RatePerSecond: r.float("IT_RATE", 2, 0.1, 10),
 		Concurrency:   r.int("IT_CONCURRENCY", 2, 1, 8),
+		AutoAccept:    r.bool("IT_AUTO_ACCEPT", false),
 	}
 
 	cfg.YesWeHack = YesWeHack{

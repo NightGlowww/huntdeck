@@ -45,6 +45,69 @@ curl -s "http://127.0.0.1:8080/api/v1/status"
 curl -s -X POST "http://127.0.0.1:8080/api/v1/poll/hackerone?mode=quick"
 ```
 
+**Test credentials.** Some programs hand out test accounts on their own
+systems: for some scope entries on HackerOne, for the whole program on
+Bugcrowd (one entry, `scope_id` `program`).
+`/api/v1/programs/{platform}/{handle}/credentials` lists those entries and
+the set you hold for each: `username`, `password`, and every value as the
+platform names it in `fields`, with the program's notes. HackerOne needs its
+website login (`H1_EMAIL`, `H1_PASSWORD`), Bugcrowd its login; elsewhere
+`supported` is false. A read is kept for 6 hours, then the platform is asked
+again (or now, with `refresh=1`).
+
+Unless `ask=0`, it then asks for credentials the way you would, once each,
+and reads again to see what came back:
+
+- a pool with sets left, and you hold none (or Bugcrowd can top yours up):
+  it claims one ("Get credentials");
+- a program that asks a question first (a HackerOne inquiry): when it asks
+  only who you are (email, username, alias), it answers once with two of
+  your `@wearehackerone.com` aliases, asking for an account on each; when it
+  asks for more (a phone, documents, a company, payment, an account you
+  make yourself), it sends nothing and marks it `needs_manual`;
+- none left on Bugcrowd: it requests a set ("Request credentials").
+
+`actions` says what the call did; each entry's `status` is where it stands
+(`held`, `held_no_values` when the program sends them by email, `revoked`,
+`available`, `pending` when asked and waiting, `needs_manual`, `inquiry`,
+`requestable`, `none_left`, `not_offered`, `gave_up` when a week of claims
+got none) and `last_action` what HuntDeck
+last did about it. A claim that gets no set (the pool empty, or the
+platform refuses) is tried again at most once a day, and after a week of
+that HuntDeck stops asking on its own (`gave_up`), until the platform shows
+more sets or a top-up, or **Check now** on the program's Credentials tab
+tries again. A request isn't repeated for 30 days, and an inquiry is
+answered only once. A daily pass does the same for HackerOne's bounty
+programs and the Bugcrowd programs you're in: a program at most once a day,
+and once nothing has happened to its test credentials for a week, weekly.
+
+`accounts` reads each set you hold as logins, one item per login: HuntDeck
+groups HackerOne's named fields (`username1` with `password1`,
+`client_username` with `client_password`) and reads Bugcrowd's free text
+(`Org: … Username: … Password: …`, several logins in one value split
+apart) into `username`, `email`, `password`, `url` and anything else it
+identified in `extra` (tenant, role, mfa, phone, message). What it can't
+read as a login is still listed, with `parsed` false and a `parse_note`
+saying why (a Traffic Control token, a message, a value without labels),
+and every item keeps the original text in `raw`: `fields` stay the source
+of truth.
+
+`changed_at` says the program rotated a set, `gone_at` that it revoked or
+took one back, and `error` that the last read failed (the credentials are
+then from the read before). `POST …/credentials/claim` takes a set for the
+entry named by `scope` (or the first you don't hold), and refuses (`409`,
+code `already_held`) when you hold one for another of its entries, unless
+`another=1`. The values are stored encrypted with the data directory's key,
+appear nowhere else but the program page's Credentials tab (not other
+endpoints, lists, CSV or seeds), are never cached, and a read-only copy
+doesn't serve them.
+
+```sh
+curl -s "http://127.0.0.1:8080/api/v1/programs/hackerone/<handle>/credentials"
+curl -s "http://127.0.0.1:8080/api/v1/programs/bugcrowd/<handle>/credentials?ask=0"   # read only
+curl -s -X POST "http://127.0.0.1:8080/api/v1/programs/hackerone/<handle>/credentials/claim?scope=https://app.example.com"
+```
+
 **Your reports.** `/api/v1/reports` lists the reports on the Reports page,
 latest activity first by default (`sort=submitted|activity|bounty|severity|program|state`),
 with its filters (`status=open|you|stale|unpaid|valid|closed|paid`,

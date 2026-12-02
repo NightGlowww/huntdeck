@@ -14,6 +14,10 @@ import (
 // apiErrorJSON is every error: a sentence for people, not a code.
 type apiErrorJSON struct {
 	Error string `json:"error"`
+	// Code names the error where a caller may act on it (test credentials:
+	// already_held, none_left, not_offered, no_scope, unsupported,
+	// no_login, platform_error).
+	Code string `json:"code,omitempty"`
 }
 
 // apiOKJSON is /healthz's answer ("ok" or "unavailable") and a started
@@ -466,4 +470,94 @@ type apiRunProgress struct {
 	Total       int    `json:"total"`
 	Requests    int64  `json:"requests"`
 	IdleSeconds int    `json:"idle_seconds"`
+}
+
+// apiTestCredentialsJSON is a program's test credentials: the scope
+// entries it hands them out for, and the set the user holds for each.
+// Values are secrets: only this endpoint shows them.
+type apiTestCredentialsJSON struct {
+	Platform string `json:"platform"`
+	Handle   string `json:"handle"`
+	// Supported says HuntDeck reads this platform's test credentials.
+	Supported bool       `json:"supported"`
+	FetchedAt *time.Time `json:"fetched_at"` // the last read from the platform
+	// Error is why the last read failed: the credentials are from the one
+	// before.
+	Error       string              `json:"error,omitempty"`
+	Claimed     bool                `json:"claimed,omitempty"` // this request claimed a set
+	Credentials []apiTestCredential `json:"credentials"`
+	// Actions are what this request did on the platform: claimed,
+	// answered (an inquiry), requested, none_left, needs_manual, failed.
+	Actions []apiTestCredentialAction `json:"actions"`
+}
+
+// apiTestCredentialAction is one thing a request did (or left for you)
+// about an entry.
+type apiTestCredentialAction struct {
+	ScopeIdentifier string `json:"scope_identifier"`
+	ScopeID         string `json:"scope_id"`
+	Action          string `json:"action"`
+	Note            string `json:"note,omitempty"`
+}
+
+// apiTestCredentialAccount is one login read from a set's fields. Fields
+// stay the source of truth: an account that isn't parsed says why
+// (parse_note), and raw always has the original text.
+type apiTestCredentialAccount struct {
+	Label        string            `json:"label"`         // the platform's own field or bucket name
+	SourceField  string            `json:"source_field"`  // the field it was read from (the login's, for one read from several)
+	SourceFields []string          `json:"source_fields"` // every field it was read from
+	Parsed       bool              `json:"parsed"`        // a username (or email, or phone number) was identified
+	ParseNote    string            `json:"parse_note"`    // why not, or what was left unread; never a value
+	Username     string            `json:"username"`      // the login: the username, else the email, else the phone number
+	Email        string            `json:"email"`
+	Password     string            `json:"password"` // empty when the program gives none
+	URL          string            `json:"url"`
+	Extra        map[string]string `json:"extra"` // anything else identified: tenant, role, mfa, phone, message, …
+	Raw          string            `json:"raw"`   // the original text: the value, or "field: value" lines for several fields
+}
+
+// apiTestCredentialLastAction is the last thing HuntDeck did about an
+// entry.
+type apiTestCredentialLastAction struct {
+	Action string     `json:"action"`
+	At     *time.Time `json:"at"`
+	Note   string     `json:"note,omitempty"`
+}
+
+// apiTestCredential is one scope entry's test credentials.
+type apiTestCredential struct {
+	ScopeIdentifier string `json:"scope_identifier"`
+	ScopeID         string `json:"scope_id"` // the platform's ID for the entry; "program" for a whole program's (Bugcrowd)
+	// Status sums it up: held, held_no_values, revoked, available,
+	// pending, needs_manual, inquiry, requestable, none_left, not_offered, gave_up.
+	Status  string `json:"status"`
+	Offered bool   `json:"offered"` // the program hands them out for it now
+	Held    bool   `json:"held"`    // you hold a set
+	Revoked bool   `json:"revoked"` // the program revoked your set
+	// Username and Password copy the first fields that look like them.
+	Username string `json:"username,omitempty"`
+	Password string `json:"password,omitempty"`
+	// Fields are every value of the set, as the platform names them.
+	Fields map[string]string `json:"fields,omitempty"`
+	// Accounts are fields read as logins, one per login identified; empty
+	// when no set is held.
+	Accounts     []apiTestCredentialAccount   `json:"accounts"`
+	Notes        string                       `json:"notes,omitempty"`       // the program's notes on your set
+	Available    *int                         `json:"available"`             // sets left to claim; null when the platform doesn't say
+	TopUp        bool                         `json:"top_up,omitempty"`      // more can be had to complete your set (Bugcrowd)
+	Requestable  bool                         `json:"requestable,omitempty"` // one can be requested from the program (Bugcrowd)
+	Asked        bool                         `json:"asked,omitempty"`       // the inquiry was answered, or a request is pending
+	AskedAt      *time.Time                   `json:"asked_at,omitempty"`
+	AskedWith    string                       `json:"asked_with,omitempty"` // the aliases HuntDeck answered an inquiry with
+	LastAction   *apiTestCredentialLastAction `json:"last_action,omitempty"`
+	Inquiry      string                       `json:"inquiry,omitempty"`      // what the program asks before handing them out
+	Instructions string                       `json:"instructions,omitempty"` // the program's notes on its test credentials
+	CredentialID string                       `json:"credential_id,omitempty"`
+	ClaimedAt    *time.Time                   `json:"claimed_at,omitempty"`
+	FirstSeenAt  time.Time                    `json:"first_seen_at"`
+	FetchedAt    time.Time                    `json:"fetched_at"`
+	ChangedAt    *time.Time                   `json:"changed_at,omitempty"` // the values last changed (rotated)
+	GoneAt       *time.Time                   `json:"gone_at,omitempty"`    // the set was revoked or taken back
+	Source       string                       `json:"source"`               // the platform it came from
 }

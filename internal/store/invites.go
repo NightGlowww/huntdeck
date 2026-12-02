@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/mdpsec/huntdeck/internal/platform"
@@ -64,4 +65,26 @@ func (s *Store) SetInvites(ctx context.Context, platformName string, invites []p
 		return nil
 	})
 	return pending, accepted, err
+}
+
+// PendingInvites are the handles of platformName's programs whose
+// invitation waits to be accepted, oldest invitation first, leaving out
+// programs removed or ignored.
+func (s *Store) PendingInvites(ctx context.Context, platformName string) ([]string, error) {
+	rows, err := s.db.R.QueryContext(ctx, `SELECT handle FROM programs
+		WHERE platform = ? AND invite_pending = 1 AND removed_at IS NULL AND ignored = 0
+		ORDER BY invited_at IS NULL, invited_at, handle`, platformName)
+	if err != nil {
+		return nil, fmt.Errorf("pending invitations: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []string
+	for rows.Next() {
+		var h string
+		if err := rows.Scan(&h); err != nil {
+			return nil, err
+		}
+		out = append(out, h)
+	}
+	return out, rows.Err()
 }

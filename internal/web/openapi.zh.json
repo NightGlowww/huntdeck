@@ -75,6 +75,14 @@
       "summary": "Caido 范围",
       "description": "项目的当前范围，导出为 Caido 配置文件中的一个范围预设：范围内主机进允许列表，范围外进拒绝列表，使用 Caido 的主机通配（*.example.com 只覆盖子域）。"
     },
+    "testCredentials": {
+      "summary": "项目的测试凭据",
+      "description": "项目发放的测试账号（HackerOne 按部分范围条目提供；Bugcrowd 按整个项目提供，只有一条 scope_id 为 \"program\" 的条目），以及你已持有的凭据组：username、password、按平台字段名保留的 fields、项目说明与解析后的登录信息 accounts。HackerOne 需配置网站登录（H1_EMAIL、H1_PASSWORD），Bugcrowd 需登录；其他平台 supported 为 false。读取结果会用数据目录密钥加密保存 6 小时（refresh=1 可立即重读）。除非 ask=0，否则会按规则自动向平台申请可获取的凭据（领取余量、用两个别名回答仅询问身份的问题，或请求补货），再重读一次；其中具体值属机密，仅本接口与项目页「测试凭据」标签可见，不缓存且只读实例不提供。"
+    },
+    "claimTestCredentials": {
+      "summary": "领取测试凭据",
+      "description": "从项目在平台上的凭据池领取一组测试凭据（HackerOne 与 Bugcrowd 的「Get credentials」；Bugcrowd 的条目为 scope_id \"program\"），可指定 scope（范围标识或平台 ID），默认取第一条提供凭据且你尚未持有的条目。会先读取项目凭据状态：若该条目已持有则直接返回不重复领取；若已持有同一项目的其他条目，默认拒绝并返回 already_held（传 another=1 可继续领取）。"
+    },
     "listTargets": {
       "summary": "列出目标",
       "description": "跨在架项目的某类范围内目标，每行一个、已去重并流式输出，可直接管道；format=json 时分页返回并附带项目。暂停与已忽略的项目默认排除，除非显式要求。"
@@ -134,8 +142,10 @@
   },
   "params": {
     "added": "新增于（7d、30d、90d、365d，或任意天数），或某日期之后（2026-10-01）。",
+    "another": "即使已持有该项目的其他条目凭据，仍继续领取。",
     "api": "1：范围内含 API。",
     "apps": "1：范围内含安卓或 iOS 应用。",
+    "ask": "在可获取时向平台申请凭据（领取、回答问题或提交请求），然后再重新读取。默认为 true；ask=0 表示仅读取。",
     "bounty": "1：仅付费项目；vdp：不付费的项目。",
     "comment": "1：在 XML 声明后添加 <!-- generated_at=<RFC 3339 时间> -->。响应头 X-HuntDeck-Generated-At 始终携带该时间。",
     "creds": "1：提供测试凭据。",
@@ -163,6 +173,7 @@
     "private": "1：仅私有项目。",
     "program": "仅该项目的变更，格式 platform/handle，与其变更标签页一致。",
     "q": "名称或 handle 包含该词；以 - 开头的词表示排除含它的项目（acme -staging）。",
+    "refresh": "即使本地缓存仍有效，也立即从平台重新读取。",
     "resumed": "暂停后在……之内重新开放。",
     "rev": "1：反转排序。",
     "scope": "范围内或范围外。",

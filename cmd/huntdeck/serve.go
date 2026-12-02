@@ -30,8 +30,10 @@ import (
 	"github.com/mdpsec/huntdeck/internal/scheduler"
 	"github.com/mdpsec/huntdeck/internal/scope"
 	"github.com/mdpsec/huntdeck/internal/scopesentry"
+	"github.com/mdpsec/huntdeck/internal/secretbox"
 	"github.com/mdpsec/huntdeck/internal/store"
 	"github.com/mdpsec/huntdeck/internal/syncer"
+	"github.com/mdpsec/huntdeck/internal/testcreds"
 	"github.com/mdpsec/huntdeck/internal/version"
 	"github.com/mdpsec/huntdeck/internal/web"
 )
@@ -347,6 +349,29 @@ func serveOnce(parent context.Context, stderr io.Writer) (code int, again bool) 
 	seeds := &demoSeeds{st: a.store, dir: a.cfg.DataDir, log: log}
 	if !a.cfg.ReadOnly {
 		deps.DemoSeed, deps.SaveOwn = seeds, a.syncer.SaveOwn
+	}
+	if !a.cfg.ReadOnly { // a read-only copy never holds test credentials
+		keeper := testcreds.New(a.store, log, testcreds.Options{
+			KeyPath: filepath.Join(a.cfg.DataDir, secretbox.KeyFile),
+			Platforms: func(name string) platform.Platform {
+				if c := poller.find(name); c != nil {
+					return c.Platform
+				}
+				return nil
+			},
+			Enabled: sched.Enabled,
+		})
+		deps.TestCredentials, poller.creds = keeper, keeper
+		poller.wg.Add(1)
+		go func() { // the daily pass: ask for test credentials where programs hand them out
+			defer poller.wg.Done()
+			runCredentialPass(ctx, log, keeper)
+		}()
+		poller.wg.Add(1)
+		go func() { // accept invitations as they come, where a platform is set to
+			defer poller.wg.Done()
+			poller.runAutoAccept()
+		}()
 	}
 	if a.cfg.ReadOnly {
 		deps.Accounts, deps.Restart, deps.Browser = nil, nil, nil

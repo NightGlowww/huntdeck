@@ -160,6 +160,9 @@ type Deps struct {
 	// MailSetupTest changes a setup run's options: tests point it at a
 	// fake Cloudflare. Nil everywhere else.
 	MailSetupTest func(*setup.Options)
+	// TestCredentials reads and claims programs' test credentials
+	// (testcreds.Keeper); nil in a read-only copy, which never has any.
+	TestCredentials TestCredentialKeeper
 	// Accounts edits the settings saved over the environment (Settings >
 	// Accounts); nil where they can't be.
 	Accounts *overrides.Saved
@@ -229,6 +232,7 @@ type server struct {
 func NewHandler(d Deps) (http.Handler, error) {
 	if d.ReadOnly { // never anything of the account's, whatever the caller passed
 		d.Accounts, d.Restart, d.Browser, d.VNC, d.DemoSeed, d.WebSyncs, d.MailBundle, d.Logs = nil, nil, nil, nil, nil, nil, nil, nil
+		d.TestCredentials = nil
 	}
 	s := &server{Deps: d}
 	messages, err := i18n.Load()
@@ -391,6 +395,7 @@ func NewHandler(d Deps) (http.Handler, error) {
 	mux.HandleFunc("POST /programs/{platform}/{handle}/note", s.setProgramNote)
 	mux.HandleFunc("POST /programs/ignore", s.ignoreMany)
 	mux.HandleFunc("POST /programs/{platform}/{handle}/tags", s.setTags)
+	mux.HandleFunc("POST /programs/{platform}/{handle}/credentials/check", s.checkCreds)
 	mux.HandleFunc("POST /programs/{platform}/{handle}/email/new", s.newMailAddress)
 	mux.HandleFunc("POST /programs/{platform}/{handle}/email/{id}/note", s.noteMailAddress)
 	mux.HandleFunc("POST /programs/{platform}/{handle}/email/{id}/forget", s.forgetMailAddress)
@@ -441,6 +446,8 @@ func (s *server) apiRoutes() []apiRoute {
 		{"GET /api/v1/programs/{platform}/{handle}/scope.burp.json", s.apiScopeExport},
 		{"GET /api/v1/programs/{platform}/{handle}/scope.zap.context", s.apiScopeExport},
 		{"GET /api/v1/programs/{platform}/{handle}/scope.caido.json", s.apiScopeExport},
+		{"GET /api/v1/programs/{platform}/{handle}/credentials", s.apiTestCredentials},
+		{"POST /api/v1/programs/{platform}/{handle}/credentials/claim", s.apiClaimTestCredentials},
 		{"GET /api/v1/targets", s.apiTargets},
 		{"GET /api/v1/match", s.conditional(s.apiMatch)},
 		{"POST /api/v1/match", s.apiMatchMany},

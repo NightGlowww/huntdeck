@@ -2,7 +2,6 @@ package web
 
 import (
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -56,12 +55,13 @@ type noteChips struct {
 }
 
 // notes fits a program's requirements and test credentials to the Notes
-// column.
+// column, test credentials first, so they show without a hover.
 func notes(reqs []reqChip, creds bool) noteChips {
-	all := slices.Clone(reqs)
+	var all []reqChip
 	if creds {
 		all = append(all, reqChip{Label: "creds", Title: "Test credentials available from the platform"})
 	}
+	all = append(all, reqs...)
 	var n noteChips
 	if len(all) == 0 {
 		return n

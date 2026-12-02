@@ -21,7 +21,20 @@ import (
 // user's own reports and mail are never shown there. Their main pages are
 // a tour instead (ownTours): what they show in your own copy, as a picture
 // of made-up data; nothing behind them is read.
-var readOnlyHidden = []string{"/novnc", "/api/v1/invites", "/api/v2/invites", "/settings/restart", "/reports", "/reports.csv", "/api/v1/reports", "/email"}
+var readOnlyHidden = []string{"/novnc", "/api/v1/invites", "/api/v2/invites", "/settings/restart", "/reports", "/reports.csv", "/api/v1/reports", "/email",
+	"/api/v1/programs/*/credentials"}
+
+// testCredentialsPath says whether path is a program's test credentials
+// (/api/v1/programs/{platform}/{handle}/credentials, and below): a
+// read-only copy never has any, and doesn't serve the endpoint.
+func testCredentialsPath(path string) bool {
+	rest, ok := strings.CutPrefix(path, "/api/v1/programs/")
+	if !ok {
+		return false
+	}
+	parts := strings.Split(rest, "/")
+	return len(parts) >= 3 && parts[2] == "credentials"
+}
 
 // readOnlyPOST are POST routes that only read (a batch of lookups).
 var readOnlyPOST = map[string]bool{"/api/v1/match": true}
@@ -42,7 +55,7 @@ func (s *server) readOnly(next http.Handler) http.Handler {
 		}
 		api := strings.HasPrefix(r.URL.Path, "/api/")
 		for _, p := range readOnlyHidden {
-			if r.URL.Path == p || strings.HasPrefix(r.URL.Path, p+"/") {
+			if r.URL.Path == p || strings.HasPrefix(r.URL.Path, p+"/") || (p == "/api/v1/programs/*/credentials" && testCredentialsPath(r.URL.Path)) {
 				if api {
 					writeJSONError(w, http.StatusNotFound, "not available in this read-only copy")
 				} else {

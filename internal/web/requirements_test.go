@@ -140,8 +140,9 @@ func TestProgramPageFacts(t *testing.T) {
 
 func TestNotesOnOneLine(t *testing.T) {
 	reqs := []reqChip{{Label: "Apply", Title: "apply"}, {Label: "ID check", Title: "id"}, {Label: "2FA", Title: "2fa"}}
+	// Test credentials come first, so they show without a hover.
 	n := notes(reqs, true)
-	if n.First == nil || n.First.Label != "Apply" || n.More != 3 || !strings.Contains(n.MoreTitle, "creds: ") {
+	if n.First == nil || n.First.Label != "creds" || n.More != 3 || !strings.Contains(n.MoreTitle, "Apply: ") {
 		t.Errorf("notes = %+v", n)
 	}
 	if n := notes(nil, false); n.First != nil || n.More != 0 {

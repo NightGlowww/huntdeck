@@ -49,6 +49,8 @@ type fakeBugcrowd struct {
 	// invitations accepted, by ID.
 	invitesFail bool
 	accepted    []string
+	// extra answers requests before the rest, if it says it handled them.
+	extra func(w http.ResponseWriter, r *http.Request) bool
 }
 
 func newFake(t *testing.T) *fakeBugcrowd {
@@ -112,6 +114,9 @@ func (f *fakeBugcrowd) serveBase(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	const js = "application/json; charset=utf-8"
+	if f.extra != nil && f.loggedIn(r) && f.extra(w, r) {
+		return
+	}
 	switch r.URL.Path {
 	case "/auth/session":
 		f.mu.Lock()
