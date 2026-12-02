@@ -259,6 +259,18 @@ func (c *Client) KeepAlive(ctx context.Context) error {
 	return nil
 }
 
+// SignInNow implements platform.WebLoginTrigger by clearing any login backoff
+// or sticky rejection and signing in with the browser right away.
+func (c *Client) SignInNow(ctx context.Context) error {
+	if c.email == "" || c.host == nil {
+		return platform.ErrNoWebLogin
+	}
+	if c.logins != nil {
+		c.logins.Reset()
+	}
+	return c.ensureSession(ctx)
+}
+
 // Credentials reports the login's (or the pasted session's) state; none in
 // public-only mode. See platform.CredentialReporter.
 func (c *Client) Credentials() []platform.Credential {

@@ -15,6 +15,24 @@ start) stay compatible within a major version.
 - HuntDeck Public has a shorter banner with a single self-hosting link.
   Feedback and the optional X account link are in the sidebar.
 
+## [2.1.1] - 2026-12-02
+
+### Added
+
+- Settings › Browser and Settings › Polling: add **Sign in now** (`立即登录`)
+  button and `POST /settings/browser/signin` endpoint to clear any failed-login
+  backoff or sticky rejection and trigger an immediate website sign-in across
+  browser-login platforms (`platform.WebLoginTrigger`).
+
+### Fixed
+
+- `weblogin.Page.Fill`: clear pre-filled input values via the native setter
+  before typing, fixing GObugfree Keycloak email double-typing failures
+  (`the field doesn't hold what was typed`).
+- GObugfree: treat Keycloak's stale-attempt restart notice (`Your login attempt
+  timed out. Login will start from the beginning.`) as informational when
+  the login form is visible so sign-in continues cleanly.
+
 ## [2.1.0] - 2026-12-02
 
 Upstream alignment with `mdpsec/huntdeck` (`v1.3.1`–`v1.5.1`) adapted for

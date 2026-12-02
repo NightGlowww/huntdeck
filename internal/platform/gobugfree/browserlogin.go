@@ -93,6 +93,8 @@ func (c *Client) browserSignInLocked(ctx context.Context) error {
 // CAPTCHA safety rule: HuntDeck NEVER solves, clicks through, or bypasses a
 // CAPTCHA. If a CAPTCHA is present on the login form, it returns a clear error
 // so the user can sign in via Settings > Browser (VNC) or set GBF_TOKEN.
+const keycloakTimeoutNoticeJS = `const isRestartNotice = msg => /login attempt timed out|login will start from the beginning/i.test(msg || '');`
+
 func (c *Client) browserLogin(ctx context.Context) error {
 	startURL := c.base.String() + "/auth/login"
 	baseHost := fmt.Sprintf("%q", c.base.Hostname())
@@ -107,6 +109,7 @@ func (c *Client) browserLogin(ctx context.Context) error {
 			const vis = s => shown(document.querySelector(s));
 			const host = location.hostname;
 			const path = location.pathname.toLowerCase();
+			` + keycloakTimeoutNoticeJS + `
 
 			if (host === ` + baseHost + ` && !path.startsWith('/auth')) {
 				return 'in';
@@ -119,15 +122,15 @@ func (c *Client) browserLogin(ctx context.Context) error {
 				.filter(shown).map(e => e.innerText.trim()).filter(Boolean)[0];
 
 			if (vis('#otp, input[name=otp], input[name=totp]')) {
-				return errText ? 'error:' + errText : 'totp';
+				return errText && !isRestartNotice(errText) ? 'error:' + errText : 'totp';
 			}
 			if (vis('#password, input[name=password], input[type=password]')) {
-				return errText ? 'error:' + errText : 'login';
+				return errText && !isRestartNotice(errText) ? 'error:' + errText : 'login';
 			}
 			if (vis('#username, input[name=username]')) {
-				return errText ? 'error:' + errText : 'username';
+				return errText && !isRestartNotice(errText) ? 'error:' + errText : 'username';
 			}
-			if (host === ` + idHost + ` && errText) {
+			if (host === ` + idHost + ` && errText && !isRestartNotice(errText)) {
 				return 'error:' + errText;
 			}
 			return '';

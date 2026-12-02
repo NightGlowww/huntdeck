@@ -328,6 +328,20 @@ func (c *Client) KeepAlive(ctx context.Context) error {
 	return nil
 }
 
+// SignInNow implements platform.WebLoginTrigger by clearing any browser-login
+// backoff or sticky rejection and running a fresh Chrome sign-in right away.
+func (c *Client) SignInNow(ctx context.Context) error {
+	if !c.canBrowserLogin() {
+		return platform.ErrNoWebLogin
+	}
+	c.authMu.Lock()
+	defer c.authMu.Unlock()
+	if c.logins != nil {
+		c.logins.Reset()
+	}
+	return c.browserSignInLocked(ctx)
+}
+
 // ensureSession makes sure usable authentication material is held before
 // calling authenticated endpoints.
 func (c *Client) ensureSession(ctx context.Context) error {

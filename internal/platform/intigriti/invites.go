@@ -57,6 +57,18 @@ func (c *Client) KeepAlive(ctx context.Context) error {
 	return c.webJSON(ctx, "GET", "/invites", nil, &list)
 }
 
+// SignInNow implements platform.WebLoginTrigger by clearing any login backoff
+// or sticky rejection and verifying/running a browser sign-in right away.
+func (c *Client) SignInNow(ctx context.Context) error {
+	if !c.loggedIn() {
+		return ErrNoSession
+	}
+	if c.web.history != nil {
+		c.web.history.Reset()
+	}
+	return c.ensureSession(ctx, true)
+}
+
 // AcceptInvite implements platform.InviteAccepter as the web app's "Accept
 // invite" does: POST /api/core/researcher/bug-bounty-programs/{id}/accept-invite
 // with an empty JSON body (verified 2026-11-08). It answers without a body.

@@ -136,11 +136,17 @@
   <div class="panel-head"><h2>{{T "Browser"}}</h2><span class="aside"><span>{{T "one Chrome for every website login, a tab per platform; its profile remembers each login"}}</span></span></div>
   <div class="bwr-bar">
     {{range .Tabs}}
-    <form method="post" action="/settings/browser/show" class="bwr-tab" data-browser>
-      <input type="hidden" name="platform" value="{{.Name}}">
-      <button type="submit" class="secondary small" title="{{T "Bring its tab to the front, opening the browser if it's closed"}}">{{template "pf" .Name}}</button>
-      {{with .Login}}{{template "signin" .}}{{end}}
-    </form>
+    <div class="bwr-item">
+      <form method="post" action="/settings/browser/show" class="bwr-tab" data-browser>
+        <input type="hidden" name="platform" value="{{.Name}}">
+        <button type="submit" class="secondary small" title="{{T "Bring its tab to the front, opening the browser if it's closed"}}">{{template "pf" .Name}}</button>
+        {{with .Login}}{{template "signin" .}}{{end}}
+      </form>
+      <form method="post" action="/settings/browser/signin" class="bwr-signin-form" data-browser-signin>
+        <input type="hidden" name="platform" value="{{.Name}}">
+        <button type="submit" class="ghost small" title="{{T "Clear any backoff and sign in to this platform right now"}}"{{if .SigningIn}} disabled{{end}}>{{T "Sign in now"}}</button>
+      </form>
+    </div>
     {{end}}
     <span class="grow"></span>
     <div class="bwr-actions">
@@ -153,6 +159,7 @@
       </form>
     </div>
   </div>
+  <p class="bwr-info" role="status" aria-live="polite" hidden></p>
   <p class="bwr-err" role="alert" hidden></p>
   {{if .Live}}
   <div class="vnc-wrap" id="vnc-panel" data-vnc-wrap hidden>

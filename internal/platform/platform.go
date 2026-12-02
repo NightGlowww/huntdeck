@@ -320,6 +320,12 @@ type KeepAliver interface {
 	KeepAlive(ctx context.Context) error
 }
 
+// WebLoginTrigger is implemented by platforms that can clear any failed
+// browser-login backoff or sticky rejection and run an immediate sign-in.
+type WebLoginTrigger interface {
+	SignInNow(ctx context.Context) error
+}
+
 // WebSyncer is implemented by platforms whose logged-in website has program
 // data the regular polls can't get. A separate browser sync reads it on its
 // own schedule (Settings, "Browser syncs"), and while it's on, full polls

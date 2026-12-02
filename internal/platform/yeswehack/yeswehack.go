@@ -562,6 +562,22 @@ func (c *Client) KeepAlive(ctx context.Context) error {
 	return err
 }
 
+// SignInNow implements platform.WebLoginTrigger by clearing any login backoff
+// or sticky rejection and signing in right away.
+func (c *Client) SignInNow(ctx context.Context) error {
+	if c.email == "" || c.host == nil {
+		return platform.ErrNoWebLogin
+	}
+	if c.logins != nil {
+		c.logins.Reset()
+	}
+	c.authMu.Lock()
+	defer c.authMu.Unlock()
+	c.token = ""
+	_, err := c.browserToken(ctx, renewBefore)
+	return err
+}
+
 func (c *Client) dropToken(tok string) {
 	c.authMu.Lock()
 	defer c.authMu.Unlock()

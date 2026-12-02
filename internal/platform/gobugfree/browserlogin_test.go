@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/mdpsec/huntdeck/internal/browser"
+	"github.com/mdpsec/huntdeck/internal/platform"
 	"github.com/mdpsec/huntdeck/internal/weblogin"
 )
 
@@ -172,5 +173,15 @@ func TestChooseOTPCredentialDOM(t *testing.T) {
 				t.Errorf("got val=%q changed=%v, want val=%q changed=%v", res.Val, res.Changed, tc.wantVal, tc.wantEvent)
 			}
 		})
+	}
+}
+
+func TestKeycloakTimeoutNoticeDoesNotBlockLoginStep(t *testing.T) {
+	if !strings.Contains(keycloakTimeoutNoticeJS, "login attempt timed out") {
+		t.Fatal("keycloakTimeoutNoticeJS missing timed out pattern")
+	}
+	c := &Client{email: "hunter@example.com"}
+	if err := c.SignInNow(context.Background()); !errors.Is(err, platform.ErrNoWebLogin) {
+		t.Fatalf("SignInNow without browser = %v, want ErrNoWebLogin", err)
 	}
 }

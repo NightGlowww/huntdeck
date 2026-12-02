@@ -134,3 +134,35 @@ func TestWaitingAndLoginUseSameBackoffWindow(t *testing.T) {
 		t.Fatalf("Login() err = %v, want ErrWaiting mentioning %s", err, wantTime)
 	}
 }
+
+func TestHistoryResetClearsBackoffAndStuck(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "history.json")
+	now := time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
+	h := NewHistory(path)
+	h.Now = func() time.Time { return now }
+
+	_ = h.Login(context.Background(), func(context.Context) error { return nil })
+	_ = h.Login(context.Background(), func(context.Context) error { return errors.New("x: temporary failure") })
+	if !h.Waiting() {
+		t.Fatal("Waiting() = false after failure, want true")
+	}
+	h.Reset()
+	if h.Waiting() {
+		t.Fatal("Waiting() = true after Reset, want false")
+	}
+	if ws := h.Report(false); ws.Failure != "" || ws.RetryAfter != nil || ws.LastBrowserLogin == nil {
+		t.Fatalf("Report after Reset = %+v, want failure cleared and LastBrowserLogin kept", ws)
+	}
+	if reloaded := NewHistory(path); reloaded.Report(false).Failure != "" {
+		t.Fatalf("reloaded history kept stale failure: %+v", reloaded.Report(false))
+	}
+
+	_ = h.Login(context.Background(), func(context.Context) error { return &Rejection{"x: login", "Invalid password"} })
+	if h.Stuck() == nil || !h.Waiting() {
+		t.Fatal("expected Stuck rejection before Reset")
+	}
+	h.Reset()
+	if h.Stuck() != nil || h.Waiting() {
+		t.Fatalf("after Reset on stuck: stuck=%v waiting=%v, want nil/false", h.Stuck(), h.Waiting())
+	}
+}

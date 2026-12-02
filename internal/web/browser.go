@@ -37,8 +37,9 @@ type browserData struct {
 }
 
 type browserTabRow struct {
-	Name  string
-	Login *signIn // the website login's line, from Polling's
+	Name      string
+	Login     *signIn // the website login's line, from Polling's
+	SigningIn bool
 }
 
 // browserTab gathers the Browser tab from the platforms' rows.
@@ -57,11 +58,12 @@ func (s *server) browserTab(rows []platformRow) *browserData {
 		return nil
 	}
 	for _, name := range tabs {
-		row := browserTabRow{Name: name}
+		row := browserTabRow{Name: name, SigningIn: s.isSigningIn(name)}
 		if i := slices.IndexFunc(rows, func(r platformRow) bool { return r.Name == name }); i >= 0 {
 			for j := range rows[i].SignIn {
 				if l := rows[i].SignIn[j]; l.NameKey == "Website login" {
 					l.Watch = "" // the link here
+					l.CanSignIn = false
 					row.Login = &l
 				}
 			}
@@ -69,6 +71,12 @@ func (s *server) browserTab(rows []platformRow) *browserData {
 		d.Tabs = append(d.Tabs, row)
 	}
 	return d
+}
+
+func (s *server) isSigningIn(name string) bool {
+	s.signInMu.Lock()
+	defer s.signInMu.Unlock()
+	return s.signingIn[name]
 }
 
 // hasBrowser reports whether there's a login browser with a platform
@@ -121,26 +129,114 @@ func (s *server) browserClose(w http.ResponseWriter, r *http.Request) {
 	s.browserDone(w, r, http.StatusOK, "")
 }
 
+// browserSignIn clears any failed-login backoff and starts an immediate sign-in.
+func (s *server) browserSignIn(w http.ResponseWriter, r *http.Request) {
+	name := r.FormValue("platform")
+	ret := browserReturnTarget(r.FormValue("return"))
+	switch {
+	case s.Browser == nil:
+		s.browserDoneReturn(w, r, http.StatusNotFound, "browser-none", ret)
+		return
+	case !slices.Contains(s.Browser.Tabs(), name):
+		s.browserDoneReturn(w, r, http.StatusNotFound, "browser-unknown", ret)
+		return
+	case s.SignIn == nil:
+		s.browserDoneReturn(w, r, http.StatusServiceUnavailable, "browser-signin-unavailable", ret)
+		return
+	}
+	s.signInMu.Lock()
+	if s.signingIn == nil {
+		s.signingIn = map[string]bool{}
+	}
+	if s.signingIn[name] {
+		s.signInMu.Unlock()
+		s.browserDoneReturn(w, r, http.StatusConflict, "browser-signin-busy", ret)
+		return
+	}
+	s.signingIn[name] = true
+	s.signInMu.Unlock()
+
+	signInFn := s.SignIn
+	log := s.Log
+	go func() {
+		defer func() {
+			s.signInMu.Lock()
+			delete(s.signingIn, name)
+			s.signInMu.Unlock()
+		}()
+		ctx, cancel := context.WithTimeout(context.Background(), weblogin.LoginBudget)
+		defer cancel()
+		if err := signInFn(ctx, name); err != nil {
+			if log != nil {
+				log.Warn("login browser: immediate sign-in failed", "platform", name, "err", err)
+			}
+			return
+		}
+		if log != nil {
+			log.Info("login browser: immediate sign-in succeeded", "platform", name)
+		}
+	}()
+
+	const msgKey = "browser-signin-started"
+	if strings.Contains(r.Header.Get("Accept"), "application/json") {
+		reply := browserReply{
+			Started: true,
+			Message: s.translateFlash(r, flashMessages[msgKey]),
+			Running: s.Browser.Running(),
+		}
+		writeJSON(w, http.StatusAccepted, reply)
+		return
+	}
+	sep := "?"
+	if strings.Contains(ret, "?") {
+		sep = "&"
+	}
+	http.Redirect(w, r, ret+sep+"msg="+msgKey, http.StatusSeeOther)
+}
+
+func browserReturnTarget(raw string) string {
+	if raw == "/settings" {
+		return "/settings"
+	}
+	return "/settings?tab=browser"
+}
+
+func (s *server) translateFlash(r *http.Request, msg string) string {
+	if msg == "" || s.messages == nil {
+		return msg
+	}
+	return s.messages.T(s.langOf(r), msg)
+}
+
 // browserReply is the answer to the Browser tab's script.
 type browserReply struct {
 	Running bool   `json:"running"`
+	Started bool   `json:"started,omitempty"`
+	Message string `json:"message,omitempty"`
 	Error   string `json:"error,omitempty"`
 }
 
 // browserDone answers the tab's script with JSON, or a form post (no
 // script) by going back to the tab, with errKey's message if it failed.
 func (s *server) browserDone(w http.ResponseWriter, r *http.Request, status int, errKey string) {
+	s.browserDoneReturn(w, r, status, errKey, "/settings?tab=browser")
+}
+
+func (s *server) browserDoneReturn(w http.ResponseWriter, r *http.Request, status int, errKey, ret string) {
 	if strings.Contains(r.Header.Get("Accept"), "application/json") {
-		reply := browserReply{Error: flashErrors[errKey]}
+		reply := browserReply{Error: s.translateFlash(r, flashErrors[errKey])}
 		if s.Browser != nil {
 			reply.Running = s.Browser.Running()
 		}
 		writeJSON(w, status, reply)
 		return
 	}
-	to := "/settings?tab=browser"
 	if errKey != "" {
-		to += "&err=" + errKey
+		sep := "?"
+		if strings.Contains(ret, "?") {
+			sep = "&"
+		}
+		ret += sep + "err=" + errKey
 	}
-	http.Redirect(w, r, to, http.StatusSeeOther)
+	http.Redirect(w, r, ret, http.StatusSeeOther)
 }

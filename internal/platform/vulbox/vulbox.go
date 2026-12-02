@@ -329,6 +329,18 @@ func (c *Client) KeepAlive(ctx context.Context) error {
 	return nil
 }
 
+// SignInNow implements platform.WebLoginTrigger by clearing any login backoff
+// or sticky rejection and signing in right away.
+func (c *Client) SignInNow(ctx context.Context) error {
+	if !c.canBrowserLogin() {
+		return platform.ErrNoWebLogin
+	}
+	if c.logins != nil {
+		c.logins.Reset()
+	}
+	return c.ensureSession(ctx)
+}
+
 // ensureSession verifies that a live VulBox session is held, refreshing via
 // the shared login browser when configured.
 func (c *Client) ensureSession(ctx context.Context) error {

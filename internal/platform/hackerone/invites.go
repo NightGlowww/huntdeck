@@ -171,3 +171,15 @@ func (c *Client) KeepAlive(ctx context.Context) error {
 	}
 	return c.ensureSession(ctx, false)
 }
+
+// SignInNow implements platform.WebLoginTrigger by clearing any login backoff
+// or sticky rejection and verifying/running a browser sign-in right away.
+func (c *Client) SignInNow(ctx context.Context) error {
+	if !c.loggedIn() {
+		return ErrNoSession
+	}
+	if c.web.history != nil {
+		c.web.history.Reset()
+	}
+	return c.ensureSession(ctx, true)
+}

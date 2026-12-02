@@ -181,11 +181,22 @@ func NewHistory(path string) *History {
 	return h
 }
 
-// Stuck is the rejection that stops all logins until a restart, or nil.
+// Stuck is the rejection that stops all logins until a restart or Reset, or nil.
 func (h *History) Stuck() error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return h.stuck
+}
+
+// Reset clears any pending backoff or sticky rejection so an explicit user
+// trigger can run a fresh sign-in right away while preserving last success times.
+func (h *History) Reset() {
+	h.record(func() {
+		h.stuck = nil
+		h.failure = nil
+		h.lastFailure = time.Time{}
+		h.failures = 0
+	})
 }
 
 // Login runs a browser login unless a rejection sticks or the last one

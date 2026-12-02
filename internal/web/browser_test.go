@@ -135,3 +135,68 @@ func TestBrowserTab(t *testing.T) {
 		t.Errorf("readOnly /settings/browser/status = %d, want 404", res.StatusCode)
 	}
 }
+
+func TestBrowserSignInTrigger(t *testing.T) {
+	started := make(chan string, 1)
+	release := make(chan struct{})
+	b := &fakeBrowser{}
+	e := newTestEnv(t, func(d *Deps) {
+		d.Browser = b
+		d.VNC = &VNC{Addr: "127.0.0.1:1", Dir: t.TempDir()}
+		d.SignIn = func(_ context.Context, platform string) error {
+			started <- platform
+			<-release
+			return nil
+		}
+	})
+	c := e.client()
+
+	_, body := e.do(c, "GET", "/settings?tab=browser", nil, nil)
+	if !strings.Contains(body, `action="/settings/browser/signin"`) || !strings.Contains(body, `Sign in now`) {
+		t.Fatal("Browser tab missing immediate sign-in button")
+	}
+
+	// GET is refused: state changes are POSTs.
+	if res, _ := e.do(c, "GET", "/settings/browser/signin?platform=fake", nil, nil); res.StatusCode < 400 {
+		t.Errorf("GET signin status = %d, want 4xx", res.StatusCode)
+	}
+
+	// Unknown platform is 404.
+	if res, _ := e.do(c, "POST", "/settings/browser/signin", url.Values{"platform": {"nope"}}, http.Header{"Accept": {"application/json"}}); res.StatusCode != http.StatusNotFound {
+		t.Errorf("unknown platform status = %d, want 404", res.StatusCode)
+	}
+
+	// JSON POST triggers background sign-in and returns 202.
+	res, jbody := e.do(c, "POST", "/settings/browser/signin", url.Values{"platform": {"fake"}}, http.Header{"Accept": {"application/json"}})
+	var reply browserReply
+	if res.StatusCode != http.StatusAccepted || json.Unmarshal([]byte(jbody), &reply) != nil || !reply.Started || reply.Message == "" {
+		t.Fatalf("POST signin JSON = %d %q, want 202 started", res.StatusCode, jbody)
+	}
+	if got := <-started; got != "fake" {
+		t.Fatalf("SignIn called with %q, want fake", got)
+	}
+
+	// Concurrent sign-in for same platform returns 409 Conflict.
+	res, busyBody := e.do(c, "POST", "/settings/browser/signin", url.Values{"platform": {"fake"}}, http.Header{"Accept": {"application/json"}})
+	if res.StatusCode != http.StatusConflict || !strings.Contains(busyBody, "already running") {
+		t.Errorf("busy signin = %d %q, want 409 already running", res.StatusCode, busyBody)
+	}
+	close(release)
+
+	// Without SignIn wired, returns form redirect with unavailable error.
+	noSignIn := newTestEnv(t, func(d *Deps) { d.Browser = &fakeBrowser{} })
+	res, _ = noSignIn.do(noSignIn.client(), "POST", "/settings/browser/signin", url.Values{"platform": {"fake"}, "return": {"/settings"}}, nil)
+	if res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != "/settings?err=browser-signin-unavailable" {
+		t.Errorf("missing SignIn redirect = %d -> %q", res.StatusCode, res.Header.Get("Location"))
+	}
+
+	// Read-only refuses immediate sign-in.
+	ro := newTestEnv(t, func(d *Deps) {
+		d.ReadOnly = true
+		d.Browser = b
+		d.SignIn = func(context.Context, string) error { return nil }
+	})
+	if res, _ := ro.do(ro.client(), "POST", "/settings/browser/signin", url.Values{"platform": {"fake"}}, nil); res.StatusCode != http.StatusForbidden {
+		t.Errorf("read-only signin = %d, want 403", res.StatusCode)
+	}
+}

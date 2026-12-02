@@ -218,9 +218,27 @@ func sent(what string) string { return cmp.Or(what, "the start") }
 // Page is a login page, with what a person does on one.
 type Page struct{ *browser.Page }
 
-// Fill clicks a field and types text into it key by key, then checks the
-// field holds it: a lost or changed keystroke would read as a wrong
-// password.
+// clearFieldInputValueJS resets any pre-filled value (e.g. a saved email from a
+// persistent browser profile) via the native setter so reactive forms observe it.
+const clearFieldInputValueJS = `((sel) => {
+	const el = document.querySelector(sel);
+	if (!el) return false;
+	if ((el.value || '') === '') return true;
+	const proto = el.tagName === 'TEXTAREA' ? window.HTMLTextAreaElement && window.HTMLTextAreaElement.prototype : window.HTMLInputElement && window.HTMLInputElement.prototype;
+	const desc = proto && Object.getOwnPropertyDescriptor(proto, 'value');
+	if (desc && typeof desc.set === 'function') {
+		desc.set.call(el, '');
+	} else {
+		el.value = '';
+	}
+	el.dispatchEvent(new Event('input', { bubbles: true }));
+	el.dispatchEvent(new Event('change', { bubbles: true }));
+	return el.value === '';
+})`
+
+// Fill clicks a field, clears any pre-filled value, and types text into it key
+// by key, then checks the field holds it: a lost or changed keystroke would
+// read as a wrong password.
 func (p Page) Fill(ctx context.Context, selector, text string) error {
 	if err := p.Click(ctx, selector); err != nil {
 		return err
@@ -228,11 +246,18 @@ func (p Page) Fill(ctx context.Context, selector, text string) error {
 	if err := p.Focus(ctx, selector); err != nil { // in case the click landed on a label
 		return err
 	}
+	q, _ := json.Marshal(selector)
+	var cleared bool
+	if err := p.Eval(ctx, clearFieldInputValueJS+"("+string(q)+")", &cleared); err != nil {
+		return err
+	}
+	if !cleared {
+		return fmt.Errorf("clearing %s: field could not be cleared", selector)
+	}
 	if err := p.Type(ctx, text, 70*time.Millisecond); err != nil {
 		return err
 	}
 	var same bool
-	q, _ := json.Marshal(selector)
 	want, _ := json.Marshal(text)
 	if err := p.Eval(ctx, "document.querySelector("+string(q)+").value === "+string(want), &same); err != nil {
 		return err

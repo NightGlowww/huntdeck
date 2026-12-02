@@ -415,3 +415,31 @@ func TestHostClearCookies(t *testing.T) {
 		t.Error("ClearCookies removed unrelated other.example cookie")
 	}
 }
+
+func TestPageFillClearsPrefilledValue(t *testing.T) {
+	if !strings.Contains(clearFieldInputValueJS, "HTMLInputElement") {
+		t.Fatal("clearFieldInputValueJS missing native prototype setter")
+	}
+	if _, err := browser.Find(""); err != nil {
+		t.Skip("no Chrome:", err)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<!doctype html><body><input id="username" name="username" value="hunter@example.com"></body>`)
+	}))
+	defer srv.Close()
+
+	ctx := context.Background()
+	host := NewHost(Chrome{Headless: true})
+	defer func() { _ = host.Close() }()
+	bp, _, err := host.Tab(ctx, "fill")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := bp.Navigate(ctx, srv.URL); err != nil {
+		t.Fatal(err)
+	}
+	if err := (Page{bp}).Fill(ctx, "#username", "hunter@example.com"); err != nil {
+		t.Fatalf("Fill on pre-filled input: %v", err)
+	}
+}

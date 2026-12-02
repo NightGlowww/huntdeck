@@ -327,6 +327,19 @@ func serveOnce(parent context.Context, stderr io.Writer) (code int, again bool) 
 		Version: version.Display(), AllowedHosts: a.cfg.AllowedHosts, Timezone: config.DefaultTimezone, Notify: notifier, VNC: vnc,
 		Language: a.cfg.Language, Password: a.cfg.Password.Reveal(),
 		Browser: host, Accounts: a.saved, Restart: restart, ReadOnly: a.cfg.ReadOnly, AIBaseURL: a.cfg.AIBaseURL, AIModel: a.cfg.AIModel, AI: aiClient(a.cfg), PojiaURL: a.cfg.PojiaURL, PojiaKey: a.cfg.PojiaKey, ScanURL: a.cfg.ScanURL, ScanKey: a.cfg.ScanKey, ScanReadBatch: a.cfg.ScanReadBatch, JevURL: a.cfg.JevURL, JevKey: a.cfg.JevKey, JevModel: a.cfg.JevModel, JevProxy: a.cfg.JevProxy, JevProvider: a.cfg.JevProvider, JevAccountID: a.cfg.JevAccountID, JevWorkspaceID: a.cfg.JevWorkspaceID, FeedbackEmail: a.cfg.FeedbackEmail, ClientIPHeader: a.cfg.ClientIPHeader, PublicURL: a.cfg.PublicURL, XAccount: a.cfg.XAccount, RepoURL: a.cfg.RepoURL,
+		SignIn: func(ctx context.Context, name string) error {
+			c := poller.find(name)
+			if c == nil {
+				return platform.ErrNoWebLogin
+			}
+			if trig, ok := c.Platform.(platform.WebLoginTrigger); ok {
+				return trig.SignInNow(ctx)
+			}
+			if ka, ok := c.Platform.(platform.KeepAliver); ok {
+				return ka.KeepAlive(ctx)
+			}
+			return platform.ErrNoWebLogin
+		},
 	}
 	if h := a.cfg.HuntMail; h.Enabled() && !a.cfg.ReadOnly {
 		// Straight to Cloudflare, not through HUNTDECK_PROXY: that's for the

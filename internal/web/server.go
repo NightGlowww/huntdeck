@@ -148,6 +148,8 @@ type Deps struct {
 	VNC *VNC
 	// Browser is the shared login browser; nil where there's none.
 	Browser LoginBrowser
+	// SignIn clears any failed-login backoff and signs a platform in now.
+	SignIn func(ctx context.Context, platform string) error
 	// Mail reads the user's HuntMail inbox (the Email page); nil where it
 	// isn't set up, and always in a read-only copy.
 	Mail MailReader
@@ -218,6 +220,9 @@ type server struct {
 	ogImage bool
 	// ownMu makes saves of programs added by hand take turns.
 	ownMu sync.Mutex
+	// signInMu serializes immediate browser sign-in starts per platform.
+	signInMu  sync.Mutex
+	signingIn map[string]bool
 	// versions dates the API's answers for Last-Modified (conditional.go).
 	versions versionMemo
 	// mailDomainList keeps HuntMail's domains for a while (mail.go).
@@ -231,7 +236,7 @@ type server struct {
 // NewHandler returns the root HTTP handler.
 func NewHandler(d Deps) (http.Handler, error) {
 	if d.ReadOnly { // never anything of the account's, whatever the caller passed
-		d.Accounts, d.Restart, d.Browser, d.VNC, d.DemoSeed, d.WebSyncs, d.MailBundle, d.Logs = nil, nil, nil, nil, nil, nil, nil, nil
+		d.Accounts, d.Restart, d.Browser, d.SignIn, d.VNC, d.DemoSeed, d.WebSyncs, d.MailBundle, d.Logs = nil, nil, nil, nil, nil, nil, nil, nil, nil
 		d.TestCredentials = nil
 	}
 	s := &server{Deps: d}
@@ -376,6 +381,7 @@ func NewHandler(d Deps) (http.Handler, error) {
 	mux.HandleFunc("POST /settings/seed/daily", s.setDemoSeedDaily)
 	mux.HandleFunc("GET /settings/browser/status", s.browserStatus)
 	mux.HandleFunc("POST /settings/browser/show", s.browserShow)
+	mux.HandleFunc("POST /settings/browser/signin", s.browserSignIn)
 	mux.HandleFunc("POST /settings/browser/close", s.browserClose)
 	mux.HandleFunc("GET /settings/notifications", s.notifications)
 	// The nav says "Notifications"; people type /notifications. It used to 404.
@@ -754,20 +760,23 @@ var flashMessages = map[string]string{
 	"report-reset":               "The platform's values come back with the next sync.",
 	"report-deleted":             "Report deleted.",
 	"invite-accepting":           "Accepting: the platform is slow to answer (it may be signing in). Refresh in a minute; the program refreshes once it's accepted.",
+	"browser-signin-started":     "Sign-in started. Watch the screen or refresh in a moment.",
 }
 
 var flashErrors = map[string]string{ //nolint:gosec // flash message keys, not credentials
-	"poll-running":    "A poll of that platform is already running.",
-	"seed-failed":     "The demo seed couldn't be exported or saved; the log says why.",
-	"poll-unknown":    "That platform isn't configured.",
-	"poll-disabled":   "Polling isn't available in this process.",
-	"poll-off":        "That platform is disabled. Enable it below to poll it.",
-	"invite-none":     "That program has no pending invitation (already accepted?).",
-	"invite-cannot":   "That platform's invitations can't be accepted from HuntDeck yet: accept it on the platform.",
-	"invite-off":      "That platform is disabled in Settings: enable it to accept its invitations.",
-	"invite-failed":   "The platform didn't accept the invitation. The details are in the server log.",
-	"browser-none":    "There's no login browser: no platform logs in to its website.",
-	"browser-unknown": "That platform doesn't log in with the browser.",
-	"browser-failed":  "The browser didn't open. The details are in the server log.",
-	"browser-busy":    "A login is running in the browser just now: close it once that's done.",
+	"poll-running":               "A poll of that platform is already running.",
+	"seed-failed":                "The demo seed couldn't be exported or saved; the log says why.",
+	"poll-unknown":               "That platform isn't configured.",
+	"poll-disabled":              "Polling isn't available in this process.",
+	"poll-off":                   "That platform is disabled. Enable it below to poll it.",
+	"invite-none":                "That program has no pending invitation (already accepted?).",
+	"invite-cannot":              "That platform's invitations can't be accepted from HuntDeck yet: accept it on the platform.",
+	"invite-off":                 "That platform is disabled in Settings: enable it to accept its invitations.",
+	"invite-failed":              "The platform didn't accept the invitation. The details are in the server log.",
+	"browser-none":               "There's no login browser: no platform logs in to its website.",
+	"browser-unknown":            "That platform doesn't log in with the browser.",
+	"browser-failed":             "The browser didn't open. The details are in the server log.",
+	"browser-busy":               "A login is running in the browser just now: close it once that's done.",
+	"browser-signin-unavailable": "Immediate sign-in isn't available in this process.",
+	"browser-signin-busy":        "A sign-in for this platform is already running.",
 }

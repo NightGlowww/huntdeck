@@ -201,10 +201,16 @@ window.addEventListener('pagehide', () => {
 });
 
 const errLine = document.querySelector('.bwr-err');
+const infoLine = document.querySelector('.bwr-info');
 function showError(text) {
   if (!errLine) return;
   errLine.textContent = text;
   errLine.hidden = text === '';
+}
+function showInfo(text) {
+  if (!infoLine) return;
+  infoLine.textContent = text;
+  infoLine.hidden = text === '';
 }
 
 // The buttons post as forms without a script; with it, they stay on the page.
@@ -231,6 +237,35 @@ for (const form of document.querySelectorAll('form[data-browser]')) {
         }
       }
       showError(reply.error || '');
+    } catch {
+      form.submit();
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
+for (const form of document.querySelectorAll('form[data-browser-signin]')) {
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const button = e.submitter || form.querySelector('button');
+    button.disabled = true;
+    try {
+      const res = await fetch(form.action, { method: 'POST', body: new FormData(form), headers: { Accept: 'application/json' } });
+      const reply = await res.json();
+      if (reply.error) {
+        showInfo('');
+        showError(reply.error);
+        return;
+      }
+      showError('');
+      showInfo(reply.message || '');
+      if (reply.started) {
+        startPolling();
+        if (watching) {
+          setTimeout(pollStatus, 800);
+        }
+      }
     } catch {
       form.submit();
     } finally {

@@ -15,6 +15,7 @@ import (
 
 // signIn is one credential's line.
 type signIn struct {
+	Platform             string     // owning platform key, for website-login actions
 	NameKey              string     // a translation key: "API token", "Website login", "No login"
 	State                string     // the chip's class: "ok", "failed", or "" not known yet
 	LabelKey             string     // the chip's text, as a translation key
@@ -24,7 +25,8 @@ type signIn struct {
 	ActionKey, ActionURL string
 	// Watch links Settings' Browser tab, for website logins when VNC is
 	// on: to see a login, or finish one by hand.
-	Watch string
+	Watch     string
+	CanSignIn bool // true when immediate browser sign-in is available from Polling
 }
 
 // signPart is "accepted 4m ago": text, then how long ago When, how long
@@ -82,10 +84,14 @@ func (s *server) signInsWithContext(ctx context.Context, p PlatformInfo, latest 
 		line.ActionURL = actionWithAccountReturn(line.ActionURL, accountReturnFromContext(ctx))
 		out = append(out, line)
 	}
-	if s.VNC != nil && s.hasBrowser() {
+	if s.hasBrowser() {
 		for i := range out {
 			if out[i].NameKey == "Website login" {
-				out[i].Watch = actionWithAccountReturn("/settings?tab=browser", accountReturnFromContext(ctx))
+				out[i].Platform = p.Name
+				out[i].CanSignIn = s.SignIn != nil
+				if s.VNC != nil {
+					out[i].Watch = actionWithAccountReturn("/settings?tab=browser", accountReturnFromContext(ctx))
+				}
 			}
 		}
 	}
