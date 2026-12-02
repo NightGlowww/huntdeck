@@ -376,7 +376,7 @@ details.macc > summary.macc-head .chev { flex: none; color: var(--muted); }
 /* The delivery history's filters: status chips and a channel select. */
 .nfilters { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 14px; border-bottom: 1px solid var(--border); }
 .nfilters .nfchan { display: flex; align-items: center; gap: 6px; margin-left: auto; }
-.nfilters select { height: 30px; padding: 0 8px; border: 1px solid var(--border-input); border-radius: 7px; background: var(--surface); color: var(--text); font: inherit; font-size: calc(12.5px * var(--fs, 1)); }
+.nfilters select { height: 30px; padding: 0 28px 0 8px; border: 1px solid var(--border-input); border-radius: 7px; background-color: var(--surface); color: var(--text); font: inherit; font-size: calc(12.5px * var(--fs, 1)); }
 /* The channel card's lines: what it sends, its delivery counts, then its
    schedule — each with a little room, so three short lines don't read as
    one block. */

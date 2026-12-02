@@ -90,4 +90,25 @@ func TestMCPPageListsEveryTool(t *testing.T) {
 			t.Errorf("the page does not carry %s description", tool.Name)
 		}
 	}
+	if len(catalog) != 23 {
+		t.Errorf("catalog has %d tools, want 23", len(catalog))
+	}
+	if strings.Contains(plain, `id="other"`) {
+		t.Error("one or more MCP tools fell into the uncategorized Other group")
+	}
+	groups := buildMCPGroups(catalog)
+	var triageIsWrite, pollIsWrite bool
+	for _, grp := range groups {
+		for _, tool := range grp.Tools {
+			if tool.Name == "huntdeck_triage" {
+				triageIsWrite = tool.IsWrite
+			}
+			if tool.Name == "huntdeck_poll" {
+				pollIsWrite = tool.IsWrite
+			}
+		}
+	}
+	if triageIsWrite || !pollIsWrite {
+		t.Errorf("MCP write classification mismatch: triage=%v (want false) poll=%v (want true)", triageIsWrite, pollIsWrite)
+	}
 }

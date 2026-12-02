@@ -362,4 +362,48 @@ func TestAccountsWorkbenchAndPollingSignInCSS(t *testing.T) {
 	if !strings.Contains(chipsText, ".chip.running::before") || !strings.Contains(chipsText, ".chip[data-verifying]::before") {
 		t.Error("06-chips.css missing running/verifying progress indicator animations")
 	}
+
+	formsCSS, err := fs.ReadFile(staticFS, "static/css/09-forms.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var selectStyled bool
+	for _, r := range parseCSS(string(formsCSS), "09-forms.css") {
+		if r.sel == "select" && r.props["appearance"] == "none" && strings.Contains(r.props["background-image"], "data:image/svg+xml") && r.props["padding"] == "0 30px 0 10px" {
+			selectStyled = true
+		}
+	}
+	if !selectStyled {
+		t.Error("09-forms.css select rule missing custom appearance/background-image chevron styling")
+	}
+	var nfiltersOK bool
+	for _, r := range parseCSS(string(systemCSS), "21-system.css") {
+		if r.sel == ".nfilters select" {
+			if _, hasShorthand := r.props["background"]; hasShorthand {
+				t.Error("21-system.css .nfilters select must use background-color, not background shorthand")
+			}
+			if r.props["background-color"] == "var(--surface)" {
+				nfiltersOK = true
+			}
+		}
+	}
+	if !nfiltersOK {
+		t.Error("21-system.css missing .nfilters select background-color rule")
+	}
+	progCSS, err := fs.ReadFile(staticFS, "static/css/18-program.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var policyFormAligned, policyBtnHeight bool
+	for _, r := range parseCSS(string(progCSS), "18-program.css") {
+		if r.sel == ".policy-check-form" && r.props["align-items"] == "center" {
+			policyFormAligned = true
+		}
+		if r.sel == ".policy-check-form button" && r.props["height"] == "32px" {
+			policyBtnHeight = true
+		}
+	}
+	if !policyFormAligned || !policyBtnHeight {
+		t.Errorf("18-program.css policy-check-form alignment rules: aligned=%v btnHeight=%v", policyFormAligned, policyBtnHeight)
+	}
 }

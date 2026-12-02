@@ -162,7 +162,7 @@ var mcpCategories = []mcpCategorySpec{
 		id:          "overview-queue",
 		name:        "Overview & Queue",
 		description: "Instance status, Hunt board snapshot, prioritized targets and platform stats.",
-		tools:       []string{"huntdeck_status", "huntdeck_board", "huntdeck_queue", "huntdeck_stats"},
+		tools:       []string{"huntdeck_status", "huntdeck_board", "huntdeck_queue", "huntdeck_stats", "huntdeck_platform_stats"},
 	},
 	{
 		id:          "programs-scope",
@@ -180,7 +180,7 @@ var mcpCategories = []mcpCategorySpec{
 		id:          "changes-actions",
 		name:        "Changes & Actions",
 		description: "Inspect scope churn, disclosed reports, trigger polls and triage findings.",
-		tools:       []string{"huntdeck_changes", "huntdeck_changes_text", "huntdeck_disclosed", "huntdeck_poll", "huntdeck_triage"},
+		tools:       []string{"huntdeck_changes", "huntdeck_changes_text", "huntdeck_disclosed", "huntdeck_paid", "huntdeck_reports", "huntdeck_reports_analytics", "huntdeck_poll", "huntdeck_triage"},
 	},
 }
 
@@ -230,7 +230,7 @@ func buildMCPGroups(catalog []mcpserver.ToolInfo) []mcpToolGroup {
 func buildMCPToolView(t mcpserver.ToolInfo) mcpToolView {
 	return mcpToolView{
 		ToolInfo:    t,
-		IsWrite:     t.Write || t.Name == "huntdeck_triage",
+		IsWrite:     t.Write,
 		Summary:     summarizeMCPDescription(t.Description),
 		ExampleJSON: buildMCPExampleJSON(t),
 	}
@@ -346,9 +346,33 @@ func mcpExampleValue(toolName string, arg mcpserver.ArgInfo) any {
 	case "bounty":
 		return "1"
 	case "sort":
+		if toolName == "huntdeck_stats" {
+			return "paid90"
+		}
+		if toolName == "huntdeck_paid" {
+			return "bounty"
+		}
 		return "huntscore"
 	case "severity":
 		return "high"
+	case "visibility":
+		return "public"
+	case "disclosed":
+		return "1"
+	case "min":
+		return 1000
+	case "mode":
+		return "quick"
+	case "status":
+		return "open"
+	case "range":
+		return "12m"
+	case "from":
+		return "2026-01"
+	case "to":
+		return "2026-12"
+	case "year":
+		return "2026"
 	case "show":
 		return "in"
 	case "type":

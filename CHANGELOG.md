@@ -15,6 +15,21 @@ start) stay compatible within a major version.
 - HuntDeck Public has a shorter banner with a single self-hosting link.
   Feedback and the optional X account link are in the sidebar.
 
+## [2.1.4] - 2026-12-02
+
+### Improved
+
+- Forms & Methodology: render `<select>` controls consistently with a custom
+  SVG chevron indicator across browsers (`09-forms.css`), preserve it in
+  `.nfilters select` (`21-system.css`), and vertically align inputs, selects,
+  and `32px` submit buttons in `.policy-check-form` (`18-program.css`).
+- MCP Server (`internal/mcpserver`, `docs/mcp.md`, `/mcp`): add 4 missing
+  read-only tools (`huntdeck_platform_stats`, `huntdeck_paid`,
+  `huntdeck_reports`, `huntdeck_reports_analytics`), align `huntdeck_stats`
+  schema/parameters with `/api/v1/stats`, add `mode` to `huntdeck_poll` and
+  `offset` to `huntdeck_targets`, accurately classify `huntdeck_triage` as
+  read-only on `/mcp`, and clean up `huntdeck_invites`/`huntdeck_targets` schemas.
+
 ## [2.1.3] - 2026-12-02
 
 ### Improved

@@ -73,6 +73,22 @@ func instance(t *testing.T, password string) *httptest.Server {
 	mux.HandleFunc("/api/v1/changes", auth(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `{"total":0,"changes":[]}`)
 	}))
+	mux.HandleFunc("/api/v1/stats/platforms", auth(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = fmt.Fprintf(w, `{"month":"2026-11","query":%q,"platforms":[]}`, r.URL.RawQuery)
+	}))
+	mux.HandleFunc("/api/v1/stats/platforms/", auth(func(w http.ResponseWriter, r *http.Request) {
+		plat := strings.TrimPrefix(r.URL.Path, "/api/v1/stats/platforms/")
+		_, _ = fmt.Fprintf(w, `{"month":"2026-11","platform":{"platform":%q},"query":%q,"programs":[]}`, plat, r.URL.RawQuery)
+	}))
+	mux.HandleFunc("/api/v1/paid", auth(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = fmt.Fprintf(w, `{"total":0,"query":%q,"reports":[]}`, r.URL.RawQuery)
+	}))
+	mux.HandleFunc("/api/v1/reports", auth(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = fmt.Fprintf(w, `{"total":0,"query":%q,"reports":[]}`, r.URL.RawQuery)
+	}))
+	mux.HandleFunc("/api/v1/reports/analytics", auth(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = fmt.Fprintf(w, `{"range":{"key":%q},"query":%q,"reports":0}`, r.URL.Query().Get("range"), r.URL.RawQuery)
+	}))
 	mux.HandleFunc("/api/v1/disclosed", auth(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `{"total":0,"reports":[]}`)
 	}))
@@ -104,10 +120,10 @@ func instance(t *testing.T, password string) *httptest.Server {
 		if got := r.URL.Query().Get("format"); got != "json" {
 			t.Errorf("targets format = %q", got)
 		}
-		if s := r.URL.Query().Get("sort"); s != "" && s != "best" {
+		if s := r.URL.Query().Get("sort"); s != "" && s != "best" && s != "new" && s != "bounty" {
 			t.Errorf("targets sort = %q", s)
 		}
-		_, _ = io.WriteString(w, `{"targets":[{"value":"a.example.com"}]}`)
+		_, _ = fmt.Fprintf(w, `{"targets":[{"value":"a.example.com"}],"query":%q}`, r.URL.RawQuery)
 	}))
 	mux.HandleFunc("/api/v1/match", auth(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
@@ -118,7 +134,7 @@ func instance(t *testing.T, password string) *httptest.Server {
 		_, _ = fmt.Fprintf(w, "{\"in\":0,\"out\":%d,\"none\":0}", lines)
 	}))
 	mux.HandleFunc("/api/v1/poll/", auth(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = io.WriteString(w, `{"started":true}`)
+		_, _ = fmt.Fprintf(w, `{"started":true,"mode":%q}`, r.URL.Query().Get("mode"))
 	}))
 	mux.HandleFunc("/api/v1/programs/hackerone/acme", auth(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `{"handle":"acme","name":"Acme"}`)
@@ -329,5 +345,51 @@ func TestCallBudget(t *testing.T) {
 	clock = clock.Add(callWindow + time.Second)
 	if _, err := s.callTool(context.Background(), "huntdeck_status", nil); err != nil {
 		t.Errorf("after the window: %v", err)
+	}
+}
+
+func TestAlignedAndAddedMCPTools(t *testing.T) {
+	srv := instance(t, "pw")
+	s := New(srv.URL, "pw", "test", false)
+	ctx := context.Background()
+
+	out, err := s.callTool(ctx, "huntdeck_poll", map[string]any{"platform": "hackerone", "mode": "full"})
+	if err != nil {
+		t.Fatalf("poll full: %v", err)
+	}
+	if !strings.Contains(out, `"mode":"full"`) {
+		t.Errorf("huntdeck_poll did not forward mode=full: %s", out)
+	}
+
+	out, err = s.callTool(ctx, "huntdeck_targets", map[string]any{"sort": "new", "offset": 20})
+	if err != nil {
+		t.Fatalf("targets offset/sort: %v", err)
+	}
+	if !strings.Contains(out, `sort=new`) || !strings.Contains(out, `offset=20`) {
+		t.Errorf("huntdeck_targets missing sort=new or offset=20: %s", out)
+	}
+
+	out, err = s.callTool(ctx, "huntdeck_platform_stats", map[string]any{})
+	if err != nil || !strings.Contains(out, `"platforms":[]`) {
+		t.Fatalf("huntdeck_platform_stats overview: err=%v out=%s", err, out)
+	}
+	out, err = s.callTool(ctx, "huntdeck_platform_stats", map[string]any{"platform": "hackerone", "sort": "paid", "limit": 10})
+	if err != nil || !strings.Contains(out, `"platform":"hackerone"`) || !strings.Contains(out, `sort=paid`) || !strings.Contains(out, `limit=10`) {
+		t.Fatalf("huntdeck_platform_stats detail: err=%v out=%s", err, out)
+	}
+
+	out, err = s.callTool(ctx, "huntdeck_paid", map[string]any{"platform": "hackerone", "min": 500, "disclosed": "1", "since": "30d", "sort": "bounty", "limit": 15})
+	if err != nil || !strings.Contains(out, `min=500`) || !strings.Contains(out, `disclosed=1`) || !strings.Contains(out, `sort=bounty`) {
+		t.Fatalf("huntdeck_paid: err=%v out=%s", err, out)
+	}
+
+	out, err = s.callTool(ctx, "huntdeck_reports", map[string]any{"status": "open", "severity": "high", "limit": 10, "offset": 5})
+	if err != nil || !strings.Contains(out, `status=open`) || !strings.Contains(out, `severity=high`) || !strings.Contains(out, `offset=5`) {
+		t.Fatalf("huntdeck_reports: err=%v out=%s", err, out)
+	}
+
+	out, err = s.callTool(ctx, "huntdeck_reports_analytics", map[string]any{"range": "12m", "from": "2026-01", "to": "2026-12"})
+	if err != nil || !strings.Contains(out, `"key":"12m"`) || !strings.Contains(out, `from=2026-01`) || !strings.Contains(out, `to=2026-12`) {
+		t.Fatalf("huntdeck_reports_analytics: err=%v out=%s", err, out)
 	}
 }

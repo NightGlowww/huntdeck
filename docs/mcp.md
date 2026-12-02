@@ -59,18 +59,22 @@ A stdio-capable client can instead launch `huntdeck-mcp` with the arguments abov
 | `huntdeck_programs` | Search programs (`q`, `platform`, `state`, `bounty`, `sort`, `limit`, `offset`) |
 | `huntdeck_program` | One program in full, by `platform` and `handle`, `parts` picks the projection (default `facts,brief,rules`; `scope_limit`/`scope_offset` page the scope: a full program with 5,000 disclosures is a megabyte) |
 | `huntdeck_programs_csv` | The matching programs as CSV text, every column |
-| `huntdeck_targets` | In-scope targets (`kind`, `platform`, `bounty`, `added`, `limit`) |
+| `huntdeck_targets` | In-scope targets (`kind`, `platform`, `q`, `scope`, `bounty`, `added`, `tag`, `sort`, `limit`, `offset`) |
 | `huntdeck_match` | Which programs list a host, IP or URL in scope |
 | `huntdeck_match_many` | The same for a list of hosts (one per line, up to 5,000): recon output straight in, the in-scope subset out |
 | `huntdeck_changes` | What changed (`since`, `platform`, `kind`, `program`, `limit`) |
 | `huntdeck_changes_text` | The same changes as text: date, program, what happened, asset |
-| `huntdeck_disclosed` | Disclosed reports (`q`, `platform`, `severity`, `cve`, `sort`) |
+| `huntdeck_disclosed` | Disclosed reports (`q`, `platform`, `severity`, `cve`, `sort`, `limit`) |
+| `huntdeck_paid` | Paid reports feed across platforms (`q`, `platform`, `visibility`, `min`, `disclosed`, `since`, `sort`, `limit`, `offset`) |
+| `huntdeck_reports` | Your own submitted reports, titles and bounties only (`q`, `platform`, `status`, `state`, `severity`, `year`, `since`, `sort`, `limit`, `offset`) |
+| `huntdeck_reports_analytics` | Analytics across your own reports: acceptance/duplicate rates, monthly earnings and triage times (`range`, `from`, `to`) |
 | `huntdeck_scope_text` | A program's scope entries as plain text, one per line |
 | `huntdeck_export` | The scope as a Burp, ZAP or Caido import file (the body to save) |
 | `huntdeck_queue` | Relative target priority with filtered pagination (`program=platform/handle`, `platform`, `kind`, `added`, `paying`, `bounty`, `one`, `scanned`, `limit`, `offset`) and optional `explain`; includes evidence/coverage status, not an earnings forecast |
 | `huntdeck_board` | The Hunt board in one answer: totals, this week's churn, reopened and paused programs, top hunts |
-| `huntdeck_stats` | Platform totals and how they moved (`q`, `bounty`, `sort`, `rev`, `limit`, `offset`) |
-| `huntdeck_poll` | Ask the instance to poll a platform now (at most once a minute per session) |
+| `huntdeck_stats` | Program public stats and currency totals (`q`, `platform`, `bounty`, `sort`, `limit`, `offset`) |
+| `huntdeck_platform_stats` | Platform-level totals and 12-month time series (`platform`, `visibility`, `q`, `bounty`, `sort`, `rev`, `limit`, `offset`) |
+| `huntdeck_poll` | Ask the instance to poll a platform now (`platform`, optional `mode`: `quick`, `full`, `web`; at most once a minute per session) |
 
 Each returns the API's JSON as text; a failure (wrong password, unknown
 program) comes back as a tool error the agent can read, not as a crash.

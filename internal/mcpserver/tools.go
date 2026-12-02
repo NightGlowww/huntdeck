@@ -104,7 +104,7 @@ var tools = []tool{
 	},
 	{
 		Name:        "huntdeck_invites",
-		Description: "Private programs you were invited to: what the platform offered, when, and whether you joined. The page and the API have this list; the tools did not.",
+		Description: "Private programs you were invited to: what the platform offered, when, and whether you joined.",
 		Schema: object(map[string]any{
 			"platform": prop("string", "hackerone, bugcrowd, intigriti, yeswehack, vulbox, issuehunt, gobugfree, inspectiv or independent"),
 			"sort":     prop("string", "newest (default), huntscore, bounty or name"),
@@ -124,15 +124,16 @@ var tools = []tool{
 		Name:        "huntdeck_targets",
 		Description: "In-scope targets (wildcards, domains, URLs, apps, APIs…) with the program that lists them and its bounty.",
 		Schema: object(map[string]any{
-			"kind":     prop("string", "wildcard, domain, url, api, ip, cidr, android, ios… (default domain)"),
+			"kind":     prop("string", "wildcard, domain, url, api, ip, cidr, android, ios… (default all)"),
 			"platform": prop("string", "keep one platform's programs"),
 			"q":        prop("string", "keep targets whose identifier contains this text"),
 			"scope":    prop("string", "out keeps the out-of-scope list instead of the in-scope one"),
 			"bounty":   prop("string", "1 to keep only bounty-eligible targets"),
 			"added":    prop("string", "only targets added in the last 7d, 30d, 90d or 365d"),
 			"tag":      prop("string", "keep targets of programs carrying this tag"),
-			"sort":     prop("string", "best ranks by target score (how new and how worth it) instead of newest first"),
+			"sort":     prop("string", "best (target score), new (newest first) or bounty (highest bounty)"),
 			"limit":    prop("integer", "How many to return (default 100, at most 5000, the API's own cap)"),
+			"offset":   prop("integer", "Skip this many rows"),
 		}),
 		Call: func(ctx context.Context, s *Server, args map[string]any) (string, error) {
 			q := query(args, "kind", "platform", "q", "scope", "bounty", "added", "tag", "sort")
@@ -142,6 +143,9 @@ var tools = []tool{
 				q.Set("kind", "all")
 			}
 			q.Set("limit", strconv.Itoa(numberArg(args, "limit", 100)))
+			if n := numberArg(args, "offset", 0); n > 0 {
+				q.Set("offset", strconv.Itoa(n))
+			}
 			// The route answers plain text by default (its export); an agent
 			// wants the structured list.
 			q.Set("format", "json")
@@ -333,18 +337,18 @@ var tools = []tool{
 	},
 	{
 		Name: "huntdeck_stats",
-		Description: "Platform totals: programs, bounties paid, reports, and how the numbers moved. " +
-			"Filter and sort them the way /stats does, so the answer can be “who pays best” instead of everything.",
+		Description: "Program public stats and currency totals: 90-day payouts, reports, resolution times and bounty ranges. " +
+			"Filter and sort programs the way /api/v1/stats does.",
 		Schema: object(map[string]any{
-			"q":      prop("string", "keep platforms whose name contains this text"),
-			"bounty": prop("string", "1 for platforms that pay, vdp for those that don't"),
-			"sort":   prop("string", "paid, reports, resolved, response, bounty, programs or name"),
-			"rev":    prop("string", "1 to reverse the sort"),
-			"limit":  prop("integer", "How many platforms to return (default 50, at most 100)"),
-			"offset": prop("integer", "Skip this many"),
+			"q":        prop("string", "keep programs whose name or handle contains this text"),
+			"platform": prop("string", "hackerone, bugcrowd, intigriti, yeswehack, vulbox, issuehunt, gobugfree, inspectiv, independent or custom"),
+			"bounty":   prop("string", "1 for programs that pay, vdp for those that don't"),
+			"sort":     prop("string", "paid90 (default), perreport, reports90, top, avg, total, resolved, efficiency, recent, quiet, resolved90, accepted90 or name"),
+			"limit":    prop("integer", "How many programs to return (default 100, at most 1000)"),
+			"offset":   prop("integer", "Skip this many"),
 		}),
 		Call: func(ctx context.Context, s *Server, args map[string]any) (string, error) {
-			q := query(args, "q", "bounty", "sort", "rev")
+			q := query(args, "q", "platform", "bounty", "sort")
 			if n := numberArg(args, "limit", 0); n > 0 {
 				q.Set("limit", strconv.Itoa(n))
 			}
@@ -355,11 +359,99 @@ var tools = []tool{
 		},
 	},
 	{
+		Name:        "huntdeck_platform_stats",
+		Description: "Platform-level totals and 12-month time series from /stats; pass platform for one platform's breakdown and its ranked programs.",
+		Schema: object(map[string]any{
+			"platform":   prop("string", "keep one platform's breakdown and ranked programs (omit for every platform together)"),
+			"visibility": prop("string", "public or private"),
+			"q":          prop("string", "keep programs whose name or handle contains this text (when platform is set)"),
+			"bounty":     prop("string", "1 for programs that pay (when platform is set)"),
+			"sort":       prop("string", "received, valid, bounties, paid, resolve or name (when platform is set)"),
+			"rev":        prop("string", "1 to reverse the sort (when platform is set)"),
+			"limit":      prop("integer", "How many programs to return (when platform is set, max 100)"),
+			"offset":     prop("integer", "Skip this many programs (when platform is set)"),
+		}),
+		Call: func(ctx context.Context, s *Server, args map[string]any) (string, error) {
+			platform := strings.TrimSpace(stringArg(args, "platform"))
+			if platform == "" {
+				return s.get(ctx, "/api/v1/stats/platforms", query(args, "visibility"))
+			}
+			q := query(args, "visibility", "q", "bounty", "sort", "rev")
+			if n := numberArg(args, "limit", 0); n > 0 {
+				q.Set("limit", strconv.Itoa(n))
+			}
+			if n := numberArg(args, "offset", 0); n > 0 {
+				q.Set("offset", strconv.Itoa(n))
+			}
+			return s.get(ctx, "/api/v1/stats/platforms/"+url.PathEscape(platform), q)
+		},
+	},
+	{
+		Name:        "huntdeck_paid",
+		Description: "Paid reports feed across platforms (disclosed or undisclosed bounties), newest first by default.",
+		Schema: object(map[string]any{
+			"q":          prop("string", "words to match in the report title or program"),
+			"platform":   prop("string", "keep one platform"),
+			"visibility": prop("string", "public or private"),
+			"min":        prop("number", "minimum bounty amount"),
+			"disclosed":  prop("string", "1 to keep only publicly disclosed reports"),
+			"since":      prop("string", "paid in the last 7d, 30d, 90d or 365d"),
+			"sort":       prop("string", "new (default), bounty or took"),
+			"limit":      prop("integer", "How many to return (default 50, at most 1000)"),
+			"offset":     prop("integer", "Skip this many"),
+		}),
+		Call: func(ctx context.Context, s *Server, args map[string]any) (string, error) {
+			q := query(args, "q", "platform", "visibility", "min", "disclosed", "since", "sort")
+			q.Set("limit", strconv.Itoa(numberArg(args, "limit", 50)))
+			if n := numberArg(args, "offset", 0); n > 0 {
+				q.Set("offset", strconv.Itoa(n))
+			}
+			return s.get(ctx, "/api/v1/paid", q)
+		},
+	},
+	{
+		Name:        "huntdeck_reports",
+		Description: "Your own submitted reports (titles, states, dates and bounties only — never write-ups).",
+		Schema: object(map[string]any{
+			"q":        prop("string", "words to match in the title or program"),
+			"platform": prop("string", "keep one platform"),
+			"status":   prop("string", "open, you, stale, unpaid, valid, closed, paid or all"),
+			"state":    prop("string", "comma-separated report states"),
+			"severity": prop("string", "comma-separated severities"),
+			"year":     prop("string", "comma-separated submission years"),
+			"since":    prop("string", "submitted in the last duration (24h, 7d, 30d) or RFC 3339 date"),
+			"sort":     prop("string", "report ordering"),
+			"limit":    prop("integer", "How many to return (default 50, at most 1000)"),
+			"offset":   prop("integer", "Skip this many"),
+		}),
+		Call: func(ctx context.Context, s *Server, args map[string]any) (string, error) {
+			q := query(args, "q", "platform", "status", "state", "severity", "year", "since", "sort")
+			q.Set("limit", strconv.Itoa(numberArg(args, "limit", 50)))
+			if n := numberArg(args, "offset", 0); n > 0 {
+				q.Set("offset", strconv.Itoa(n))
+			}
+			return s.get(ctx, "/api/v1/reports", q)
+		},
+	},
+	{
+		Name:        "huntdeck_reports_analytics",
+		Description: "Analytics across your own reports: acceptance and duplicate rates, monthly earnings, triage and bounty times.",
+		Schema: object(map[string]any{
+			"range": prop("string", "all (default), month, 3m, 12m, year or lastyear"),
+			"from":  prop("string", "custom start date (YYYY-MM-DD or YYYY-MM)"),
+			"to":    prop("string", "custom end date (YYYY-MM-DD or YYYY-MM)"),
+		}),
+		Call: func(ctx context.Context, s *Server, args map[string]any) (string, error) {
+			return s.get(ctx, "/api/v1/reports/analytics", query(args, "range", "from", "to"))
+		},
+	},
+	{
 		Name:        "huntdeck_poll",
 		Write:       true,
 		Description: "Ask the instance to poll a platform now: a quick poll lists programs, a full one fetches every scope. At most once a minute — polls cost the platform.",
 		Schema: object(map[string]any{
-			"platform": prop("string", "hackerone, bugcrowd, intigriti, yeswehack, vulbox, issuehunt, gobugfree, inspectiv, independent or custom"),
+			"platform": prop("string", "hackerone, bugcrowd, intigriti, yeswehack, vulbox, issuehunt, gobugfree, inspectiv or custom"),
+			"mode":     prop("string", "quick (default), full or web"),
 		}, "platform"),
 		Call: func(ctx context.Context, s *Server, args map[string]any) (string, error) {
 			platform := stringArg(args, "platform")
@@ -369,7 +461,11 @@ var tools = []tool{
 			if wait, ok := s.pollCooldown(platform); ok {
 				return "", fmt.Errorf("a %s poll was asked for %s ago: wait %s before asking again", platform, wait.Round(time.Second), (pollCooldown - wait).Round(time.Second))
 			}
-			body, err := s.post(ctx, "/api/v1/poll/"+url.PathEscape(platform))
+			path := "/api/v1/poll/" + url.PathEscape(platform)
+			if mode := strings.TrimSpace(stringArg(args, "mode")); mode != "" {
+				path += "?mode=" + url.QueryEscape(mode)
+			}
+			body, err := s.post(ctx, path)
 			if err != nil {
 				return "", err
 			}
@@ -484,6 +580,10 @@ func numberArg(args map[string]any, key string, fallback int) int {
 		return fallback
 	}
 	switch t := v.(type) {
+	case int:
+		return t
+	case int64:
+		return int(t)
 	case float64:
 		return int(t)
 	case string:
