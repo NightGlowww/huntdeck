@@ -41,7 +41,7 @@
 <nav class="acct-rail" aria-label="{{T "Platform accounts"}}">
 {{range .Groups}}
 {{if .NewCategory}}<div class="acct-rail-head">{{T .Category}}</div>{{end}}
-<a class="acct-nav-item" href="#acct-{{.Key}}" data-acct-pick="{{.Key}}"><span class="acct-nav-label">{{if .Platform}}{{template "pf" .Key}}{{else}}<span class="acct-svc-dot" aria-hidden="true"></span><span>{{T .Label}}</span>{{end}}</span><span class="chip {{.State}}" data-rail-state="{{.Key}}">{{T .StateKey}}</span></a>
+<a class="acct-nav-item" href="#acct-{{.Key}}" data-acct-pick="{{.Key}}"><span class="acct-nav-label">{{if .Platform}}{{template "pf" .Key}}{{else}}<span class="acct-svc-dot" aria-hidden="true"></span><span>{{T .Label}}</span>{{end}}</span><span class="chip {{.State}}" data-rail-state="{{.Key}}"{{if eq .StateKey "Waiting for verification"}} data-verifying="1"{{end}}>{{T .StateKey}}</span></a>
 {{end}}
 </nav>{{end}}
 <div class="acct-grid">
@@ -49,7 +49,7 @@
 {{if and .NewCategory (ne $.Tab "email")}}<h2 class="acct-category">{{T .Category}}</h2>{{end}}
 <section class="panel acct" id="acct-{{.Key}}" data-config-state="{{.StateKey}}">
   <div class="panel-head"><h2 class="nocaps">{{if .Platform}}{{template "pf" .Key}}{{else}}{{T .Label}}{{end}}</h2>
-    <span class="chip {{.State}}" data-connection-state>{{T .StateKey}}</span></div>
+    <span class="chip {{.State}}" data-connection-state{{if eq .StateKey "Waiting for verification"}} data-verifying="1"{{end}}>{{T .StateKey}}</span></div>
   <div class="acct-signin signins" data-config-signin{{if not .SignIn}} hidden{{end}}>{{range .SignIn}}{{template "signin" .}}{{end}}</div>
   {{if eq .Key "huntmail"}}<div class="acct-signin small">{{with .MailStatus}}{{if .OK}}<span class="chip ok">{{T "connected"}}</span>{{with .Version}} HuntMail {{.}} ·{{end}} {{num .Messages}} {{if eq .Messages 1}}{{T "message"}}{{else}}{{T "messages"}}{{end}}{{else}}<span class="chip failed">{{T "Needs attention"}}</span> {{T "Review the inbox address and API key, then try again."}}{{end}}{{else}}<span class="muted">{{T "Connect your HuntMail inbox to read mail in HuntDeck."}}</span>{{end}}</div>{{end}}
   <form method="post" action="/settings/accounts" class="acct-form" id="config-{{.Key}}" autocomplete="off" data-config-form{{if $.KeyUnavailable}} data-config-locked{{end}}>
@@ -67,14 +67,10 @@
       {{$advanced := false}}{{$invalidAdvanced := false}}{{range .Fields}}{{if .AdvancedControl}}{{$advanced = true}}{{if .ErrorKey}}{{$invalidAdvanced = true}}{{end}}{{end}}{{end}}{{if $advanced}}<details class="acct-sec acct-more"{{if $invalidAdvanced}} open{{end}}><summary>{{T "Advanced settings"}}</summary>{{range .Fields}}{{if .AdvancedControl}}{{template "acct-field" .}}{{end}}{{end}}</details>{{end}}
     {{end}}
     {{template "configuration-feedback" .}}
-    <div class="acct-actions"><button type="submit" class="small"{{if .Platform}} name="connect" value="1"{{end}}{{if readOnly}} disabled{{end}}>{{if .Platform}}{{T "Save and connect"}}{{else}}{{T "Save settings"}}{{end}}</button>{{if .Disconnectable}}<details class="acct-disconnect"><summary class="button ghost small">{{T "Disconnect"}}</summary><p class="muted small">{{T "This removes the connection credentials. Stored history and other preferences are kept."}}</p><button type="submit" name="disconnect" value="1" class="small danger" formnovalidate>{{if .Platform}}{{T "Disconnect platform"}}{{else}}{{T "Disconnect service"}}{{end}}</button></details>{{end}}</div>
+    <div class="acct-actions"><button type="submit" class="small"{{if .Platform}} name="connect" value="1"{{end}}{{if readOnly}} disabled{{end}}>{{if .Platform}}{{T "Save and connect"}}{{else}}{{T "Save settings"}}{{end}}</button>{{if and .Platform .Configured}}<span class="acct-check acct-check-inline" data-connection-check><span class="muted small" data-connection-message data-slow-message="{{T "The connection check is taking longer. You can return later or refresh its status."}}"></span><button type="button" class="linkish small" data-connection-refresh>{{T "Refresh connection status"}}</button></span>{{end}}{{if .Disconnectable}}<details class="acct-disconnect"><summary class="button ghost small">{{T "Disconnect"}}</summary><p class="muted small">{{T "This removes the connection credentials. Stored history and other preferences are kept."}}</p><button type="submit" name="disconnect" value="1" class="small danger" formnovalidate>{{if .Platform}}{{T "Disconnect platform"}}{{else}}{{T "Disconnect service"}}{{end}}</button></details>{{end}}</div>
     </fieldset>
   </form>
   <p class="acct-check" data-config-recovery hidden><button type="button" class="linkish" data-config-reload>{{T "Reload settings"}}</button></p>
-  {{if and .Platform .Configured}}<div class="acct-check" data-connection-check>
-    <span class="muted small" data-connection-message data-slow-message="{{T "The connection check is taking longer. You can return later or refresh its status."}}"></span>
-    <button type="button" class="linkish small" data-connection-refresh>{{T "Refresh connection status"}}</button>
-  </div>{{end}}
 </section>
 {{end}}
 </div>

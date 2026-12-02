@@ -222,10 +222,14 @@
           if (label && nextLabel) {
             label.className = nextLabel.className;
             label.textContent = nextLabel.textContent;
+            if (nextLabel.dataset.verifying) label.dataset.verifying = nextLabel.dataset.verifying;
+            else delete label.dataset.verifying;
             const railState = workbench?.querySelector(`[data-rail-state="${CSS.escape(card.id.slice("acct-".length))}"]`);
             if (railState) {
               railState.className = nextLabel.className;
               railState.textContent = nextLabel.textContent;
+              if (nextLabel.dataset.verifying) railState.dataset.verifying = nextLabel.dataset.verifying;
+              else delete railState.dataset.verifying;
             }
           }
           const detail = card.querySelector("[data-config-signin]");

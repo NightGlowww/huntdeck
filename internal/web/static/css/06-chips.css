@@ -7,7 +7,17 @@
 .chip.vdp { background: var(--info-weak); color: var(--info); }
 .chip.private { background: var(--priv-weak); color: var(--priv); }
 .chip.paused, .chip.partial, .chip.running { background: var(--warn-weak); color: var(--warn); }
+.chip.running::before { content: ""; width: 8px; height: 8px; flex: none;
+  border: 1.5px solid currentColor; border-right-color: transparent; border-radius: 50%;
+  animation: hd-spin .75s linear infinite; }
+.chip[data-verifying] { background: var(--info-weak); color: var(--info); }
+.chip[data-verifying]::before { content: ""; width: 6px; height: 6px; flex: none; border-radius: 50%;
+  background: currentColor; animation: hd-pulse 1.6s ease-in-out infinite; }
+@keyframes hd-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.78); } }
 .chip.closed, .chip.removed, .chip.failed, .chip.out { background: var(--bad-weak); color: var(--bad); }
+@media (prefers-reduced-motion: reduce) {
+  .chip.running::before, .chip[data-verifying]::before { animation: none; }
+}
 .chip.creds { background: var(--info-weak); color: var(--info); }
 .chip.resumed, .chip.joined { background: var(--good-weak); color: var(--good); gap: 0.35em;
   font-family: var(--sans); font-variant-numeric: tabular-nums; letter-spacing: 0.01em; text-transform: none; }

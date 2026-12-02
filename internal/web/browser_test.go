@@ -176,12 +176,24 @@ func TestBrowserSignInTrigger(t *testing.T) {
 		t.Fatalf("SignIn called with %q, want fake", got)
 	}
 
+	// Browser status reports active signing_in platforms while running.
+	res, stBody := e.do(c, "GET", "/settings/browser/status", nil, nil)
+	var stReply browserReply
+	if res.StatusCode != http.StatusOK || json.Unmarshal([]byte(stBody), &stReply) != nil || len(stReply.SigningIn) != 1 || stReply.SigningIn[0] != "fake" {
+		t.Fatalf("GET status while signing in = %d %q, want signing_in=[fake]", res.StatusCode, stBody)
+	}
+
 	// Concurrent sign-in for same platform returns 409 Conflict.
 	res, busyBody := e.do(c, "POST", "/settings/browser/signin", url.Values{"platform": {"fake"}}, http.Header{"Accept": {"application/json"}})
 	if res.StatusCode != http.StatusConflict || !strings.Contains(busyBody, "already running") {
 		t.Errorf("busy signin = %d %q, want 409 already running", res.StatusCode, busyBody)
 	}
 	close(release)
+
+	// Return target honors /settings?tab=accounts for no-JS form fallback.
+	if got := browserReturnTarget("/settings?tab=accounts"); got != "/settings?tab=accounts" {
+		t.Errorf("browserReturnTarget accounts = %q, want /settings?tab=accounts", got)
+	}
 
 	// Without SignIn wired, returns form redirect with unavailable error.
 	noSignIn := newTestEnv(t, func(d *Deps) { d.Browser = &fakeBrowser{} })

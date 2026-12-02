@@ -160,6 +160,12 @@ func (g *accountGroup) connectionState(pending bool) {
 		g.StateKey = "Waiting for verification"
 	}
 	for _, line := range g.SignIn {
+		if line.State == "running" {
+			g.State, g.StateKey = "running", "Signing in…"
+			return
+		}
+	}
+	for _, line := range g.SignIn {
 		if line.State == "failed" {
 			g.State, g.StateKey = "failed", "Needs attention"
 			return

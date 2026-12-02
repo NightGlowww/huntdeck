@@ -142,9 +142,9 @@
         <button type="submit" class="secondary small" title="{{T "Bring its tab to the front, opening the browser if it's closed"}}">{{template "pf" .Name}}</button>
         {{with .Login}}{{template "signin" .}}{{end}}
       </form>
-      <form method="post" action="/settings/browser/signin" class="bwr-signin-form" data-browser-signin>
+      <form method="post" action="/settings/browser/signin" class="bwr-signin-form" data-browser-signin data-platform="{{.Name}}">
         <input type="hidden" name="platform" value="{{.Name}}">
-        <button type="submit" class="ghost small" title="{{T "Clear any backoff and sign in to this platform right now"}}"{{if .SigningIn}} disabled{{end}}>{{T "Sign in now"}}</button>
+        <button type="submit" class="ghost small" title="{{T "Clear any backoff and sign in to this platform right now"}}" data-label-idle="{{T "Sign in now"}}" data-label-busy="{{T "Signing in…"}}"{{if .SigningIn}} disabled{{end}}>{{if .SigningIn}}{{T "Signing in…"}}{{else}}{{T "Sign in now"}}{{end}}</button>
       </form>
     </div>
     {{end}}

@@ -247,7 +247,7 @@ func TestAccountsWorkbenchAndPollingSignInCSS(t *testing.T) {
 	}
 	cssText := string(accountsCSS)
 	rules := parseCSS(cssText, "25-accounts.css")
-	var hasFlexSignin, hasNowrapAction, hasHiddenRule bool
+	var hasFlexSignin, hasNowrapAction, hasHiddenRule, hasFullWidthGrid bool
 	for _, r := range rules {
 		if strings.Contains(r.sel, "#platforms") && strings.Contains(r.sel, "> *") && r.props["text-overflow"] == "ellipsis" {
 			t.Errorf("25-accounts.css must not clip %q with ellipsis", r.sel)
@@ -261,8 +261,20 @@ func TestAccountsWorkbenchAndPollingSignInCSS(t *testing.T) {
 		if r.sel == ".acct-workbench .acct[hidden]" && r.props["display"] == "none" {
 			hasHiddenRule = true
 		}
+		if r.sel == ".acct-workbench .acct-grid" && r.props["max-width"] == "none" {
+			hasFullWidthGrid = true
+		}
 	}
-	if !hasFlexSignin || !hasNowrapAction || !hasHiddenRule {
-		t.Errorf("25-accounts.css missing expected rules: flexSignin=%v nowrapAction=%v hiddenRule=%v", hasFlexSignin, hasNowrapAction, hasHiddenRule)
+	if !hasFlexSignin || !hasNowrapAction || !hasHiddenRule || !hasFullWidthGrid {
+		t.Errorf("25-accounts.css missing expected rules: flexSignin=%v nowrapAction=%v hiddenRule=%v fullWidth=%v", hasFlexSignin, hasNowrapAction, hasHiddenRule, hasFullWidthGrid)
+	}
+
+	chipsCSS, err := fs.ReadFile(staticFS, "static/css/06-chips.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	chipsText := string(chipsCSS)
+	if !strings.Contains(chipsText, ".chip.running::before") || !strings.Contains(chipsText, ".chip[data-verifying]::before") {
+		t.Error("06-chips.css missing running/verifying progress indicator animations")
 	}
 }

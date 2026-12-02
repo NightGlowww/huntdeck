@@ -1352,3 +1352,184 @@ mount((root) => {
     });
   }
 })();
+
+// Immediate website sign-in ("Sign in now") across Accounts, Polling, and
+// Browser tabs: stays on the current tab, animates progress in place, and
+// refreshes only that platform's status badges/rows once sign-in finishes.
+mount((root, signal) => {
+  const applyRunning = (platform, busyLabel) => {
+    for (const form of root.querySelectorAll(`form[data-browser-signin][data-platform="${CSS.escape(platform)}"]`)) {
+      const btn = form.querySelector('button[type="submit"]');
+      if (btn) {
+        btn.disabled = true;
+        btn.classList.add("is-busy");
+        if (busyLabel) btn.textContent = busyLabel;
+      }
+      const chip = form.closest(".signin")?.querySelector(".chip");
+      if (chip) {
+        chip.className = "chip running";
+        delete chip.dataset.verifying;
+        if (busyLabel) chip.textContent = busyLabel;
+      }
+    }
+    const card = root.getElementById?.(`acct-${platform}`) || document.getElementById(`acct-${platform}`);
+    if (card) {
+      const cardBadge = card.querySelector("[data-connection-state]");
+      if (cardBadge) {
+        cardBadge.className = "chip running";
+        delete cardBadge.dataset.verifying;
+        if (busyLabel) cardBadge.textContent = busyLabel;
+      }
+    }
+    const railBadge = root.querySelector(`[data-rail-state="${CSS.escape(platform)}"]`);
+    if (railBadge) {
+      railBadge.className = "chip running";
+      delete railBadge.dataset.verifying;
+      if (busyLabel) railBadge.textContent = busyLabel;
+    }
+  };
+
+  const showSignInError = (form, msg) => {
+    const bwrErr = root.querySelector(".bwr-err");
+    const inlineErr = form.parentElement?.querySelector("[data-signin-error]");
+    if (inlineErr) {
+      inlineErr.textContent = msg;
+      inlineErr.hidden = msg === "";
+    } else if (bwrErr) {
+      bwrErr.textContent = msg;
+      bwrErr.hidden = msg === "";
+    }
+    const bwrInfo = root.querySelector(".bwr-info");
+    if (bwrInfo && msg) bwrInfo.hidden = true;
+  };
+
+  const restoreButtons = (platform) => {
+    for (const form of root.querySelectorAll(`form[data-browser-signin][data-platform="${CSS.escape(platform)}"]`)) {
+      const btn = form.querySelector('button[type="submit"]');
+      if (!btn) continue;
+      btn.disabled = false;
+      btn.classList.remove("is-busy");
+      if (btn.dataset.labelIdle) btn.textContent = btn.dataset.labelIdle;
+    }
+  };
+
+  const syncFromServer = async (platform) => {
+    try {
+      const res = await fetch(location.pathname + location.search, { cache: "no-store", credentials: "same-origin", signal });
+      if (!res.ok) { restoreButtons(platform); return; }
+      const html = await res.text();
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      const esc = CSS.escape(platform);
+
+      // Accounts card & rail
+      const nextCard = doc.getElementById(`acct-${platform}`);
+      const curCard = document.getElementById(`acct-${platform}`);
+      if (curCard && nextCard) {
+        curCard.dataset.configState = nextCard.dataset.configState;
+        const curBadge = curCard.querySelector("[data-connection-state]");
+        const nextBadge = nextCard.querySelector("[data-connection-state]");
+        if (curBadge && nextBadge) {
+          curBadge.className = nextBadge.className;
+          curBadge.textContent = nextBadge.textContent;
+          if (nextBadge.dataset.verifying) curBadge.dataset.verifying = nextBadge.dataset.verifying;
+          else delete curBadge.dataset.verifying;
+        }
+        const curSignIn = curCard.querySelector("[data-config-signin]");
+        const nextSignIn = nextCard.querySelector("[data-config-signin]");
+        if (curSignIn && nextSignIn) {
+          curSignIn.hidden = nextSignIn.hidden;
+          curSignIn.innerHTML = nextSignIn.innerHTML;
+        }
+      }
+      const curRail = root.querySelector(`[data-rail-state="${esc}"]`);
+      const nextRail = doc.querySelector(`[data-rail-state="${esc}"]`);
+      if (curRail && nextRail) {
+        curRail.className = nextRail.className;
+        curRail.textContent = nextRail.textContent;
+        if (nextRail.dataset.verifying) curRail.dataset.verifying = nextRail.dataset.verifying;
+        else delete curRail.dataset.verifying;
+      }
+
+      // Polling table row & Browser tab item (Accounts [data-config-signin] was synced above)
+      for (const curForm of root.querySelectorAll(`form[data-browser-signin][data-platform="${esc}"]`)) {
+        const curCell = curForm.closest(".signins, .bwr-item");
+        if (!curCell || curCard?.contains(curCell)) continue;
+        const nextForm = doc.querySelector(`form[data-browser-signin][data-platform="${esc}"]`);
+        const nextCell = nextForm?.closest(".signins, .bwr-item");
+        if (nextCell) {
+          curCell.innerHTML = nextCell.innerHTML;
+        }
+      }
+    } catch {
+      restoreButtons(platform);
+    }
+  };
+
+  const watchSignIn = (platform, busyLabel) => {
+    let attempts = 0;
+    const poll = async () => {
+      if (signal.aborted) return;
+      attempts++;
+      try {
+        const res = await fetch("/settings/browser/status", { headers: { Accept: "application/json" }, cache: "no-store", signal });
+        if (res.ok) {
+          const data = await res.json();
+          const active = Array.isArray(data.signing_in) && data.signing_in.includes(platform);
+          if (active && attempts < 90) {
+            applyRunning(platform, busyLabel);
+            setTimeout(poll, 2000);
+            return;
+          }
+        }
+      } catch { /* fall through and sync DOM */ }
+      await syncFromServer(platform);
+    };
+    setTimeout(poll, 2000);
+  };
+
+  // Resume watching if SSR rendered an already-active sign-in on initial load.
+  for (const form of root.querySelectorAll("form[data-browser-signin][data-platform]")) {
+    const btn = form.querySelector('button[type="submit"][disabled]');
+    if (btn && form.dataset.platform) {
+      btn.classList.add("is-busy");
+      watchSignIn(form.dataset.platform, btn.dataset.labelBusy || btn.textContent);
+    }
+  }
+
+  root.addEventListener("submit", async (e) => {
+    const form = e.target?.closest?.("form[data-browser-signin]");
+    if (!form) return;
+    e.preventDefault();
+    const btn = e.submitter || form.querySelector('button[type="submit"]');
+    const platform = form.dataset.platform || form.querySelector('[name="platform"]')?.value || "";
+    const busyLabel = btn?.dataset.labelBusy || "";
+    showSignInError(form, "");
+    if (platform) applyRunning(platform, busyLabel);
+    try {
+      const res = await fetch(form.action, {
+        method: "POST",
+        body: new FormData(form),
+        headers: { Accept: "application/json" },
+        credentials: "same-origin",
+        signal,
+      });
+      const reply = await res.json();
+      if (!res.ok || reply.error) {
+        if (platform) await syncFromServer(platform);
+        showSignInError(form, reply.error || "");
+        return;
+      }
+      const bwrInfo = root.querySelector(".bwr-info");
+      if (bwrInfo && reply.message) {
+        bwrInfo.textContent = reply.message;
+        bwrInfo.hidden = false;
+      }
+      if (reply.started && platform) {
+        window.dispatchEvent(new CustomEvent("huntdeck:signin-started", { detail: { platform } }));
+        watchSignIn(platform, busyLabel);
+      }
+    } catch {
+      if (!signal.aborted) form.submit();
+    }
+  }, { signal });
+});

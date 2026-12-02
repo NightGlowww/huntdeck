@@ -26,7 +26,8 @@ type signIn struct {
 	// Watch links Settings' Browser tab, for website logins when VNC is
 	// on: to see a login, or finish one by hand.
 	Watch     string
-	CanSignIn bool // true when immediate browser sign-in is available from Polling
+	CanSignIn bool // true when immediate browser sign-in is available
+	SigningIn bool // true while an immediate sign-in is running right now
 }
 
 // signPart is "accepted 4m ago": text, then how long ago When, how long
@@ -85,10 +86,17 @@ func (s *server) signInsWithContext(ctx context.Context, p PlatformInfo, latest 
 		out = append(out, line)
 	}
 	if s.hasBrowser() {
+		signing := s.isSigningIn(p.Name)
 		for i := range out {
 			if out[i].NameKey == "Website login" {
 				out[i].Platform = p.Name
 				out[i].CanSignIn = s.SignIn != nil
+				out[i].SigningIn = signing
+				if signing {
+					out[i].State = "running"
+					out[i].LabelKey = "Signing in…"
+					out[i].Problem, out[i].ProblemKey, out[i].ActionKey, out[i].ActionURL = "", "", "", ""
+				}
 				if s.VNC != nil {
 					out[i].Watch = actionWithAccountReturn("/settings?tab=browser", accountReturnFromContext(ctx))
 				}

@@ -89,7 +89,23 @@ func (s *server) browserStatus(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusNotFound, browserReply{})
 		return
 	}
-	writeJSON(w, http.StatusOK, browserReply{Running: s.Browser.Running()})
+	writeJSON(w, http.StatusOK, browserReply{Running: s.Browser.Running(), SigningIn: s.activeSignIns()})
+}
+
+func (s *server) activeSignIns() []string {
+	s.signInMu.Lock()
+	defer s.signInMu.Unlock()
+	if len(s.signingIn) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(s.signingIn))
+	for k, v := range s.signingIn {
+		if v {
+			out = append(out, k)
+		}
+	}
+	slices.Sort(out)
+	return out
 }
 
 // browserShow brings a platform's tab to the front.
@@ -180,9 +196,10 @@ func (s *server) browserSignIn(w http.ResponseWriter, r *http.Request) {
 	const msgKey = "browser-signin-started"
 	if strings.Contains(r.Header.Get("Accept"), "application/json") {
 		reply := browserReply{
-			Started: true,
-			Message: s.translateFlash(r, flashMessages[msgKey]),
-			Running: s.Browser.Running(),
+			Started:   true,
+			Message:   s.translateFlash(r, flashMessages[msgKey]),
+			Running:   s.Browser.Running(),
+			SigningIn: s.activeSignIns(),
 		}
 		writeJSON(w, http.StatusAccepted, reply)
 		return
@@ -195,10 +212,12 @@ func (s *server) browserSignIn(w http.ResponseWriter, r *http.Request) {
 }
 
 func browserReturnTarget(raw string) string {
-	if raw == "/settings" {
-		return "/settings"
+	switch raw {
+	case "/settings", "/settings?tab=accounts", "/settings?tab=browser":
+		return raw
+	default:
+		return "/settings?tab=browser"
 	}
-	return "/settings?tab=browser"
 }
 
 func (s *server) translateFlash(r *http.Request, msg string) string {
@@ -210,10 +229,11 @@ func (s *server) translateFlash(r *http.Request, msg string) string {
 
 // browserReply is the answer to the Browser tab's script.
 type browserReply struct {
-	Running bool   `json:"running"`
-	Started bool   `json:"started,omitempty"`
-	Message string `json:"message,omitempty"`
-	Error   string `json:"error,omitempty"`
+	Running   bool     `json:"running"`
+	Started   bool     `json:"started,omitempty"`
+	SigningIn []string `json:"signing_in,omitempty"`
+	Message   string   `json:"message,omitempty"`
+	Error     string   `json:"error,omitempty"`
 }
 
 // browserDone answers the tab's script with JSON, or a form post (no

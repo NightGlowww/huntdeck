@@ -15,6 +15,26 @@ start) stay compatible within a major version.
 - HuntDeck Public has a shorter banner with a single self-hosting link.
   Feedback and the optional X account link are in the sidebar.
 
+## [2.1.2] - 2026-12-02
+
+### Improved
+
+- Settings › Accounts: widen `.acct-workbench .acct-grid` to fill the right
+  pane (`max-width: none`), slim down the summary strip and form vertical rhythm,
+  align helper text beneath inputs on desktop, and place `Refresh connection
+  status` inline with `Save and connect` so full provider forms fit cleanly
+  without unnecessary vertical scrolling.
+- Verification & Sign-in Progress: add animated progress indicators on `.chip.running`
+  (`Signing in…`) and `Waiting for verification` (`[data-verifying]`) badges,
+  report active `signing_in` platforms from `GET /settings/browser/status`, and
+  handle `Sign in now` (`立即登录`) in place on Accounts, Polling, and Browser
+  tabs without reloading or jumping away from the active tab.
+
+### Fixed
+
+- Chinese UI: fix `"Saved"` badge translation in [zh.json](internal/i18n/catalog/zh.json)
+  from `"保存于"` to `"已保存"`.
+
 ## [2.1.1] - 2026-12-02
 
 ### Added

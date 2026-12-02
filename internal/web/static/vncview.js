@@ -245,31 +245,9 @@ for (const form of document.querySelectorAll('form[data-browser]')) {
   });
 }
 
-for (const form of document.querySelectorAll('form[data-browser-signin]')) {
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const button = e.submitter || form.querySelector('button');
-    button.disabled = true;
-    try {
-      const res = await fetch(form.action, { method: 'POST', body: new FormData(form), headers: { Accept: 'application/json' } });
-      const reply = await res.json();
-      if (reply.error) {
-        showInfo('');
-        showError(reply.error);
-        return;
-      }
-      showError('');
-      showInfo(reply.message || '');
-      if (reply.started) {
-        startPolling();
-        if (watching) {
-          setTimeout(pollStatus, 800);
-        }
-      }
-    } catch {
-      form.submit();
-    } finally {
-      button.disabled = false;
-    }
-  });
-}
+window.addEventListener('huntdeck:signin-started', () => {
+  startPolling();
+  if (watching) {
+    setTimeout(pollStatus, 800);
+  }
+});
