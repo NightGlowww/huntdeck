@@ -437,4 +437,65 @@ func TestAccountsWorkbenchAndPollingSignInCSS(t *testing.T) {
 	if !qscoreWrapOK || !qscoreWidthOK || !strings.Contains(qt, `<th class="c-qscore">`) || scoreIdx < 0 || meterIdx < 0 || scoreIdx > meterIdx {
 		t.Errorf("HuntQueue score layout mismatch: wrap=%v width=%v thOK=%v scoreIdx=%d meterIdx=%d", qscoreWrapOK, qscoreWidthOK, strings.Contains(qt, `<th class="c-qscore">`), scoreIdx, meterIdx)
 	}
+
+	_, appBody := e.do(c, http.MethodGet, "/settings?tab=application", nil, nil)
+	for _, want := range []string{
+		`class="acct-intro"`,
+		`href="/programs/independent/new"`,
+		`data-sources-editor`,
+		`data-sources-add`,
+		`data-sources-mode`,
+		`data-ival-presets="acct-HUNTDECK_SOURCES_INTERVAL"`,
+		`id="custom-source-schema"`,
+		`data-copy="#custom-source-schema"`,
+	} {
+		if !strings.Contains(appBody, want) {
+			t.Errorf("application custom sources UI missing %s", want)
+		}
+	}
+	if _, rest, ok := strings.Cut(appBody, `<pre class="code" id="custom-source-schema"><code>`); !ok {
+		t.Fatal("missing custom-source-schema pre code block")
+	} else if rawSchema, _, ok := strings.Cut(rest, `</code></pre>`); !ok {
+		t.Fatal("unterminated custom-source-schema pre code block")
+	} else {
+		var schemaDoc map[string]any
+		if err := json.Unmarshal([]byte(html.UnescapeString(rawSchema)), &schemaDoc); err != nil {
+			t.Fatalf("custom-source-schema invalid JSON: %v", err)
+		}
+		if schemaDoc["version"] != float64(1) {
+			t.Errorf("custom-source-schema version = %v, want 1", schemaDoc["version"])
+		}
+	}
+	_, appZhBody := e.do(c, http.MethodGet, "/settings?tab=application", nil, http.Header{"Accept-Language": {"zh-CN,zh;q=0.9"}})
+	for _, want := range []string{"手动添加项目", "添加来源", "切换纯文本编辑", "HuntDeck JSON 格式与规则说明"} {
+		if !strings.Contains(appZhBody, want) {
+			t.Errorf("application custom sources Chinese UI missing %q", want)
+		}
+	}
+
+	var textareaMatchedInput bool
+	for _, r := range parseCSS(string(formsCSS), "09-forms.css") {
+		if r.sel == "textarea" && r.props["border"] == "1px solid var(--border-2)" && r.props["background"] == "var(--surface)" {
+			textareaMatchedInput = true
+		}
+	}
+	if !textareaMatchedInput {
+		t.Error("09-forms.css textarea does not match var(--border-2) and var(--surface)")
+	}
+	var hasSrcEditor, hasAcctIntro, hasAcctFoot, hasIvalChip bool
+	for _, r := range parseCSS(cssText, "25-accounts.css") {
+		switch r.sel {
+		case ".src-editor":
+			hasSrcEditor = true
+		case ".acct-intro":
+			hasAcctIntro = true
+		case ".acct-foot":
+			hasAcctFoot = true
+		case ".ival-chip":
+			hasIvalChip = true
+		}
+	}
+	if !hasSrcEditor || !hasAcctIntro || !hasAcctFoot || !hasIvalChip {
+		t.Errorf("25-accounts.css missing custom sources rules: srcEditor=%v intro=%v foot=%v ivalChip=%v", hasSrcEditor, hasAcctIntro, hasAcctFoot, hasIvalChip)
+	}
 }

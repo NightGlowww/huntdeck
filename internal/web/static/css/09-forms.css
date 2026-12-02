@@ -10,7 +10,7 @@ select {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M4 6l4 4 4-4' stroke='%2364748b' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right 9px center; background-size: 14px 14px;
 }
-textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--border-input); border-radius: 6px; background: var(--surface-2); color: var(--text);
+textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--border-2); border-radius: 6px; background: var(--surface); color: var(--text);
   font: calc(12.5px * var(--fs, 1))/1.6 var(--mono); resize: vertical; white-space: pre; overflow-wrap: normal; overflow-x: auto;
   transition: border-color .14s ease, box-shadow .14s ease; }
 input[type="search"]:focus-visible, input[type="text"]:focus-visible, input[type="url"]:focus-visible, input[type="password"]:focus-visible, input[type="number"]:focus-visible, input[type="time"]:focus-visible, input[type="date"]:focus-visible, select:focus-visible, textarea:focus-visible {

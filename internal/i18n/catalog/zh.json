@@ -3239,6 +3239,23 @@
   "Repeat the new access password": "再次输入新访问密码",
   "Default interface language for new visits. You can still switch languages anytime from the sidebar.": "新访问的默认界面语言。你仍可随时在左侧边栏切换语言。",
   "Controls the live browser viewer on Settings › Browser for inspecting or finishing website logins.": "控制“设置 › 浏览器”中的实时画面查看器，用于在线查看或完成登录验证。",
-  "Run the login browser without a visible window. Keep off when using the live browser viewer.": "以无窗口模式运行登录浏览器。需要使用在线浏览器画面时请保持关闭。"
+  "Run the login browser without a visible window. Keep off when using the live browser viewer.": "以无窗口模式运行登录浏览器。需要使用在线浏览器画面时请保持关闭。",
+  "Poll platforms HuntDeck has no built-in client for by pointing to a JSON feed (an HTTP(S) URL or a container file path such as /data/sources/acme.json). Programs and scope flow into Changes, Targets and HuntQueue like any built-in platform.": "通过指向一个 JSON 订阅源（HTTP(S) 地址或容器内文件路径，如 /data/sources/acme.json），接入 HuntDeck 尚未内置客户端的平台。项目与范围会像内置平台一样进入变更、目标和狩猎队列。",
+  "Only maintaining a few programs by hand?": "如果只需手动维护少数几个项目，可直接：",
+  "Add a program manually": "手动添加项目",
+  "HuntDeck JSON format and rules": "HuntDeck JSON 格式与规则说明",
+  "Name: 2 to 31 lowercase letters, digits or dashes, without reusing a built-in platform name.": "来源名称：2 到 31 位小写字母、数字或短横线，且不能与内置平台重名。",
+  "Location: an HTTP(S) URL without embedded credentials, or an absolute container path (write atomically via rename).": "来源地址：不含内嵌账号密码的 HTTP(S) URL，或容器内的绝对文件路径（建议通过 rename 原子写入）。",
+  "Document: version 1 JSON up to 32 MB with handle, name, url and scope identifiers for each program.": "文档格式：version 为 1 的 JSON，最大 32 MB，每个项目需包含 handle、name、url 及 scope 条目。",
+  "Minimal JSON example": "最小可用 JSON 示例",
+  "Source name": "来源名称",
+  "e.g. acme": "例如 acme",
+  "JSON URL or file path": "JSON 地址或容器文件路径",
+  "https://feeds.example.com/programs.json or /data/sources/acme.json": "https://feeds.example.com/programs.json 或 /data/sources/acme.json",
+  "Edit as plain text": "切换纯文本编辑",
+  "Edit as rows": "切换按行编辑",
+  "No custom sources configured yet. Add a source to poll an external JSON feed.": "尚未配置自定义来源。点击添加来源即可订阅外部 JSON 项目源。",
+  "Add source": "添加来源",
+  "Quick intervals": "快捷间隔"
  }
 }

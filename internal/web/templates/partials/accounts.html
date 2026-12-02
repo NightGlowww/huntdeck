@@ -52,6 +52,10 @@
     <span class="chip {{.State}}" data-connection-state{{if eq .StateKey "Waiting for verification"}} data-verifying="1"{{end}}>{{T .StateKey}}</span></div>
   <div class="acct-signin signins" data-config-signin{{if not .SignIn}} hidden{{end}}>{{range .SignIn}}{{template "signin" .}}{{end}}</div>
   {{if eq .Key "huntmail"}}<div class="acct-signin small">{{with .MailStatus}}{{if .OK}}<span class="chip ok">{{T "connected"}}</span>{{with .Version}} HuntMail {{.}} ·{{end}} {{num .Messages}} {{if eq .Messages 1}}{{T "message"}}{{else}}{{T "messages"}}{{end}}{{else}}<span class="chip failed">{{T "Needs attention"}}</span> {{T "Review the inbox address and API key, then try again."}}{{end}}{{else}}<span class="muted">{{T "Connect your HuntMail inbox to read mail in HuntDeck."}}</span>{{end}}</div>{{end}}
+  {{if eq .Key "sources"}}<div class="acct-intro">
+    <p class="acct-intro-text">{{T "Poll platforms HuntDeck has no built-in client for by pointing to a JSON feed (an HTTP(S) URL or a container file path such as /data/sources/acme.json). Programs and scope flow into Changes, Targets and HuntQueue like any built-in platform."}}</p>
+    <p class="acct-intro-alt muted small">{{T "Only maintaining a few programs by hand?"}} <a class="link" href="/programs/independent/new">{{T "Add a program manually"}}</a></p>
+  </div>{{end}}
   <form method="post" action="/settings/accounts" class="acct-form" id="config-{{.Key}}" autocomplete="off" data-config-form{{if $.KeyUnavailable}} data-config-locked{{end}}>
     <fieldset class="acct-fields"{{if $.KeyUnavailable}} disabled{{end}}>
     <input type="hidden" name="group" value="{{.Key}}">
@@ -64,6 +68,16 @@
       {{if .Advanced}}<details class="acct-sec acct-more"{{if .AdvancedOpen}} open{{end}}><summary>{{T "Sync preferences and request limits"}}</summary>{{range .Advanced}}{{template "acct-field" .}}{{end}}</details>{{end}}
     {{else}}
       {{$primary := false}}{{$advanced := false}}{{$invalidAdvanced := false}}{{range .Fields}}{{if .AdvancedControl}}{{$advanced = true}}{{if .ErrorKey}}{{$invalidAdvanced = true}}{{end}}{{else}}{{$primary = true}}{{end}}{{end}}{{if $primary}}<div class="acct-sec">{{range .Fields}}{{if not .AdvancedControl}}{{template "acct-field" .}}{{end}}{{end}}</div>{{end}}{{if $advanced}}<details class="acct-sec acct-more"{{if $invalidAdvanced}} open{{end}}><summary>{{T "Advanced settings"}}</summary>{{range .Fields}}{{if .AdvancedControl}}{{template "acct-field" .}}{{end}}{{end}}</details>{{end}}
+      {{if and (eq .Key "sources") .ExampleJSON}}<details class="acct-sec acct-more src-schema">
+        <summary>{{T "HuntDeck JSON format and rules"}}</summary>
+        <ul class="src-rules muted small">
+          <li>{{T "Name: 2 to 31 lowercase letters, digits or dashes, without reusing a built-in platform name."}}</li>
+          <li>{{T "Location: an HTTP(S) URL without embedded credentials, or an absolute container path (write atomically via rename)."}}</li>
+          <li>{{T "Document: version 1 JSON up to 32 MB with handle, name, url and scope identifiers for each program."}}</li>
+        </ul>
+        <div class="src-schema-head"><span class="muted small">{{T "Minimal JSON example"}}</span><button type="button" class="secondary small" data-copy="#custom-source-schema"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span class="label">{{T "Copy"}}</span></button></div>
+        <pre class="code" id="custom-source-schema"><code>{{.ExampleJSON}}</code></pre>
+      </details>{{end}}
     {{end}}
     {{template "configuration-feedback" .}}
     <div class="acct-actions"><button type="submit" class="small"{{if .Platform}} name="connect" value="1"{{end}}{{if readOnly}} disabled{{end}}>{{if .Platform}}{{T "Save and connect"}}{{else}}{{T "Save settings"}}{{end}}</button>{{if and .Platform .Configured}}<span class="acct-check acct-check-inline" data-connection-check><span class="muted small" data-connection-message data-slow-message="{{T "The connection check is taking longer. You can return later or refresh its status."}}"></span><button type="button" class="linkish small" data-connection-refresh>{{T "Refresh connection status"}}</button></span>{{end}}{{if .Disconnectable}}<details class="acct-disconnect"><summary class="button ghost small">{{T "Disconnect"}}</summary><p class="muted small">{{T "This removes the connection credentials. Stored history and other preferences are kept."}}</p><button type="submit" name="disconnect" value="1" class="small danger" formnovalidate>{{if .Platform}}{{T "Disconnect platform"}}{{else}}{{T "Disconnect service"}}{{end}}</button></details>{{end}}</div>
@@ -79,17 +93,40 @@
 {{end}}
 
 {{define "acct-field"}}
-<div class="acct-field{{if .ErrorKey}} invalid{{end}}"{{if .Provider}} data-configuration-provider="{{.Provider}}"{{end}}>
+<div class="acct-field{{if .Multiline}} acct-field-top{{end}}{{if .ErrorKey}} invalid{{end}}"{{if .Provider}} data-configuration-provider="{{.Provider}}"{{end}}>
   <label for="acct-{{.Name}}" class="acct-label">{{T .Label}}</label>
-  <div class="acct-input">
+  <div class="acct-input{{if eq .Name "HUNTDECK_SOURCES"}} acct-input-sources{{else if eq .Name "HUNTDECK_SOURCES_INTERVAL"}} acct-input-interval{{end}}">
     {{if .Options}}<select id="acct-{{.Name}}" name="{{.Name}}"{{if .ErrorKey}} aria-invalid="true" aria-describedby="error-{{.Name}}"{{end}}>{{range .Options}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{T .Label}}</option>{{end}}</select>
-    {{else if .Multiline}}<textarea id="acct-{{.Name}}" name="{{.Name}}" rows="4" maxlength="8192" spellcheck="false"{{if .ErrorKey}} aria-invalid="true" aria-describedby="error-{{.Name}}"{{end}}>{{.Value}}</textarea>
+    {{else if .Multiline}}<textarea id="acct-{{.Name}}" name="{{.Name}}" rows="4" maxlength="8192" spellcheck="false"{{if eq .Name "HUNTDECK_SOURCES"}} placeholder="acme=https://feeds.example.com/programs.json"{{end}}{{if .ErrorKey}} aria-invalid="true" aria-describedby="error-{{.Name}}"{{end}}>{{.Value}}</textarea>
+      {{if eq .Name "HUNTDECK_SOURCES"}}<div class="src-editor" data-sources-editor hidden
+        data-label-name="{{T "Source name"}}"
+        data-placeholder-name="{{T "e.g. acme"}}"
+        data-label-location="{{T "JSON URL or file path"}}"
+        data-placeholder-location="{{T "https://feeds.example.com/programs.json or /data/sources/acme.json"}}"
+        data-label-remove="{{T "Remove"}}"
+        data-mode-text="{{T "Edit as plain text"}}"
+        data-mode-rows="{{T "Edit as rows"}}">
+        <div class="src-head" data-sources-head hidden><span>{{T "Source name"}}</span><span>{{T "JSON URL or file path"}}</span><span></span></div>
+        <div class="src-rows" data-sources-rows></div>
+        <p class="src-empty muted small" data-sources-empty hidden>{{T "No custom sources configured yet. Add a source to poll an external JSON feed."}}</p>
+        <div class="src-bar">
+          <button type="button" class="secondary small" data-sources-add><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>{{T "Add source"}}</button>
+          <button type="button" class="ghost small src-mode-btn" data-sources-mode>{{T "Edit as plain text"}}</button>
+        </div>
+      </div>{{end}}
     {{else if eq .Kind "bool"}}<label class="toggle"><input type="checkbox" id="acct-{{.Name}}" name="{{.Name}}" value="true"{{if .On}} checked{{end}}> <span class="muted small">{{if .On}}{{T "on"}}{{else}}{{T "off"}}{{end}}</span></label><input type="hidden" name="{{.Name}}" value="">
     {{else if .Secret}}<input type="password" id="acct-{{.Name}}" name="{{.Name}}" autocomplete="new-password" spellcheck="false" maxlength="4096"{{if .ErrorKey}} aria-invalid="true" aria-describedby="error-{{.Name}}"{{end}}
       placeholder="{{if .KeyUnavailable}}{{T "Saved value unavailable"}}{{else if .Unreadable}}{{T "Enter again to reconnect"}}{{else if .Set}}{{T "Saved · leave blank to keep"}}{{else}}{{T "Not set"}}{{end}}">
       {{if and .CanRemove (or .Set .Unreadable)}}<label class="acct-clear" title="{{T "Remove this saved value when you save the form"}}"><input type="checkbox" name="clear_{{.Name}}" value="1"><span class="acct-clear-face">{{T "Remove"}}</span></label>{{end}}
-    {{else}}<input type="text" id="acct-{{.Name}}" name="{{.Name}}" value="{{.Value}}" spellcheck="false" maxlength="512"{{if eq .Kind "number"}} inputmode="decimal"{{end}}{{if .ErrorKey}} aria-invalid="true" aria-describedby="error-{{.Name}}"{{end}}
-      placeholder="{{if .PlaceholderKey}}{{T .PlaceholderKey}}{{else if .Default}}{{.Default}} {{T "(default)"}}{{else}}{{T "Not set"}}{{end}}">{{end}}
+    {{else}}<input type="text" id="acct-{{.Name}}" name="{{.Name}}" value="{{.Value}}"{{if eq .Name "HUNTDECK_SOURCES_INTERVAL"}} class="interval-input"{{end}} spellcheck="false" maxlength="512"{{if eq .Kind "number"}} inputmode="decimal"{{end}}{{if .ErrorKey}} aria-invalid="true" aria-describedby="error-{{.Name}}"{{end}}
+      placeholder="{{if .PlaceholderKey}}{{T .PlaceholderKey}}{{else if .Default}}{{.Default}} {{T "(default)"}}{{else}}{{T "Not set"}}{{end}}">
+      {{if eq .Name "HUNTDECK_SOURCES_INTERVAL"}}<div class="ival-presets" data-ival-presets="acct-{{.Name}}" data-default="{{.Default}}" role="group" aria-label="{{T "Quick intervals"}}">
+        <button type="button" class="ival-chip" data-ival-pick="30m">30m</button>
+        <button type="button" class="ival-chip" data-ival-pick="1h">1h</button>
+        <button type="button" class="ival-chip" data-ival-pick="6h">6h</button>
+        <button type="button" class="ival-chip" data-ival-pick="12h">12h</button>
+        <button type="button" class="ival-chip" data-ival-pick="24h">24h</button>
+      </div>{{end}}{{end}}
   </div>
   <p class="acct-error" id="error-{{.Name}}" data-field-error{{if not .ErrorKey}} hidden{{end}}>{{if .ErrorKey}}{{T .ErrorKey}}{{end}}</p>
   {{if and .Unreadable (not .KeyUnavailable)}}<p class="acct-help acct-error">{{T "This saved value could not be read. Enter it again to restore the connection."}}</p>{{end}}

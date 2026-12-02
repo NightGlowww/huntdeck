@@ -41,6 +41,8 @@
 /* A field: label, input, where the value came from, help under it. */
 .acct-field { display: grid; grid-template-columns: minmax(140px, 200px) minmax(0, 1fr);
   gap: 10px 14px; align-items: center; }
+.acct-field.acct-field-top { align-items: start; }
+.acct-field.acct-field-top .acct-label { padding-top: 7px; }
 .acct-field .acct-help { grid-column: 1 / -1; margin: 2px 0 0; }
 .acct-label { font-size: calc(13px * var(--fs, 1)); font-weight: 550; display: grid; gap: 1px; color: var(--text-2); line-height: 1.35; }
 .acct-label code { justify-self: start; padding: 0; background: none; color: var(--muted);
@@ -53,7 +55,9 @@
 .acct-feedback, .acct-error { grid-column: 1 / -1; margin: 0; line-height: 1.5; font-size: 13px; }
 .acct-feedback.bad, .acct-error { color: var(--bad); }
 .acct-error[hidden], .acct-feedback[hidden] { display: none; }
-.acct-field.invalid .acct-input > input { border-color: var(--bad); }
+.acct-field.invalid .acct-input > input,
+.acct-field.invalid .acct-input > textarea,
+.acct-field.invalid .src-editor { border-color: var(--bad); }
 .acct-form[aria-busy="true"] { opacity: .8; }
 .signin-why p { margin: 4px 0 6px; }
 .signin-why .link { display: inline-flex; padding-block: 5px; }
@@ -165,6 +169,28 @@
 .signin-err[hidden] { display: none; }
 .acct:focus { outline: none; }
 .acct:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.acct-foot { margin: 14px 2px 0; line-height: 1.5; }
+.acct-intro { padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--surface-2); display: grid; gap: 4px; }
+.acct-intro-text { margin: 0; color: var(--text-2); font-size: calc(13px * var(--fs, 1)); line-height: 1.5; }
+.acct-intro-alt { margin: 0; }
+.acct-input-sources { flex-direction: column; align-items: stretch; gap: 8px; }
+.src-editor { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); }
+.src-editor[hidden], .src-head[hidden], .src-empty[hidden] { display: none; }
+.src-head { display: grid; grid-template-columns: minmax(120px, 160px) minmax(0, 1fr) 64px; gap: 8px; padding: 0 2px;
+  color: var(--muted); font-size: calc(11.5px * var(--fs, 1)); font-weight: 600; }
+.src-rows { display: grid; gap: 8px; }
+.src-row { display: grid; grid-template-columns: minmax(120px, 160px) minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.src-empty { margin: 0; padding: 14px 12px; border: 1px dashed var(--border-2); border-radius: 6px; background: var(--surface); text-align: center; }
+.src-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-top: 2px; }
+.acct-input-interval { flex-wrap: wrap; gap: 8px 10px; }
+.acct-input-interval input.interval-input { flex: 0 0 132px; width: 132px; }
+.ival-presets { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.ival-chip { height: 28px; padding: 0 10px; border: 1px solid var(--border-2); border-radius: 999px; background: var(--surface);
+  color: var(--text-2); font: 500 calc(12px * var(--fs, 1))/1 var(--mono); cursor: pointer; }
+.ival-chip:hover { border-color: var(--accent); color: var(--text); background: var(--surface-2); }
+.ival-chip.on, .ival-chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-weak); color: var(--accent); font-weight: 600; }
+.src-rules { margin: 0 0 10px; padding-left: 18px; display: grid; gap: 4px; line-height: 1.5; }
+.src-schema-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
 
 /* ---- Layouts: after every base rule, never before ---- */
 @media (min-width: 1500px) {
@@ -215,6 +241,11 @@
   .acct-disconnect > summary, .acct-disconnect button,
   .acct-check button { min-height: 44px; }
   .signin-why .link { min-height: 44px; align-items: center; }
+  .src-head { display: none; }
+  .src-row { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); }
+  .src-row .src-rm { justify-self: end; }
+  .acct-input-interval input.interval-input { flex: 1 1 120px; width: auto; }
+  .acct-field.acct-field-top .acct-label { padding-top: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .button.is-busy::after, button.is-busy::after { animation: none; }

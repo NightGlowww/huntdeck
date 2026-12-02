@@ -15,6 +15,21 @@ start) stay compatible within a major version.
 - HuntDeck Public has a shorter banner with a single self-hosting link.
   Feedback and the optional X account link are in the sidebar.
 
+## [2.1.6] - 2026-12-02
+
+### Improved
+
+- **Settings › Application › Custom sources**: Replaced the bare textarea and
+  unaligned footer with a clear explainer banner (including a direct link to
+  [Add a program manually](/programs/independent/new) for one-off programs), a
+  progressive-enhancement structured row editor (`Name` / `JSON URL or file
+  path` rows with Add, Remove, and Plain-text toggle), quick interval presets
+  (`30m`, `1h`, `6h`, `12h`, `24h`), and a collapsible HuntDeck JSON v1 schema
+  guide with a copyable minimal example (`accounts.go`, `accounts.html`,
+  `restart.js`, `09-forms.css`, `25-accounts.css`).
+- Unified `<textarea>` surface/border styling with inputs and added breathing
+  room to `.acct-foot`.
+
 ## [2.1.5] - 2026-12-02
 
 ### Improved

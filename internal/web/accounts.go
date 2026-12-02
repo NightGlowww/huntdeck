@@ -60,8 +60,9 @@ type accountGroup struct {
 	SignIn            []signIn // how its credentials did, from Polling's row
 	// Aside is the box's heading note; MailStatus how HuntMail answered
 	// (its box only).
-	Aside      string
-	MailStatus *mailStatus
+	Aside       string
+	ExampleJSON string
+	MailStatus  *mailStatus
 }
 
 // mailStatus is how HuntMail answered just now, for its Accounts box.
@@ -163,6 +164,8 @@ func (s *server) accountsTab(ctx context.Context, rows []platformRow, tab string
 			g.Label, g.Aside = "Scan handoff", "a ScopeSentry instance"
 		case key == config.GroupJev:
 			g.Label, g.Aside = "Decision model", "asked before a handoff"
+		case key == config.GroupSources:
+			g.ExampleJSON = customSourceExampleJSON
 		}
 		for _, f := range fields {
 			if f.Group != key {
@@ -418,3 +421,23 @@ func acctSection(name string) string {
 	}
 	return "advanced"
 }
+
+const customSourceExampleJSON = `{
+  "version": 1,
+  "complete": true,
+  "programs": [
+    {
+      "handle": "acme",
+      "name": "Acme Corp",
+      "url": "https://platform.example.com/programs/acme",
+      "offers_bounty": true,
+      "currency": "USD",
+      "bounty_min": 100,
+      "bounty_max": 5000,
+      "scope": [
+        {"identifier": "*.acme.example.com", "type": "wildcard", "max_severity": "critical"},
+        {"identifier": "admin.acme.example.com", "in_scope": false}
+      ]
+    }
+  ]
+}`

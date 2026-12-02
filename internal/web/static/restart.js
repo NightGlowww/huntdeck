@@ -126,11 +126,134 @@
         }
       };
       if (provider) { updateProvider(); provider.addEventListener("change", updateProvider, { signal }); }
+      for (const editor of form.querySelectorAll("[data-sources-editor]")) {
+        const box = editor.closest(".acct-input");
+        const textarea = box?.querySelector('textarea[name="HUNTDECK_SOURCES"]');
+        const head = editor.querySelector("[data-sources-head]");
+        const rowsEl = editor.querySelector("[data-sources-rows]");
+        const emptyEl = editor.querySelector("[data-sources-empty]");
+        const addBtn = editor.querySelector("[data-sources-add]");
+        const modeBtn = editor.querySelector("[data-sources-mode]");
+        if (!textarea || !rowsEl) continue;
+        let plainMode = false;
+        const parseSources = raw => String(raw || "").trim().split(/\s+/).filter(Boolean).map(token => {
+          const idx = token.indexOf("=");
+          return idx >= 0 ? { name: token.slice(0, idx), loc: token.slice(idx + 1) } : { name: token, loc: "" };
+        });
+        const updateEmptyState = () => {
+          const hasRows = rowsEl.children.length > 0;
+          if (head) head.hidden = !hasRows;
+          if (emptyEl) emptyEl.hidden = hasRows;
+        };
+        const syncToTextarea = () => {
+          const lines = [...rowsEl.querySelectorAll(".src-row")].map(row => {
+            const name = row.querySelector("[data-src-name]").value.trim();
+            const loc = row.querySelector("[data-src-loc]").value.trim();
+            if (!name && !loc) return "";
+            return loc ? `${name}=${loc}` : name;
+          }).filter(Boolean);
+          textarea.value = lines.join("\n");
+        };
+        const appendRow = (item = { name: "", loc: "" }) => {
+          const row = document.createElement("div");
+          row.className = "src-row";
+          const nameInput = document.createElement("input");
+          nameInput.type = "text";
+          nameInput.className = "src-name";
+          nameInput.dataset.srcName = "";
+          nameInput.autocomplete = "off";
+          nameInput.spellcheck = false;
+          nameInput.placeholder = editor.dataset.placeholderName || "";
+          nameInput.setAttribute("aria-label", editor.dataset.labelName || "");
+          nameInput.value = item.name || "";
+          const locInput = document.createElement("input");
+          locInput.type = "text";
+          locInput.className = "src-loc";
+          locInput.dataset.srcLoc = "";
+          locInput.autocomplete = "off";
+          locInput.spellcheck = false;
+          locInput.placeholder = editor.dataset.placeholderLocation || "";
+          locInput.setAttribute("aria-label", editor.dataset.labelLocation || "");
+          locInput.value = item.loc || "";
+          const rmBtn = document.createElement("button");
+          rmBtn.type = "button";
+          rmBtn.className = "ghost small danger src-rm";
+          rmBtn.dataset.srcRemove = "";
+          rmBtn.textContent = editor.dataset.labelRemove || "";
+          nameInput.addEventListener("input", syncToTextarea);
+          locInput.addEventListener("input", syncToTextarea);
+          rmBtn.addEventListener("click", () => {
+            row.remove();
+            updateEmptyState();
+            syncToTextarea();
+          });
+          row.append(nameInput, locInput, rmBtn);
+          rowsEl.append(row);
+          updateEmptyState();
+          return nameInput;
+        };
+        const renderRows = items => {
+          rowsEl.replaceChildren();
+          for (const item of items) appendRow(item);
+          updateEmptyState();
+        };
+        const setMode = plain => {
+          if (plain) {
+            syncToTextarea();
+            plainMode = true;
+            rowsEl.hidden = true;
+            if (head) head.hidden = true;
+            if (emptyEl) emptyEl.hidden = true;
+            textarea.hidden = false;
+            if (modeBtn) modeBtn.textContent = editor.dataset.modeRows || "";
+          } else {
+            plainMode = false;
+            textarea.hidden = true;
+            rowsEl.hidden = false;
+            renderRows(parseSources(textarea.value));
+            if (modeBtn) modeBtn.textContent = editor.dataset.modeText || "";
+          }
+        };
+        editor._syncSources = () => { if (!plainMode) syncToTextarea(); };
+        editor.hidden = false;
+        setMode(false);
+        addBtn?.addEventListener("click", () => {
+          if (plainMode) setMode(false);
+          const input = appendRow();
+          input.focus();
+        }, { signal });
+        modeBtn?.addEventListener("click", () => {
+          setMode(!plainMode);
+        }, { signal });
+      }
+      for (const group of form.querySelectorAll("[data-ival-presets]")) {
+        const input = document.getElementById(group.dataset.ivalPresets);
+        if (!input) continue;
+        const picks = [...group.querySelectorAll("[data-ival-pick]")];
+        const syncPresets = () => {
+          const cur = (input.value.trim() || group.dataset.default || "").toLowerCase();
+          for (const btn of picks) {
+            const on = btn.dataset.ivalPick.toLowerCase() === cur;
+            btn.classList.toggle("on", on);
+            btn.setAttribute("aria-pressed", on ? "true" : "false");
+          }
+        };
+        syncPresets();
+        input.addEventListener("input", syncPresets, { signal });
+        for (const btn of picks) {
+          btn.addEventListener("click", () => {
+            input.value = btn.dataset.ivalPick;
+            syncPresets();
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+          }, { signal });
+        }
+      }
       form.addEventListener("submit", async event => {
         event.preventDefault();
         if (form.getAttribute("aria-busy") === "true" || form.hasAttribute("data-config-locked")) return;
         const feedback = form.querySelector("[data-config-feedback]");
         if (!feedback) return;
+        for (const editor of form.querySelectorAll("[data-sources-editor]")) editor._syncSources?.();
         const body = new URLSearchParams(new FormData(form));
         if (event.submitter?.name) body.append(event.submitter.name, event.submitter.value);
         const controls = [...form.elements].map(el => [el, el.disabled]);
@@ -193,7 +316,11 @@
             const recovery = form.parentElement.querySelector("[data-config-recovery]");
             if (recovery) recovery.hidden = false;
           }
-          firstInvalid?.focus();
+          if (firstInvalid?.hidden && firstInvalid.name === "HUNTDECK_SOURCES") {
+            firstInvalid.closest(".acct-input")?.querySelector(".src-row input")?.focus();
+          } else {
+            firstInvalid?.focus();
+          }
         }
       }, { signal });
     }
