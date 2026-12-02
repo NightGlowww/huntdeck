@@ -41,7 +41,7 @@
 .decision-selection > span { min-width: 0; overflow-wrap: anywhere; }
 
 /* Explanations belong in the full-width reason area, never in the score cell. */
-table.qlist th.c-qscore { width: 140px; }
+table.qlist th.c-qscore { width: 100px; }
 table.qlist td { vertical-align: top; }
 .qlist .queue-reasons { margin: 0; }
 .qlist .why-score { margin-top: 6px; max-width: 100%; }

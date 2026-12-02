@@ -57,13 +57,13 @@
   {{else}}
   <div class="table-wrap tall" id="list" tabindex="-1">
   <table class="fixed cards qlist">
-    <thead><tr><th class="c-prog">{{T "Program"}}</th><th>{{T "Target"}}</th><th class="num c-qscore">{{T "Score"}}</th><th>{{T "Why"}}</th></tr></thead>
+    <thead><tr><th class="c-prog">{{T "Program"}}</th><th>{{T "Target"}}</th><th class="c-qscore">{{T "Score"}}</th><th>{{T "Why"}}</th></tr></thead>
     <tbody>
     {{range .Rows}}
       <tr data-href="{{.ScopeURL}}">
         <td class="c-prog"><a class="link" href="{{.ProgramURL}}">{{or .Name .Handle}}</a><span class="muted small prog-platform">{{platformLabel .Platform}}</span></td>
         <td class="c-target"><div class="qtarget"><a class="qtarget-link" href="{{.ScopeURL}}" title="{{T "View this target in its current scope"}}"><code class="mono small">{{.Kind}} {{.Value}}</code></a><button type="button" class="icon-btn qcopy" data-copy-text="{{.Value}}" title="{{T "Copy"}}: {{.Value}}" aria-label="{{T "Copy"}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg></button></div>{{if .ManualOnly}}<span class="small muted q-prepare">{{T "Manual testing only"}}</span>{{else if .CanHandoff}}<a class="link small q-prepare" href="{{.ScanURL}}">{{T "Prepare handoff"}} →</a>{{end}}</td>
-        <td class="c-open num" data-label="{{T "Score"}}"><span class="qscore-wrap"><svg class="qmeter" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><rect class="qmeter-bg" width="100%" height="6" rx="3"/><rect class="qmeter-fill" width="{{printf "%.1f" .Score}}%" height="6" rx="3"/></svg><span class="qscore">{{printf "%.1f" .Score}}</span></span></td>
+        <td class="c-open c-qscore" data-label="{{T "Score"}}"><span class="qscore-wrap"><span class="qscore">{{printf "%.1f" .Score}}</span><svg class="qmeter" viewBox="0 0 100 5" preserveAspectRatio="none" aria-hidden="true"><rect class="qmeter-bg" width="100%" height="5" rx="2.5"/><rect class="qmeter-fill" width="{{printf "%.1f" .Score}}%" height="5" rx="2.5"/></svg></span></td>
         <td class="c-wide small muted" data-label="{{T "Why"}}">
           <p class="queue-reasons">{{range $i, $r := .Reasons}}{{if $i}} · {{end}}{{$r}}{{end}}</p>
           {{if .Factors}}<details class="why-score"><summary>{{T "Scoring breakdown"}}</summary>

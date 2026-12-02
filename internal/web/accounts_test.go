@@ -406,4 +406,35 @@ func TestAccountsWorkbenchAndPollingSignInCSS(t *testing.T) {
 	if !policyFormAligned || !policyBtnHeight {
 		t.Errorf("18-program.css policy-check-form alignment rules: aligned=%v btnHeight=%v", policyFormAligned, policyBtnHeight)
 	}
+
+	listsCSS, err := fs.ReadFile(staticFS, "static/css/20-lists.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var qscoreWrapOK bool
+	for _, r := range parseCSS(string(listsCSS), "20-lists.css") {
+		if r.sel == ".qscore-wrap" && r.props["flex-direction"] == "column" && r.props["align-items"] == "flex-start" {
+			qscoreWrapOK = true
+		}
+	}
+	decCSS, err := fs.ReadFile(staticFS, "static/css/34-decisions.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var qscoreWidthOK bool
+	for _, r := range parseCSS(string(decCSS), "34-decisions.css") {
+		if r.sel == "table.qlist th.c-qscore" && r.props["width"] == "100px" {
+			qscoreWidthOK = true
+		}
+	}
+	queueTmpl, err := fs.ReadFile(templateFS, "templates/queue.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	qt := string(queueTmpl)
+	scoreIdx := strings.Index(qt, `<span class="qscore">`)
+	meterIdx := strings.Index(qt, `<svg class="qmeter"`)
+	if !qscoreWrapOK || !qscoreWidthOK || !strings.Contains(qt, `<th class="c-qscore">`) || scoreIdx < 0 || meterIdx < 0 || scoreIdx > meterIdx {
+		t.Errorf("HuntQueue score layout mismatch: wrap=%v width=%v thOK=%v scoreIdx=%d meterIdx=%d", qscoreWrapOK, qscoreWidthOK, strings.Contains(qt, `<th class="c-qscore">`), scoreIdx, meterIdx)
+	}
 }

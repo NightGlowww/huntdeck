@@ -15,6 +15,15 @@ start) stay compatible within a major version.
 - HuntDeck Public has a shorter banner with a single self-hosting link.
   Feedback and the optional X account link are in the sidebar.
 
+## [2.1.5] - 2026-12-02
+
+### Improved
+
+- HuntQueue (`/queue`): left-align the `Score` column header and cells over a
+  stacked tabular-nums score with a full-width progress bar beneath it, tighten
+  column width to `100px` (`padding-right: 18px`), and format mobile card rows
+  cleanly (`queue.html`, `20-lists.css`, `34-decisions.css`).
+
 ## [2.1.4] - 2026-12-02
 
 ### Improved
