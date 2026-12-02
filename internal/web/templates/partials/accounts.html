@@ -36,19 +36,19 @@
   <div><span class="status-label">{{T "Connections and services"}}</span><b>{{.Total}}</b><span class="status-hint">{{T "available to configure"}}</span></div>
   <div><span class="status-label">{{T "Configured"}}</span><b>{{.Configured}}</b><span class="status-hint">{{T "saved connection details"}}</span></div>
   <div><span class="status-label">{{T "Needs attention"}}</span><b>{{.Attention}}</b><span class="status-hint">{{if .Attention}}{{T "review the marked connections below"}}{{else}}{{T "No connection problems reported"}}{{end}}</span></div>
-</section>
-<div class="acct-workbench" data-acct-workbench>
-<nav class="acct-rail" aria-label="{{T "Platform accounts"}}">
+</section>{{end}}
+{{if or (eq .Tab "accounts") (eq .Tab "application")}}<div class="acct-workbench" data-acct-workbench>
+<nav class="acct-rail" aria-label="{{if eq .Tab "application"}}{{T "Application settings"}}{{else}}{{T "Platform accounts"}}{{end}}">
 {{range .Groups}}
 {{if .NewCategory}}<div class="acct-rail-head">{{T .Category}}</div>{{end}}
-<a class="acct-nav-item" href="#acct-{{.Key}}" data-acct-pick="{{.Key}}"><span class="acct-nav-label">{{if .Platform}}{{template "pf" .Key}}{{else}}<span class="acct-svc-dot" aria-hidden="true"></span><span>{{T .Label}}</span>{{end}}</span><span class="chip {{.State}}" data-rail-state="{{.Key}}"{{if eq .StateKey "Waiting for verification"}} data-verifying="1"{{end}}>{{T .StateKey}}</span></a>
+<a class="acct-nav-item" href="#acct-{{.Key}}" data-acct-pick="{{.Key}}"><span class="acct-nav-label">{{if .Platform}}{{template "pf" .Key}}{{else if .Icon}}<svg class="i acct-svc-icon" aria-hidden="true"><use href="#i-{{.Icon}}"/></svg><span>{{T .Label}}</span>{{else}}<span class="acct-svc-dot" aria-hidden="true"></span><span>{{T .Label}}</span>{{end}}</span><span class="chip {{.State}}" data-rail-state="{{.Key}}"{{if eq .StateKey "Waiting for verification"}} data-verifying="1"{{end}}>{{T .StateKey}}</span></a>
 {{end}}
 </nav>{{end}}
 <div class="acct-grid">
 {{range .Groups}}
 {{if and .NewCategory (ne $.Tab "email")}}<h2 class="acct-category">{{T .Category}}</h2>{{end}}
 <section class="panel acct" id="acct-{{.Key}}" data-config-state="{{.StateKey}}">
-  <div class="panel-head"><h2 class="nocaps">{{if .Platform}}{{template "pf" .Key}}{{else}}{{T .Label}}{{end}}</h2>
+  <div class="panel-head"><h2 class="nocaps">{{if .Platform}}{{template "pf" .Key}}{{else if .Icon}}<svg class="i acct-svc-icon" aria-hidden="true"><use href="#i-{{.Icon}}"/></svg><span>{{T .Label}}</span>{{else}}{{T .Label}}{{end}}</h2>
     <span class="chip {{.State}}" data-connection-state{{if eq .StateKey "Waiting for verification"}} data-verifying="1"{{end}}>{{T .StateKey}}</span></div>
   <div class="acct-signin signins" data-config-signin{{if not .SignIn}} hidden{{end}}>{{range .SignIn}}{{template "signin" .}}{{end}}</div>
   {{if eq .Key "huntmail"}}<div class="acct-signin small">{{with .MailStatus}}{{if .OK}}<span class="chip ok">{{T "connected"}}</span>{{with .Version}} HuntMail {{.}} ·{{end}} {{num .Messages}} {{if eq .Messages 1}}{{T "message"}}{{else}}{{T "messages"}}{{end}}{{else}}<span class="chip failed">{{T "Needs attention"}}</span> {{T "Review the inbox address and API key, then try again."}}{{end}}{{else}}<span class="muted">{{T "Connect your HuntMail inbox to read mail in HuntDeck."}}</span>{{end}}</div>{{end}}
@@ -63,8 +63,7 @@
       {{if .Website}}<details class="acct-sec acct-more"{{if .WebsiteSet}} open{{end}}><summary>{{T "Website login for additional statistics"}}</summary><p class="muted small">{{T "Optional. Keep the API connection above and add a website login for information the API does not provide."}}</p>{{range .Website}}{{template "acct-field" .}}{{end}}{{if .WebsiteSet}}<button type="submit" class="ghost small" name="disconnect_website" value="1" formnovalidate>{{T "Remove website login"}}</button>{{end}}</details>{{end}}
       {{if .Advanced}}<details class="acct-sec acct-more"{{if .AdvancedOpen}} open{{end}}><summary>{{T "Sync preferences and request limits"}}</summary>{{range .Advanced}}{{template "acct-field" .}}{{end}}</details>{{end}}
     {{else}}
-      <div class="acct-sec">{{range .Fields}}{{if not .AdvancedControl}}{{template "acct-field" .}}{{end}}{{end}}</div>
-      {{$advanced := false}}{{$invalidAdvanced := false}}{{range .Fields}}{{if .AdvancedControl}}{{$advanced = true}}{{if .ErrorKey}}{{$invalidAdvanced = true}}{{end}}{{end}}{{end}}{{if $advanced}}<details class="acct-sec acct-more"{{if $invalidAdvanced}} open{{end}}><summary>{{T "Advanced settings"}}</summary>{{range .Fields}}{{if .AdvancedControl}}{{template "acct-field" .}}{{end}}{{end}}</details>{{end}}
+      {{$primary := false}}{{$advanced := false}}{{$invalidAdvanced := false}}{{range .Fields}}{{if .AdvancedControl}}{{$advanced = true}}{{if .ErrorKey}}{{$invalidAdvanced = true}}{{end}}{{else}}{{$primary = true}}{{end}}{{end}}{{if $primary}}<div class="acct-sec">{{range .Fields}}{{if not .AdvancedControl}}{{template "acct-field" .}}{{end}}{{end}}</div>{{end}}{{if $advanced}}<details class="acct-sec acct-more"{{if $invalidAdvanced}} open{{end}}><summary>{{T "Advanced settings"}}</summary>{{range .Fields}}{{if .AdvancedControl}}{{template "acct-field" .}}{{end}}{{end}}</details>{{end}}
     {{end}}
     {{template "configuration-feedback" .}}
     <div class="acct-actions"><button type="submit" class="small"{{if .Platform}} name="connect" value="1"{{end}}{{if readOnly}} disabled{{end}}>{{if .Platform}}{{T "Save and connect"}}{{else}}{{T "Save settings"}}{{end}}</button>{{if and .Platform .Configured}}<span class="acct-check acct-check-inline" data-connection-check><span class="muted small" data-connection-message data-slow-message="{{T "The connection check is taking longer. You can return later or refresh its status."}}"></span><button type="button" class="linkish small" data-connection-refresh>{{T "Refresh connection status"}}</button></span>{{end}}{{if .Disconnectable}}<details class="acct-disconnect"><summary class="button ghost small">{{T "Disconnect"}}</summary><p class="muted small">{{T "This removes the connection credentials. Stored history and other preferences are kept."}}</p><button type="submit" name="disconnect" value="1" class="small danger" formnovalidate>{{if .Platform}}{{T "Disconnect platform"}}{{else}}{{T "Disconnect service"}}{{end}}</button></details>{{end}}</div>
@@ -74,7 +73,7 @@
 </section>
 {{end}}
 </div>
-{{if eq .Tab "accounts"}}</div>{{end}}
+{{if or (eq .Tab "accounts") (eq .Tab "application")}}</div>{{end}}
 <p class="acct-foot muted small">{{T "Sensitive information is encrypted and will not be shown again. Leave a saved secret blank to keep it, enter a new value to replace it, or mark it for removal and save."}}</p>
 <script src="{{static "restart.js"}}" defer></script>
 {{end}}
@@ -94,7 +93,13 @@
   </div>
   <p class="acct-error" id="error-{{.Name}}" data-field-error{{if not .ErrorKey}} hidden{{end}}>{{if .ErrorKey}}{{T .ErrorKey}}{{end}}</p>
   {{if and .Unreadable (not .KeyUnavailable)}}<p class="acct-help acct-error">{{T "This saved value could not be read. Enter it again to restore the connection."}}</p>{{end}}
-  {{if eq .Name "HUNTDECK_PASSWORD"}}<label class="acct-help">{{T "Confirm the new access password"}}<input type="password" name="confirm_HUNTDECK_PASSWORD" autocomplete="new-password" maxlength="4096"></label><p class="acct-help muted small">{{T "Changing the access password signs you out after the settings take effect."}}</p>{{end}}
   {{if .HintKey}}<p class="acct-help muted small">{{T .HintKey}}</p>{{else}}{{with .Help}}<p class="acct-help muted small">{{T .}}</p>{{end}}{{end}}
 </div>
+{{if eq .Name "HUNTDECK_PASSWORD"}}
+<div class="acct-field{{if .ErrorKey}} invalid{{end}}">
+  <label for="acct-confirm_HUNTDECK_PASSWORD" class="acct-label">{{T "Confirm the new access password"}}</label>
+  <div class="acct-input"><input type="password" id="acct-confirm_HUNTDECK_PASSWORD" name="confirm_HUNTDECK_PASSWORD" autocomplete="new-password" maxlength="4096" placeholder="{{T "Repeat the new access password"}}"></div>
+  <p class="acct-help muted small">{{T "Changing the access password signs you out after the settings take effect."}}</p>
+</div>
+{{end}}
 {{end}}

@@ -1,22 +1,23 @@
 /* Theme pickers: Settings' cards, each wearing its own palette in the current light or dark, and the top bar's menu. */
 .palettes { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; padding: 14px 16px 16px; }
 .palette { position: relative; display: grid; align-content: start; gap: 3px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius);
-  background: var(--surface); color: var(--text); cursor: pointer; }
+  background: var(--surface); color: var(--text); cursor: pointer;
+  transition: border-color .15s ease, box-shadow .15s ease; }
 .palette:hover { border-color: var(--border-2); }
 .palette:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .palette:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .palette input { position: absolute; opacity: 0; pointer-events: none; }
 .pal-name { margin-top: 6px; font-weight: 600; }
 .pal-desc { color: var(--muted); font-size: calc(12.5px * var(--fs, 1)); }
-.pv { display: flex; height: 92px; overflow: hidden; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); }
+.pv { display: flex; height: 92px; overflow: hidden; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); box-shadow: var(--shadow-xs); }
 .pv-side { display: grid; align-content: start; gap: 6px; width: 22%; padding: 10px 6px; border-right: 1px solid var(--border); background: var(--side); }
 .pv-side i { height: 7px; border-radius: 3px; background: var(--surface-3); }
 .pv-side i.on { background: var(--accent); opacity: .6; }
 .pv-main { flex: 1; padding: 9px; }
 .pv-card { display: grid; gap: 7px; padding: 8px; border: 1px solid var(--border); border-radius: 5px; background: var(--surface); }
 .pv-row { display: flex; align-items: center; gap: 5px; }
-.pv-text { flex: 1; height: 6px; border-radius: 3px; background: var(--text-2); opacity: .55; }
-.pv-text.short { flex: 0 0 55%; background: var(--muted); }
+.pv .pv-text { flex: 1; height: 6px; margin: 0; padding: 0; border: 0; border-radius: 3px; background: var(--text-2); opacity: .55; }
+.pv .pv-text.short { flex: 0 0 55%; background: var(--muted); }
 .pv-btn { width: 34px; height: 12px; border-radius: 4px; background: var(--accent); }
 .pv-chip { padding: 0 4px; border-radius: 3px; font: 600 calc(9.5px * var(--fs, 1))/14px var(--mono); }
 .pv-chip.add { background: var(--good-weak); color: var(--good); }

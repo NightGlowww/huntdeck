@@ -154,7 +154,7 @@ func (g *accountGroup) connectionState(pending bool) {
 	}
 	g.StateKey = "Saved"
 	if g.Key == config.GroupAccess {
-		g.StateKey = "Password protection enabled"
+		g.State, g.StateKey = "ok", "Password protection enabled"
 	}
 	if g.Platform {
 		g.StateKey = "Waiting for verification"
@@ -253,6 +253,31 @@ func (s *server) accountRedirect(w http.ResponseWriter, r *http.Request, group, 
 		return
 	}
 	http.Redirect(w, r, target, http.StatusSeeOther)
+}
+
+func accountGroupIcon(group string) string {
+	switch group {
+	case config.GroupAccess:
+		return "sliders"
+	case config.GroupDisplay:
+		return "globe"
+	case config.GroupBrowser:
+		return "monitor"
+	case config.GroupSources:
+		return "rss"
+	case config.GroupDeployment:
+		return "terminal"
+	case config.GroupNetwork:
+		return "globe"
+	case config.GroupPojia:
+		return "file"
+	case config.GroupScan:
+		return "target"
+	case config.GroupJev:
+		return "spark"
+	default:
+		return ""
+	}
 }
 
 func accountGroupLabel(group string) string {

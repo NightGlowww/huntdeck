@@ -15,6 +15,27 @@ start) stay compatible within a major version.
 - HuntDeck Public has a shorter banner with a single self-hosting link.
   Feedback and the optional X account link are in the sidebar.
 
+## [2.1.3] - 2026-12-02
+
+### Improved
+
+- Settings › Application: adopt the full-width Master–Detail workbench with SVG
+  category icons (`Access and security`, `Application preferences`, `Login browser`,
+  `Custom sources`, `Application and diagnostics`), promote primary controls
+  (`HUNTDECK_VNC`, `HUNTDECK_CHROME_HEADLESS`, `HUNTDECK_SOURCES`, `HUNTDECK_LOG_LEVEL`,
+  `HUNTDECK_LOG_FORMAT`) out of collapsed accordions, render `confirm_HUNTDECK_PASSWORD`
+  as a dedicated `.acct-field` row, show an active `ok` chip when access password
+  protection is enabled, and add helper hints for language/browser controls.
+- Themes (`Blue White` & `Tech Blue`): fix `21-system.css` `.pv-text` collision
+  with palette preview cards (`13-palettes.css`) and redesign both palettes in
+  `00-theme.css` with cleaner crisp light/dark surfaces and cobalt/azure accents.
+
+### Fixed
+
+- Chinese UI: translate `"Disabled"` (`"已禁用"`), unify `"Access password"`
+  (`"访问密码"`), and translate the new placeholder and helper hints in
+  [zh.json](internal/i18n/catalog/zh.json).
+
 ## [2.1.2] - 2026-12-02
 
 ### Improved

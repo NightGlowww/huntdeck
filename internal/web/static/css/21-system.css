@@ -389,6 +389,6 @@ details.macc > summary.macc-head .chev { flex: none; color: var(--muted); }
 
 /* The message as the channel will show it (Bark's line, ServerChan's
    article), for kinds where the cards would hide its shape. */
-.pv-text { margin: 0 0 10px; padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere;
+pre.pv-text { margin: 0 0 10px; padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere;
   background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px;
   color: var(--text); font: calc(12.5px * var(--fs, 1))/1.55 var(--sans); }

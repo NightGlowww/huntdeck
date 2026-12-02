@@ -16,6 +16,7 @@ func (f *accountField) prepareControl() {
 	switch f.Name {
 	case "HUNTDECK_LANGUAGE":
 		pairs = [][2]string{{"auto", "Follow browser language"}, {"zh", "Chinese"}, {"en", "English"}}
+		f.HintKey = "Default interface language for new visits. You can still switch languages anytime from the sidebar."
 	case "HUNTDECK_LOG_LEVEL":
 		pairs = [][2]string{{"debug", "Debug"}, {"info", "Information"}, {"warn", "Warnings"}, {"error", "Errors"}}
 	case "HUNTDECK_LOG_FORMAT":
@@ -31,8 +32,11 @@ func (f *accountField) prepareControl() {
 		f.Default = ""
 		f.PlaceholderKey = "Use the provider default"
 		f.HintKey = "Leave blank to use the selected provider defaults."
+	case "HUNTDECK_CHROME_HEADLESS":
+		f.HintKey = "Run the login browser without a visible window. Keep off when using the live browser viewer."
 	case "HUNTDECK_VNC":
 		pairs = [][2]string{{"", "Open when needed"}, {"true", "Keep available"}, {"false", "Disabled"}}
+		f.HintKey = "Controls the live browser viewer on Settings › Browser for inspecting or finishing website logins."
 	case "HUNTDECK_CLIENT_IP_HEADER":
 		f.HintKey = "Only choose a client IP header when your trusted reverse proxy supplies it."
 	case "HUNTDECK_ALLOWED_HOSTS":
@@ -52,9 +56,10 @@ func (f *accountField) prepareControl() {
 	if len(pairs) > 0 && !matched {
 		f.Options = append(f.Options, accountOption{Value: value, Label: "Choose a value", Selected: true})
 	}
-	f.AdvancedControl = f.Group == config.GroupDeployment || f.Group == config.GroupSources ||
+	f.AdvancedControl = f.Name == "HUNTDECK_SEED_URL" || f.Name == "HUNTDECK_FEEDBACK_EMAIL" ||
+		f.Name == "HUNTDECK_PUBLIC_URL" || f.Name == "HUNTDECK_REPO_URL" || f.Name == "HUNTDECK_X_ACCOUNT" ||
 		f.Name == "HUNTDECK_ALLOWED_HOSTS" || f.Name == "HUNTDECK_CLIENT_IP_HEADER" ||
-		f.Name == "HUNTDECK_CHROME_HEADLESS" || f.Name == "HUNTDECK_CHROME_TIMEZONE"
+		f.Name == "HUNTDECK_CHROME_TIMEZONE"
 }
 
 func groupCategory(group string) string {

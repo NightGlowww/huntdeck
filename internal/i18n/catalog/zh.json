@@ -991,7 +991,7 @@
   "You must accept the program's own terms and conditions on %s first": "需先在 %s 接受该项目自己的条款",
   "Your %s account must have two-factor authentication on": "你的 %s 账户必须开启两步验证",
   "%.1f or higher past-year Signal on %s; below it you get trial reports only": "过去一年 Signal 需 ≥ %.1f（%s）；低于此仅有试用报告",
-  "Access password": "访问口令",
+  "Access password": "访问密码",
   "Found a bug, or have an idea? Email": "发现 bug 或有想法？发邮件到",
   "Every message is read.": "每封邮件都会被阅读。",
   "Write to us": "写信给我们",
@@ -3234,6 +3234,11 @@
   "Clear any backoff and sign in to this platform right now": "清除退避等待并立即重新登录该平台",
   "Sign-in started. Watch the screen or refresh in a moment.": "已触发立即登录，可点击「查看画面」实时观察，或稍后刷新查看结果。",
   "Immediate sign-in isn't available in this process.": "当前进程不支持立即登录。",
-  "A sign-in for this platform is already running.": "该平台正在登录中，请稍候。"
+  "A sign-in for this platform is already running.": "该平台正在登录中，请稍候。",
+  "Disabled": "已禁用",
+  "Repeat the new access password": "再次输入新访问密码",
+  "Default interface language for new visits. You can still switch languages anytime from the sidebar.": "新访问的默认界面语言。你仍可随时在左侧边栏切换语言。",
+  "Controls the live browser viewer on Settings › Browser for inspecting or finishing website logins.": "控制“设置 › 浏览器”中的实时画面查看器，用于在线查看或完成登录验证。",
+  "Run the login browser without a visible window. Keep off when using the live browser viewer.": "以无窗口模式运行登录浏览器。需要使用在线浏览器画面时请保持关闭。"
  }
 }

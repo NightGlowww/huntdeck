@@ -126,73 +126,71 @@
   --pf-inspectiv: light-dark(#7e22ce, #c084fc);
   --pf-independent: light-dark(#5f6b7a, #a3b1c2);
 }
-/* Blue White: a calm documentation-workbench palette for long API, MCP and
-   model configuration sessions. White surfaces carry the content, while blue
-   supplies hierarchy and action without the purple cast of Midnight. */
+/* Blue White: crisp porcelain surfaces with a luminous cobalt accent; dark mode
+   uses deep midnight navy with clean sky-blue actions. */
 [data-palette="bluewhite"] {
-  --bg:           light-dark(#f3f8fc, #0b1726);
-  --side:         light-dark(#ffffff, #0e2033);
-  --surface:      light-dark(#ffffff, #10243a);
-  --surface-2:    light-dark(#f6faff, #132b44);
-  --surface-3:    light-dark(#e8f1fa, #1a3855);
-  --border:       light-dark(#d5e2ef, #244563);
-  --border-input: light-dark(#718aa4, #6f90ad);
-  --border-2:     light-dark(#bdd0e1, #315574);
-  --text:         light-dark(#102a43, #e8f3ff);
-  --text-2:       light-dark(#274c67, #c7d9e8);
-  --muted:        light-dark(#52708a, #8facbf);
-  --faint:        light-dark(#5e7588, #8ca4b8);
-  --accent:       light-dark(#1769aa, #67b7ff);
-  --on-accent:    light-dark(#ffffff, #07233c);
-  --good:         light-dark(#116149, #54d6a0);
-  --info:         light-dark(#0b63ce, #7dbbff);
-  --warn:         light-dark(#8a5400, #ffd166);
-  --bad:          light-dark(#b42318, #ff8e8e);
-  --priv:         light-dark(#9b2c6f, #f4a6d4);
-  --row-hover:    light-dark(#edf5fc, #152e49);
+  --bg:           light-dark(#f5f7fb, #0a0f1c);
+  --side:         light-dark(#fbfcfe, #070b15);
+  --surface:      light-dark(#ffffff, #101829);
+  --surface-2:    light-dark(#f8fafd, #152036);
+  --surface-3:    light-dark(#edf2f8, #1d2b45);
+  --border:       light-dark(#e2e8f2, #1f2e47);
+  --border-input: light-dark(#7b8ca3, #647b9e);
+  --border-2:     light-dark(#c6d2e3, #314463);
+  --text:         light-dark(#0f172a, #f1f5f9);
+  --text-2:       light-dark(#334155, #cbd5e1);
+  --muted:        light-dark(#55657d, #8ea1bc);
+  --faint:        light-dark(#617188, #8496b0);
+  --accent:       light-dark(#1d56d8, #60a5fa);
+  --on-accent:    light-dark(#ffffff, #07162e);
+  --good:         light-dark(#04724d, #4ade80);
+  --info:         light-dark(#0369a1, #7dd3fc);
+  --warn:         light-dark(#9a5700, #fbbf24);
+  --bad:          light-dark(#c41e2e, #fb7185);
+  --priv:         light-dark(#9d174d, #f472b6);
+  --row-hover:    light-dark(#f1f5fc, #152035);
   --pf-hackerone: light-dark(#2457b8, #8db6ff);
   --pf-bugcrowd:  light-dark(#a84a0a, #ffab6b);
   --pf-intigriti: light-dark(#087568, #5de0ca);
   --pf-yeswehack: light-dark(#b42343, #ff8a9e);
-  --pf-vulbox:    light-dark(#157347, #52d699);
-  --pf-issuehunt: light-dark(#0369a1, #56c2ff);
-  --pf-gobugfree: light-dark(#b42318, #ff857a);
-  --pf-inspectiv: light-dark(#7c3aa8, #d0a8f5);
-  --pf-independent: light-dark(#4b6375, #a9c1d4);
+  --pf-vulbox:    light-dark(#157347, #4ade80);
+  --pf-issuehunt: light-dark(#0369a1, #38bdf8);
+  --pf-gobugfree: light-dark(#b91c1c, #f87171);
+  --pf-inspectiv: light-dark(#7e22ce, #c084fc);
+  --pf-independent: light-dark(#4b6077, #a9bdd1);
 }
-/* Tech Blue: a brighter instrument-panel treatment. Electric blue marks
-   actions and selection, cyan carries information, and the surfaces stay
-   almost white so dense operational pages remain readable. */
+/* Tech Blue: studio silver-ice light and deep carbon-obsidian dark with electric
+   azure actions and crisp cyan telemetry signals. */
 [data-palette="techblue"] {
-  --bg:           light-dark(#eef7ff, #071421);
-  --side:         light-dark(#f8fcff, #091c30);
-  --surface:      light-dark(#ffffff, #0b2036);
-  --surface-2:    light-dark(#f1f8ff, #0d2944);
-  --surface-3:    light-dark(#dceeff, #123a5c);
-  --border:       light-dark(#c8def2, #1b466a);
-  --border-input: light-dark(#5e89ad, #6fa6cf);
-  --border-2:     light-dark(#9fc0dd, #2c6593);
-  --text:         light-dark(#08243f, #e8f6ff);
-  --text-2:       light-dark(#16496e, #c5e1f5);
-  --muted:        light-dark(#3e6a89, #88afcc);
-  --faint:        light-dark(#4e7089, #8fb1c8);
-  --accent:       light-dark(#006fe6, #3bb7ff);
-  --on-accent:    light-dark(#ffffff, #05203a);
-  --good:         light-dark(#087b5a, #3de0aa);
-  --info:         light-dark(#006fe6, #63c9ff);
-  --warn:         light-dark(#8a5100, #ffd166);
-  --bad:          light-dark(#b42318, #ff8f8f);
-  --priv:         light-dark(#9c2d75, #ffacd8);
-  --row-hover:    light-dark(#e6f4ff, #0e2c49);
-  --pf-hackerone: light-dark(#125fc0, #82c7ff);
+  --bg:           light-dark(#f2f5fa, #060b14);
+  --side:         light-dark(#f8fafd, #04080f);
+  --surface:      light-dark(#ffffff, #0c1424);
+  --surface-2:    light-dark(#f4f8fd, #111c30);
+  --surface-3:    light-dark(#e5effb, #172742);
+  --border:       light-dark(#d7e3f1, #1b2c47);
+  --border-input: light-dark(#6d83a1, #5c7da3);
+  --border-2:     light-dark(#b5c8e0, #2a4469);
+  --text:         light-dark(#0a1222, #ecf4ff);
+  --text-2:       light-dark(#293a52, #bfd2ea);
+  --muted:        light-dark(#4e627d, #86a0bf);
+  --faint:        light-dark(#5b6e87, #7f98b8);
+  --accent:       light-dark(#0062e6, #38bdf8);
+  --on-accent:    light-dark(#ffffff, #041624);
+  --good:         light-dark(#047857, #2dd4bf);
+  --info:         light-dark(#007099, #67e8f9);
+  --warn:         light-dark(#9a5400, #fcd34d);
+  --bad:          light-dark(#c81e30, #fb7185);
+  --priv:         light-dark(#9b2178, #f472b6);
+  --row-hover:    light-dark(#edf4fd, #101c31);
+  --pf-hackerone: light-dark(#1d57c4, #82c7ff);
   --pf-bugcrowd:  light-dark(#a84a0a, #ffad6b);
   --pf-intigriti: light-dark(#087568, #5de0ca);
   --pf-yeswehack: light-dark(#b42343, #ff8a9e);
-  --pf-vulbox:    light-dark(#157347, #4ee09c);
-  --pf-issuehunt: light-dark(#0369a1, #56c2ff);
-  --pf-gobugfree: light-dark(#b42318, #ff857a);
-  --pf-inspectiv: light-dark(#7c3aa8, #d0a8f5);
-  --pf-independent: light-dark(#41647d, #a9c9df);
+  --pf-vulbox:    light-dark(#157347, #34d399);
+  --pf-issuehunt: light-dark(#0369a1, #38bdf8);
+  --pf-gobugfree: light-dark(#b91c1c, #f87171);
+  --pf-inspectiv: light-dark(#7e22ce, #c084fc);
+  --pf-independent: light-dark(#445f7a, #a7c3db);
 }
 /* Tints, worked out again wherever a palette is set so they follow it. */
 :root, [data-palette] {

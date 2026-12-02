@@ -42,7 +42,7 @@ type accountsData struct {
 }
 
 type accountGroup struct {
-	Key, Label        string
+	Key, Label, Icon  string
 	Category          string
 	NewCategory       bool
 	Platform          bool // a platform's, not the network's
@@ -148,7 +148,7 @@ func (s *server) accountsTab(ctx context.Context, rows []platformRow, tab string
 		if settingsTabOf(key) != tab {
 			continue
 		}
-		g := accountGroup{Key: key, Label: accountGroupLabel(key), Aside: "", Platform: slices.Contains(accountPlatforms, key)}
+		g := accountGroup{Key: key, Label: accountGroupLabel(key), Icon: accountGroupIcon(key), Aside: "", Platform: slices.Contains(accountPlatforms, key)}
 		switch {
 		case g.Platform:
 			g.Label, g.Aside = platformLabel(key), "not set up"

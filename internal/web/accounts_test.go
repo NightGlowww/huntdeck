@@ -237,8 +237,76 @@ func TestAccountsWorkbenchAndPollingSignInCSS(t *testing.T) {
 	}
 
 	_, app := e.do(c, http.MethodGet, "/settings?tab=application", nil, nil)
-	if strings.Contains(app, `data-acct-workbench`) || strings.Contains(app, `class="acct-rail"`) {
-		t.Error("application tab must retain its grid layout without acct-workbench")
+	for _, want := range []string{
+		`class="acct-workbench" data-acct-workbench`,
+		`class="acct-rail"`,
+		`data-acct-pick="access"`,
+		`data-acct-pick="display"`,
+		`data-acct-pick="browser"`,
+		`data-acct-pick="sources"`,
+		`data-acct-pick="deployment"`,
+		`id="acct-confirm_HUNTDECK_PASSWORD"`,
+	} {
+		if !strings.Contains(app, want) {
+			t.Errorf("application workbench missing %s", want)
+		}
+	}
+	appDoc, err := html.Parse(strings.NewReader(app))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var appPicks, appCards int
+	var confirmFieldOK, sourcesDirectOK, logLevelDirectOK bool
+	walkHTML(appDoc, func(n *html.Node) {
+		if n.Type != html.ElementNode {
+			return
+		}
+		if n.Data == "a" && attrVal(n, "data-acct-pick") != "" {
+			appPicks++
+		}
+		if n.Data == "section" && hasClass(n, "acct") {
+			appCards++
+		}
+		if n.Data == "input" && attrVal(n, "id") == "acct-confirm_HUNTDECK_PASSWORD" {
+			for p := n.Parent; p != nil; p = p.Parent {
+				if p.Type == html.ElementNode && hasClass(p, "acct-help") {
+					return
+				}
+				if p.Type == html.ElementNode && hasClass(p, "acct-field") {
+					confirmFieldOK = true
+					return
+				}
+			}
+		}
+		if (n.Data == "textarea" && attrVal(n, "name") == "HUNTDECK_SOURCES") || (n.Data == "select" && attrVal(n, "name") == "HUNTDECK_LOG_LEVEL") {
+			inDetails := false
+			for p := n.Parent; p != nil; p = p.Parent {
+				if p.Type == html.ElementNode && p.Data == "details" {
+					inDetails = true
+					break
+				}
+			}
+			if !inDetails {
+				if attrVal(n, "name") == "HUNTDECK_SOURCES" {
+					sourcesDirectOK = true
+				} else {
+					logLevelDirectOK = true
+				}
+			}
+		}
+	})
+	if appPicks != 5 || appCards != 5 {
+		t.Errorf("application workbench picks (%d) and cards (%d), want 5 each", appPicks, appCards)
+	}
+	if !confirmFieldOK || !sourcesDirectOK || !logLevelDirectOK {
+		t.Errorf("application field layout checks: confirm=%v sources=%v logLevel=%v", confirmFieldOK, sourcesDirectOK, logLevelDirectOK)
+	}
+	_, appZh := e.do(c, http.MethodGet, "/settings?tab=application", nil, http.Header{"Accept-Language": {"zh-CN,zh;q=0.9"}})
+	if !strings.Contains(appZh, "已禁用") || strings.Contains(appZh, ">Disabled</option>") {
+		t.Errorf("application Chinese translation did not translate Disabled option cleanly")
+	}
+	if !strings.Contains(appZh, "访问密码") {
+		t.Errorf("application Chinese translation missing 访问密码")
 	}
 
 	accountsCSS, err := fs.ReadFile(staticFS, "static/css/25-accounts.css")
@@ -267,6 +335,23 @@ func TestAccountsWorkbenchAndPollingSignInCSS(t *testing.T) {
 	}
 	if !hasFlexSignin || !hasNowrapAction || !hasHiddenRule || !hasFullWidthGrid {
 		t.Errorf("25-accounts.css missing expected rules: flexSignin=%v nowrapAction=%v hiddenRule=%v fullWidth=%v", hasFlexSignin, hasNowrapAction, hasHiddenRule, hasFullWidthGrid)
+	}
+
+	systemCSS, err := fs.ReadFile(staticFS, "static/css/21-system.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range parseCSS(string(systemCSS), "21-system.css") {
+		if r.sel == ".pv-text" {
+			t.Errorf("21-system.css must scope %q to pre.pv-text so palette preview lines are not overridden", r.sel)
+		}
+	}
+	palettesCSS, err := fs.ReadFile(staticFS, "static/css/13-palettes.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(palettesCSS), ".pv .pv-text") {
+		t.Error("13-palettes.css missing scoped .pv .pv-text rule")
 	}
 
 	chipsCSS, err := fs.ReadFile(staticFS, "static/css/06-chips.css")

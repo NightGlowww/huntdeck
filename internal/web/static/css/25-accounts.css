@@ -139,6 +139,11 @@
 .acct-nav-label { display: inline-flex; align-items: center; gap: 7px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .acct-nav-label .pf { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .acct-svc-dot { width: 8px; height: 8px; border-radius: 2px; background: var(--muted); flex: none; }
+.acct-svc-icon { width: 15px; height: 15px; flex: none; color: var(--muted); }
+.acct-nav-item:hover .acct-svc-icon,
+.acct-nav-item.on .acct-svc-icon,
+.acct-nav-item[aria-current="true"] .acct-svc-icon { color: var(--accent); }
+.acct-workbench .acct .panel-head h2 { display: inline-flex; align-items: center; gap: 8px; }
 .acct-nav-item .chip { flex: none; max-width: 118px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-size: calc(11px * var(--fs, 1)); }
 .acct-workbench .acct-grid { grid-template-columns: minmax(0, 1fr); max-width: none; }
