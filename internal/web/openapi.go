@@ -44,6 +44,7 @@ func apiSchemaRoots() []any {
 type openAPI struct {
 	doc  map[string]any // the whole spec, schemas included, as served
 	spec oaSpec         // the parts the API page shows
+	zh   openapiZhSpec  // Chinese translations for the API page
 	// order is each schema's properties in their fields' order, for
 	// samples (the spec's are maps, so sorted).
 	order map[string][]string
@@ -136,13 +137,13 @@ func loadOpenAPI() (*openAPI, error) {
 	}
 	comps["schemas"] = g.defs
 	o.order = g.order
-	if err := json.Unmarshal(openapiZhJSON, &openapiZh); err != nil {
+	if err := json.Unmarshal(openapiZhJSON, &o.zh); err != nil {
 		return nil, fmt.Errorf("openapi.zh.json: %w", err)
 	}
 	return o, nil
 }
 
-// openapiZh is the API page's Chinese, keyed by operation id, tag and
+// openapiZhSpec holds the API page's Chinese text, keyed by operation id, tag and
 // parameter name: the spec itself stays English for machines.
 type openapiZhSpec struct {
 	Info string `json:"info"`
@@ -157,8 +158,6 @@ type openapiZhSpec struct {
 	Params map[string]string `json:"params"`
 	Bodies map[string]string `json:"bodies"`
 }
-
-var openapiZh openapiZhSpec
 
 // schemas are the generated schemas, by name.
 func (o *openAPI) schemas() map[string]any {

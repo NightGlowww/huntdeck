@@ -31,6 +31,7 @@ curl -sO "http://127.0.0.1:8080/api/v1/programs/hackerone/security/scope.zap.con
 curl -sO "http://127.0.0.1:8080/api/v1/programs/hackerone/security/scope.caido.json"  # Caido
 curl -s "http://127.0.0.1:8080/api/v1/stats?sort=perreport&bounty=1"     # program stats
 curl -s "http://127.0.0.1:8080/api/v1/disclosed?severity=critical&limit=20"  # what others got paid for
+curl -s "http://127.0.0.1:8080/api/v1/paid?min=1000&limit=20"               # every bounty paid, disclosed or not
 curl -s "http://127.0.0.1:8080/healthz"                                     # {"status":"ok"}; the container healthcheck uses this
 curl -s "http://127.0.0.1:8080/api/v1/stats/platforms"     # the Stats page: every platform, with a year of months
 curl -s "http://127.0.0.1:8080/api/v1/stats/platforms/hackerone?limit=20"     # a platform and its programs

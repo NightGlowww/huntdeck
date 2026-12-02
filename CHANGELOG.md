@@ -15,6 +15,40 @@ start) stay compatible within a major version.
 - HuntDeck Public has a shorter banner with a single self-hosting link.
   Feedback and the optional X account link are in the sidebar.
 
+## [2.1.0] - 2026-12-02
+
+Upstream alignment with `mdpsec/huntdeck` (`v1.3.1`–`v1.5.1`) adapted for
+app-managed settings (`v2.0.0+`), GObugfree SSR parsing (`v2.0.2`), and full
+Chinese localization.
+
+### Added
+
+- Paid bounties feed (`/paid` and `/api/v1/paid`) listing every bounty paid by
+  HackerOne Hacktivity and Bugcrowd CrowdStream (disclosed or not), with
+  filters by platform, minimum payout, disclosure state, window, and resolution
+  or award time sort.
+- Disclosed HackerOne report timelines (`0082_report_timelines.sql`) and full
+  Bugcrowd CrowdStream history (`0083_crowdstream_history.sql`) back to 2017 for
+  accurate bounty award and payment dates.
+- Test credentials management (`0084_test_credentials.sql`,
+  `0085_test_credential_asks.sql`, `0086_test_credential_backoff.sql`), program
+  Credentials tab (`?tab=credentials`), encrypted credential storage, and
+  `/api/v1/programs/{platform}/{handle}/credentials` (+ `/claim`) API endpoints
+  for HackerOne and Bugcrowd, with daily claim backoff, 7-day give-up, and
+  weekly quiet-program reads.
+- Auto-accept invitation toggles (`H1_AUTO_ACCEPT`, `BC_AUTO_ACCEPT`,
+  `IT_AUTO_ACCEPT`) in Settings › Accounts (`app_settings`).
+- Full Chinese localization and API documentation (`openapi.zh.json`) for Paid
+  and Test Credentials UI/endpoints.
+
+### Fixed
+
+- Bound host length before IDNA ASCII conversion in scope normalization.
+- Eliminate package-level mutable `openapiZh` global in `internal/web` to fix a
+  data race during concurrent handler initialization.
+- Upgrade `golang.org/x/net` from `v0.61.0` to `v0.62.0` to resolve `GO-2026-6860`
+  in HTML parsing.
+
 ## [2.0.2] - 2026-12-02
 
 ### Added

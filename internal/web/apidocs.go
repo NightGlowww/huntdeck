@@ -95,8 +95,8 @@ func (s *server) renderAPIDocsResult(w http.ResponseWriter, r *http.Request, new
 	// and parameter, and the spec itself stays English for machines.
 	zh := s.langOf(r) == "zh"
 	description := o.spec.Info.Description
-	if zh && openapiZh.Info != "" {
-		description = openapiZh.Info
+	if zh && o.zh.Info != "" {
+		description = o.zh.Info
 	}
 	d := apiDocsData{Base: baseURL(r), Version: o.spec.Info.Version, Description: description, Password: s.auth != nil}
 	// Path examples use a real program, so a GET sent from the page finds one.
@@ -108,7 +108,7 @@ func (s *server) renderAPIDocsResult(w http.ResponseWriter, r *http.Request, new
 	for _, t := range o.spec.Tags {
 		group := apiDocGroup{Name: t.Name, ID: slug(t.Name), Description: t.Description}
 		if zh {
-			if tr, ok := openapiZh.Tags[t.Name]; ok {
+			if tr, ok := o.zh.Tags[t.Name]; ok {
 				group.Name, group.Description = tr.Name, tr.Description
 			}
 		}
@@ -152,7 +152,7 @@ func (s *server) renderAPIDocsResult(w http.ResponseWriter, r *http.Request, new
 func (o *openAPI) docOp(method, path string, op *oaOp, base, platform, handle string, zh bool) apiDocOp {
 	v := apiDocOp{ID: op.OperationID, Method: method, Path: path, Summary: op.Summary, Description: op.Description, Live: method == http.MethodGet}
 	if zh {
-		if tr, ok := openapiZh.Ops[op.OperationID]; ok {
+		if tr, ok := o.zh.Ops[op.OperationID]; ok {
 			if tr.Summary != "" {
 				v.Summary = tr.Summary
 			}
@@ -167,7 +167,7 @@ func (o *openAPI) docOp(method, path string, op *oaOp, base, platform, handle st
 	for _, p := range op.Parameters {
 		paramDesc := p.Description
 		if zh {
-			if tr, ok := openapiZh.Params[p.Name]; ok {
+			if tr, ok := o.zh.Params[p.Name]; ok {
 				paramDesc = tr
 			}
 		}
@@ -210,7 +210,7 @@ func (o *openAPI) docOp(method, path string, op *oaOp, base, platform, handle st
 	if b := op.RequestBody; b != nil {
 		v.Body = b.Description
 		if zh {
-			if tr, ok := openapiZh.Bodies[op.OperationID]; ok {
+			if tr, ok := o.zh.Bodies[op.OperationID]; ok {
 				v.Body = tr
 			}
 		}
