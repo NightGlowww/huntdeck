@@ -1,12 +1,18 @@
 package web
 
 import (
+	"context"
+	"encoding/json"
 	"net/http"
+	"net/http/cookiejar"
+	"net/http/httptest"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/mdpsec/huntdeck/internal/config"
 	"github.com/mdpsec/huntdeck/internal/store"
 )
 
@@ -130,6 +136,91 @@ func TestWorkbenchUX(t *testing.T) {
 		} {
 			if !strings.Contains(body, want) {
 				t.Errorf("/scan: missing responsive card cell marker %q", want)
+			}
+		}
+	})
+
+	t.Run("pojia report has breadcrumb trail and mobile heading", func(t *testing.T) {
+		pojiaSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"jsonrpc": "2.0", "id": 1,
+				"result": map[string]any{"content": []map[string]string{{"type": "text", "text": "Report #123 summary"}}},
+			})
+		}))
+		defer pojiaSrv.Close()
+
+		e := newTestEnv(t, func(d *Deps) {
+			d.PojiaURL = pojiaSrv.URL
+			d.PojiaKey = config.Secret("pojia_fixture")
+		})
+		res, body := e.do(e.client(), http.MethodGet, "/pojia/report?id=123", nil, nil)
+		if res.StatusCode != http.StatusOK {
+			t.Fatalf("/pojia/report = %d", res.StatusCode)
+		}
+		if got := strings.Count(body, "<h1"); got != 1 {
+			t.Errorf("/pojia/report rendered %d <h1> elements, want 1", got)
+		}
+		if !strings.Contains(body, `<h1 class="m-heading">`) {
+			t.Error("/pojia/report missing .m-heading")
+		}
+		if !strings.Contains(body, `<nav class="trail"`) || !strings.Contains(body, `href="/pojia"`) || !strings.Contains(body, `href="/integrations"`) {
+			t.Error("/pojia/report missing Integrations / POJIA breadcrumb trail")
+		}
+	})
+
+	t.Run("integrations overhaul markers and llm field grid", func(t *testing.T) {
+		e := newTestEnv(t, func(d *Deps) { d.Password = "ux-test-password" })
+		jar, err := cookiejar.New(nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c := &http.Client{Jar: jar, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+		if res, _ := e.do(c, http.MethodPost, "/login", url.Values{"password": {"ux-test-password"}, "next": {"/api"}}, nil); res.StatusCode != http.StatusSeeOther {
+			t.Fatalf("login: %d", res.StatusCode)
+		}
+		ctx := context.Background()
+		if _, err := e.store.CreateAPIToken(ctx, "api", "api-tok", "sec-api"); err != nil {
+			t.Fatal(err)
+		}
+		_, mcpEmptyBody := e.do(c, http.MethodGet, "/mcp", nil, nil)
+		if !strings.Contains(mcpEmptyBody, `class="empty-state small"`) {
+			t.Error("/mcp empty state missing .empty-state.small")
+		}
+		if _, err := e.store.CreateAPIToken(ctx, "mcp", "mcp-tok", "sec-mcp"); err != nil {
+			t.Fatal(err)
+		}
+
+		_, apiBody := e.do(c, http.MethodGet, "/api", nil, nil)
+		for _, want := range []string{"credential-scroll", "data-need-selection", "data-api-empty", "credential-bulk-actions"} {
+			if !strings.Contains(apiBody, want) {
+				t.Errorf("/api missing %q", want)
+			}
+		}
+		if strings.Contains(apiBody, "api-auth-chip") {
+			t.Error("/api still renders duplicate api-auth-chip")
+		}
+
+		_, mcpBody := e.do(c, http.MethodGet, "/mcp", nil, nil)
+		for _, want := range []string{"credential-scroll", "data-need-selection"} {
+			if !strings.Contains(mcpBody, want) {
+				t.Errorf("/mcp missing %q", want)
+			}
+		}
+
+		_, llmBody := e.do(c, http.MethodGet, "/llm", nil, nil)
+		for _, want := range []string{`class="llm-title-row"`, `class="panel-body llm-usage"`} {
+			if !strings.Contains(llmBody, want) {
+				t.Errorf("/llm missing %q", want)
+			}
+		}
+
+		cssBytes, err := os.ReadFile("static/css/27-mcp.css")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range parseCSS(string(cssBytes), "27-mcp.css") {
+			if r.sel == ".llm-config .acct-field" && strings.Contains(r.props["grid-template-columns"], "auto") {
+				t.Errorf("27-mcp.css .llm-config .acct-field still has auto column: %q", r.props["grid-template-columns"])
 			}
 		}
 	})

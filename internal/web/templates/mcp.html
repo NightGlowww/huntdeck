@@ -131,19 +131,19 @@ huntdeck-mcp</code></pre>
             <label class="credential-select-all"><input type="checkbox" data-select-all> {{T "Select all"}}</label>
             <span class="credential-selection muted small" data-selbar hidden role="status" aria-live="polite"><span data-selcount></span></span>
             <form method="post" action="/mcp/delete" id="mcp-delete" data-confirm="{{T "Delete the ticked keys from the list?"}}">
-              <button type="submit" class="small secondary danger">{{T "Delete selected"}}</button>
+              <button type="submit" class="small secondary danger" data-need-selection>{{T "Delete selected"}}</button>
             </form>
             <form method="post" action="/mcp/delete-unused" data-confirm="{{T "Delete every key that was never used and is more than an hour old? A key that never authenticated cannot be a working client."}}">
               <button type="submit" class="small ghost danger">{{T "Delete never-used"}}</button>
             </form>
           </div>
-          <div class="table-wrap"><table class="credential-table cards">
-            <thead><tr><th scope="col"><span class="sr-only">{{T "Select"}}</span></th><th scope="col">{{T "Name"}}</th><th scope="col">{{T "Created"}}</th><th scope="col">{{T "Last used"}}</th><th scope="col">{{T "State"}}</th><th scope="col">{{T "Actions"}}</th></tr></thead>
+          <div class="table-wrap credential-scroll"><table class="credential-table cards">
+            <thead><tr><th scope="col" class="c-check"><span class="sr-only">{{T "Select"}}</span></th><th scope="col">{{T "Name"}}</th><th scope="col">{{T "Created"}}</th><th scope="col">{{T "Last used"}}</th><th scope="col">{{T "State"}}</th><th scope="col">{{T "Actions"}}</th></tr></thead>
             <tbody>{{range .Keys}}<tr>
               <td class="c-check"><input type="checkbox" class="pick" name="id" value="{{.ID}}" form="mcp-delete" aria-label="{{TF "Select %s" .Name}} #{{.ID}}"></td>
               <td class="c-name">{{.Name}} <span class="credential-id">#{{.ID}}</span></td>
-              <td data-label="{{T "Created"}}"><span class="when" title="{{datetime .CreatedAt}}" data-ago data-at="{{iso .CreatedAt}}">{{ago .CreatedAt}}</span></td>
-              <td data-label="{{T "Last used"}}">{{if .LastUsedAt}}<span class="when" title="{{datetime .LastUsedAt}}" data-ago data-at="{{iso .LastUsedAt}}">{{ago .LastUsedAt}}</span>{{else}}<span class="zero">—</span>{{end}}</td>
+              <td class="nowrap" data-label="{{T "Created"}}"><span class="when" title="{{datetime .CreatedAt}}" data-ago data-at="{{iso .CreatedAt}}">{{ago .CreatedAt}}</span></td>
+              <td class="nowrap" data-label="{{T "Last used"}}">{{if .LastUsedAt}}<span class="when" title="{{datetime .LastUsedAt}}" data-ago data-at="{{iso .LastUsedAt}}">{{ago .LastUsedAt}}</span>{{else}}<span class="zero">—</span>{{end}}</td>
               <td class="c-side">{{if .RevokedAt}}<span class="chip failed">{{T "revoked"}}</span>{{else}}<span class="chip ok">{{T "live"}}</span>{{end}}</td>
               <td class="credential-actions"><div>
                 {{if not .RevokedAt}}<form method="post" action="/mcp/revoke" data-confirm="{{T "Revoke this key? The client using it gets 401 from now on."}}">
@@ -156,7 +156,7 @@ huntdeck-mcp</code></pre>
             </tr>{{end}}</tbody>
           </table></div>
           {{if .Hidden}}<p class="credential-more">{{TF "%d older key(s) are not shown." .Hidden}} <a class="link" href="/mcp?all=1#mcp-keys">{{T "Show every key"}}</a></p>{{end}}
-          {{else}}<p class="credential-empty">{{T "No connection keys yet."}}</p>{{end}}
+          {{else}}<div class="empty-state small"><p>{{T "No connection keys yet."}}</p></div>{{end}}
         </div>
       </details>
     </section>

@@ -29,7 +29,7 @@
 .mcp-nav-dot.write { background: light-dark(#d97706, #fbbf24); }
 
 /* Hero Quickstart Panel */
-.mcp-hero-panel { overflow: hidden; border-radius: var(--radius); border-color: color-mix(in srgb, var(--accent) 26%, var(--border)); box-shadow: var(--shadow-card); }
+.mcp-hero-panel { overflow: hidden; border-radius: var(--radius); box-shadow: var(--shadow-card); }
 .mcp-hero-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 20px 22px 16px;
   border-bottom: 1px solid var(--border); background: linear-gradient(180deg, color-mix(in srgb, var(--accent-weak) 42%, var(--surface)) 0%, var(--surface) 100%); }
 .mcp-hero-kicker { display: block; margin-bottom: 4px; color: var(--accent); font-size: calc(11px * var(--fs, 1)); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
@@ -39,7 +39,7 @@
 .mcp-hero-body { display: grid; gap: 14px; padding: 18px 22px 20px; }
 .mcp-hero-body > .flash { margin: 0; }
 
-.mcp-endpoint-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 7px 8px 7px 12px;
+.mcp-endpoint-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-height: 42px; padding: 7px 10px 7px 14px;
   border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); }
 .mcp-endpoint-label { color: var(--muted); font-size: calc(11px * var(--fs, 1)); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
 .mcp-endpoint-bar code { min-width: 0; flex: 1 1 220px; padding: 0; background: transparent; color: var(--text); font: 550 calc(12.5px * var(--fs, 1)) var(--mono); overflow-wrap: anywhere; }
@@ -130,7 +130,7 @@
   color: var(--muted); font: 550 calc(11px * var(--fs, 1))/1.4 var(--mono); }
 
 /* POJIA answers are text blocks: keep them readable and not page-wide. */
-.pojia-search { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.pojia-search { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
 .pojia-search input { flex: 1 1 180px; min-width: 0; }
 .pojia-answer { margin: 0; padding: 12px 14px; max-width: 860px; overflow-x: auto;
   border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2);
@@ -173,31 +173,64 @@
 .llm-result.ok { color: var(--ok); }
 .llm-result.bad { color: var(--bad); }
 
-/* The handoff form: one field per line with its label on the left, the way the
-   settings forms read. The classes existed in the template with no rules
-   behind them, so five fields ran together in one inline flow. */
-.scan-form { display: grid; gap: 12px; max-width: 680px; }
-.scan-row { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; align-items: center; gap: 10px; }
-.scan-row > span:first-child { color: var(--text-2); font-size: calc(12.5px * var(--fs, 1)); }
-.scan-row select, .scan-row input[type=text], .scan-row input[type=number] { width: 100%; min-width: 0; }
-.scan-row .muted { grid-column: 2 / -1; }
+/* Scan handoff page */
+.scan-status.has-mem { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.scan-status > div.ok b { color: var(--good); }
+.scan-status > div.warn { background: color-mix(in srgb, var(--warn-weak) 55%, var(--surface)); }
+.scan-status > div.warn b, .scan-status > div.warn .status-hint { color: var(--warn); }
+.scan-alerts { display: grid; gap: 10px; margin-bottom: 16px; }
+.scan-alerts .flash { margin: 0; }
+.scan-alerts .flash::first-letter { text-transform: uppercase; }
+
+.scan-form { display: grid; gap: 14px; max-width: 680px; }
+.scan-row { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: center; gap: 6px 14px; }
+.scan-row > span:first-child { color: var(--text-2); font-size: calc(13px * var(--fs, 1)); font-weight: 550; }
+.scan-row select, .scan-row input[type="text"], .scan-row input[type="number"] { width: 100%; min-width: 0; }
+.scan-control { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.scan-control .toggle { gap: 10px; }
+.scan-control-stack { display: grid; gap: 4px; min-width: 0; }
+.scan-form-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; border-top: 1px solid var(--border); padding-top: 14px; margin-top: 4px; }
+.scan-config-foot { display: grid; gap: 6px; }
+.scan-config-foot p { margin: 0; }
 .scan-actions { margin-top: 4px; }
-.scan-list { max-height: 320px; overflow-y: auto; margin: 0 0 12px; padding: 0; list-style: none; }
-.scan-list li { padding: 3px 0; border-bottom: 1px solid var(--border-weak, var(--border)); font-size: calc(12.5px * var(--fs, 1)); }
-.scan-list li:last-child { border-bottom: 0; }
+.scan-preview-note { margin: 8px 0 0; }
+.scan-preview-scroll { max-height: 360px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 12px; }
+.scan-preview-scroll thead th { position: sticky; top: 0; z-index: 1; background: var(--surface-2); box-shadow: inset 0 -1px 0 var(--border); }
+.scan-preview-table td { vertical-align: middle; }
+.scan-preview-table .qtarget { max-width: 100%; }
+.scan-preview-table .qtarget code { white-space: normal; overflow-wrap: anywhere; }
+
+#scan .panel-head { align-items: flex-start; gap: 12px 16px; }
+.scan-recent-title { display: grid; gap: 6px; min-width: 0; }
+.scan-state-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: calc(12px * var(--fs, 1)); color: var(--text-2); }
+.scan-stat { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.scan-stat b { color: var(--text); font-weight: 650; }
+.scan-stat-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--muted); }
+.scan-stat-dot.ok { background: var(--good); }
+.scan-stat-dot.running, .scan-stat-dot.waiting, .scan-stat-dot.paused { background: var(--warn); }
+.scan-stat-dot.failed { background: var(--bad); }
+.scan-stat-dot.unread { background: var(--faint); }
+#scan .panel-head .actions { align-items: center; flex: none; }
+.scan-retry-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 
 /* LLM page hero and config */
 .llm-page { display: grid; gap: 16px; }
-.llm-hero { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; padding: 4px 2px 2px; }
-.llm-eyebrow { display: block; margin-bottom: 5px; color: var(--accent); font-size: calc(11px * var(--fs, 1)); font-weight: 700; letter-spacing: .09em; text-transform: uppercase; }
-.llm-hero h1 { font-size: calc(26px * var(--fs, 1)); line-height: 1.2; }
+.llm-hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; padding: 4px 2px 2px; }
+.llm-eyebrow { display: block; margin-bottom: 6px; color: var(--accent); font-size: calc(11px * var(--fs, 1)); font-weight: 750; letter-spacing: .1em; text-transform: uppercase; }
+.llm-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.llm-title-row code { color: var(--text-2); }
+.llm-hero h1 { color: var(--text); font-size: calc(24px * var(--fs, 1)); line-height: 1.2; }
 .llm-hero > div:first-child { min-width: 0; flex: 1 1 auto; }
 .llm-hero p { max-width: 72ch; margin: 8px 0 0; color: var(--muted); line-height: 1.55; text-wrap: pretty; }
-.llm-hero-state { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; flex: none; padding-top: 24px; color: var(--muted); }
-.llm-hero-state code { color: var(--text-2); }
+.llm-hero .integration-back { flex: none; }
 .llm-config .acct-sec { max-width: 980px; }
-.llm-config .acct-field { grid-template-columns: minmax(180px, 220px) minmax(0, 1fr) auto; }
+.llm-config .acct-field { grid-template-columns: minmax(160px, 200px) minmax(0, 1fr); }
 .llm-config .llm-actions { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
+.llm-test-note { margin: 10px 0 0; }
+.llm-usage { display: flex; align-items: center; justify-content: space-between; gap: 16px 24px; }
+.llm-usage-copy { min-width: 0; max-width: 68ch; }
+.llm-usage-copy p:last-child { margin-bottom: 0; }
+.llm-usage-cta { flex: none; }
 
 .scan-recent-table .c-check { width: 36px; padding-inline-end: 0; }
 .scan-recent-table .c-name { font-weight: 600; overflow-wrap: anywhere; }
@@ -212,18 +245,29 @@
   .mcp-portal { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .mcp-nav { position: static; }
   .mcp-nav .an-links { max-height: min(44dvh, 22rem); }
-  #scan .panel-head, #scan .panel-head .aside { flex-wrap: wrap; gap: 6px 10px; }
-  table.scan-recent-table.cards td.c-check { order: -3; flex: none; }
+  .scan-status.has-mem { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #scan .panel-head, #scan .panel-head .actions { flex-wrap: wrap; gap: 8px 12px; }
+  table.scan-recent-table.cards td.c-check,
+  table.scan-preview-table.cards td.c-check { order: -3; flex: none; }
 }
 
 @media (max-width: 700px) {
-  .scan-row { grid-template-columns: 1fr; gap: 4px; }
+  .scan-status.has-mem { grid-template-columns: 1fr; }
+  .scan-preview-scroll { max-height: none; overflow: visible; }
+  .scan-row { grid-template-columns: 1fr; gap: 5px; }
+  .scan-row select, .scan-row input[type="text"], .scan-row input[type="number"] { min-height: 44px; font-size: max(16px, calc(16px * var(--fs, 1))); }
+  .scan-form-foot button, #scan .panel-foot button, #scan .actions button { min-height: 44px; }
+  .mcp-filter input[type="search"] { min-height: 44px; font-size: max(16px, calc(16px * var(--fs, 1))); }
+  .mcp-mint-form button { min-height: 44px; }
   .mcp-hero-head, .mcp-hero-body { padding-inline: 14px; }
   .mcp-tool-summary { padding-inline: 14px; }
   .mcp-tool-doc, .mcp-tool-ex { padding: 14px; }
   .mcp-tool-preview { white-space: normal; }
-  .llm-hero { display: grid; gap: 8px; }
-  .llm-hero-state { justify-content: flex-start; padding-top: 0; }
-  .llm-hero h1 { font-size: calc(22px * var(--fs, 1)); }
-  .llm-config .acct-field { grid-template-columns: minmax(0, 1fr) auto; }
+  .llm-hero { align-items: flex-start; flex-direction: column; gap: 10px; }
+  .llm-hero h1 { font-size: calc(21px * var(--fs, 1)); }
+  .llm-usage { flex-direction: column; align-items: flex-start; gap: 12px; }
+  .llm-usage-cta, .llm-usage-cta .button { width: 100%; min-height: 44px; }
+  .llm-actions button, .llm-actions .acct-disconnect > summary { min-height: 44px; }
+  .pojia-search input { flex: 1 1 100%; min-height: 44px; font-size: max(16px, calc(16px * var(--fs, 1))); }
+  .pojia-search button { width: 100%; min-height: 44px; }
 }

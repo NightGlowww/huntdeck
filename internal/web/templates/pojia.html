@@ -20,11 +20,11 @@
       <input type="text" name="q" value="{{.Query}}" placeholder="{{T "keywords, a CVE id, or #report id"}}">
       <input type="text" name="class" value="{{.Class}}" placeholder="{{T "class, e.g. xss, sqli, ssrf"}}">
       <input type="text" name="program" value="{{.Program}}" placeholder="{{T "program handle"}}">
-      <button type="submit" class="small">{{T "Search"}}</button>
+      <button type="submit">{{T "Search"}}</button>
     </form>
     <form method="get" action="/pojia" class="pojia-search">
       <input type="text" name="similar" value="{{.Similar}}" placeholder="{{T "or describe a feature: historically similar reports come back"}}">
-      <button type="submit" class="small">{{T "Find similar"}}</button>
+      <button type="submit">{{T "Find similar"}}</button>
     </form>
     {{if .Failed}}<p class="flash warn">{{T "POJIA could not be reached; try again in a moment."}}</p>{{else if .ResultRows}}<ul class="pojia-results">{{range .ResultRows}}<li><span class="chip sev {{.Severity}}">{{T .Severity}}</span> <a class="link" href="/pojia/report?id={{.ID}}">{{.Title}}</a> <span class="muted small">{{.Program}} · {{.Class}}</span>{{if .URL}} <a class="muted small pojia-ext" href="{{.URL}}" target="_blank" rel="noopener noreferrer" aria-label="{{T "Open on the platform"}}" title="{{T "Open on the platform"}}"><svg class="i" aria-hidden="true"><use href="#i-external"/></svg></a>{{end}}</li>{{end}}</ul>{{else if .Results}}<pre class="pojia-answer">{{pojiaLinks .Results}}</pre>{{end}}
     {{if .Payloads}}
