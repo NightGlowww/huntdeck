@@ -20,7 +20,7 @@
       <span class="logo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></span>
       <span class="word">Hunt<b>Deck</b></span>
     </a>
-    <h1 class="auth-title"><span class="auth-lock" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/><circle cx="12" cy="15.5" r="1.4"/></svg></span>{{T "Sign in"}}</h1>
+    <h1 class="auth-title"><span class="auth-lock" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/><circle cx="12" cy="15.5" r="1.2" fill="currentColor" stroke="none"/></svg></span>{{T "Sign in"}}</h1>
     <p class="auth-sub">{{T "Enter your password to continue"}}</p>
     {{with .Data.Error}}<p class="auth-err" role="alert">{{.}}</p>{{end}}
     <form class="auth-form" method="post" action="/login">

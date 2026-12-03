@@ -7,8 +7,11 @@ input[type="search"], input[type="text"], input[type="url"], input[type="passwor
 select {
   appearance: none; -webkit-appearance: none;
   padding: 0 30px 0 10px; line-height: 1.25; cursor: pointer;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M4 6l4 4 4-4' stroke='%2364748b' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M4 6l4 4 4-4' stroke='%23000000' stroke-opacity='0.58' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right 9px center; background-size: 14px 14px;
+}
+:root[data-theme="dark"] select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M4 6l4 4 4-4' stroke='%23ffffff' stroke-opacity='0.72' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--border-2); border-radius: 6px; background: var(--surface); color: var(--text);
   font: calc(12.5px * var(--fs, 1))/1.6 var(--mono); resize: vertical; white-space: pre; overflow-wrap: normal; overflow-x: auto;
@@ -41,10 +44,13 @@ button.ghost.danger { background: transparent; }
 button.ghost.danger:hover { background: var(--bad-weak); }
 .vdialog .danger { background: var(--bad); border-color: var(--bad); color: #fff; }
 .vdialog .danger:hover { background: color-mix(in srgb, var(--bad) 86%, #000); color: #fff; }
-@media (min-width: 701px) {
-  :root[data-fs="lg"] button.small, :root[data-fs="xl"] button.small,
-  :root[data-fs="lg"] .button.small, :root[data-fs="xl"] .button.small { min-height: 32px; height: auto; padding-block: 5px; }
+.icon-btn, button.icon-btn {
+  display: inline-grid; place-items: center; vertical-align: middle; flex: none;
+  width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-badge);
+  background: transparent; color: var(--muted); cursor: pointer;
 }
+.icon-btn:hover, button.icon-btn:hover { background: var(--surface-3); color: var(--accent); filter: none; }
+.icon-btn.copied, button.icon-btn.copied { background: var(--good-weak); color: var(--good); }
 .button.disabled { opacity: .45; pointer-events: none; }
 form.inline { display: inline-flex; gap: 6px; }
 input.interval { width: 76px; height: 28px; padding: 0 8px; font: calc(12.5px * var(--fs, 1)) var(--mono); }
@@ -113,3 +119,13 @@ pre.code code { padding: 0; background: none; color: var(--text); }
    remember, and the floor it breaks. Red only when it is wrong. */
 .ival-hint { display: block; margin-top: 2px; color: var(--muted); font-size: calc(11px * var(--fs, 1)); }
 .ival-hint.bad { color: var(--bad); }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M4 6l4 4 4-4' stroke='%23ffffff' stroke-opacity='0.72' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
+}
+@media (min-width: 701px) {
+  :root[data-fs="lg"] button.small, :root[data-fs="xl"] button.small,
+  :root[data-fs="lg"] .button.small, :root[data-fs="xl"] .button.small { min-height: 32px; height: auto; padding-block: 5px; }
+}
