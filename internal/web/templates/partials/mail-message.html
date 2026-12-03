@@ -28,7 +28,7 @@
         <form method="post" action="/email/blocks" data-confirm="{{TF "Turn away all mail from %s from now on, codes and links too?" .}}"><input type="hidden" name="kind" value="sender"><input type="hidden" name="value" value="{{.}}"><input type="hidden" name="scope" value="all"><button type="submit"><span class="label">{{T "All mail from"}}<b class="mono">{{.}}</b></span></button></form>{{end}}
         <form method="post" action="/email/blocks" data-confirm="{{TF "Turn away all mail to %s from now on, from anyone?" .To}}"><input type="hidden" name="kind" value="recipient"><input type="hidden" name="value" value="{{.To}}"><button type="submit"><span class="label">{{T "All mail to this address"}}</span></button></form>
         {{with .Program}}<form method="post" action="/email/blocks" data-confirm="{{TF "Turn away all mail to %s's addresses (%s-…) from now on?" .Name .Prefix}}"><input type="hidden" name="kind" value="prefix"><input type="hidden" name="value" value="{{.Prefix}}-"><button type="submit"><span class="label">{{T "All mail to"}}<b class="mono">{{.Prefix}}-…</b> ({{.Name}})</span></button></form>{{end}}
-        <p class="menu-note">{{T "HuntMail turns it away as it arrives; mail already here stays."}}<a class="link" href="/email/stats#mail-blocks">{{T "HuntMail › Blocks"}}</a>{{T "lists them, to unblock one."}}</p>
+        <p class="menu-note">{{T "HuntMail turns it away as it arrives; mail already here stays."}} <a class="link" href="/email/stats#mail-blocks">{{T "HuntMail › Blocks"}}</a> {{T "lists them, to unblock one."}}</p>
       </div>
     </details>{{end}}
   </div>

@@ -27,13 +27,14 @@ table.rlist :is(.c-triaged, .c-closed):not(.col-show) { display: none !important
 
 /* A report's state: open neutral, valid good, duplicate or informative a
    warning, the rest rejected. */
-.rstate { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.rstate { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 10px; font-size: calc(12px * var(--fs, 1)); font-weight: 600; white-space: nowrap; }
 .rstate.open { background: var(--info-weak); color: var(--info); }
 .rstate.valid { background: var(--good-weak); color: var(--good); }
 .rstate.dup { background: var(--warn-weak); color: var(--warn); }
 .rstate.rejected { background: var(--surface-3); color: var(--muted); }
 .sev.was { opacity: .7; text-decoration: line-through; text-decoration-thickness: 1px; }
-.c-sev .arrow, .rfacts .arrow { color: var(--faint); }
+.c-sev .arrow, .rfacts .arrow, .rsev .arrow { display: inline-flex; align-items: center; vertical-align: middle; color: var(--faint); }
+.c-sev .arrow .i, .rfacts .arrow .i, .rsev .arrow .i { width: 12px; height: 12px; vertical-align: 0; }
 
 .rstats { margin-bottom: 16px; }
 .rsubnav { margin-bottom: 14px; }
@@ -59,7 +60,7 @@ svg.rdist-bar { display: block; width: 100%; height: 6px; border-radius: 3px; ov
 .rhead h1 { overflow-wrap: anywhere; }
 .rhead .sub { gap: 8px; }
 .rfacts, .kv { width: 100%; border-collapse: collapse; }
-.kv th { width: 42%; padding: 9px 16px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; font-weight: 600; text-align: left; vertical-align: top; }
+.kv th { width: 42%; padding: 9px 16px; border-top: 1px solid var(--border); color: var(--muted); font-size: calc(12px * var(--fs, 1)); font-weight: 600; text-align: left; vertical-align: top; }
 .kv td { padding: 9px 16px; border-top: 1px solid var(--border); vertical-align: top; }
 .kv tr:first-child :is(th, td) { border-top: 0; }
 .kv td.num { font-variant-numeric: tabular-nums; text-align: right; }
@@ -74,7 +75,6 @@ svg.rdist-bar { display: block; width: 100%; height: 6px; border-radius: 3px; ov
 .rhead .actions form { display: inline; }
 .rpays { display: grid; gap: 12px; }
 .rpays input.cur { width: 64px; text-transform: uppercase; }
-button.danger, .button.danger { border-color: color-mix(in srgb, var(--bad) 45%, transparent); background: var(--bad-weak); color: var(--bad); }
 input[type="date"] { color-scheme: light dark; }
 .rpays .profile-form { gap: 10px 20px; }
 .rpays .profile-form + .profile-form > label > span:first-child { display: none; } /* the labels once, over the first row */
@@ -135,8 +135,11 @@ button.drp-clear .i { width: 12px; height: 12px; stroke-width: 2; }
 .drp-title { text-align: center; font-size: calc(13px * var(--fs, 1)); font-weight: 600; color: var(--text); user-select: none; }
 button.drp-nav {
   display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0;
-  border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: 13px; line-height: 1;
+  border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: calc(13px * var(--fs, 1)); line-height: 1;
 }
+button.drp-nav .i { width: 13px; height: 13px; vertical-align: 0; }
+button.drp-nav .i + .i { margin-left: -7px; }
+button.drp-nav[data-act^="prev-"] .i { transform: rotate(180deg); }
 button.drp-nav:hover { background: var(--surface-3); color: var(--text); filter: none; }
 .drp-cal--left .drp-nav-next { visibility: hidden; pointer-events: none; }
 .drp-wk { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin-bottom: 4px; }
@@ -189,16 +192,16 @@ svg.ibar { width: 48px; height: 4px; flex: none; overflow: visible; }
 svg.bc-plot { display: block; width: 100%; height: 200px; overflow: visible; }
 .bc-grid { stroke: var(--border); stroke-width: 1; stroke-dasharray: 3 3; }
 .bc-base { stroke: var(--border-2); stroke-width: 1; }
-.bc-axis { fill: var(--faint); font: 10.5px var(--mono); text-anchor: end; }
-.bc-total { fill: var(--text-2); font: 600 11px var(--mono); text-anchor: middle; }
+.bc-axis { fill: var(--faint); font: calc(10.5px * var(--fs, 1)) var(--mono); text-anchor: end; }
+.bc-total { fill: var(--text-2); font: 600 calc(11px * var(--fs, 1)) var(--mono); text-anchor: middle; }
 .bc-hit { fill: transparent; }
 .bc-col:hover .bc-hit { fill: color-mix(in srgb, var(--surface-3) 55%, transparent); }
 svg.bc-months { display: block; width: 100%; height: 18px; margin-top: 4px; overflow: visible; }
-.bc-months text { fill: var(--muted); font: 10.5px var(--mono); text-anchor: middle; }
-.alegend b { margin-left: 3px; color: var(--text-2); font: 600 11.5px var(--mono); }
+.bc-months text { fill: var(--muted); font: calc(10.5px * var(--fs, 1)) var(--mono); text-anchor: middle; }
+.alegend b { margin-left: 3px; color: var(--text-2); font: 600 calc(11.5px * var(--fs, 1)) var(--mono); }
 /* Analytics is a board (board.js): its boxes keep the page's own heading
    style, not the Hunt board's. */
-.aboard .panel-head h2 { color: var(--text-2); font-size: 11.5px; letter-spacing: .07em; text-transform: uppercase; }
+.aboard .panel-head h2 { color: var(--text-2); font-size: calc(11.5px * var(--fs, 1)); letter-spacing: .07em; text-transform: uppercase; }
 .aboard .stats { margin-bottom: 0; }
 .atable { width: 100%; border-collapse: collapse; }
 @media (max-width: 700px) {
@@ -206,7 +209,7 @@ svg.bc-months { display: block; width: 100%; height: 18px; margin-top: 4px; over
   .drp { max-width: 100%; }
   .drp input[type="text"] { width: 10.5ch; }
 }
-.atable th { padding: 8px 14px; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-align: left; text-transform: uppercase; }
+.atable th { padding: 8px 14px; color: var(--muted); font-size: calc(11px * var(--fs, 1)); font-weight: 600; letter-spacing: .06em; text-align: left; text-transform: uppercase; }
 .atable td { padding: 8px 14px; border-top: 1px solid var(--border); }
 .atable .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .atable .c-prog { max-width: 320px; }
@@ -224,9 +227,9 @@ svg.agree { display: block; width: 100%; height: 12px; margin-bottom: 10px; bord
 /* A program's "Your reports" (partials/program-mine.html). */
 .pmine .kv { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; }
 .pmine .kv > div { min-width: 0; padding: 11px 16px; border-bottom: 1px solid var(--border); }
-.pmine .kv dt { color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
-.pmine .kv dd { margin: 3px 0 0; font: 600 15px/1.3 var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.pmine .kv dd .muted { font-size: 12px; }
+.pmine .kv dt { color: var(--muted); font-size: calc(11px * var(--fs, 1)); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.pmine .kv dd { margin: 3px 0 0; font: 600 calc(15px * var(--fs, 1))/1.3 var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pmine .kv dd .muted { font-size: calc(12px * var(--fs, 1)); }
 .pmine .atable th, .pmine .atable td { padding: 7px 16px; }
 .pmine .atable th { border-top: 1px solid var(--border); }
 .pmine .atable tr:first-child th { border-top: 0; }
@@ -239,7 +242,7 @@ svg.agree { display: block; width: 100%; height: 12px; margin-bottom: 10px; bord
 .zone-field input.quiet-days { width: 120px; max-width: 100%; }
 /* Earned in all sits beside the bar charts on wide screens: as tall as they are. */
 .aboard .mchart .mc-plot { height: 193px; }
-@container (max-width: 560px) { .bc-total, .bc-axis, .bc-months text { font-size: 9px; } }
+@container (max-width: 560px) { .bc-total, .bc-axis, .bc-months text { font-size: calc(9px * var(--fs, 1)); } }
 
 /* Reports header strip & compact HackerOne stats card (partials/researcher-stats.html). */
 .rtop { margin-bottom: 16px; }
@@ -293,4 +296,9 @@ svg.agree { display: block; width: 100%; height: 12px; margin-bottom: 10px; bord
   .h1s-pane { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .h1s-metric:nth-child(odd) { border-left: 0; }
   .h1s-metric:nth-child(n + 3) { border-top: 1px solid var(--border); }
+}
+@media (max-width: 700px) {
+  nav.rstatus-segs { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  nav.rstatus-segs::-webkit-scrollbar { display: none; }
+  nav.rstatus-segs a { flex: none; padding: 4px 8px; gap: 4px; }
 }

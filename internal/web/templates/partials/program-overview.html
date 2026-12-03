@@ -58,10 +58,11 @@
         <span class="aside"><a class="link" href="?tab=scope">{{if gt (len .InScope) (len .ScopePreview)}}{{T "All"}} {{num (len .InScope)}}{{else}}{{T "Scope"}}{{end}}{{with .OutOfScope}}, {{T "and"}} {{num (len .)}} {{T "out of scope"}}{{end}} →</a></span></div>
       {{if .InScope}}
       <table class="fixed">
+        <colgroup><col><col class="w-type-s"></colgroup>
         <tbody>
         {{range .ScopePreview}}
           <tr><td class="asset">{{template "asset" .Identifier}}</td>
-            <td class="fl-type"><span class="chip">{{.AssetType}}</span></td></tr>
+            <td class="fl-type"><span class="chip">{{T .AssetType}}</span></td></tr>
         {{end}}
         </tbody>
       </table>
@@ -138,7 +139,7 @@
     <tbody>
     {{range .}}
       <tr><td class="asset">{{template "asset" .Identifier}}{{if .Credentials}} <span class="chip creds" title="{{T "Test credentials available from the platform for this asset"}}">{{T "creds"}}</span>{{end}}</td>
-        <td class="fl-type"><span class="chip" title="{{.PlatformAssetType}}">{{.AssetType}}</span></td>
+        <td class="fl-type"><span class="chip" title="{{.PlatformAssetType}}">{{T .AssetType}}</span></td>
         <td class="fl-when nowrap">{{with .AddedAt}}<span class="when{{if recent .}} fresh{{end}}" title="{{T "Added"}} {{datetime .}}">{{date .}}</span> <span class="muted small">{{ageLang .}}</span>{{end}}</td></tr>
     {{end}}
     </tbody>

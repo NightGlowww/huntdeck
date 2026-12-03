@@ -6,6 +6,10 @@
 .ph .metaline { margin-top: 6px; }
 .ph-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .ph-actions form { margin: 0; }
+.ph-actions button.ghost { border-color: var(--border-2); color: var(--text-2); }
+.ph-actions button.ghost:hover { border-color: var(--muted); background: var(--surface-3); color: var(--text); }
+.ph .decision-back { display: inline-flex; align-items: center; gap: 4px; }
+.ph .decision-back .i { width: 13px; height: 13px; vertical-align: 0; }
 .ph-actions .chev-d { width: 13px; height: 13px; margin-left: 2px; transform: rotate(90deg); }
 .ph-actions .tb-menu > summary { cursor: pointer; }
 .ph-actions .tb-menu[open] > summary .chev-d { transform: rotate(-90deg); }
@@ -16,7 +20,7 @@
 .tb-menu .menu .i { width: 14px; height: 14px; color: var(--muted); }
 /* "Add tag": a small form under the link. */
 .addtag > summary { display: inline-flex; align-items: center; gap: 5px; color: var(--accent); font-size: calc(12.5px * var(--fs, 1)); cursor: pointer; }
-.addtag > summary .i { width: 13px; height: 13px; }
+.addtag > summary .i { width: 13px; height: 13px; vertical-align: 0; }
 .addtag .menu { left: 0; right: auto; top: 26px; gap: 8px; width: min(300px, calc(100vw - 40px)); padding: 12px; }
 .addtag .menu input { width: 100%; }
 .addtag .menu button { justify-self: start; }
@@ -157,11 +161,11 @@
 .scope-bar .grow { flex: 1; }
 .scope-search { margin: 0; }
 .search.sm input[type="search"] { width: 260px; height: 30px; }
-.seg { display: inline-flex; padding: 2px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); }
-.seg a { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 6px; color: var(--text-2); font-size: calc(12.5px * var(--fs, 1)); font-weight: 600; white-space: nowrap; }
-.seg a:hover { color: var(--text); }
-.seg a.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
-.seg em, .fchip em { color: var(--muted); font: calc(11px * var(--fs, 1)) var(--mono); font-style: normal; }
+nav.seg { display: inline-flex; padding: 2px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); }
+nav.seg a { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 6px; color: var(--text-2); font-size: calc(12.5px * var(--fs, 1)); font-weight: 600; white-space: nowrap; }
+nav.seg a:hover { color: var(--text); }
+nav.seg a.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
+nav.seg em, .fchip em { color: var(--muted); font: calc(11px * var(--fs, 1)) var(--mono); font-style: normal; }
 .scope-table th.sc-asset { width: 36%; }
 .scope-table th.sc-type { width: 120px; }
 .scope-table th.sc-bounty, .scope-table th.sc-sev { width: 96px; }
@@ -213,7 +217,7 @@
   .scope-table td.asset::before { font-weight: 650; }
   .scope-table td.notes { white-space: normal; }
   .scope-table td.notes .note1, .scope-table td.notes .note > summary { white-space: normal; overflow-wrap: anywhere; }
-  .scope-bar .seg em { display: none; } /* the counts are on the tab and the type chips */
+  .scope-bar nav.seg em { display: none; } /* the counts are on the tab and the type chips */
 }
 
 /* Wide, tall screens: like the Programs list, the page stays put and only
@@ -247,9 +251,9 @@
 .pfeed li.dayfold .pfeed li:hover { background: var(--row-hover); }
 /* The feed's segments wrap under the title when narrow, without counts. */
 .pchanges .panel-head, .pchanges .panel-head .aside { flex-wrap: wrap; }
-@media (max-width: 700px) { .pchanges .seg em { display: none; } }
-.panel-head .aside .seg a { color: var(--text-2); } /* a toggle in a panel's head: not the head's link colour */
-.panel-head .aside .seg a:hover, .panel-head .aside .seg a.on { color: var(--text); }
+@media (max-width: 700px) { .pchanges nav.seg em { display: none; } }
+.panel-head .aside nav.seg a { color: var(--text-2); } /* a toggle in a panel's head: not the head's link colour */
+.panel-head .aside nav.seg a:hover, .panel-head .aside nav.seg a.on { color: var(--text); }
 @media (max-width: 700px) {
   .pfeed li, .pfeed li.dayfold > details > summary { grid-template-columns: 80px minmax(0, 1fr); }
   .pfeed li.dayfold > details > summary :is(.tag, .what) { grid-column: 2; }
@@ -266,12 +270,12 @@
 .fresh-list td, .latest-disclosed td { padding: 8px 16px; border-top: 1px solid var(--border); }
 .fresh-list td.asset { max-width: none; min-width: 0; }
 .fresh-list .fl-type { width: 120px; }
+.own-scope-list .fl-type { text-align: right; }
 .fresh-list .fl-when { width: 150px; }
 .latest-disclosed .ld-when { width: 104px; }
 .latest-disclosed .ld-sev { width: 90px; }
 .latest-disclosed .ld-title a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .latest-disclosed .ld-bounty { width: 100px; }
-@media (max-width: 700px) { .fresh-list .fl-type, .latest-disclosed .ld-sev, .latest-disclosed .ld-when { display: none; } }
 
 /* A program not taking reports: a strip above its head, in the state's colour. */
 .state-banner { display: flex; align-items: baseline; gap: 10px; margin: 0 0 14px; padding: 10px 14px; border-radius: 8px;
@@ -321,4 +325,17 @@
 .policy-check-form input { flex: 1 1 auto; min-width: 0; }
 .policy-check-form select { flex: 0 0 auto; }
 .policy-check-form button { height: 32px; padding: 0 14px; flex: 0 0 auto; }
-@media (max-width: 700px) { .policy-check-form { flex-direction: column; align-items: stretch; } }
+@media (max-width: 700px) {
+  .policy-check-form { flex-direction: column; align-items: stretch; }
+  .ph .metaline { gap: 4px 12px; }
+  .ph .metaline > * + *::before { content: none; }
+  .fresh-list table, .fresh-list tbody { display: block; }
+  .fresh-list tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 9px 14px; }
+  .fresh-list td { display: block; width: auto; padding: 0; border-top: 0; text-align: left; }
+  .fresh-list td.asset { flex: 1 1 200px; min-width: 0; }
+  .fresh-list td.fl-type { flex: none; width: auto; text-align: left; }
+  .fresh-list td.fl-when { flex: none; width: auto; margin-left: auto; }
+  .own-scope-list tr { justify-content: space-between; }
+  .own-scope-list td.asset { flex: 1 1 0; min-width: 0; }
+  .latest-disclosed .ld-sev, .latest-disclosed .ld-when { display: none; }
+}

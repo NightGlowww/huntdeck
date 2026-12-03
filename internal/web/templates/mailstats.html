@@ -5,7 +5,7 @@
 <nav class="seg rsubnav" aria-label="{{T "Email sections"}}"><a href="/email">{{T "Inbox"}}</a><a class="on" aria-current="page" href="/email/stats">{{T "HuntMail"}}</a></nav>
 {{template "huntmail-tabs" "overview"}}
 {{if not .Configured}}
-<section class="panel"><div class="empty-state">{{T "HuntMail isn't set up yet."}}<a class="link" href="/email/setup">{{T "Set it up"}}</a>{{T "and its numbers show here."}}</div></section>
+<section class="panel"><div class="empty-state">{{T "HuntMail isn't set up yet."}} <a class="link" href="/email/setup">{{T "Set it up"}}</a> {{T "and its numbers show here."}}</div></section>
 {{else if .Problem}}
 <section class="panel"><div class="empty-state err">{{.Problem}}</div></section>
 {{else}}{{with .S}}
@@ -80,7 +80,7 @@
   <p class="panel-foot muted small">{{T "A domain takes its subdomains too: shop.example blocks news.shop.example, not shopx.example. It goes by the From header, so the sender's domain as the message shows it. Only newsletters lets its account mail through: codes, links and anything without list headers. Mail HuntMail already has stays; a block only turns away what comes next."}}</p>
   {{if .Blocks.Rows}}{{template "mail-blocks" .Blocks}}{{else}}<div class="empty-state small">{{T "No blocks yet. Add one above, or open a message and use its Block menu."}}</div>{{end}}
 </section>
-{{else}}<section class="panel" id="mail-blocks"><div class="empty-state small">{{T "This HuntMail has no blocks: they came with HuntMail 1.3."}}<a class="link" href="/email/setup#msetup-form">{{T "Update it"}}</a>{{T "to turn away mail you don't want."}}</div></section>{{end}}
+{{else}}<section class="panel" id="mail-blocks"><div class="empty-state small">{{T "This HuntMail has no blocks: they came with HuntMail 1.3."}} <a class="link" href="/email/setup#msetup-form">{{T "Update it"}}</a> {{T "to turn away mail you don't want."}}</div></section>{{end}}
 {{if .HasSenders}}</div>{{end}}
 {{end}}
 {{end}}{{end}}

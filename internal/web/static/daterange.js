@@ -70,12 +70,20 @@
     panels.className = "drp-panels";
     pop.appendChild(panels);
 
-    function makeNavBtn(symbol, action, label, extraClass) {
+    function makeNavBtn(count, action, label, extraClass) {
       const b = document.createElement("button");
       b.type = "button";
       b.className = "drp-nav" + (extraClass ? " " + extraClass : "");
       b.dataset.act = action;
-      b.textContent = symbol;
+      for (let i = 0; i < count; i++) {
+        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.setAttribute("class", "i");
+        svg.setAttribute("aria-hidden", "true");
+        const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+        use.setAttribute("href", "#i-chev");
+        svg.appendChild(use);
+        b.appendChild(svg);
+      }
       b.setAttribute("aria-label", label);
       b.title = label;
       return b;
@@ -91,19 +99,19 @@
       title.className = "drp-title";
 
       if (side === "left") {
-        head.appendChild(makeNavBtn("«", "prev-year", tr("Previous year")));
-        head.appendChild(makeNavBtn("‹", "prev-month", tr("Previous month")));
+        head.appendChild(makeNavBtn(2, "prev-year", tr("Previous year")));
+        head.appendChild(makeNavBtn(1, "prev-month", tr("Previous month")));
         head.appendChild(title);
-        head.appendChild(makeNavBtn("›", "next-month", tr("Next month"), "drp-nav-next"));
-        head.appendChild(makeNavBtn("»", "next-year", tr("Next year"), "drp-nav-next"));
+        head.appendChild(makeNavBtn(1, "next-month", tr("Next month"), "drp-nav-next"));
+        head.appendChild(makeNavBtn(2, "next-year", tr("Next year"), "drp-nav-next"));
       } else {
         const sp1 = document.createElement("span");
         const sp2 = document.createElement("span");
         head.appendChild(sp1);
         head.appendChild(sp2);
         head.appendChild(title);
-        head.appendChild(makeNavBtn("›", "next-month", tr("Next month")));
-        head.appendChild(makeNavBtn("»", "next-year", tr("Next year")));
+        head.appendChild(makeNavBtn(1, "next-month", tr("Next month")));
+        head.appendChild(makeNavBtn(2, "next-year", tr("Next year")));
       }
 
       const wk = document.createElement("div");

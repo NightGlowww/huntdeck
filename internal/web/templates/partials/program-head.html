@@ -8,7 +8,7 @@
 {{with .SignalCheck}}{{if not .Meets}}<div class="state-banner paused signal-caution" role="status"><b>{{T "Caution: Signal Requirement"}}</b><div class="signal-caution-body"><span>{{TF "%s enforces a Signal Requirement that you do not currently meet. Submitting now consumes a trial report." $p.Name}}</span><div class="signal-caution-meta"><span>{{T "Signal Required"}}: <b>{{.RequiredStr}}</b></span><span class="sep">·</span><span>{{T "Your past-year Signal"}}: <b>{{if .HasPastYear}}{{.YoursStr}}{{else}}{{T "Not yet calculated"}}{{end}}</b></span></div></div></div>{{end}}{{end}}
 <header class="ph">
   <div class="ph-main">
-    {{with .BackURL}}<a class="link decision-back" href="{{.}}">← {{T "Back to selection"}}</a>{{end}}
+    {{with .BackURL}}<a class="link decision-back" href="{{.}}"><svg class="i" aria-hidden="true"><use href="#i-arrow-left"/></svg>{{T "Back to selection"}}</a>{{end}}
     <div class="title-row">
       <h1>{{$p.Name}}</h1>
       <span class="chips">{{template "kind" $p}}{{with .SignalCheck}}{{if not .Meets}}<span class="chip signal-warn" title="{{T "Your past-year Signal is below this program's requirement"}}">{{T "Signal Requirement"}}</span>{{end}}{{end}}{{if $p.Ignored}}<span class="chip ignored" title="{{T "Left out of lists, exports, picks and alerts"}}">{{T "ignored"}}</span>{{end}}{{range $p.Tags}}<a class="chip tag" href="/programs?tag={{.}}">{{.}}</a>{{end}}</span>
@@ -20,7 +20,7 @@
       {{if $own}}<span title="{{T "Added by hand: HuntDeck only knows what you enter"}}">{{T "added by hand"}} · {{T "saved"}} {{agoPtr $p.ScopeCheckedAt}}</span>
       {{else}}<span{{with $p.ScopeSyncedAt}} title="{{TF "last downloaded %s" (datetime .)}}"{{end}}>{{T "scope checked"}} {{agoPtr $p.ScopeCheckedAt}}</span>{{end}}
       <details class="tb-menu addtag" data-menu>
-        <summary><svg class="i" aria-hidden="true"><use href="#i-list"/></svg>{{if $p.Tags}}{{T "Edit tags"}}{{else}}{{T "Add tag"}}{{end}}</summary>
+        <summary><svg class="i" aria-hidden="true"><use href="#i-tag"/></svg>{{if $p.Tags}}{{T "Edit tags"}}{{else}}{{T "Add tag"}}{{end}}</summary>
         <form class="menu tags-form" method="post" action="/programs/{{$p.Platform}}/{{$p.Handle}}/tags">
           <label class="small muted" for="tags">{{T "Tags, separated by commas"}}</label>
           <input id="tags" type="text" name="tags" value="{{join $p.Tags ", "}}" placeholder="{{T "focus, api"}}" maxlength="700" autocomplete="off" spellcheck="false">
