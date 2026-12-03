@@ -76,6 +76,7 @@ var (
 	_ platform.InviteLister       = (*Client)(nil)
 	_ platform.InviteAccepter     = (*Client)(nil)
 	_ platform.ReportFetcher      = (*Client)(nil)
+	_ platform.StatsFetcher       = (*Client)(nil)
 )
 
 // Options configures a VulBox Client.

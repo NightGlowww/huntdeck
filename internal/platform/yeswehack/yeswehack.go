@@ -94,6 +94,10 @@ type Client struct {
 	logins    *weblogin.History
 	tokenFile string
 	saveErr   error // the token couldn't be saved (it's still used)
+
+	invitesMu sync.Mutex
+	invites   []ywhInvite
+	invitesAt time.Time
 }
 
 // Credentials reports the login's (or the pasted token's) state; none in
@@ -230,6 +234,18 @@ func (c *Client) ListPrograms(ctx context.Context) (platform.Listing, error) {
 	}
 	if listed < total {
 		return out, fmt.Errorf("yeswehack: listing returned %d of %d programs; it changed while paging", listed, total)
+	}
+	if c.authenticated() {
+		// Pending invitations appear on /user/invitations until accepted;
+		// merge them additively without failing a complete program listing.
+		if invProgs, err := c.invitePrograms(ctx); err == nil {
+			for _, ip := range invProgs {
+				if ip.Handle != "" && !seen[ip.Handle] {
+					seen[ip.Handle] = true
+					out.Programs = append(out.Programs, ip)
+				}
+			}
+		}
 	}
 	out.Complete = true
 	return out, nil
@@ -434,6 +450,16 @@ func assetType(t, ident string) string {
 	}
 }
 
+// authenticated reports whether credentials (a login or pasted token) exist.
+func (c *Client) authenticated() bool {
+	if c.email != "" {
+		return true
+	}
+	c.authMu.Lock()
+	defer c.authMu.Unlock()
+	return c.token != ""
+}
+
 // getJSON sends an authenticated GET when credentials exist, logging in
 // first or again as needed.
 func (c *Client) getJSON(ctx context.Context, u string, into any) error {
@@ -443,11 +469,22 @@ func (c *Client) getJSON(ctx context.Context, u string, into any) error {
 // postJSON sends an authenticated POST with a JSON body, logging in first or
 // again as needed.
 func (c *Client) postJSON(ctx context.Context, u string, body, into any) error {
-	b, err := json.Marshal(body)
-	if err != nil {
-		return err
+	var b []byte
+	if body != nil {
+		var err error
+		if b, err = json.Marshal(body); err != nil {
+			return err
+		}
 	}
 	return c.doJSON(ctx, http.MethodPost, u, b, into)
+}
+
+// postAuthedJSON requires credentials and sends an authenticated POST request.
+func (c *Client) postAuthedJSON(ctx context.Context, u string, body, into any) error {
+	if !c.authenticated() {
+		return platform.ErrNoWebLogin
+	}
+	return c.postJSON(ctx, u, body, into)
 }
 
 func (c *Client) doJSON(ctx context.Context, method, u string, body []byte, into any) error {
@@ -476,12 +513,14 @@ func (c *Client) doJSON(ctx context.Context, method, u string, body []byte, into
 			return err
 		}
 		switch res.StatusCode {
-		case http.StatusOK:
+		case http.StatusOK, http.StatusCreated, http.StatusNoContent:
 			if token != "" {
 				c.cred.Accepted()
 			}
-			if err := json.Unmarshal(res.Body, into); err != nil {
-				return fmt.Errorf("decode response: %w", err)
+			if into != nil && len(bytes.TrimSpace(res.Body)) > 0 {
+				if err := json.Unmarshal(res.Body, into); err != nil {
+					return fmt.Errorf("decode response: %w", err)
+				}
 			}
 			return nil
 		case http.StatusUnauthorized:
@@ -495,10 +534,14 @@ func (c *Client) doJSON(ctx context.Context, method, u string, body []byte, into
 		case http.StatusNotFound:
 			return fmt.Errorf("HTTP 404: %w", errNotFound)
 		default:
-			return fmt.Errorf("HTTP %d", res.StatusCode)
+			return &httpStatusError{code: res.StatusCode}
 		}
 	}
 }
+
+type httpStatusError struct{ code int }
+
+func (e *httpStatusError) Error() string { return fmt.Sprintf("HTTP %d", e.code) }
 
 // currentToken returns a usable token, logging in if needed. It returns
 // "" in public mode.

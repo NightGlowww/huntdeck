@@ -49,10 +49,20 @@ func (c *Client) FetchProgramStats(ctx context.Context, handles []string, save p
 			}
 
 			thanked := countHallOfFame(pj.HallOfFame)
+			rewards := extractRewards(pj)
+			_, hi := computeBountyBounds(pj, rewards)
+			offersBounty := hi > 0 || pj.Critical > 0 || pj.High > 0 || pj.Medium > 0 || pj.Low > 0
 			out[h] = platform.ProgramStats{
 				Currency:       currencyUSD,
 				HackersThanked: &thanked,
-				Rewards:        extractRewards(pj),
+				Rewards:        rewards,
+				Facts: &platform.Facts{
+					StartedAt:    parseTime(pj.DateCreated),
+					OffersBounty: &offersBounty,
+				},
+				Profile: platform.ProgramProfile{
+					Introduction: strings.TrimSpace(firstNonEmpty(pj.ShortDescription, pj.CompanyName)),
+				},
 			}
 		}
 

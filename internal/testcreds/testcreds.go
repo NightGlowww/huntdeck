@@ -562,6 +562,7 @@ type PassResult struct {
 var passTargets = []passTarget{
 	{"hackerone", "bounty"},
 	{"bugcrowd", "private"},
+	{"yeswehack", "bounty"},
 }
 
 type passTarget struct{ platform, which string }

@@ -15,7 +15,32 @@ start) stay compatible within a major version.
 - HuntDeck Public has a shorter banner with a single self-hosting link.
   Feedback and the optional X account link are in the sidebar.
 
-## [2.2.1] - 2026-12-03
+## [2.3.0] - 2026-12-03
+
+### Added
+
+- **Platform API Coverage Backfill** (verified against live sessions and
+  frontend bundles):
+  - **YesWeHack invitations (`InviteLister`, `InviteAccepter`)**: Lists pending
+    `program_hunter` invitations (`GET /user/invitations`), merges them into
+    `ListPrograms`, reuses the cache in `ListInvites`, and accepts pending
+    program invitations via `POST /user/invitations/{id}/accept`.
+  - **YesWeHack test credentials (`TestCredentialFetcher`)**: Reads classic and
+    email credential pools (`GET /programs/{slug}/credential-pools` and
+    `GET /programs/{slug}/hunter/credentials`), claims classic pool accounts
+    (`POST /programs/{slug}/hunter/ask-credentials/{pool}/classic`), and adds
+    `yeswehack` bounty programs to the daily `testcreds` pass.
+  - **VulBox program stats (`StatsFetcher`)**: Implements read-only
+    `FetchProgramStats` over `/hacker/project/detail` (never auto-joining) to
+    populate CNY bounty tables, start timestamps, requirements, and structured
+    profile sections.
+  - **Inspectiv payout transactions & stats enrichment**: Reads
+    `/transactions/list/` and `/transactions/researcher-pending/` inside
+    `FetchReports` (never touching `/submissions/{uuid}/` or `/threads/{uuid}/`)
+    to enrich report payout references, statuses, and `PaidAt` dates, and
+    populates `Profile.Introduction` and `Facts` in `FetchProgramStats`.
+  - **Docs**: Updated [docs/platforms.md](docs/platforms.md) (including fixing the
+    stale note that YesWeHack reports were not yet read).
 
 ### Improved
 

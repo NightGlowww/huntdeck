@@ -75,7 +75,11 @@ What HuntDeck reads from each platform, and how.
   refused password isn't retried before a restart.
 - **YesWeHack** uses the API its website uses (`api.yeswehack.com`), logging in
   with your email, password and authenticator code like the website does.
-  Unofficial in the same way as Bugcrowd.
+  Unofficial in the same way as Bugcrowd. Pending program invitations
+  (`/user/invitations`) are listed and can be accepted from HuntDeck, and
+  programs' classic credential pools (`/programs/{slug}/credential-pools`,
+  `/programs/{slug}/hunter/credentials`) are read and claimable alongside
+  HackerOne and Bugcrowd.
 - **VulBox (漏洞盒子)** uses the JSON API behind `www.vulbox.com` and
   `user.vulbox.com` (`vapi.vulbox.com`). Unofficial in the same way as
   Bugcrowd: keep `VB_RATE` polite (default `1/s`) behind Alibaba Cloud WAF.
@@ -88,7 +92,9 @@ What HuntDeck reads from each platform, and how.
   confirms eligible projects and signs participation agreements so scope is
   unlocked; projects that require freezing a cash deposit (`take_margin`) or
   consuming a ticket (`use_ticket`) are always skipped for safety. Bounties
-  and reports are stored and shown in CNY (`¥`).
+  and reports are stored and shown in CNY (`¥`), and authenticated stats polls
+  read CNY reward tables, start dates, requirements, and project profile
+  sections (`/hacker/project/detail`).
 - **IssueHunt** uses its REST API (`api.issuehunt.io`) with a User API key
   (`IH_API_KEY`, created in `issuehunt.io` › Preferences › API) or in
   public-only mode (`IH_PUBLIC_ONLY=true`). Monetary bounties and reports are
@@ -107,7 +113,8 @@ What HuntDeck reads from each platform, and how.
   the login browser (`INS_EMAIL`, `INS_PASSWORD` — turn on `HUNTDECK_VNC=true`
   if a reCAPTCHA challenge appears, as HuntDeck never bypasses CAPTCHAs) or
   paste `INS_TOKEN` (the 40-hex token from `localStorage`). Bounties and
-  reports are stored in USD (`$`).
+  reports are stored in USD (`$`), with program stats including company
+  introductions, start dates, and reward tables.
 - **Your own reports** are read in polls, at most once an hour (Settings ›
   Polling switches them off per platform). HackerOne: the Hacker API's list
   of your reports (100 a page), a report's activities when it changed, and
@@ -118,13 +125,17 @@ What HuntDeck reads from each platform, and how.
   payouts' dates. At most 100 reports' details a poll, so a long history is
   read over the first few. Only titles, states, severities, dates, who spoke
   last, the number of comments and payments are kept; never the write-up or
-  what anyone wrote. VulBox reads your submitted vulnerabilities across all
-  project category tabs (metadata and CNY bounties only; never write-ups or
-  comments). IssueHunt reads your submitted reports and rewarded activities
-  (metadata and JPY bounties only; never `/messages`). GObugfree reads your
-  submitted reports and payouts (metadata and bounties only). Inspectiv reads
-  your submissions list (metadata and USD payouts only; never thread
-  messages). YesWeHack reports aren't read yet: add them by hand.
+  what anyone wrote. YesWeHack reads your own and collaborator reports plus
+  timeline logs (`/v2/hunter/reports`, `/collaborator/reports`, `/reports/{id}`
+  and `/reports/{id}/logs`, metadata and EUR bounties only). VulBox reads your
+  submitted vulnerabilities across all project category tabs (metadata and
+  CNY bounties only; never write-ups or comments). IssueHunt reads your
+  submitted reports and rewarded activities (metadata and JPY bounties only;
+  never `/messages`). GObugfree reads your submitted reports and payouts
+  (metadata and bounties only). Inspectiv reads your submissions list and
+  payout transactions (`/submissions/list/`, `/transactions/list/`,
+  `/transactions/researcher-pending/`, metadata and USD payout dates/statuses
+  only; never `/submissions/{uuid}/` or `/threads/{uuid}/`).
 - **Other platforms** (HackenProof, Immunefi, a company's own portal…) can be
   added as custom sources: a script of yours reads the platform and writes a
   JSON document, which HuntDeck polls (`HUNTDECK_SOURCES`;
