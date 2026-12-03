@@ -258,22 +258,26 @@ func (s *server) accountRedirect(w http.ResponseWriter, r *http.Request, group, 
 func accountGroupIcon(group string) string {
 	switch group {
 	case config.GroupAccess:
-		return "sliders"
+		return "shield"
 	case config.GroupDisplay:
-		return "globe"
+		return "palette"
 	case config.GroupBrowser:
-		return "monitor"
+		return "browser"
 	case config.GroupSources:
 		return "rss"
 	case config.GroupDeployment:
-		return "terminal"
+		return "server"
+	case config.GroupHuntMail:
+		return "inbox"
 	case config.GroupNetwork:
 		return "globe"
 	case config.GroupPojia:
-		return "file"
+		return "bug"
 	case config.GroupScan:
-		return "target"
+		return "radar"
 	case config.GroupJev:
+		return "cpu"
+	case config.GroupAI:
 		return "spark"
 	default:
 		return ""

@@ -36,8 +36,9 @@ body.auth {
   width: 100%; box-sizing: border-box; height: 44px; padding: 0 46px 0 12px;
   border: 1px solid var(--border-input); border-radius: 9px;
   background: var(--surface-2); color: var(--text); font: inherit; font-size: calc(14.5px * var(--fs, 1));
+  transition: border-color .14s ease, box-shadow .14s ease;
 }
-.auth-field input:focus { border-color: var(--accent); outline: 2px solid color-mix(in srgb, var(--accent) 35%, transparent); outline-offset: 1px; }
+.auth-field input:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-weak); }
 .auth-reveal {
   position: absolute; top: 50%; right: 6px; transform: translateY(-50%);
   display: grid; place-items: center; width: 32px; height: 32px; padding: 0;

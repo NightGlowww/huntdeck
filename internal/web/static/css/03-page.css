@@ -52,9 +52,10 @@ a.stat:hover { background: var(--surface-2); color: inherit; }
 /* The body's left edge matches the head's, so a panel has one inner gutter. */
 .panel-body { padding: 16px 18px; }
 .panel > :last-child { border-bottom-left-radius: inherit; border-bottom-right-radius: inherit; }
-details.panel > summary { list-style: none; cursor: pointer; }
+details.panel > summary { list-style: none; cursor: pointer; transition: background-color .14s ease; }
+details.panel > summary:hover { background: color-mix(in srgb, var(--text) 2.5%, transparent); }
 details.panel > summary::-webkit-details-marker { display: none; }
-details.panel:not([open]) > summary { border-bottom: 0; }
+details.panel:not([open]) > summary { border-bottom: 0; border-radius: inherit; }
 details.panel .chev { transition: transform .15s; }
 details.panel[open] .chev { transform: rotate(90deg); }
 
@@ -63,8 +64,6 @@ details.panel[open] .chev { transform: rotate(90deg); }
 .pair > .panel + .panel { margin-top: 0; }
 .split { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
 .split > .panel + .panel { margin-top: 0; }
-@media (min-width: 2000px) { .split { grid-template-columns: minmax(0, 1fr) 460px; } }
-@media (max-width: 1150px) { .split { grid-template-columns: minmax(0, 1fr); } .pair { grid-template-columns: minmax(0, 1fr); } }
 p.note { margin-top: 12px; color: var(--muted); font-size: calc(12.5px * var(--fs, 1)); } /* a line under a page's last panel, as a panel-foot reads */
 
 /* A reference page that is 9000px tall needs a way in: one line of links to
@@ -77,3 +76,6 @@ p.note { margin-top: 12px; color: var(--muted); font-size: calc(12.5px * var(--f
 /* The top bar is sticky, so an anchored heading would land under it. */
 .page-index a:target,
 .mcard { scroll-margin-top: 64px; }
+
+@media (min-width: 2000px) { .split { grid-template-columns: minmax(0, 1fr) 460px; } }
+@media (max-width: 1150px) { .split { grid-template-columns: minmax(0, 1fr); } .pair { grid-template-columns: minmax(0, 1fr); } }

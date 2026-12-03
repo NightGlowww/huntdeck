@@ -53,11 +53,11 @@ func (s *server) systemPage(w http.ResponseWriter, r *http.Request) {
 		Description: "Configure the runtime, credentials and operating preferences from one place.",
 		Cards: []workbenchCard{
 			{Title: "Polling", Description: "Platforms, schedules, sign-in state and recent runs.", URL: "/settings", Action: "Open polling", ActionURL: "/settings", Status: pollingStatus, Icon: "refresh"},
-			{Title: "Accounts", Description: "Encrypted credentials and environment overrides.", URL: "/settings?tab=accounts", Action: "Manage accounts", ActionURL: "/settings?tab=accounts", Status: accountsStatus, Icon: "file"},
-			{Title: "Browser", Description: "Website sessions, login tabs and the optional live view.", URL: "/settings?tab=browser", Action: "Open browser", ActionURL: "/settings?tab=browser", Status: browserStatus, Icon: "monitor"},
+			{Title: "Accounts", Description: "Encrypted credentials and environment overrides.", URL: "/settings?tab=accounts", Action: "Manage accounts", ActionURL: "/settings?tab=accounts", Status: accountsStatus, Icon: "key"},
+			{Title: "Browser", Description: "Website sessions, login tabs and the optional live view.", URL: "/settings?tab=browser", Action: "Open browser", ActionURL: "/settings?tab=browser", Status: browserStatus, Icon: "browser"},
 			{Title: "Notifications", Description: "Delivery channels, events and recent deliveries.", URL: "/settings/notifications", Action: "Manage notifications", ActionURL: "/settings/notifications", Status: "Ready", Icon: "bell"},
-			{Title: "Interface", Description: "Timezone, text size, theme and browser preferences.", URL: "/settings?tab=display", Action: "Customize interface", ActionURL: "/settings?tab=display", Status: "Ready", Icon: "sliders"},
-			{Title: "Scoring", Description: "HuntScore weighting and the ranking strategy.", URL: "/settings?tab=you", Action: "Tune scoring", ActionURL: "/settings?tab=you", Status: "Ready", Icon: "chart"},
+			{Title: "Interface", Description: "Timezone, text size, theme and browser preferences.", URL: "/settings?tab=display", Action: "Customize interface", ActionURL: "/settings?tab=display", Status: "Ready", Icon: "palette"},
+			{Title: "Scoring", Description: "HuntScore weighting and the ranking strategy.", URL: "/settings?tab=you", Action: "Tune scoring", ActionURL: "/settings?tab=you", Status: "Ready", Icon: "gauge"},
 		},
 	}
 	if !s.ReadOnly && s.Logs != nil {
@@ -96,8 +96,8 @@ func (s *server) integrationsPage(w http.ResponseWriter, r *http.Request) {
 		Cards: []workbenchCard{
 			{Title: "API", Description: "Read data, export scope and test authenticated requests.", URL: "/api", Action: "Open API", ActionURL: "/api", Status: "Ready", Icon: "code"},
 			{Title: "MCP", Description: "Connect desktop agents over HTTP or stdio.", URL: "/mcp", Action: "Open MCP", ActionURL: "/mcp", Status: "Ready", Icon: "plug"},
-			{Title: "POJIA", Description: "Search disclosed reports and discovery paths.", URL: "/pojia", Action: "Open POJIA", ActionURL: "/pojia", Status: pojiaStatus, Icon: "file"},
-			{Title: "Scan handoff", Description: "Send new targets to ScopeSentry with task history.", URL: "/scan", Action: "Open scanner", ActionURL: "/scan", Status: scanStatus, Icon: "target"},
+			{Title: "POJIA", Description: "Search disclosed reports and discovery paths.", URL: "/pojia", Action: "Open POJIA", ActionURL: "/pojia", Status: pojiaStatus, Icon: "bug"},
+			{Title: "Scan handoff", Description: "Send new targets to ScopeSentry with task history.", URL: "/scan", Action: "Open scanner", ActionURL: "/scan", Status: scanStatus, Icon: "radar"},
 			{Title: "AI policy extraction", Description: "Read policy text once and cache the rules it states.", URL: "/llm", Action: "Open model", ActionURL: "/llm", Status: aiStatus, Icon: "spark"},
 		},
 	}

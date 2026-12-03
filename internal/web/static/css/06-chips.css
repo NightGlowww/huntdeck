@@ -2,6 +2,7 @@
 .chips { display: inline-flex; flex-wrap: wrap; gap: 4px; vertical-align: middle; }
 .chip { display: inline-flex; align-items: center; gap: 4px; height: 19px; padding: 0 6px; border-radius: 4px; background: var(--surface-3); color: var(--text-2);
   font: 600 calc(10.5px * var(--fs, 1))/1 var(--mono); letter-spacing: .02em; text-transform: uppercase; white-space: nowrap; }
+.chip .i { width: 12px; height: 12px; }
 .chip .when { color: inherit; font: inherit; font-variant-numeric: tabular-nums; }
 .chip.bbp, .chip.yes, .chip.ok, .chip.in, .chip.new { background: var(--good-weak); color: var(--good); }
 .chip.vdp { background: var(--info-weak); color: var(--info); }
@@ -15,15 +16,34 @@
   background: currentColor; animation: hd-pulse 1.6s ease-in-out infinite; }
 @keyframes hd-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.78); } }
 .chip.closed, .chip.removed, .chip.failed, .chip.out { background: var(--bad-weak); color: var(--bad); }
-@media (prefers-reduced-motion: reduce) {
-  .chip.running::before, .chip[data-verifying]::before { animation: none; }
-}
 .chip.creds { background: var(--info-weak); color: var(--info); }
 .chip.resumed, .chip.joined { background: var(--good-weak); color: var(--good); gap: 0.35em;
   font-family: var(--sans); font-variant-numeric: tabular-nums; letter-spacing: 0.01em; text-transform: none; }
 html[lang="zh"] .chip { font-family: var(--sans); font-variant-numeric: tabular-nums; letter-spacing: 0.01em; text-transform: none; }
 .chip.waiting { background: var(--warn-weak); color: var(--warn); }
 .chip.req { background: var(--surface-3); color: var(--text-2); }
+.chev-d { transition: transform .16s ease; }
+
+.pf { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.pf .dot { width: 8px; height: 8px; border-radius: 2px; background: var(--pf, var(--muted)); flex: none; }
+.ptag { display: inline-grid; place-items: center; min-width: 36px; height: 19px; padding: 0 5px; border-radius: 4px;
+  background: color-mix(in srgb, var(--pf, var(--muted)) 15%, transparent); color: var(--pf, var(--muted)); font: 700 calc(10.5px * var(--fs, 1))/1 var(--mono); letter-spacing: .02em; }
+/* A custom source (internal/platform/custom) has no colour of its own: muted. */
+.pf-hackerone { --pf: var(--pf-hackerone); }
+.pf-bugcrowd  { --pf: var(--pf-bugcrowd); }
+.pf-intigriti { --pf: var(--pf-intigriti); }
+.pf-yeswehack { --pf: var(--pf-yeswehack); }
+.pf-vulbox    { --pf: var(--pf-vulbox); }
+.pf-issuehunt { --pf: var(--pf-issuehunt); }
+.pf-gobugfree { --pf: var(--pf-gobugfree); }
+.pf-inspectiv { --pf: var(--pf-inspectiv); }
+.pf-independent { --pf: var(--pf-independent); } /* programs added by hand: slate, apart from the platforms */
+
+.sev { font: 600 calc(11px * var(--fs, 1)) var(--mono); text-transform: uppercase; letter-spacing: .03em; }
+.sev.critical { color: var(--bad); }
+.sev.high { color: color-mix(in srgb, var(--bad) 55%, var(--warn)); }
+.sev.medium { color: var(--warn); }
+.sev.low, .sev.none { color: var(--muted); }
 col.w-req { width: 176px; }
 col.w-ptag-s { width: 64px; }
 col.w-hunt { width: 108px; }
@@ -58,8 +78,9 @@ col.w-name { width: 200px; }
 .queue-filters .chip { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px;
   border: 1px solid var(--border-input); border-radius: 999px; background: var(--surface); color: var(--text-2);
   font-family: var(--sans); font-size: calc(12px * var(--fs, 1)); font-weight: 500; line-height: 1;
-  letter-spacing: 0; text-transform: none; }
-.queue-filters .chip:hover { border-color: var(--accent); color: var(--text); }
+  letter-spacing: 0; text-transform: none;
+  transition: border-color .14s ease, background-color .14s ease, color .14s ease; }
+.queue-filters .chip:hover { border-color: var(--accent); color: var(--text); background: var(--surface-2); }
 .queue-filters .chip .n { font-variant-numeric: tabular-nums; }
 
 /* The filter that is in force. Without this the queue's chips all looked the
@@ -75,4 +96,9 @@ col.w-name { width: 200px; }
 .queue-filters .chip.clear { border-style: dashed; background: transparent; color: var(--muted);
   text-transform: none; letter-spacing: 0; margin-left: 4px; }
 .queue-filters .chip.clear span[aria-hidden] { margin-right: 2px; font-size: 1.15em; line-height: 1; }
+.queue-filters .chip.clear .i { width: 12px; height: 12px; }
 .queue-filters .chip.clear:hover { color: var(--text); border-color: var(--border-input); background: var(--surface-3); }
+
+@media (prefers-reduced-motion: reduce) {
+  .chip.running::before, .chip[data-verifying]::before { animation: none; }
+}
