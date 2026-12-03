@@ -1,4 +1,4 @@
-{{define "topbar-actions"}}{{with .Data}}{{if .Targets}}{{template "colpick" .Columns}}{{end}}{{end}}<button type="button" class="tb-btn" data-board-edit hidden><svg class="i" aria-hidden="true"><use href="#i-grid"/></svg><span class="label">{{T "Customize"}}</span></button>{{end}}
+{{define "topbar-actions"}}{{with .Data}}{{if .Targets}}{{template "colpick" .Columns}}{{end}}{{end}}<button type="button" class="tb-btn" data-board-edit hidden><svg class="i" aria-hidden="true"><use href="#i-layout"/></svg><span class="label">{{T "Customize"}}</span></button>{{end}}
 
 {{define "content"}}{{with .Data}}
 
@@ -53,21 +53,18 @@
       <span class="aside">
         {{template "myviews" .Filter.Views}}
         {{if .Targets}}<button type="button" class="button secondary small" data-copy-list="#fresh" title="{{T "Copy the targets shown"}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span class="label">{{T "Copy"}}</span></button>{{end}}
-        {{with .Filter.TargetsURL}}<a class="button secondary small" href="{{.}}">{{T "All"}} {{num $.Data.TargetTotal}} →</a>{{end}}
+        {{with .Filter.TargetsURL}}<a class="button secondary small" href="{{.}}">{{T "All"}} {{num $.Data.TargetTotal}}<svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>{{end}}
       </span></div>
     <div class="chipbar">
       {{$f := .Filter}}
-      {{range boardKinds}}<a class="fchip{{if $f.Has .Key}} on{{end}}" href="{{$f.KindURL .Key}}"{{if .Key}}{{if $f.Has .Key}} aria-current="true"{{end}} title="{{TF "Show or hide %s; pick several to combine them" (lower .Label)}}"{{end}}>{{T .Label}}</a>{{end}}
-      <span class="sep"></span>
-      <a class="fchip{{if $f.Bounty}} on{{end}}" href="{{$f.BountyURL}}">{{T "Bounty only"}}</a>
+      <span class="chipgroup">{{range boardKinds}}<a class="fchip{{if $f.Has .Key}} on{{end}}" href="{{$f.KindURL .Key}}"{{if .Key}}{{if $f.Has .Key}} aria-current="true"{{end}} title="{{TF "Show or hide %s; pick several to combine them" (lower .Label)}}"{{end}}>{{T .Label}}</a>{{end}}</span>
+      <span class="chipgroup"><a class="fchip{{if $f.Bounty}} on{{end}}" href="{{$f.BountyURL}}">{{T "Bounty only"}}</a>
       <form class="fnot" method="get" action="/">{{range $f.Hidden}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
         <label class="search"><svg class="i" aria-hidden="true"><use href="#i-eye-off"/></svg><input type="search" name="not" value="{{$f.Not}}" placeholder="{{T "Exclude: staging, test"}}" aria-label="{{T "Leave out targets or programs containing these words"}}" title="{{T "Leave out targets, or programs, containing any of these words (separated by spaces or commas)"}}"></label>
-      </form>
+      </form></span>
       <span class="grow"></span>
-      <a class="fchip{{if not $f.Platform}} on{{end}}" href="{{$f.PlatformURL ""}}">{{T "All platforms"}}</a>
-      {{range $.Data.FilterPlatforms}}<a class="fchip{{if eq . $f.Platform}} on{{end}}" href="{{$f.PlatformURL .}}" title="{{platformLabel .}}">{{platformShort .}}</a>{{end}}
-      <span class="sep"></span>
-      {{range boardDays}}<a class="fchip{{if eq . $f.Added}} on{{end}}" href="{{$f.AddedURL .}}">{{.}}</a>{{end}}
+      <span class="chipgroup"><a class="fchip{{if not $f.Platform}} on{{end}}" href="{{$f.PlatformURL ""}}">{{T "All platforms"}}</a>{{range $.Data.FilterPlatforms}}<a class="fchip{{if eq . $f.Platform}} on{{end}}" href="{{$f.PlatformURL .}}" title="{{platformLabel .}}">{{platformShort .}}</a>{{end}}</span>
+      <span class="chipgroup">{{range boardDays}}<a class="fchip{{if eq . $f.Added}} on{{end}}" href="{{$f.AddedURL .}}">{{.}}</a>{{end}}</span>
     </div>
     {{if .Targets}}
     <div class="table-wrap"><table class="fixed surface" data-cols="board-targets">
@@ -100,7 +97,7 @@
 
   <section class="panel bx" data-box="diffs" data-place="0 9" data-place-wide="6 4" data-title="{{T "Scope diffs"}}">
     <div class="panel-head"><h2>{{T "Scope diffs"}}</h2><span class="sub">{{T "last 7 days, one card per program"}}</span>
-      <span class="aside"><a href="/changes?since=7d&amp;group=scope">{{T "Scope only"}}</a><a href="/changes?since=7d">{{T "All changes"}} →</a></span></div>
+      <span class="aside"><a href="/changes?since=7d&amp;group=scope">{{T "Scope only"}}</a><a href="/changes?since=7d">{{T "All changes"}}<svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg></a></span></div>
     {{if or .Diffs .Status.Reopened .Status.Paused .Status.FlipFloppers}}
     <div class="diffs">
       {{range $i, $d := .Diffs}}{{with $d}}
@@ -122,7 +119,7 @@
       </div>
       {{end}}{{end}}
     </div>
-    {{if gt .DiffPrograms 4}}<a class="more-link" href="/changes?since=7d">{{TF "%s programs changed this week: all changes" (num .DiffPrograms)}} →</a>{{end}}
+    {{if gt .DiffPrograms 4}}<a class="more-link" href="/changes?since=7d">{{TF "%s programs changed this week: all changes" (num .DiffPrograms)}}<svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>{{end}}
     {{else}}
     <div class="empty-state small"><p><b>{{T "Quiet this week."}}</b> {{T "Each platform's first import is the baseline. New programs, new scope and bounty changes show up here from the next polls."}}</p></div>
     {{end}}
@@ -137,7 +134,7 @@
         <div class="pick-body">
           {{template "pname" (plink .ProgramRef).WithoutPrivate}}
           <div class="why muted small">{{with .InvitedAt}}<span title="{{datetime .}}">{{T "Invited"}} {{ago .}} · {{date .}}</span>{{else}}{{T "Not accepted yet"}}{{end}}</div>
-          <div class="meta small">{{template "inv-meta" .}}{{if not .Accept}} · <a class="inv-accept" href="{{.AcceptURL}}" target="_blank" rel="noopener noreferrer nofollow">{{T "Accept on"}} {{platformLabel .Platform}} ↗</a>{{end}}</div>
+          <div class="meta small">{{template "inv-meta" .}}{{if not .Accept}} · <a class="inv-accept" href="{{.AcceptURL}}" target="_blank" rel="noopener noreferrer nofollow">{{T "Accept on"}} {{platformLabel .Platform}}<svg class="i" aria-hidden="true"><use href="#i-external"/></svg></a>{{end}}</div>
         </div>{{with .Accept}}<div class="inv-act">{{template "accept-invite" .}}</div>{{end}}</li>{{end}}
     </ul>{{end}}
     {{if .Joined}}<div class="inv-group">{{T "Joined in the last 30 days"}} · {{num .JoinedTotal}}</div>
@@ -149,7 +146,7 @@
           <div class="meta small">{{template "inv-meta" .}}</div>
         </div></li>{{end}}
     </ul>{{end}}
-    <a class="more-link" href="/invites">{{T "All invites"}} →</a>
+    <a class="more-link" href="/invites">{{T "All invites"}}<svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
     {{else}}<div class="empty-state small">{{T "No invites yet: private programs you're invited to show here, waiting ones first."}}</div>{{end}}{{end}}
   </section>
 
@@ -167,7 +164,7 @@
         </div></li>
       {{end}}{{end}}
     </ul>
-    <a class="more-link" href="/programs?sort=huntscore">{{T "All programs by HuntScore"}} →</a>
+    <a class="more-link" href="/programs?sort=huntscore">{{T "All programs by HuntScore"}}<svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
     {{else}}<div class="empty-state small">{{T "Programs are scored after each poll; picks appear after the next one."}}</div>{{end}}
   </section>
 </div>

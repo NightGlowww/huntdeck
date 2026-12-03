@@ -27,11 +27,14 @@
 .board .stats { margin-bottom: 0; }
 .board .panel-head h2 { color: var(--text); font-size: calc(14.5px * var(--fs, 1)); letter-spacing: 0; text-transform: none; }
 .board .panel-head .sub { margin-right: auto; color: var(--muted); font-size: calc(12.5px * var(--fs, 1)); }
+.board .panel-head .aside a { display: inline-flex; align-items: center; gap: 4px; }
+.board .panel-head .aside a .i { width: 13px; height: 13px; }
 
-.chipbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 16px; border-bottom: 1px solid var(--border); }
-.chipbar .sep { width: 1px; height: 18px; margin: 0 4px; background: var(--border-2); }
+.chipbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 16px; border-bottom: 1px solid var(--border); }
+.chipgroup { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; max-width: 100%; }
+.chipbar .sep { width: 1px; height: 18px; margin: 0 2px; background: var(--border-2); }
 .chipbar .grow { flex: 1; }
-.chipbar .fnot { width: 210px; }
+.chipbar .fnot { width: 204px; max-width: 100%; }
 .chipbar .fnot input { height: 28px; font-size: calc(12.5px * var(--fs, 1)); }
 .fchip { padding: 3px 11px; border: 1px solid var(--border-input); border-radius: 13px; color: var(--muted); font-size: calc(12.5px * var(--fs, 1)); white-space: nowrap; }
 .fchip:hover { border-color: var(--accent); color: var(--text); }
@@ -70,8 +73,6 @@ table.surface tr:has(input.pick:checked) td { background: var(--accent-weak); }
 /* HuntScore and target scores: just the number, the same on every page. */
 .score { color: var(--accent); font: 700 calc(13px * var(--fs, 1)) var(--mono); }
 td.acts { text-align: right; white-space: nowrap; }
-.icon-btn, button.icon-btn { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); }
-.icon-btn:hover, button.icon-btn:hover { background: var(--surface-3); color: var(--accent); filter: none; }
 .selbar { display: flex; align-items: center; gap: 10px; padding: 9px 16px; border-top: 1px solid var(--border); background: var(--accent-weak); color: var(--accent); font-weight: 600; }
 .selbar .grow { flex: 1; }
 .selbar .muted { font-weight: 400; }
@@ -94,7 +95,9 @@ td.acts { text-align: right; white-space: nowrap; }
 .dl.del { background: var(--bad-weak); color: var(--bad); }
 .dl.mod { background: var(--warn-weak); color: var(--warn); }
 .dl.more { color: var(--muted); }
-.more-link { display: block; padding: 10px 16px; border-top: 1px solid var(--border); color: var(--accent); font-size: calc(12.5px * var(--fs, 1)); font-weight: 600; }
+.more-link { display: flex; align-items: center; gap: 5px; padding: 10px 16px; border-top: 1px solid var(--border); color: var(--accent); font-size: calc(12.5px * var(--fs, 1)); font-weight: 600; }
+.more-link .i { width: 14px; height: 14px; transition: transform .14s ease; }
+.more-link:hover .i { transform: translateX(2px); }
 
 .picks { margin: 0; padding: 0; list-style: none; }
 .picks li { display: flex; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--border); }
@@ -108,7 +111,8 @@ td.acts { text-align: right; white-space: nowrap; }
 
 /* The Invites box: groups (waiting, joined) under small headings. */
 .inv-group { padding: 8px 16px 4px; border-bottom: 1px solid var(--border); color: var(--muted); font: 700 calc(10.5px * var(--fs, 1)) var(--mono); letter-spacing: .06em; text-transform: uppercase; }
-.inv-accept { color: var(--accent); font-weight: 600; white-space: nowrap; }
+.inv-accept { display: inline-flex; align-items: center; gap: 3px; color: var(--accent); font-weight: 600; white-space: nowrap; }
+.inv-accept .i { width: 12px; height: 12px; }
 .inv-accept:hover { text-decoration: underline; }
 .inv-act { flex: none; align-self: center; }
 .inv-act .accept-form { margin: 0; }
@@ -125,6 +129,7 @@ tr.xl, li.xl, .dcard.xl { display: none; }
 }
 /* Two lines a row: type and bounty under the target, a program's chips (private) under its name. */
 @container (max-width: 1099px) {
+  .chipbar .grow { display: none; }
   table.surface .c-kind, table.surface .c-pay { display: none; }
   /* Flex, not a line of inline-blocks: the kind chip and the amount are two
      boxes on one line, and inline layout put the second five pixels above the
@@ -144,6 +149,7 @@ tr.xl, li.xl, .dcard.xl { display: none; }
   table.surface .pn .name { flex: 1 1 0; }
 }
 @container (max-width: 599px) {
+  .chipbar .fnot { width: 100%; }
   table.surface :is(.c-prog, .c-ptotal, .c-added), td.acts a.icon-btn, td.acts a.open-ext, .panel-head .sub { display: none; }
   table.surface .prog-under { display: block; }
   table.surface .prog-under .pn { flex-wrap: nowrap; }

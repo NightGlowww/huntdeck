@@ -9,13 +9,14 @@
 @media (max-width: 900px) {
   table.cards, table.cards tbody { display: block; }
   table.cards thead { display: none; }
-  table.cards tbody tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 10px 14px; }
+  table.cards tbody tr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 12px 14px; }
   /* :nth-child(n) outweighs the tables' own cell rules (td.c-open, td.charted). */
   table.cards tbody td:nth-child(n) { width: auto; height: auto; padding: 0; text-align: left; }
+  table.cards td.c-check { order: -3; flex: none; margin-right: -2px; }
   table.cards td:is(.c-prog, .c-name) { order: -2; flex: 1 1 0; min-width: 0; }
   table.cards td:is(.c-open, .c-side) { order: -1; flex: none; margin-left: auto; }
-  table.cards td:is(.c-target, .c-detail, .c-report, .c-wide) { flex: 1 1 100%; min-width: 0; }
-  table.cards td:not(.c-prog, .c-name, .c-open, .c-side, .c-target, .c-detail, .c-report, .c-wide) { order: 1; }
+  table.cards td:is(.c-target, .c-detail, .c-report, .c-wide) { flex: 1 1 100%; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+  table.cards td:not(.c-check, .c-prog, .c-name, .c-open, .c-side, .c-target, .c-detail, .c-report, .c-wide) { order: 1; }
   /* Without a main cell, the rest still starts on a line of its own. */
   table.cards tbody tr:not(:has(> :is(.c-target, .c-detail, .c-report, .c-wide)))::before { content: ""; flex-basis: 100%; }
   table.cards td:is(:empty, :has(> .zero:only-child), :has(> .chips:only-child:empty)) { display: none; }

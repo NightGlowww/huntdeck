@@ -267,7 +267,7 @@ func (d programsData) RailView() railView {
 // wider ones add Average bounty as a column (the Bounty column's second
 // line below that), Hunters, then Launched, Scope changed and Disclosed;
 // Customize can show any of them at any width, or hide any column.
-var programColumns = columnPicker{Name: "program", Label: "Customize", Icon: "grid", Fixed: "Program", Columns: []tableColumn{
+var programColumns = columnPicker{Name: "program", Label: "Customize", Icon: "columns", Fixed: "Program", Columns: []tableColumn{
 	{Key: "hunt", Label: "HuntScore"}, {Key: "bounty", Label: "Bounty"}, {Key: "ptotal", Label: "Total paid"},
 	{Key: "avg", Label: "Average bounty"},
 	{Key: "grp", Label: "Last 90 days", Group: []tableColumn{

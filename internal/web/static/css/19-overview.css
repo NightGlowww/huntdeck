@@ -32,13 +32,16 @@
 .ov-table td:first-child { vertical-align: middle; }
 .ov-table :is(th, td):first-child { padding-left: 16px; }
 .ov-table :is(th, td):last-child { padding-right: 16px; }
-.ov-table tr.ov-all td { background: var(--surface-2); }
+.ov-table tr.ov-all, .ov-table tr.ov-all td, .ov-table tr.ov-all:hover td { background: var(--surface-2); }
 .ov-table tr:last-child td { border-bottom: 0; }
 .ov-plat { display: inline-flex; align-items: center; gap: 9px; font-weight: 600; white-space: nowrap; }
 a.ov-plat { color: var(--text); }
 a.ov-plat:hover { color: var(--accent); }
-.ov-go { color: var(--faint); font-weight: 400; }
-a.ov-plat:hover .ov-go { color: var(--accent); }
+.ov-go { display: inline-flex; align-items: center; color: var(--faint); font-weight: 400; transition: transform .14s ease, color .14s ease; }
+.ov-go .i { width: 13px; height: 13px; }
+a.ov-plat:hover .ov-go { color: var(--accent); transform: translateX(2px); }
+.icon-link { display: inline-flex; align-items: center; gap: 4px; }
+.icon-link .i { width: 13px; height: 13px; }
 /* A platform's programs (statsplatform.html). */
 .ov-programs th:first-child { width: 240px; }
 .ov-programs th a { color: inherit; }
@@ -62,10 +65,12 @@ a.ov-plat:hover .ov-go { color: var(--accent); }
 @media (max-width: 1500px) {
   .ov-table, .ov-table tbody, .ov-table tr, .ov-table td { display: block; }
   .ov-table thead { display: none; }
-  .ov-table tr { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); border-bottom: 1px solid var(--border); }
+  .ov-table tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid var(--border); }
+  .ov-table.ov-programs tr { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
   .ov-table tr:last-child { border-bottom: 0; }
   .ov-table td { border-bottom: 0; padding: 10px 14px; }
-  .ov-table td:first-child { grid-column: 1 / -1; padding-bottom: 0; }
+  .ov-table td:first-child { grid-column: 1 / -1; padding-bottom: 2px; }
+  .ov-table tr.ov-all td { background: transparent; }
   .ov-table td[data-label]::before { content: attr(data-label); display: flex; align-items: flex-end; min-height: 2.6em; margin-bottom: 5px;
     color: var(--muted); font-size: calc(10.5px * var(--fs, 1)); font-weight: 600; letter-spacing: .06em; line-height: 1.3; text-transform: uppercase; } /* two lines, so a row's numbers line up */
   .ov-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-flow: row; }
@@ -86,7 +91,8 @@ a.ov-plat:hover .ov-go { color: var(--accent); }
   .ov-highlights .ov-tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 @media (max-width: 700px) {
-  .ov-table tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ov-table tr, .ov-table.ov-programs tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ov-table:not(.ov-programs) td:last-child { grid-column: 1 / -1; }
   .ov-table td { padding: 9px 12px; }
   .ov-tile .l { white-space: normal; }
   .ov-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }

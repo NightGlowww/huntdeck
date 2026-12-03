@@ -119,16 +119,26 @@
       a.title = v.name + "\nLoad: " + (clean(v.query) || "the page's defaults") + (v.cols ? ", with its columns" : "");
       if (clean(v.query) === now) a.setAttribute("aria-current", "true");
       a.addEventListener("click", () => putColumns(v));
-      const btn = (label, cls, act) => {
+      const svgIcon = (id) => {
+        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.setAttribute("class", "i");
+        svg.setAttribute("aria-hidden", "true");
+        const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+        use.setAttribute("href", "#i-" + id);
+        svg.append(use);
+        return svg;
+      };
+      const btn = (label, cls, icon, act) => {
         const b = document.createElement("button");
         b.type = "button";
         b.className = "vact " + cls;
         b.setAttribute("aria-label", label + " " + v.name);
         b.title = label;
+        b.append(svgIcon(icon));
         b.addEventListener("click", act);
         return b;
       };
-      row.append(a, btn(t("Rename"), "rename", () => rename(v.name)), btn(t("Delete"), "delete", () => remove(v.name)));
+      row.append(a, btn(t("Rename"), "rename", "edit", () => rename(v.name)), btn(t("Delete"), "delete", "close", () => remove(v.name)));
       list.append(row);
     }
   };

@@ -6,7 +6,7 @@ th:first-child, td:first-child { padding-left: 16px; }
 th:last-child, td:last-child { padding-right: 16px; }
 thead th { height: 34px; background: var(--surface-2); border-bottom: 1px solid var(--border);
   color: var(--muted); font-size: calc(10.5px * var(--fs, 1)); font-weight: 650; letter-spacing: .07em; text-transform: uppercase; white-space: nowrap; }
-tbody tr { border-bottom: 1px solid var(--border); }
+tbody tr { border-bottom: 1px solid var(--border); transition: background-color .1s ease; }
 tbody tr:last-child { border-bottom: 0; }
 tbody tr:hover { background: var(--row-hover); }
 td.num, th.num { text-align: right; }
@@ -21,8 +21,12 @@ td.shrink, th.shrink { width: 1%; white-space: nowrap; }
 th a.sort { display: inline-flex; align-items: center; gap: 4px; }
 th a.sort:hover { color: var(--text); }
 th a.sort.on { color: var(--accent); }
-th a.sort.on::after { content: "↓"; }
-th a.sort.on.rev::after { content: "↑"; }
+th a.sort.on::after {
+  content: ""; display: inline-block; width: 12px; height: 12px; flex: none; background-color: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v14m-6-6 6 6 6-6'/%3E%3C/svg%3E") no-repeat center / contain;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v14m-6-6 6 6 6-6'/%3E%3C/svg%3E") no-repeat center / contain;
+}
+th a.sort.on.rev::after { transform: rotate(180deg); }
 tr.removed td { opacity: .55; }
 tr.removed td.asset { text-decoration: line-through; text-decoration-color: var(--bad); }
 
@@ -63,8 +67,8 @@ col.w-you { width: 112px; }
    says what moved it. No script, and it works on a card as well as in a table. */
 .why-score > summary { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; list-style: none; font-variant-numeric: tabular-nums; }
 .why-score > summary::-webkit-details-marker { display: none; }
-.why-score > summary::after { content: "▾"; font-size: calc(9px * var(--fs, 1)); opacity: .55; }
-.why-score[open] > summary::after { content: "▴"; }
+.why-score > summary .chev-d { width: 12px; height: 12px; opacity: .7; transform: rotate(90deg); transition: transform .15s; }
+.why-score[open] > summary .chev-d { transform: rotate(-90deg); }
 .why-score .factors { margin: 6px 0 0; padding: 0; list-style: none; text-align: left; font-weight: 400; }
 .why-score .factors li { display: flex; gap: 6px; justify-content: space-between; white-space: nowrap; font-size: calc(11px * var(--fs, 1)); }
 .why-score .fname { color: var(--text-2); }

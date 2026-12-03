@@ -24,16 +24,11 @@ col.w-weak { width: 22%; }
 @media (max-width: 900px) { .resolved-body { grid-template-columns: 1fr; } .resolved-body .bars { border-left: 0; } }
 .disclosed-sum .weak { font-size: calc(12.5px * var(--fs, 1)); color: var(--text-2); }
 .note-bar { margin: 0; padding: 9px 16px; border-bottom: 1px solid var(--border); color: var(--text-2); font-size: calc(12.5px * var(--fs, 1)); }
-.profile-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 18px 28px; }
-.profile-form > label { display: grid; gap: 4px; }
-.profile-form > label > span:first-child, .profile-form legend { color: var(--muted); font-size: calc(11px * var(--fs, 1)); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
-.disclosed-sum .weak { font-size: 12.5px; color: var(--text-2); }
-.note-bar { margin: 0; padding: 9px 16px; border-bottom: 1px solid var(--border); color: var(--text-2); font-size: 12.5px; }
 /* Fields line up by their tops: labels on one line, boxes on the next, any
    help under its box. A button among them sits level with the boxes. */
 .profile-form { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 18px 28px; }
 .profile-form > label { display: grid; gap: 4px; }
-.profile-form > label > span:first-child, .profile-form legend { color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .06em; line-height: 16px; text-transform: uppercase; }
+.profile-form > label > span:first-child, .profile-form legend { color: var(--muted); font-size: calc(11px * var(--fs, 1)); font-weight: 600; letter-spacing: .06em; line-height: 16px; text-transform: uppercase; }
 .profile-form:not(.column) > :is(button, .button) { height: 32px; margin-top: 20px; }
 .profile-form fieldset { display: flex; gap: 14px; margin: 0; padding: 0; border: 0; }
 .profile-form legend { padding: 0; margin-bottom: 4px; }
@@ -42,24 +37,3 @@ col.w-weak { width: 22%; }
 .presets b { color: var(--text); font-weight: 600; }
 .chip.interrupted, .chip.disabled { background: var(--surface-3); color: var(--muted); }
 .chip.lg { height: 24px; padding: 0 9px; font-size: calc(11.5px * var(--fs, 1)); }
-
-.pf { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
-.dot { width: 8px; height: 8px; border-radius: 2px; background: var(--pf, var(--muted)); flex: none; }
-.ptag { display: inline-grid; place-items: center; min-width: 36px; height: 19px; padding: 0 5px; border-radius: 4px;
-  background: color-mix(in srgb, var(--pf, var(--muted)) 15%, transparent); color: var(--pf, var(--muted)); font: 700 calc(10.5px * var(--fs, 1))/1 var(--mono); letter-spacing: .02em; }
-/* A custom source (internal/platform/custom) has no colour of its own: muted. */
-.pf-hackerone { --pf: var(--pf-hackerone); }
-.pf-bugcrowd  { --pf: var(--pf-bugcrowd); }
-.pf-intigriti { --pf: var(--pf-intigriti); }
-.pf-yeswehack { --pf: var(--pf-yeswehack); }
-.pf-vulbox    { --pf: var(--pf-vulbox); }
-.pf-issuehunt { --pf: var(--pf-issuehunt); }
-.pf-gobugfree { --pf: var(--pf-gobugfree); }
-.pf-inspectiv { --pf: var(--pf-inspectiv); }
-.pf-independent { --pf: var(--pf-independent); } /* programs added by hand: slate, apart from the platforms */
-
-.sev { font: 600 calc(11px * var(--fs, 1)) var(--mono); text-transform: uppercase; letter-spacing: .03em; }
-.sev.critical { color: var(--bad); }
-.sev.high { color: color-mix(in srgb, var(--bad) 55%, var(--warn)); }
-.sev.medium { color: var(--warn); }
-.sev.low, .sev.none { color: var(--muted); }

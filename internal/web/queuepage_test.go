@@ -25,3 +25,31 @@ func TestQueuePageRendersBuiltRows(t *testing.T) {
 		}
 	}
 }
+
+func TestQueuePageLocalizesGatedRows(t *testing.T) {
+	e := newTestEnv(t, func(*Deps) {})
+	ctx := context.Background()
+	if err := e.store.RefreshHuntQueue(ctx, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	prog, err := e.store.Program(ctx, "fake", "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.store.SetIgnored(ctx, prog.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	headers := http.Header{"Accept-Language": {"zh-CN"}}
+	res, body := e.do(e.client(), http.MethodGet, "/queue", nil, headers)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("queue page (zh): %d %.200s", res.StatusCode, body)
+	}
+	if !strings.Contains(body, "已忽略") {
+		t.Error("zh queue page lacks translated gate reason")
+	}
+	for _, raw := range []string{">ignored<", ">paused_or_closed<", ">invite_pending<", "gate ignored"} {
+		if strings.Contains(body, raw) {
+			t.Errorf("zh queue page leaked untranslated gate string %q", raw)
+		}
+	}
+}

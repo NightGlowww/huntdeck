@@ -40,7 +40,7 @@ func TestProgramsPage(t *testing.T) {
 			// The last column opens the program on its platform.
 			`<td class="c-open"><a class="open-ext" href="https://platform.example/acme" target="_blank" rel="noopener noreferrer nofollow" title="Open on Fake"`,
 			// Customize, top right, shows or hides any column, wide-screen ones too.
-			`data-colpick-toggle><svg class="i" aria-hidden="true"><use href="#i-grid"/></svg><span class="label">Customize</span></button>`,
+			`data-colpick-toggle><svg class="i" aria-hidden="true"><use href="#i-columns"/></svg><span class="label">Customize</span></button>`,
 			`<input type="checkbox" value="launched"> Launched</label>`, `<input type="checkbox" value="open"> Open on the platform</label>`,
 			`<table class="fixed plist-table cards" data-cols="program" id="programs-list">`, `data-colpick="program"`, `data-grp="paid comp resolved"`,
 			// ... and reorders them; the 90-day columns move as a group.

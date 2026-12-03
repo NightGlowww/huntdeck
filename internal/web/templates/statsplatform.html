@@ -20,7 +20,7 @@
     <span class="end">{{if or .Query .BountyOnly}}<a class="button ghost" href="/stats/{{$p}}{{.Vis.Query}}">{{T "Reset"}}</a>{{end}}<button type="submit">{{T "Apply"}}</button></span>
   </form>
   <div class="panel-head"><h2>{{T "Open programs"}} <span class="count">{{num .Pager.Total}}</span></h2>
-    <span class="aside"><a class="link" href="/programs?platform={{$p}}{{with .Vis.Value}}&amp;visibility={{.}}{{end}}">{{T "Open in Programs list"}} →</a></span></div>
+    <span class="aside"><a class="link icon-link" href="/programs?platform={{$p}}{{with .Vis.Value}}&amp;visibility={{.}}{{end}}">{{T "Open in Programs list"}}<svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg></a></span></div>
   {{if .Rows}}
   <div class="table-wrap" id="list" tabindex="-1">
   <table class="ov-table ov-programs">

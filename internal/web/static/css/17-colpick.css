@@ -27,7 +27,7 @@ table.surface:is([data-hide~="pay"], [data-show~="pay"]) .kind-under .lbl.pay { 
 .colpick .grip { flex: none; display: grid; place-items: center; width: 20px; height: 26px; padding: 0; border: 0; border-radius: 4px;
   background: none; color: var(--faint); cursor: grab; touch-action: none; }
 .colpick .grip:hover, .colpick .grip:focus-visible { background: var(--row-hover); color: var(--text); }
-.colpick .grip .i { width: 14px; height: 14px; stroke-width: 2.4; }
+.colpick .grip .i { width: 14px; height: 14px; }
 .colpick span.grip { cursor: default; }
 .colpick .cl { padding: 4px 6px; color: var(--text-2); font-size: calc(13px * var(--fs, 1)); }
 .colpick .cl.gl { color: var(--muted); font-size: calc(12px * var(--fs, 1)); font-weight: 600; }

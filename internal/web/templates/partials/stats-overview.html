@@ -27,6 +27,7 @@
 {{/* The Stats page's tiles: what the table's totals don't show, for all
    platforms. */}}
 {{define "ov-highlights"}}{{$a := .}}
+{{if or $a.PayingLine $a.FreeLine $a.ScopeProgramsLine $a.WildcardsLine $a.DisclosedLine}}
 <section class="panel ov-tiles ov-highlights" aria-label="{{T "All platforms"}}">
   {{with $a.PayingLine}}<div class="ov-tile"><span class="l">{{T "Paid programs"}}</span><span class="v">{{num $a.Paying}}</span>
     <span class="h">{{T "open, paying bounties"}}</span>{{template "ov-spark" .}}</div>{{end}}
@@ -39,6 +40,7 @@
   {{with $a.DisclosedLine}}<div class="ov-tile"><span class="l">{{T "Disclosed reports"}}</span><span class="v">{{num $a.Disclosed}}</span>
     <span class="h" title="{{T "Reports made public on the platforms' disclosure feeds"}}">{{T "in"}} {{T $a.Month}}</span>{{template "ov-spark" .}}</div>{{end}}
 </section>
+{{end}}
 {{end}}
 
 {{/* A number above its sparkline (or when the line starts). */}}

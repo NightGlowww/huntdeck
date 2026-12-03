@@ -63,7 +63,7 @@ func reportViewGroup(q url.Values) railGroup {
 // reportColumns are the Reports list's columns Customize shows, hides and
 // reorders; Closed and Triaged are hidden until chosen. The program comes
 // first, as on every list.
-var reportColumns = columnPicker{Name: "reports", Label: "Customize", Icon: "grid", Fixed: "Program", Columns: []tableColumn{
+var reportColumns = columnPicker{Name: "reports", Label: "Customize", Icon: "columns", Fixed: "Program", Columns: []tableColumn{
 	{Key: "report", Label: "Report"}, {Key: "sev", Label: "Severity"}, {Key: "state", Label: "State"},
 	{Key: "bounty", Label: "Earned"}, {Key: "submitted", Label: "Submitted"}, {Key: "activity", Label: "Activity"},
 	{Key: "triaged", Label: "Triaged"}, {Key: "closed", Label: "Closed"},

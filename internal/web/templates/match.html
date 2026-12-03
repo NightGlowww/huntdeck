@@ -33,7 +33,7 @@
 {{if .Under}}
 <section class="panel">
   <div class="panel-head"><h2>{{if .Mentions}}{{T "Mentioning"}}{{else}}{{T "Under"}}{{end}} {{.Host}} <span class="count">{{num .UnderTotal}}</span></h2>
-    <a class="link aside" href="/targets?q={{.Host}}">{{if gt .UnderTotal (len .Under)}}{{TF "All %s" (num .UnderTotal)}}{{else}}{{T "See them"}}{{end}} {{T "on Targets"}} →</a></div>
+    <a class="link aside icon-link" href="/targets?q={{.Host}}">{{if gt .UnderTotal (len .Under)}}{{TF "All %s" (num .UnderTotal)}}{{else}}{{T "See them"}}{{end}} {{T "on Targets"}}<svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg></a></div>
   {{if .Mentions}}<p class="note-bar">{{T "No program lists"}} <code>{{.Host}}</code>{{if .Past}} {{T "any more"}}{{end}} {{T "or anything under it; these rules contain it."}}</p>
   {{else if not .Results}}<p class="note-bar">{{T "No program lists"}} <code>{{.Host}}</code> {{T "itself"}}{{if .Past}} {{T "any more"}}{{end}}.
     {{with .HostWildcard}}<code>{{.}}</code> {{T "covers its subdomains, like"}} <code>www.{{$.Data.Host}}</code>{{T ", but not the bare domain."}}{{else}}{{T "These are its subdomains that are listed."}}{{end}}</p>{{end}}
