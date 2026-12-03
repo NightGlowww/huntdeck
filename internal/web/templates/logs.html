@@ -10,14 +10,14 @@
   <div><span class="status-label">{{T "Info"}}</span><b data-log-count="info">{{.Counts.Info}}</b><span class="status-hint">{{T "polls, logins and startup"}}</span></div>
 </section>
 
-<section class="panel" id="runtime-logs" data-logs-root data-level="{{.Level}}" data-query="{{.Query}}" data-head="{{.Head}}">
+<section class="panel" id="runtime-logs" data-logs-root data-level="{{.Level}}" data-query="{{.Query}}" data-head="{{.Head}}" data-empty-text="{{T "No log entries match the current filter."}}">
   <div class="panel-head logs-head">
     <h2>{{T "Runtime log stream"}}</h2>
     <div class="logs-actions">
-      <label class="logs-auto"><input type="checkbox" data-logs-auto checked><span>{{T "Auto-refresh"}}</span></label>
-      <a class="button secondary small" href="{{.ExportURL}}" download="huntdeck.log" data-no-pjax>{{T "Export"}}</a>
+      <label class="toggle toggle-sm logs-auto"><input type="checkbox" data-logs-auto checked><span>{{T "Auto-refresh"}}</span></label>
+      <a class="button secondary small{{if eq .Counts.Total 0}} disabled{{end}}" href="{{.ExportURL}}" download="huntdeck.log" data-no-pjax data-logs-export{{if eq .Counts.Total 0}} aria-disabled="true" tabindex="-1"{{end}}>{{T "Export"}}</a>
       <form method="post" action="{{.ClearURL}}">
-        <button type="submit" class="button secondary small">{{T "Clear"}}</button>
+        <button type="submit" class="button secondary small" data-logs-clear{{if eq .Counts.Total 0}} disabled{{end}} data-confirm="{{T "Clear all runtime log entries from memory?"}}">{{T "Clear"}}</button>
       </form>
     </div>
   </div>

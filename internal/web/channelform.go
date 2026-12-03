@@ -51,6 +51,9 @@ func (f channelForm) Title() string {
 	if f.ID != 0 {
 		return f.Name
 	}
+	if f.Kind == store.NotifyWebhook {
+		return "Add webhook channel"
+	}
 	return "Add " + channelKindLabel(f.Kind) + " channel"
 }
 
@@ -111,7 +114,9 @@ func (s *server) renderChannel(w http.ResponseWriter, r *http.Request, status in
 		return
 	}
 	f.Preview.Disable = !f.Enabled || f.ConfigUnreadable
-	s.render(w, r, status, "notification", pageData{Title: f.Title() + " · Notifications", Nav: "notifications", Data: f,
+	lang := s.langOf(r)
+	pageTitle := s.messages.T(lang, f.Title()) + " · " + s.messages.T(lang, "Notifications")
+	s.render(w, r, status, "notification", pageData{Title: pageTitle, Nav: "notifications", Data: f,
 		Flash: f.Flash, FlashErr: f.Error})
 }
 

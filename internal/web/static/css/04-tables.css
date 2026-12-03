@@ -95,7 +95,7 @@ col.w-you { width: 112px; }
    off screen and nothing said what a column was. Bounded so the page does not
    become a 11000px strip. */
 .table-wrap.tall { max-height: calc(100vh - 16rem); overflow: auto; }
-.table-wrap.tall thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); }
+.table-wrap.tall thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); box-shadow: inset 0 -1px 0 var(--border); }
 
 /* On a phone the header row is hidden and every row is a card, so the bounded
    box buys nothing and a nested scroll area traps the page scroll: the list

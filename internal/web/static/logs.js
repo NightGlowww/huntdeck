@@ -7,9 +7,11 @@
 
     const list = box.querySelector("[data-logs-list]");
     const toggle = box.querySelector("[data-logs-auto]");
+    const exportBtn = box.querySelector("[data-logs-export]");
+    const clearBtn = box.querySelector("[data-logs-clear]");
     const level = box.dataset.level || "all";
     const query = box.dataset.query || "";
-    const emptyText = box.querySelector("[data-logs-empty]")?.textContent || "";
+    const emptyText = box.querySelector("[data-logs-empty]")?.textContent || box.dataset.emptyText || "";
 
     if (!list || !toggle) return;
 
@@ -88,6 +90,20 @@
       for (const [k, v] of Object.entries(tabMap)) {
         const el = box.querySelector(`[data-tab-count="${k}"]`);
         if (el && typeof v === "number") el.textContent = String(v);
+      }
+      if (typeof counts.total === "number") {
+        const empty = counts.total === 0;
+        if (clearBtn) clearBtn.disabled = empty;
+        if (exportBtn) {
+          exportBtn.classList.toggle("disabled", empty);
+          if (empty) {
+            exportBtn.setAttribute("aria-disabled", "true");
+            exportBtn.setAttribute("tabindex", "-1");
+          } else {
+            exportBtn.removeAttribute("aria-disabled");
+            exportBtn.removeAttribute("tabindex");
+          }
+        }
       }
     };
 

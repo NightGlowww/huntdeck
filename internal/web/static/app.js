@@ -122,23 +122,43 @@ function shown(el) { return el.offsetParent !== null; }
 const mount = (fn) => (window.HuntDeck ? window.HuntDeck.onMount(fn) : fn(document, new AbortController().signal));
 
 // Ticking targets shows the selection bar; data-select-all ticks them all.
-document.addEventListener("change", (e) => {
-  const box = e.target;
-  const list = box.closest("section, form");
-  if (!list || !(box.matches("input.pick") || box.matches("[data-select-all]"))) return;
+const updateSel = (list, box) => {
+  if (!list) return;
   const picks = [...list.querySelectorAll("input.pick")].filter(shown);
-  if (box.matches("[data-select-all]")) for (const p of picks) p.checked = box.checked;
+  if (box?.matches("[data-select-all]")) for (const p of picks) p.checked = box.checked;
   const n = picks.filter((p) => p.checked).length;
   const bar = list.querySelector("[data-selbar]");
   if (bar) {
     bar.hidden = n === 0;
-    bar.querySelector("[data-selcount]").textContent = t("%s selected", n);
+    const count = bar.querySelector("[data-selcount]");
+    if (count) count.textContent = t("%s selected", n);
   }
   const all = list.querySelector("[data-select-all]");
   if (all) {
     all.checked = n > 0 && n === picks.length;
     all.indeterminate = n > 0 && n < picks.length;
   }
+  for (const btn of list.querySelectorAll("[data-need-selection]")) {
+    if ("needSelection" in btn.dataset) btn.disabled = n === 0;
+  }
+};
+document.addEventListener("change", (e) => {
+  const box = e.target;
+  if (!(box.matches("input.pick") || box.matches("[data-select-all]"))) return;
+  updateSel(box.closest("section") || box.closest("form"), box);
+});
+document.addEventListener("toggle", (e) => {
+  if (!e.target?.matches?.("details")) return;
+  const list = e.target.closest("section") || e.target.closest("form");
+  if (list && list.querySelector("[data-need-selection], [data-selbar], [data-select-all]")) updateSel(list);
+}, true);
+mount((_root) => {
+  const lists = new Set();
+  for (const el of document.querySelectorAll("[data-need-selection], [data-selbar], [data-select-all]")) {
+    const list = el.closest("section") || el.closest("form");
+    if (list) lists.add(list);
+  }
+  for (const list of lists) updateSel(list);
 });
 
 // Re-submit with the original button so its name, value and formaction survive
@@ -1532,4 +1552,15 @@ mount((root, signal) => {
       if (!signal.aborted) form.submit();
     }
   }, { signal });
+});
+
+mount((root, signal) => {
+  const stateChip = root.querySelector?.("[data-browser-state]") || document.querySelector("[data-browser-state]");
+  const closeBtn = root.querySelector?.("[data-browser-close]") || document.querySelector("[data-browser-close]");
+  if (!stateChip || !closeBtn) return;
+  const sync = () => { closeBtn.disabled = !stateChip.classList.contains("ok"); };
+  sync();
+  const obs = new MutationObserver(sync);
+  obs.observe(stateChip, { attributes: true, attributeFilter: ["class"] });
+  if (signal) signal.addEventListener("abort", () => obs.disconnect(), { once: true });
 });

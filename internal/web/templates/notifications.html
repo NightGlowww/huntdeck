@@ -74,18 +74,18 @@
       <button type="submit" class="small" data-autosubmit-button>{{T "Apply"}}</button>
     </form>
   </div>
-  <div class="table-wrap" id="deliveries" data-refresh="30">
-  <table>
+  <div class="table-wrap deliveries-scroll" id="deliveries" data-refresh="30">
+  <table class="cards">
     <thead><tr><th>{{T "Queued"}}</th><th>{{T "Channel"}}</th><th>{{T "Kind"}}</th><th class="num">{{T "Events"}}</th><th>{{T "Status"}}</th></tr></thead>
     <tbody>
-    {{if not .Deliveries}}<tr><td colspan="5"><div class="empty-state">{{T "Nothing has been queued yet: a message is queued when a watched program changes."}}</div></td></tr>{{end}}
+    {{if not .Deliveries}}<tr><td colspan="5" class="c-wide"><div class="empty-state">{{T "Nothing has been queued yet: a message is queued when a watched program changes."}}</div></td></tr>{{end}}
     {{range .Deliveries}}
       <tr>
-        <td class="nowrap"><span class="when" title="{{datetime .CreatedAt}}">{{ago .CreatedAt}}</span></td>
-        <td>{{.ChannelName}}</td>
-        <td>{{T .Kind}}</td>
-        <td class="num">{{.Events}}</td>
-        <td>{{if .SentAt}}<span class="chip ok">{{T "sent"}}</span>{{else if .FailedAt}}<span class="chip unmet" title="{{T .LastError}}">{{T "gave up"}}</span> <span class="muted small">{{T .LastError}}</span>{{else}}<span class="chip">{{T "waiting"}}</span>{{with .LastError}} <span class="muted small">{{T .}}</span>{{end}}{{end}}</td>
+        <td class="nowrap" data-label="{{T "Queued"}}"><span class="when" title="{{datetime .CreatedAt}}">{{ago .CreatedAt}}</span></td>
+        <td class="c-name">{{.ChannelName}}</td>
+        <td data-label="{{T "Kind"}}">{{T .Kind}}</td>
+        <td class="num" data-label="{{T "Events"}}">{{.Events}}</td>
+        <td class="c-wide">{{if .SentAt}}<span class="chip ok">{{T "sent"}}</span>{{else if .FailedAt}}<span class="chip unmet" title="{{T .LastError}}">{{T "gave up"}}</span> <span class="muted small">{{T .LastError}}</span>{{else}}<span class="chip">{{T "waiting"}}</span>{{with .LastError}} <span class="muted small">{{T .}}</span>{{end}}{{end}}</td>
       </tr>
     {{end}}
     </tbody>
@@ -96,7 +96,7 @@
 </div>
 
 <aside class="panel nexamples">
-  <div class="panel-head"><h2>{{T "What a message looks like"}}</h2><span class="aside">{{if .Kinds}}<span class="quick sample-pick"><a class="qv{{if not .Sample}} on{{end}}" href="?">{{T "every kind"}}</a>{{range .Kinds}}<a class="qv{{if eq . $.Data.Sample}} on{{end}}" href="?sample={{.}}">{{T .}}</a>{{end}}</span> · {{end}}{{T "from the last week's changes"}}</span></div>
+  <div class="panel-head"><h2>{{T "What a message looks like"}}</h2><span class="aside">{{if .Kinds}}<span class="quick sample-pick"><a class="qv{{if not .Sample}} on{{end}}" href="{{if or .DeliveryChannel .DeliveryStatus}}?{{if .DeliveryChannel}}channel={{urlquery .DeliveryChannel}}{{if .DeliveryStatus}}&amp;{{end}}{{end}}{{if .DeliveryStatus}}status={{urlquery .DeliveryStatus}}{{end}}{{else}}?{{end}}">{{T "every kind"}}</a>{{range .Kinds}}<a class="qv{{if eq . $.Data.Sample}} on{{end}}" href="?{{with $.Data.DeliveryChannel}}channel={{urlquery .}}&amp;{{end}}{{with $.Data.DeliveryStatus}}status={{urlquery .}}&amp;{{end}}sample={{.}}">{{T .}}</a>{{end}}</span> · {{end}}{{T "from the last week's changes"}}</span></div>
   <div class="panel-body msgs">
     {{range .Examples.Cards}}{{template "message" .}}{{else}}<p class="muted">{{T "Nothing has changed in the last week, so there's nothing to show yet."}}</p>{{end}}
   </div>

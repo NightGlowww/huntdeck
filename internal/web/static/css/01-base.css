@@ -78,8 +78,9 @@ tr.longpress > td { background: var(--accent-weak); transition: background .2s e
    of a thousand rows. Sits clear of the selection bar. */
 .to-top { position: fixed; right: 18px; bottom: 22px; z-index: 8; display: grid; place-items: center;
   width: 42px; height: 42px; border: 1px solid var(--border-input); border-radius: 999px;
-  background: var(--surface); color: var(--text-2); box-shadow: var(--shadow-lift); cursor: pointer; }
-.to-top:hover { color: var(--text); border-color: var(--accent); transform: translateY(-1px); }
+  background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  color: var(--text-2); box-shadow: var(--shadow-lift); cursor: pointer; }
+.to-top:hover { background: var(--surface); color: var(--text); border-color: var(--accent); transform: translateY(-1px); }
 
 /* A button that reads as a link (Copy links, Copy targets): no pill, no
    fill — the row of export actions stays text, like the links beside it. */

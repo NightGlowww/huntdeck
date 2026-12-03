@@ -27,23 +27,28 @@ button, .button {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 32px; padding: 0 13px; border: 1px solid transparent;
   border-radius: 6px; background: var(--accent); color: var(--on-accent); font-weight: 600; white-space: nowrap; cursor: pointer;
 }
-button:hover, .button:hover { color: var(--on-accent); background: color-mix(in srgb, var(--accent) 88%, var(--surface)); }
+button:hover:not(:disabled), .button:hover { color: var(--on-accent); background: color-mix(in srgb, var(--accent) 88%, var(--surface)); }
 button.secondary, .button.secondary { border-color: var(--border-2); background: var(--surface); color: var(--text); }
-button.secondary:hover, .button.secondary:hover { border-color: var(--muted); color: var(--text); filter: none; }
+button.secondary:hover:not(:disabled), .button.secondary:hover { border-color: var(--muted); color: var(--text); background: var(--surface); filter: none; }
 button.ghost, .button.ghost { background: transparent; color: var(--text-2); }
-button.ghost:hover, .button.ghost:hover { background: var(--surface-3); color: var(--text); filter: none; }
+button.ghost:hover:not(:disabled), .button.ghost:hover { background: var(--surface-3); color: var(--text); filter: none; }
 button.small, .button.small { height: 26px; padding: 0 9px; font-size: calc(12px * var(--fs, 1)); gap: 5px; }
 button.small .i, .button.small .i { width: 14px; height: 14px; }
+button.link, button.link.small { height: auto; min-height: 0; padding: 2px 0; border: 0; background: transparent; color: var(--accent); font-weight: inherit; }
+button.link:hover:not(:disabled), button.link.small:hover:not(:disabled) { background: transparent; color: var(--accent); text-decoration: underline; }
 /* Destructive actions keep the same control geometry while making their
    consequence visible before the confirmation step. */
-button.danger, .button.danger { border-color: color-mix(in srgb, var(--bad) 58%, var(--border-input)); color: var(--bad); }
-button.danger:hover, .button.danger:hover { border-color: var(--bad); background: var(--bad-weak); color: var(--bad); filter: none; }
-button.secondary.danger { background: var(--surface); }
-button.secondary.danger:hover { background: var(--bad-weak); }
-button.ghost.danger { background: transparent; }
-button.ghost.danger:hover { background: var(--bad-weak); }
-.vdialog .danger { background: var(--bad); border-color: var(--bad); color: #fff; }
-.vdialog .danger:hover { background: color-mix(in srgb, var(--bad) 86%, #000); color: #fff; }
+button.danger, .button.danger { border-color: color-mix(in srgb, var(--bad) 45%, var(--border-input)); background: var(--bad-weak); color: var(--bad); }
+button.danger:hover:not(:disabled), .button.danger:hover,
+button.danger:focus-visible, .button.danger:focus-visible { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 20%, transparent); color: var(--bad); filter: none; }
+button.secondary.danger, .button.secondary.danger { background: var(--surface); border-color: color-mix(in srgb, var(--bad) 34%, var(--border-2)); color: var(--bad); }
+button.secondary.danger:hover:not(:disabled), .button.secondary.danger:hover,
+button.secondary.danger:focus-visible, .button.secondary.danger:focus-visible { border-color: var(--bad); background: var(--bad-weak); color: var(--bad); }
+button.ghost.danger, .button.ghost.danger { border-color: transparent; background: transparent; color: var(--muted); }
+button.ghost.danger:hover:not(:disabled), .button.ghost.danger:hover,
+button.ghost.danger:focus-visible, .button.ghost.danger:focus-visible { color: var(--bad); background: var(--bad-weak); border-color: color-mix(in srgb, var(--bad) 32%, transparent); }
+.vdialog .danger { background: light-dark(var(--bad), #b91c1c); border-color: light-dark(var(--bad), #b91c1c); color: #fff; }
+.vdialog .danger:hover:not(:disabled), .vdialog .danger:focus-visible { background: light-dark(color-mix(in srgb, var(--bad) 86%, #000), #991b1b); border-color: light-dark(color-mix(in srgb, var(--bad) 86%, #000), #991b1b); color: #fff; }
 .icon-btn, button.icon-btn {
   display: inline-grid; place-items: center; vertical-align: middle; flex: none;
   width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-badge);
@@ -51,6 +56,7 @@ button.ghost.danger:hover { background: var(--bad-weak); }
 }
 .icon-btn:hover, button.icon-btn:hover { background: var(--surface-3); color: var(--accent); filter: none; }
 .icon-btn.copied, button.icon-btn.copied { background: var(--good-weak); color: var(--good); }
+button:disabled { opacity: .45; cursor: not-allowed; }
 .button.disabled { opacity: .45; pointer-events: none; }
 form.inline { display: inline-flex; gap: 6px; }
 input.interval { width: 76px; height: 28px; padding: 0 8px; font: calc(12.5px * var(--fs, 1)) var(--mono); }
@@ -91,7 +97,7 @@ label.toggle.toggle-sm input[type="checkbox"]:checked::after { transform: transl
 .segs a:hover { color: var(--text); background: var(--surface-3); }
 .segs a.on { background: var(--surface-3); color: var(--text); box-shadow: inset 0 0 0 1px var(--border-2); }
 
-.flash { margin: 0 0 16px; padding: 10px 14px; border: 1px solid; border-radius: var(--radius); }
+.flash { margin: 0 0 16px; padding: 11px 14px; border: 1px solid; border-left-width: 3px; border-radius: var(--radius); line-height: 1.5; }
 .flash.ok { border-color: color-mix(in srgb, var(--good) 40%, transparent); background: var(--good-weak); color: var(--good); }
 .flash.err { border-color: color-mix(in srgb, var(--bad) 40%, transparent); background: var(--bad-weak); color: var(--bad); }
 /* Between ok and err: a warning is a thing to read, not a failure. Six
@@ -142,6 +148,6 @@ pre.code code { padding: 0; background: none; color: var(--text); }
   }
 }
 @media (min-width: 701px) {
-  :root[data-fs="lg"] button.small, :root[data-fs="xl"] button.small,
-  :root[data-fs="lg"] .button.small, :root[data-fs="xl"] .button.small { min-height: 32px; height: auto; padding-block: 5px; }
+  :root[data-fs="lg"] button.small:not(.link), :root[data-fs="xl"] button.small:not(.link),
+  :root[data-fs="lg"] .button.small:not(.link), :root[data-fs="xl"] .button.small:not(.link) { min-height: 32px; height: auto; padding-block: 5px; }
 }

@@ -62,4 +62,5 @@
   .page-workbench-head { align-items: flex-start; flex-direction: column; gap: 10px; }
   .page-workbench-head h1 { font-size: calc(21px * var(--fs, 1)); }
   .integration-empty-grid { grid-template-columns: 1fr; }
+  .channel-add .menu { left: 0; right: auto; }
 }

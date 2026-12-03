@@ -180,6 +180,80 @@ func TestSettingsUX(t *testing.T) {
 			t.Error("demo-seed.html missing {{T \"Last exported\"}}")
 		}
 	})
+
+	t.Run("system design system and controls polish", func(t *testing.T) {
+		formsCSS, err := fs.ReadFile(staticFS, "static/css/09-forms.css")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var hasDangerBg, hasGhostCalm, hasDialogContrast, hasLinkSmall bool
+		for _, r := range parseCSS(string(formsCSS), "09-forms.css") {
+			if r.sel == "button.danger" && r.props["background"] != "" {
+				hasDangerBg = true
+			}
+			if r.sel == "button.ghost.danger" && r.props["border-color"] == "transparent" && r.props["background"] == "transparent" {
+				hasGhostCalm = true
+			}
+			if r.sel == ".vdialog .danger" && strings.Contains(r.props["background"], "light-dark(") {
+				hasDialogContrast = true
+			}
+			if r.sel == "button.link.small" && r.props["height"] == "auto" && r.props["padding"] == "2px 0" {
+				hasLinkSmall = true
+			}
+		}
+		if !hasDangerBg || !hasGhostCalm || !hasDialogContrast || !hasLinkSmall {
+			t.Errorf("09-forms.css button polish incomplete: dangerBg=%v ghostCalm=%v dialogContrast=%v linkSmall=%v",
+				hasDangerBg, hasGhostCalm, hasDialogContrast, hasLinkSmall)
+		}
+
+		chipsCSS, err := fs.ReadFile(staticFS, "static/css/06-chips.css")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var hasUnmet bool
+		for _, r := range parseCSS(string(chipsCSS), "06-chips.css") {
+			if strings.Contains(r.sel, ".chip.unmet") && r.props["color"] == "var(--bad)" {
+				hasUnmet = true
+			}
+		}
+		if !hasUnmet {
+			t.Error("06-chips.css missing .chip.unmet styling")
+		}
+
+		_, logsBody := e.do(c, http.MethodGet, "/logs", nil, nil)
+		for _, want := range []string{`toggle toggle-sm logs-auto`, `data-empty-text=`, `data-logs-clear disabled data-confirm=`, `data-logs-export aria-disabled="true"`} {
+			if !strings.Contains(logsBody, want) {
+				t.Errorf("empty /logs missing %s", want)
+			}
+		}
+
+		_, zhWebhook := e.do(c, http.MethodGet, "/settings/notifications/new?kind=webhook", nil, http.Header{"Accept-Language": {"zh-CN,zh;q=0.9"}})
+		if !strings.Contains(zhWebhook, "<title>添加 Webhook 渠道 · 通知 · HuntDeck</title>") {
+			t.Errorf("zh webhook form title not localized cleanly")
+		}
+
+		notifTmpl, err := fs.ReadFile(templateFS, "templates/notification.html")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(notifTmpl), `form="delete-channel"`) || !strings.Contains(string(notifTmpl), `data-confirm=`) {
+			t.Error("notification.html delete button missing data-confirm")
+		}
+		notifsTmpl, err := fs.ReadFile(templateFS, "templates/notifications.html")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(notifsTmpl), `class="table-wrap deliveries-scroll"`) || !strings.Contains(string(notifsTmpl), `<table class="cards">`) {
+			t.Error("notifications.html deliveries table missing deliveries-scroll or cards class")
+		}
+		settingsTmpl, err := fs.ReadFile(templateFS, "templates/settings.html")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(settingsTmpl), `data-browser-close{{if not .Running}} disabled{{end}}`) {
+			t.Error("settings.html Close browser button missing disabled guard when stopped")
+		}
+	})
 }
 
 func walkHTML(n *html.Node, fn func(*html.Node)) {

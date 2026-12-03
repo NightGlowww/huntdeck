@@ -44,6 +44,9 @@
 .nav-group-head:hover .nav-group-toggle,
 button.nav-group-toggle:hover,
 button.nav-group-toggle:active { background: transparent; color: var(--text); filter: none; }
+.sidebar :is(a, button):focus:not(:focus-visible) { outline: none; }
+.nav a:focus-visible, .brand:focus-visible, .side-toggle:focus-visible,
+.lang-switch button:focus-visible, .sign-out button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 button.nav-group-toggle:focus-visible { background: transparent; color: var(--text); outline: 2px solid var(--accent); outline-offset: -2px; }
 .nav-group-toggle .i { width: 14px; height: 14px; transition: transform .16s ease; }
 .nav-group-toggle[aria-expanded="true"] .i { transform: rotate(90deg); }
@@ -129,7 +132,7 @@ button.nav-group-toggle:focus-visible { background: transparent; color: var(--te
 @container topbar (max-width: 1240px) { .tb-right:has(.poll-run:not([hidden])) .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
 @container topbar (max-width: 600px) { .tb-right:has([data-reload-hint]:not([hidden])) [data-poll-watch] { display: none; } }
 
-.page { width: 100%; padding: 22px 28px 48px; }
+.page { width: 100%; padding: 22px 28px 72px; }
 @keyframes hd-swap { from { opacity: .88; } to { opacity: 1; } }
 .page.pjax-in { animation: hd-swap .11s ease-out; }
 

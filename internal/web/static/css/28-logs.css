@@ -40,6 +40,13 @@
   flex-wrap: wrap;
 }
 
+.logs-toolbar nav.seg {
+  max-width: 100%;
+  flex-wrap: wrap;
+  overflow: visible;
+  gap: 2px;
+}
+
 .logs-search {
   display: flex;
   align-items: center;
@@ -170,5 +177,25 @@
   .log-row {
     grid-template-columns: 1fr;
     gap: 4px;
+  }
+}
+
+@media (max-width: 700px) {
+  .logs-search {
+    max-width: none;
+    flex-basis: 100%;
+  }
+  .logs-search input[type="search"] {
+    font-size: max(16px, calc(13px * var(--fs, 1)));
+    min-height: 44px;
+    height: auto;
+  }
+  .logs-search button,
+  .logs-actions .button {
+    min-height: 44px;
+    height: auto;
+  }
+  .logs-toolbar nav.seg a {
+    min-height: 36px;
   }
 }

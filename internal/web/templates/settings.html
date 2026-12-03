@@ -3,7 +3,7 @@
 {{define "content"}}{{with .Data}}
 <header class="page-workbench-head"><div><span class="workbench-kicker">{{T "System"}}</span><h1>{{T "Settings"}}</h1><p>{{T "Platform connections, feature settings and preferences."}}</p></div><a class="button secondary small" href="/system">{{T "System workbench"}}</a></header>
 {{if .BackURL}}<p><a class="link" href="{{.BackURL}}">{{T "Back to the selected workflow"}}</a></p>{{end}}
-<nav class="ptabs" aria-label="{{T "Settings sections"}}">
+<nav class="ptabs settings-tabs" aria-label="{{T "Settings sections"}}">
   {{range .Tabs}}<a href="{{.URL}}"{{if .On}} class="on" aria-current="page"{{end}}>{{T .Label}}{{with .Count}} <span class="count">{{.}}</span>{{end}}</a>{{end}}
 </nav>
 
@@ -32,14 +32,14 @@
             <div class="ival-box"><input type="text" id="quick-{{$p.Name}}" class="interval" data-kind="quick" name="quick_{{$p.Name}}" value="{{interval $p.Quick}}" form="sched" aria-label="{{TF "%s quick poll interval" $p.Name}}" spellcheck="false" autocomplete="off" maxlength="12"
               title="{{TF "every %s" (interval $p.Quick)}}{{if $p.Overridden}}{{TF "; default %s" (interval $p.Default.Quick)}}{{end}}"><span class="ival-hint" aria-live="polite"></span></div>
             {{range $.Data.LatestRuns}}{{if and (eq .Platform $p.Name) (eq .Mode "quick")}}<span class="sched-ival-meta" title="{{datetime .StartedAt}} · {{TF "took %s" (runTook .)}}"><span class="sched-dot {{.DisplayStatus}}" aria-hidden="true"></span>{{ago .StartedAt}}</span>{{end}}{{end}}
-            {{with $p.NextQuick}}<span class="sched-ival-meta muted next-due">{{TF "next about %s" .}}</span>{{end}}
+            {{with $p.NextQuick}}<span class="sched-ival-meta muted next-due">{{if eq . "now"}}{{T "next about now"}}{{else}}{{TF "next about %s" .}}{{end}}</span>{{end}}
           </div>
           <div class="sched-ival">
             <label class="sched-ival-label" for="full-{{$p.Name}}">{{T "Full poll"}}</label>
             <div class="ival-box"><input type="text" id="full-{{$p.Name}}" class="interval" data-kind="full" name="full_{{$p.Name}}" value="{{interval $p.Full}}" form="sched" aria-label="{{TF "%s full poll interval" $p.Name}}" spellcheck="false" autocomplete="off" maxlength="12"
               title="{{TF "every %s" (interval $p.Full)}}{{if $p.Overridden}}{{TF "; default %s" (interval $p.Default.Full)}}{{end}}"><span class="ival-hint" aria-live="polite"></span></div>
             {{range $.Data.LatestRuns}}{{if and (eq .Platform $p.Name) (eq .Mode "full")}}<span class="sched-ival-meta" title="{{datetime .StartedAt}} · {{TF "took %s" (runTook .)}}"><span class="sched-dot {{.DisplayStatus}}" aria-hidden="true"></span>{{ago .StartedAt}}</span>{{end}}{{end}}
-            {{with $p.NextFull}}<span class="sched-ival-meta muted next-due">{{TF "next about %s" .}}</span>{{end}}
+            {{with $p.NextFull}}<span class="sched-ival-meta muted next-due">{{if eq . "now"}}{{T "next about now"}}{{else}}{{TF "next about %s" .}}{{end}}</span>{{end}}
           </div>
         </div>
         <div class="sched-acts">
@@ -154,7 +154,7 @@
       <button type="button" class="secondary small" data-vnc-toggle aria-expanded="false" aria-controls="vnc-panel" data-label-open="{{T "Watch screen"}}" data-label-close="{{T "Hide screen"}}">{{T "Watch screen"}}</button>
       {{end}}
       <form method="post" action="/settings/browser/close" data-browser>
-        <button type="submit" class="ghost small" title="{{T "Close Chrome. It opens again for the next login, or a platform's tab above"}}">{{T "Close browser"}}</button>
+        <button type="submit" class="ghost small" data-browser-close{{if not .Running}} disabled{{end}} title="{{T "Close Chrome. It opens again for the next login, or a platform's tab above"}}">{{T "Close browser"}}</button>
       </form>
     </div>
   </div>

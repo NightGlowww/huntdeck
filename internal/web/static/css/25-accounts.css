@@ -48,7 +48,7 @@
   gap: 10px 14px; align-items: center; }
 .acct-field.acct-field-top { align-items: start; }
 .acct-field.acct-field-top .acct-label { padding-top: 7px; }
-.acct-field .acct-help { grid-column: 1 / -1; margin: 2px 0 0; }
+.acct-field .acct-help { grid-column: 2; margin: 2px 0 0; }
 .acct-label { font-size: calc(13px * var(--fs, 1)); font-weight: 550; display: grid; gap: 1px; color: var(--text-2); line-height: 1.35; }
 .acct-label code { justify-self: start; padding: 0; background: none; color: var(--muted);
   font-size: calc(10.5px * var(--fs, 1)); font-weight: 400; overflow-wrap: anywhere; }
@@ -58,6 +58,7 @@
 .acct-help { margin: 0; line-height: 1.45; }
 .acct-actions { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 2px; }
 .acct-feedback, .acct-error { grid-column: 1 / -1; margin: 0; line-height: 1.5; font-size: calc(13px * var(--fs, 1)); }
+.acct-field .acct-error { grid-column: 2; font-size: calc(12px * var(--fs, 1)); }
 .acct-feedback.bad, .acct-error { color: var(--bad); }
 .acct-error[hidden], .acct-feedback[hidden] { display: none; }
 .acct-field.invalid .acct-input > input,
@@ -112,7 +113,7 @@
 
 .acct-sec[hidden] { display: none; }
 .acct-disconnect { margin-left: auto; max-width: 340px; }
-.acct-disconnect[open] { flex-basis: 100%; margin-left: 0; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); }
+.acct-disconnect[open] { flex-basis: 100%; max-width: min(460px, 100%); margin-left: 0; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); }
 .acct-disconnect > summary { list-style: none; cursor: pointer; }
 .acct-disconnect > summary::-webkit-details-marker { display: none; }
 .acct-disconnect p { margin: 8px 0; }
@@ -240,7 +241,8 @@
   .llm-page .llm-config .acct-field { grid-template-columns: minmax(0, 1fr); }
   .acct-label { grid-column: 1 / -1; }
   .acct-field .acct-help,
-  .acct-workbench .acct-field .acct-help { grid-column: 1 / -1; }
+  .acct-workbench .acct-field .acct-help,
+  .acct-field .acct-error { grid-column: 1 / -1; }
   .acct-src { justify-content: flex-start; }
   .acct-src:empty { display: none; }
   .restart-bar form { margin-left: 0; }

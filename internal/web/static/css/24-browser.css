@@ -6,7 +6,7 @@
 .bwr-bar form { margin: 0; }
 .bwr-item { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
 .bwr-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.bwr-tab { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.bwr-tab { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
 .bwr-tab .signin { min-width: 0; }
 .bwr-tab .signin .sn { display: none; } /* the button names it */
 .bwr-tab .signin .sp { display: inline; overflow: hidden; text-overflow: ellipsis; }
