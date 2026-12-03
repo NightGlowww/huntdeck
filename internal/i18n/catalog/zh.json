@@ -3406,6 +3406,27 @@
   "Needs website login": "需先配置网站登录",
   "Last read": "上次读取",
   "Synced with polls": "随轮询同步",
-  "Intervals and sync rules": "轮询周期与同步说明"
+  "Intervals and sync rules": "轮询周期与同步说明",
+  "Clear all runtime log entries from memory?": "清空内存中的所有运行日志条目？",
+  "Delete this notification channel? It will stop sending immediately.": "删除此通知渠道？它将立即停止发送。",
+  "next about now": "即将轮询",
+  "Add Bark channel": "添加 Bark 渠道",
+  "Add ServerChan channel": "添加 ServerChan 渠道",
+  "Scanner host": "扫描器主机",
+  "memory free (25% floor)": "可用内存（25% 下限）",
+  "below 25% memory floor": "低于 25% 内存下限",
+  "Bearer token or session": "Bearer 令牌或会话",
+  "Local / private network": "本地 / 私有网络",
+  "No endpoints match that filter.": "没有符合该筛选条件的端点。",
+  "Every online node is at its queue limit.": "所有在线节点队列都已满。",
+  "Try again when it has caught up.": "请等扫描器消化队列后再试。",
+  "could not read the candidates": "无法读取待移交目标",
+  "could not read the handoff count": "无法读取已派发计数",
+  "could not read the recent handoffs": "无法读取最近派发记录",
+  "From the program's bounty table": "来自该项目的赏金表",
+  "The bounty range the platform lists for the program": "平台为该项目列出的赏金范围",
+  "The program doesn't publish a range; this is the most it has paid": "该项目未公开赏金范围；这是其历史最高支付额",
+  "The program doesn't say what it pays": "该项目未说明赏金额度",
+  "Everything but newsletters: what HuntMail took for one has list headers and no code or link to act on": "除订阅邮件外的所有邮件：HuntMail 根据列表邮件头且无验证码或操作链接判定为订阅邮件"
  }
 }

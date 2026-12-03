@@ -3,7 +3,7 @@
 .ptabs a.has-notes::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--accent); vertical-align: 2px; }
 .pnotes { display: grid; gap: 0; padding-bottom: 0; }
 .pnotes > .empty-state { margin: 0; }
-.notes-form { display: grid; gap: 12px; margin: 0; padding: 14px 16px; }
+.pnotes > form { display: grid; gap: 12px; margin: 0; padding: 14px 16px; }
 .notes-local { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius);
   background: var(--surface-2); color: var(--text-2); font-size: calc(12.5px * var(--fs, 1)); line-height: 1.45; }
 .notes-local .i { flex: none; margin-top: 1px; color: var(--accent); }

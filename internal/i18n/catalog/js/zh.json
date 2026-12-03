@@ -111,5 +111,19 @@
  "Previous year": "上一年",
  "Previous month": "上个月",
  "Next month": "下个月",
- "Next year": "下一年"
+ "Next year": "下一年",
+ "the page's defaults": "页面默认设置",
+ ", with its columns": "，含自定义列",
+ "Load: %s": "加载：%s",
+ "At most %d views a page: delete one first": "每页最多保存 %d 个视图：请先删除一个",
+ "Saved “%s”": "已保存“%s”",
+ "Renamed to “%s”": "已重命名为“%s”",
+ "Deleted “%s”": "已删除“%s”",
+ "Exported %d view": "已导出 %d 个视图",
+ "Exported %d views": "已导出 %d 个视图",
+ "Imported %d": "已导入 %d 个",
+ "kept %d newer here": "保留了 %d 个本地较新视图",
+ "skipped %d": "跳过了 %d 个",
+ "%s new since your last visit": "自上次访问以来新增 %s 条",
+ "Couldn't open that message. Try again, or open it on its own page.": "无法打开该邮件。请重试，或在单独页面中打开。"
 }

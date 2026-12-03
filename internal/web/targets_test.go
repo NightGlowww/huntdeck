@@ -308,7 +308,7 @@ func TestTargetsBountyColumn(t *testing.T) {
 		want     []string
 		wantNone []string
 	}{
-		{"/targets?kind=wildcards&sort=bounty", []string{`<a class="sort on" href="/targets?kind=wildcards&amp;rev=1&amp;sort=bounty"`, `<span class="amt">$200 – $5k</span>`, `From the program's bounty table`}, nil},
+		{"/targets?kind=wildcards&sort=bounty", []string{`<a class="sort on" href="/targets?kind=wildcards&amp;rev=1&amp;sort=bounty"`, `<span class="amt">$200 – $5k</span>`, `From the program&#39;s bounty table`}, nil},
 		{"/targets?kind=wildcards&sort=bounty&rev=1", []string{`<a class="sort on rev" href="/targets?kind=wildcards&amp;sort=bounty"`}, nil},
 		{"/targets?kind=domains", []string{`<span class="chip vdp" title="Vulnerability disclosure, no bounties">VDP</span>`, `<a class="sort" href="/targets?kind=domains&amp;sort=bounty"`}, []string{"Flags"}},
 	}

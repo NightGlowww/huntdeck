@@ -15,6 +15,22 @@ start) stay compatible within a major version.
 - HuntDeck Public has a shorter banner with a single self-hosting link.
   Feedback and the optional X account link are in the sidebar.
 
+## [2.3.2] - 2026-12-04
+
+### Changed & Polished
+
+- **Design System & System Pages**:
+  - Calmed destructive controls (`button.ghost.danger` and `button.secondary.danger` avoid permanent red borders at rest, `.vdialog .danger` meets WCAG AA contrast in dark themes, `button.danger` uses `var(--bad-weak)` instead of inheriting accent fill, and `button.link.small` keeps link geometry).
+  - Disabled bulk selection actions (`[data-need-selection]`) when zero rows are checked, added confirmation guards to `Clear` logs and `Delete` notification channel, and synced `Close browser` disabled state when the login browser is stopped.
+  - Aligned `.acct-field` helper captions and field errors cleanly under column-2 inputs across non-workbench forms, expanded `.acct-disconnect[open]`, refined `.flash` semantic left accents, added `.to-top` bottom page clearance, wrapped `.panel-head` and `.bwr-tab` cleanly on narrow screens, and bounded `.credential-scroll` / `.deliveries-scroll` tables at `380px`.
+  - Upgraded System Logs (`label.toggle` for auto-refresh, bounded segmented tabs on mobile, fallback empty copy) and Notifications (`.chip.unmet` styling, localized sample-picker `.qv` pills preserving filters, and localized Bark/ServerChan/Webhook titles).
+- **Integrations (`/scan`, `/llm`, `/mcp`, `/api`, `/pojia`)**:
+  - Overhauled `/scan` (`scanhandoff.go` + `scan.html`): mapped `ErrBusy` causes and `WaitingError` prefixes to localized translation keys without leaking raw English sentences, moved host free-memory status into `.scan-status`, converted the handoff toggle to `.toggle`, replaced the flat preview list with a structured copyable `.scan-preview-table`, and added select-all / state-strip pills to recent tasks.
+  - Polished `/llm` (`llm.html`): placed status pills on `.llm-title-row`, fixed `.llm-config .acct-field` grid alignment, and redesigned `What it is used for` as a clean horizontal callout.
+  - Refined `/mcp`, `/api`, and `/pojia`: bounded key/token tables in `.credential-scroll`, deduplicated `/api` auth badges, added `[data-api-empty]` filter feedback, added mobile heading/trail to `pojia-report.html`, and unified header sizing across integration pages.
+- **Core Hunting, Intel, Reports & Email**:
+  - Kept `/invites` and `/programs` touch-screen Accept actions visible, scoped `.before > ul > li` away from `.ai-rules`, fixed `<form>` nesting inside program Notes (`30-notes.css`), widened `.plist-table th.c-bounty` to `136px` so average bounty ranges do not clip, fixed `.table-wrap.tall` sticky header rule, refined table column widths and `.cards` mobile card rules for mail/disclosed/mine lists, and completed remaining `zh` translations (`nl-toggle` in `email.html`, `pay-title` in `partials/pay.html`, `change.html`, `views.js`, `watch.js`, `mailpane.js`).
+
 ## [2.3.1] - 2026-12-03
 
 ### Fixed & Improved

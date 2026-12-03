@@ -93,7 +93,7 @@
    below. */
 .ptable { container: plist / inline-size; }
 .plist-table th.c-hunt { width: 76px; }
-.plist-table th.c-bounty { width: 116px; }
+.plist-table th.c-bounty { width: 136px; }
 /* Both read as one figure per row, centred: right-aligned numbers in a wide
    column pushed the table past the window and the last columns had to be
    scrolled to. */
