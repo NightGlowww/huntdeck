@@ -13,11 +13,12 @@
 <section class="panel">
   <div class="panel-head"><h2 class="nocaps">{{T "Set up HuntMail"}}</h2><span class="aside">{{T "not set up"}}</span></div>
   <div class="panel-body mail-intro">
-    <p>{{T "Email shows your"}}<a class="link" href="https://github.com/mdpsec/huntmail" target="_blank" rel="noopener noreferrer">HuntMail</a>{{T "inbox: a catch-all on a spare domain of yours that runs on your own Cloudflare account (the free plan is enough). Every address on the domain works, so each signup can have its own."}}</p>
-    <p>{{T "Once it's set up, each program gets an"}}<b>{{T "Email"}}</b>{{T "tab: make an address for it in one click, and its mail lists there and here, with the codes and links ready to copy."}}</p>
-    {{if .CanSetUp}}<p>{{T "HuntDeck sets it up for you: all it needs is a domain on Cloudflare and an API token."}}<a class="button small" href="/email/setup#msetup-form">{{T "Set up HuntMail"}}</a></p>
-    <p class="muted small">{{T "Already running HuntMail? Enter its address and API key in"}}<a class="link" href="/email/setup">{{T "HuntMail › Setup"}}</a>.</p>
-    {{else}}<p>{{T "Set HuntMail up with its own setup, then enter the address and API key it printed in"}}<a class="link" href="/email/setup">{{T "HuntMail › Setup"}}</a>.</p>{{end}}
+    <p>{{T "Email shows your"}} <a class="link" href="https://github.com/mdpsec/huntmail" target="_blank" rel="noopener noreferrer">HuntMail</a> {{T "inbox: a catch-all on a spare domain of yours that runs on your own Cloudflare account (the free plan is enough). Every address on the domain works, so each signup can have its own."}}</p>
+    <p>{{T "Once it's set up, each program gets an"}} <b>{{T "Email"}}</b> {{T "tab: make an address for it in one click, and its mail lists there and here, with the codes and links ready to copy."}}</p>
+    {{if .CanSetUp}}<p>{{T "HuntDeck sets it up for you: all it needs is a domain on Cloudflare and an API token."}}</p>
+    <p class="mail-intro-acts"><a class="button small" href="/email/setup#msetup-form">{{T "Set up HuntMail"}}</a></p>
+    <p class="muted small">{{T "Already running HuntMail? Enter its address and API key in"}} <a class="link" href="/email/setup">{{T "HuntMail › Setup"}}</a>{{T "."}}</p>
+    {{else}}<p>{{T "Set HuntMail up with its own setup, then enter the address and API key it printed in"}} <a class="link" href="/email/setup">{{T "HuntMail › Setup"}}</a>{{T "."}}</p>{{end}}
   </div>
 </section>
 {{else}}

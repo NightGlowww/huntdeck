@@ -9,7 +9,7 @@
     <label class="wide"><span>{{T "What it's for"}}</span><input type="text" name="note" maxlength="120" placeholder="{{T "optional, such as: admin account, second user"}}"></label>
     <button type="submit"><svg class="i"><use href="#i-plus"/></svg>{{T "New address"}}</button>
   </form>
-  {{else if not .Problem}}<div class="empty-state">{{T "HuntMail lists no domains yet. Add yours in"}}<a class="link" href="/email/setup">{{T "Email › HuntMail › Setup"}}</a>{{T "(Domains for new addresses)."}}</div>{{end}}
+  {{else if not .Problem}}<div class="empty-state">{{T "HuntMail lists no domains yet. Add yours in"}} <a class="link" href="/email/setup">{{T "Email › HuntMail › Setup"}}</a> {{T "(Domains for new addresses)."}}</div>{{end}}
   {{if .Addresses}}<table class="kv maddrs">
     {{range .Addresses}}<tr{{if eq .ID $.Data.Mail.Made}} class="made"{{end}}>
       <th class="mono"><code>{{.Address}}</code><button type="button" class="icon-btn" data-copy-text="{{.Address}}" title="{{TF "Copy %s" .Address}}" aria-label="{{T "Copy the address"}}"><svg class="i"><use href="#i-copy"/></svg></button>{{if eq .ID $.Data.Mail.Made}} <span class="chip ok">{{T "new"}}</span>{{end}}</th>

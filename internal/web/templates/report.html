@@ -60,7 +60,7 @@
   </table>
   {{if and .EditLabels (ne .Source "manual")}}<div class="panel-body small muted">{{T "Set by hand:"}} {{range $i, $l := .EditLabels}}{{if $i}}, {{end}}{{T $l}}{{end}} · {{T "syncs keep your values."}}
     <form method="post" action="/reports/{{.ID}}/reset" class="inline"><button class="link" type="submit">{{T "Use the platform's values"}}</button></form></div>{{end}}
-  {{if eq .Source "manual"}}<div class="panel-body"><form method="post" action="/reports/{{.ID}}/delete" data-confirm="{{T "Delete this report? This can't be undone."}}"><button class="button danger small" type="submit">{{T "Delete report"}}</button></form></div>{{end}}
+  {{if eq .Source "manual"}}<div class="panel-body"><form method="post" action="/reports/{{.ID}}/delete" data-confirm="{{T "Delete this report? This can't be undone."}}"><button class="button secondary danger small" type="submit">{{T "Delete report"}}</button></form></div>{{end}}
 </section>
 </div>
 </div>

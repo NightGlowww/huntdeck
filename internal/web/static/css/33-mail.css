@@ -6,9 +6,10 @@
 .mlist th.c-code { width: 130px; }
 .mlist th.c-when { width: 100px; }
 .mlist td.c-to { color: var(--text-2); }
-.mlist .mverified { margin-left: 2px; padding: 0 5px; }
+.mlist .mverified { margin-left: 4px; padding: 0 4px; }
+.mlist .mverified .i { width: 11px; height: 11px; stroke-width: 2.2; vertical-align: 0; }
 .mlist td.c-code .icon-btn { margin-left: 4px; vertical-align: middle; }
-code.mcode { padding: 1px 6px; border-radius: 5px; background: var(--accent-weak); color: var(--accent); font: 600 12.5px var(--mono); }
+code.mcode { padding: 1px 6px; border-radius: 5px; background: var(--accent-weak); color: var(--accent); font: 600 calc(12.5px * var(--fs, 1)) var(--mono); }
 @media (max-width: 1600px) { .mlist th.c-to { width: 240px; } .mlist th.c-from { width: 170px; } }
 
 .mfilter .search-field { display: inline-flex; flex: 1 1 280px; align-items: center; gap: 6px; max-width: 420px; height: 30px; padding: 0 9px;
@@ -16,20 +17,21 @@ code.mcode { padding: 1px 6px; border-radius: 5px; background: var(--accent-weak
 .mfilter .search-field .i { width: 14px; height: 14px; color: var(--muted); }
 .mfilter .search-field input { flex: 1; min-width: 0; height: 28px; padding: 0; border: 0; background: none; box-shadow: none; }
 .mfilter select { height: 30px; max-width: 260px; }
-.mfilter .what { margin-left: auto; color: var(--muted); font-size: 12.5px; }
+.mfilter .what { margin-left: auto; color: var(--muted); font-size: calc(12.5px * var(--fs, 1)); }
 .mpager { border-top: 1px solid var(--border); }
 .mpager .mp-size b { color: var(--text); }
-.mlist .mnl { margin-right: 6px; padding: 0 5px; color: var(--muted); font-size: 10.5px; font-weight: 500; vertical-align: 1px; } /* before the subject: its ellipsis would hide it after */
+.mlist .mnl { margin-right: 6px; padding: 0 5px; color: var(--muted); font-size: calc(10.5px * var(--fs, 1)); font-weight: 500; vertical-align: 1px; } /* before the subject: its ellipsis would hide it after */
 #mail-list .panel-head, #mail-list .panel-head .aside { flex-wrap: wrap; }
 .mguess .name { color: var(--text-2); font-weight: 500; }
 .mail-foot { margin: 10px 2px 0; }
 .mail-intro p { max-width: 760px; margin: 0 0 10px; line-height: 1.55; }
 .mail-intro p:last-child { margin-bottom: 0; }
+.mail-intro .mail-intro-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; }
 
 /* A message. */
 .mcodes { display: flex; flex-wrap: wrap; gap: 10px 18px; }
 .mcode-big { display: inline-flex; align-items: center; gap: 10px; }
-.mcode-big code { padding: 4px 12px; border-radius: 7px; background: var(--accent-weak); color: var(--accent); font: 650 20px var(--mono); letter-spacing: .06em; }
+.mcode-big code { padding: 4px 12px; border-radius: 7px; background: var(--accent-weak); color: var(--accent); font: 650 calc(20px * var(--fs, 1)) var(--mono); letter-spacing: .06em; }
 /* Links: one line each, cut short (the start shows where it goes; the
    whole of it is on hover, copy and open), in a box of its own height. */
 .mlinks-box { max-height: 420px; overflow: auto; }
@@ -39,14 +41,14 @@ code.mcode { padding: 1px 6px; border-radius: 5px; background: var(--accent-weak
 .mlinks td.acts { width: 76px; text-align: right; }
 .mside td { overflow-wrap: anywhere; }
 .mside th { width: 32%; }
-pre.mail-text { margin: 0; padding: 14px 16px; max-height: 70vh; overflow: auto; color: var(--text); font: 13px/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+pre.mail-text { margin: 0; padding: 14px 16px; max-height: 70vh; overflow: auto; color: var(--text); font: calc(13px * var(--fs, 1))/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* A program's Email tab. */
 .mnew { align-items: flex-start; }
 .mnew > button { display: inline-flex; align-items: center; gap: 6px; }
 .mnew > button .i { width: 14px; height: 14px; }
 .maddrs th { width: auto; color: var(--text); font-weight: 500; }
-.maddrs th code { font-size: 12.5px; overflow-wrap: anywhere; }
+.maddrs th code { font-size: calc(12.5px * var(--fs, 1)); overflow-wrap: anywhere; }
 .maddrs th .icon-btn { margin-left: 6px; vertical-align: middle; }
 .maddrs tr.made th, .maddrs tr.made td { background: var(--good-weak); }
 .maddrs td { padding: 7px 16px; border-top: 1px solid var(--border); vertical-align: middle; }
@@ -88,7 +90,7 @@ svg.mbar { display: block; width: 100%; height: 4px; margin-top: 6px; overflow: 
 .mbar-fill { fill: var(--accent); }
 .mbar-fill.hot { fill: var(--bad); }
 .mdomains th, .mdomains td { padding: 8px 16px; border-top: 1px solid var(--border); text-align: left; }
-.mdomains thead th { border-top: 0; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.mdomains thead th { border-top: 0; color: var(--muted); font-size: calc(11px * var(--fs, 1)); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
 .mdomains .num { width: 84px; text-align: right; font-variant-numeric: tabular-nums; }
 .mdomains .c-bar { width: 34%; }
 .mdomains .c-bar svg.mbar { margin-top: 0; }
@@ -141,7 +143,7 @@ svg.mbar { display: block; width: 100%; height: 4px; margin-top: 6px; overflow: 
   .mpanes .mlist .c-to { display: none; }
   .mpanes .mlist th.c-from { width: 24%; }
   .mpanes .mlist .mto-sub { display: inline; }
-  .mpanes .mlist td .mto-sub { display: block; margin-top: 1px; overflow: hidden; color: var(--muted); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
+  .mpanes .mlist td .mto-sub { display: block; margin-top: 1px; overflow: hidden; color: var(--muted); font-size: calc(11.5px * var(--fs, 1)); text-overflow: ellipsis; white-space: nowrap; }
 }
 .mlist td.c-from .msender { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A program on one line: its tag, its name cut short, "+2". */
@@ -156,10 +158,10 @@ svg.mbar { display: block; width: 100%; height: 4px; margin-top: 6px; overflow: 
 .mlist tr.on > td:first-child { box-shadow: inset 3px 0 var(--accent); }
 .mpane .mhead { margin: 0 0 12px; }
 .mpane .mhead .actions { flex-wrap: wrap; }
-h2.mpane-title { margin: 0 0 6px; font-size: 18px; line-height: 1.3; overflow-wrap: anywhere; }
+h2.mpane-title { margin: 0 0 6px; font-size: calc(18px * var(--fs, 1)); line-height: 1.3; overflow-wrap: anywhere; }
 .mpane .split { grid-template-columns: minmax(0, 1fr); }
 .mpane-empty { padding: 48px 16px; text-align: center; }
-.mlinkbtn { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border-radius: 5px; background: var(--accent-weak); color: var(--accent); font-size: 12px; font-weight: 600; text-decoration: none; }
+.mlinkbtn { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border-radius: 5px; background: var(--accent-weak); color: var(--accent); font-size: calc(12px * var(--fs, 1)); font-weight: 600; text-decoration: none; }
 .mlinkbtn .i { width: 11px; height: 11px; }
 .mlinkbtn:hover { background: var(--accent); color: var(--on-accent, #fff); }
 .maction-body { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
@@ -181,7 +183,7 @@ h2.mpane-title { margin: 0 0 6px; font-size: 18px; line-height: 1.3; overflow-wr
 .mmsg { gap: 12px; }
 .mmeta { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
 .mmeta .kv th { width: 96px; }
-.mchecks { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); font-size: 12px; }
+.mchecks { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); font-size: calc(12px * var(--fs, 1)); }
 .mblock-menu > summary { display: inline-flex; align-items: center; gap: 5px; }
 .mblock-menu > summary .i { width: 13px; height: 13px; }
 .mblock-menu > summary .chev-d { transform: rotate(90deg); }
@@ -198,8 +200,8 @@ h2.mpane-title { margin: 0 0 6px; font-size: 18px; line-height: 1.3; overflow-wr
 .mblock-menu .menu-note a { display: inline; padding: 0; font-size: inherit; color: var(--accent); }
 .maction-what b { overflow-wrap: anywhere; }
 .mlinks-other { border-top: 1px solid var(--border); }
-.mlinks-other > summary { padding: 10px 16px; color: var(--text-2); font-size: 12.5px; cursor: pointer; }
-.mlinks-other > summary .muted { font-size: 12px; }
+.mlinks-other > summary { padding: 10px 16px; color: var(--text-2); font-size: calc(12.5px * var(--fs, 1)); cursor: pointer; }
+.mlinks-other > summary .muted { font-size: calc(12px * var(--fs, 1)); }
 .mlinks-other[open] > summary { border-bottom: 1px solid var(--border); }
 #mail-blocks { margin-top: 16px; } /* below the charts on the HuntMail page */
 /* A read-only copy's tour of the user's own pages (owntour.html). */

@@ -46,7 +46,7 @@
   <div class="panel-head"><h2>{{T "Before you test"}}</h2>{{if and (not .Before) (not .SignalCheck)}}<span class="aside">{{if $p.Requirements.Known}}{{T "No additional rules recorded; check the current policy."}}{{else}}{{T "not checked yet"}}{{end}}</span>{{end}}</div>
   {{with .SignalCheck}}
   <div class="{{if .Meets}}before-signal-ok{{else}}before-signal-warn{{end}}">
-    <svg class="i" aria-hidden="true"><use href="#{{if .Meets}}i-check{{else}}i-info{{end}}"/></svg>
+    <svg class="i" aria-hidden="true"><use href="#{{if .Meets}}i-check{{else}}i-alert{{end}}"/></svg>
     <div>
       <b>{{if .Meets}}{{T "Signal requirement met"}}{{else}}{{T "Caution: Signal Requirement"}}{{end}}</b>
       <span>{{T "Signal Required"}}: {{.RequiredStr}} · {{T "Your past-year Signal"}}: {{if .HasPastYear}}{{.YoursStr}}{{else}}{{T "Not yet calculated"}}{{end}}</span>
@@ -56,7 +56,7 @@
   {{if .Before}}
   <ul>
   {{range .Before}}
-    <li{{if .Alert}} class="alert"{{end}}><svg class="i" aria-hidden="true"><use href="#{{if or (eq .Kind "req") (eq .Kind "warn")}}i-info{{else if or (eq .Kind "auto") (eq .Kind "rate")}}i-activity{{else if eq .Kind "email"}}i-file{{else if eq .Kind "creds"}}i-target{{else}}i-sliders{{end}}"/></svg>
+    <li{{if .Alert}} class="alert"{{end}}><svg class="i" aria-hidden="true"><use href="#{{if eq .Kind "req"}}i-info{{else if eq .Kind "warn"}}i-alert{{else if or (eq .Kind "auto") (eq .Kind "rate")}}i-activity{{else if eq .Kind "email"}}i-mail{{else if eq .Kind "creds"}}i-key{{else}}i-sliders{{end}}"/></svg>
       <div><b>{{template "test-rule-text" .Title}}</b>{{with .Detail}}<span>{{template "test-rule-text" .}}</span>{{end}}</div>
       {{with .Copy}}<button type="button" class="icon-btn" data-copy-text="{{.}}" title="{{T "Copy"}}" aria-label="{{T "Copy"}} {{.}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg></button>{{end}}</li>
   {{end}}

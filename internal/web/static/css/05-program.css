@@ -45,3 +45,6 @@ td.notes details[open] summary { color: var(--muted); }
 td.notes details .pre { margin-top: 6px; }
 .when { color: var(--muted); font: calc(12px * var(--fs, 1)) var(--mono); white-space: nowrap; }
 .when.fresh, .fresh { color: var(--good); }
+@media (max-width: 700px) {
+  td.asset, td.notes { min-width: 0; }
+}
