@@ -508,7 +508,7 @@ func statusOf(states []store.BoardChange, reopened []store.ProgramListItem) boar
 // program always shows, first, as on the Programs list; a narrow box drops
 // Type and Bounty (putting them under the target) and then Added, unless
 // the picker says otherwise.
-var boardColumns = columnPicker{Name: "board-targets", Label: "Columns", Icon: "sliders", Fixed: "Program", Columns: []tableColumn{
+var boardColumns = columnPicker{Name: "board-targets", Label: "Columns", Icon: "columns", Fixed: "Program", Columns: []tableColumn{
 	{Key: "target", Label: "Target"}, {Key: "kind", Label: "Type"}, {Key: "score", Label: "Target score"},
 	{Key: "pay", Label: "Bounty"}, {Key: "ptotal", Label: "Total paid"}, {Key: "added", Label: "Added"},
 	{Key: "acts", Label: "Copy and open"},

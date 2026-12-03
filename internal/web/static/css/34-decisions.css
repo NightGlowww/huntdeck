@@ -18,15 +18,17 @@
 .decision-selection { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 16px; }
 .decision-selection code { overflow-wrap: anywhere; }
 .ranking-evidence { margin: 12px 0 16px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
-.ranking-evidence > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; cursor: pointer; }
-.ranking-evidence > summary::before { content: "+"; color: var(--accent); font-weight: 650; }
-.ranking-evidence[open] > summary::before { content: "−"; }
+.ranking-evidence > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; cursor: pointer; list-style: none; }
+.ranking-evidence > summary::-webkit-details-marker { display: none; }
+.ranking-evidence > summary .chev { width: 14px; height: 14px; color: var(--accent); flex: none; transition: transform .15s; }
+.ranking-evidence[open] > summary .chev { transform: rotate(90deg); }
 .ranking-evidence p { margin: 10px 0 0; color: var(--text-2); }
 .score-meaning { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 12px 0; }
 .score-meaning dt { font-weight: 650; color: var(--text); }
 .score-meaning dd { margin: 4px 0 0; color: var(--muted); }
 .qlist .qtarget-link { min-width: 0; overflow-wrap: anywhere; }
-.qlist .q-prepare { display: inline-flex; align-items: center; min-height: 32px; margin-top: 4px; }
+.qlist .q-prepare { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; margin-top: 4px; }
+.qlist .q-prepare .i { width: 13px; height: 13px; }
 .factors .fval small { display: block; white-space: normal; font-size: calc(10.5px * var(--fs, 1)); }
 .factors .fname small { display: block; color: var(--muted); font-size: calc(10.5px * var(--fs, 1)); }
 .score-evidence { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 10px 16px; border-bottom: 1px solid var(--border); color: var(--text-2); font-size: calc(12px * var(--fs, 1)); }

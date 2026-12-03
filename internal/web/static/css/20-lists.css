@@ -23,9 +23,12 @@ table.fixed.flist td.asset { white-space: nowrap; }
 .lead-more { color: var(--muted); font-size: calc(12.5px * var(--fs, 1)); }
 .lead-more > summary { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; color: var(--accent); font-weight: 550; list-style: none; }
 .lead-more > summary::-webkit-details-marker { display: none; }
-.lead-more > summary::after { content: "▾"; font-size: calc(10px * var(--fs, 1)); opacity: .75; }
-.lead-more[open] > summary::after { content: "▴"; }
+.lead-more > summary .chev-d { width: 13px; height: 13px; transform: rotate(90deg); transition: transform .15s; }
+.lead-more[open] > summary .chev-d { transform: rotate(-90deg); }
 .lead-more > p { max-width: min(1400px, 100%); margin: 6px 0 0; line-height: 1.55; text-wrap: pretty; }
+.lead-more .icon-link { display: inline-flex; align-items: center; gap: 4px; margin-top: 8px; }
+.lead-more .icon-link .i { width: 13px; height: 13px; }
+.queue-filters .chip.clear .i { width: 12px; height: 12px; }
 
 .qlist th.c-prog { width: 210px; }
 .qlist th.c-qscore { width: 100px; }

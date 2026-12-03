@@ -11,6 +11,7 @@
 
 <section class="panel">
   <div class="panel-head"><h2>{{T "By platform"}}</h2></div>
+  {{if .Rows}}
   <div class="table-wrap">
   <table class="ov-table">
     <thead><tr>
@@ -26,7 +27,6 @@
       <th title="{{T "Median days from submission to resolution of the month's resolved reports; Intigriti gives no resolutions, so the median of its programs' average days to a decision over 90 days, now"}}">{{T "Days to resolve"}}<small>{{T "median in"}} {{T $m}}</small></th>
     </tr></thead>
     <tbody>
-    {{if not .Rows}}<tr><td colspan="10"><div class="empty-state">{{T "No platform numbers yet: they appear after the first poll, and a platform that publishes nothing shows dashes rather than zeroes."}} <a class="link" href="/settings">{{T "Check the accounts"}}</a></div></td></tr>{{end}}
     {{range .Rows}}{{template "ov-row" .}}{{end}}
     {{template "ov-row" $a}}
     </tbody>
@@ -35,13 +35,16 @@
   {{with .AllLeftOut}}<p class="panel-foot">{{TF "All platforms' valid reports, bounties and days to resolve leave out %s: a line that short would cut the others'." .}}</p>{{end}}
   {{if .OwnLeftOut}}<p class="panel-foot">{{T "Programs added by hand aren't counted here: they're on no platform to compare."}}</p>{{end}}
   {{template "ov-legend"}}
+  {{else}}
+  <div class="empty-state">{{T "No platform numbers yet: they appear after the first poll, and a platform that publishes nothing shows dashes rather than zeroes."}} <a class="link" href="/settings">{{T "Check the accounts"}}</a></div>
+  {{end}}
 </section>
 {{end}}{{template "spark-defs"}}{{end}}
 
 {{/* One platform's row, or all platforms' (Platform ""). */}}
 {{define "ov-row"}}{{$p := .Platform}}{{$m := .Month}}
 <tr{{if not $p}} class="ov-all"{{end}}>
-  <td>{{if $p}}<a class="ov-plat" href="/stats/{{$p}}{{.VisQuery}}" title="{{TF "%s's programs, each with these numbers" (platformLabel $p)}}">{{template "ptag" $p}} {{platformLabel $p}} <span class="ov-go">→</span></a>{{else}}<span class="ov-plat">{{T "All platforms"}}</span>{{end}}</td>
+  <td>{{if $p}}<a class="ov-plat" href="/stats/{{$p}}{{.VisQuery}}" title="{{TF "%s's programs, each with these numbers" (platformLabel $p)}}">{{template "ptag" $p}} {{platformLabel $p}} <span class="ov-go" aria-hidden="true"><svg class="i"><use href="#i-arrow-right"/></svg></span></a>{{else}}<span class="ov-plat">{{T "All platforms"}}</span>{{end}}</td>
   <td data-label="{{T "Open programs"}} · {{T "now"}}">{{with .OpenCell}}{{template "ov-cell" .}}{{else}}{{template "ov-none" $p}}{{end}}</td>
   <td data-label="{{T "Assets in scope"}} · {{T "now"}}">{{with .AssetsCell}}{{template "ov-cell" .}}{{else}}{{template "ov-none" $p}}{{end}}</td>
   <td data-label="{{T "Added to scope"}} · {{T $m}}">{{with .ScopeCell}}{{template "ov-cell" .}}{{else}}{{template "ov-none" $p}}{{end}}</td>
