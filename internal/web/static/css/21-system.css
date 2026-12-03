@@ -77,8 +77,8 @@ table.runs td:nth-child(8) { white-space: normal; }
 .panel-head .aside .src { margin-left: 4px; }
 
 /* Hero + 4 data-trust tiles + pill quick-jump bar */
-.mhero { display: grid; gap: 16px; margin-bottom: 16px; padding: 20px 22px; border: 1px solid var(--border); border-radius: 12px;
-  background: linear-gradient(160deg, color-mix(in srgb, var(--accent-weak) 45%, var(--surface)) 0%, var(--surface) 60%); }
+.mhero { display: grid; gap: 16px; margin-bottom: 16px; padding: 20px 22px; border: 1px solid var(--border); border-radius: var(--radius);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--accent-weak) 45%, var(--surface)) 0%, var(--surface) 60%); box-shadow: var(--shadow-card); }
 .mhero-top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 20px; }
 .mhero-kicker { display: block; margin-bottom: 4px; color: var(--accent); font-size: calc(11px * var(--fs, 1)); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .mhero-lead { max-width: 78ch; margin: 0; color: var(--text-2); font-size: calc(14px * var(--fs, 1)); line-height: 1.55; text-wrap: pretty; }
@@ -106,7 +106,7 @@ table.glance td:first-child { color: var(--text); font-weight: 600; }
 @media (min-width: 901px) { table.glance td:first-child { white-space: nowrap; } }
 table.glance tbody tr:hover td { background: var(--row-hover); }
 .mpf-head { display: inline-flex; align-items: center; gap: 6px; font-weight: 650; color: var(--text); }
-.mpf-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--muted); }
+.mpf-dot { width: 8px; height: 8px; border-radius: 2px; flex: none; background: var(--muted); }
 .mpf-dot.h1 { background: var(--pf-hackerone); }
 .mpf-dot.bc { background: var(--pf-bugcrowd); }
 .mpf-dot.ywh { background: var(--pf-yeswehack); }
@@ -264,6 +264,7 @@ details.macc > summary.macc-head .chev { flex: none; color: var(--muted); }
 .nacts { display: flex; gap: 6px; }
 @media (max-width: 700px) {
   .nrow { grid-template-columns: 40px minmax(0, 1fr); }
+  .nname { flex-wrap: wrap; white-space: normal; }
   .nwhen { grid-column: 2; text-align: left; white-space: normal; }
   .nacts { grid-column: 2; }
 }
@@ -297,8 +298,6 @@ details.macc > summary.macc-head .chev { flex: none; color: var(--muted); }
 .evgroups { display: grid; gap: 16px; }
 .evg { min-width: 0; margin: 0; padding: 0; border: 0; }
 .evg legend { margin-bottom: 8px; padding: 0; color: var(--muted); font-size: calc(11px * var(--fs, 1)); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
-.evgroups .events-grid { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
-.evg legend { margin-bottom: 8px; padding: 0; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
 /* At most four to a row, so each group fills its rows on a wide screen. */
 .evgroups .events-grid { grid-template-columns: repeat(auto-fill, minmax(max(240px, calc((100% - 24px) / 4)), 1fr)); gap: 8px; }
 .actbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }

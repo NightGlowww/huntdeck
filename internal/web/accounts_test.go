@@ -498,4 +498,23 @@ func TestAccountsWorkbenchAndPollingSignInCSS(t *testing.T) {
 	if !hasSrcEditor || !hasAcctIntro || !hasAcctFoot || !hasIvalChip {
 		t.Errorf("25-accounts.css missing custom sources rules: srcEditor=%v intro=%v foot=%v ivalChip=%v", hasSrcEditor, hasAcctIntro, hasAcctFoot, hasIvalChip)
 	}
+
+	if !strings.Contains(accounts, `class="acct-sec acct-more"`) || !strings.Contains(accounts, `<svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg>`) {
+		t.Error("accounts.html .acct-more disclosures missing canonical #i-chev icon")
+	}
+	var hasScaledFeedback, hasScaledCategory, hasRailFade bool
+	for _, r := range parseCSS(cssText, "25-accounts.css") {
+		if strings.Contains(r.sel, ".acct-feedback") && strings.Contains(r.props["font-size"], "var(--fs") {
+			hasScaledFeedback = true
+		}
+		if r.sel == ".acct-category" && strings.Contains(r.props["font-size"], "var(--fs") {
+			hasScaledCategory = true
+		}
+		if r.sel == ".acct-rail::after" && strings.Contains(r.media, "959px") {
+			hasRailFade = true
+		}
+	}
+	if !hasScaledFeedback || !hasScaledCategory || !hasRailFade {
+		t.Errorf("25-accounts.css missing scaling/scroll-fade polish: feedback=%v category=%v railFade=%v", hasScaledFeedback, hasScaledCategory, hasRailFade)
+	}
 }

@@ -1,7 +1,7 @@
 /* ---------- Settings: Browser ---------- */
 /* The login browser: a bar of platform tabs (each with its website login's state),
    then its screen, live, fitted to the panel's width without scrolling. */
-.bwr-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+.bwr-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
 .bwr-bar .grow { flex: 1; }
 .bwr-bar form { margin: 0; }
 .bwr-item { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
@@ -14,7 +14,7 @@
 .bwr-signin-inline button:hover { text-decoration: underline; }
 .bwr-info { margin: 0; padding: 8px 16px; border-bottom: 1px solid var(--border); background: var(--good-weak); color: var(--good); font-size: calc(13px * var(--fs, 1)); }
 .bwr-err { margin: 0; padding: 8px 16px; border-bottom: 1px solid var(--border); background: var(--bad-weak); color: var(--bad); font-size: calc(13px * var(--fs, 1)); }
-.bwr-note { margin: 0; padding: 18px 16px; }
+.bwr-note { margin: 0; padding: 18px 16px; font-size: calc(13px * var(--fs, 1)); }
 .vnc-wrap[hidden] { display: none; }
 /* As wide as the panel, as tall as fits the window: the screen is scaled to fit inside. */
 .vnc { position: relative; width: 100%; aspect-ratio: 16 / 9; max-height: calc(100vh - 230px); overflow: hidden;

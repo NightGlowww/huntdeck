@@ -17,7 +17,7 @@
     </tr></thead><tbody>
     {{range .ScoreCheckRows}}<tr>
       <td>{{.Claim}}</td><td class="mono">{{.Evidence}}</td>
-      <td><span class="src {{if eq .Call "supported"}}good{{else if eq .Call "unsupported"}}warn{{else}}acc{{end}}">{{.Call}}</span></td>
+      <td><span class="src {{if eq .Call "supported"}}good{{else if eq .Call "unsupported"}}warn{{else}}acc{{end}}">{{T .Call}}</span></td>
       <td class="mono">{{printf "%.2f" .Supported}}</td>
     </tr>{{end}}
     </tbody></table></div>{{end}}

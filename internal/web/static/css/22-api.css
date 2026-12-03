@@ -11,7 +11,7 @@
 .integration-page-head h1 { color: var(--text); font-size: calc(28px * var(--fs, 1)); line-height: 1.15; }
 .integration-page-head p { margin: 7px 0 0; color: var(--muted); line-height: 1.5; }
 .integration-page-head .button { flex: none; }
-.integration-status-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; margin-top: 14px; overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: var(--border); }
+.integration-status-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; margin-top: 14px; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); background: var(--border); box-shadow: var(--shadow-card); }
 .integration-status-strip > div { display: grid; gap: 3px; min-height: 74px; padding: 12px 14px; background: var(--surface); }
 .integration-status-strip .status-label { color: var(--muted); font-size: calc(10.5px * var(--fs, 1)); font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
 .integration-status-strip b { color: var(--text); font-size: calc(15px * var(--fs, 1)); }
@@ -66,8 +66,8 @@
 }
 
 /* Sticky Left Reference Rail */
-.apinav { position: sticky; top: calc(72px + var(--db-h)); border: 0; background: transparent; }
-.apinav .api-directory { overflow: hidden; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: 0 8px 24px rgb(15 23 42 / .05); }
+.apinav { position: sticky; top: calc(72px + var(--db-h)); border: 0; background: transparent; box-shadow: none; }
+.apinav .api-directory { overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-card); }
 .api-directory summary { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 10px 14px;
   border-bottom: 1px solid var(--border); background: var(--surface-2); color: var(--text); font-weight: 650; cursor: pointer; list-style: none; }
 .api-directory summary::-webkit-details-marker { display: none; }
@@ -95,7 +95,7 @@
 .an-g { margin: 14px 8px 4px; color: var(--muted); font-size: calc(10.5px * var(--fs, 1)); font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
 
 /* Streamlined Developer Quickstart Hero */
-.api-start { overflow: hidden; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: 0 8px 28px rgb(15 23 42 / .05); }
+.api-start { overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-card); }
 .api-start-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px;
   padding: 15px 20px; border-bottom: 1px solid var(--border);
   background: linear-gradient(180deg, color-mix(in srgb, var(--accent-weak) 32%, var(--surface)), var(--surface)); }
@@ -137,7 +137,7 @@
 .api-spec-bar b { color: var(--text); font-weight: 650; }
 
 /* API Tokens vault card */
-.eps > .credentials { border-radius: 14px; overflow: hidden; box-shadow: 0 8px 24px rgb(15 23 42 / .04); }
+.eps > .credentials { border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow-card); }
 .connection-example.api-token-console { border-color: #30363d; background: #0d1117; color: #e6edf3; }
 .connection-example.api-token-console .ex-head { border-bottom-color: #262c36; background: #161b22; color: #9fb0c7; }
 .connection-example.api-token-console .ex-head button { color: #e6edf3; }
@@ -149,7 +149,7 @@
 .apigroup span { color: var(--muted); font-size: calc(13px * var(--fs, 1)); font-weight: 400; }
 
 /* Stripe-style 2-column endpoint cards */
-.ep { display: block; scroll-margin-top: calc(72px + var(--db-h)); border-radius: 14px; overflow: hidden; box-shadow: 0 8px 24px rgb(15 23 42 / .04); }
+.ep { display: block; scroll-margin-top: calc(72px + var(--db-h)); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow-card); }
 .ep-disclosure > summary { list-style: none; }
 .ep-disclosure > summary::-webkit-details-marker { display: none; }
 .ep-summary { display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 13px 18px; cursor: pointer; background: var(--surface);

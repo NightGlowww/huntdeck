@@ -213,7 +213,7 @@ huntdeck-mcp</code></pre>
                   {{range $tool.Arguments}}<tr>
                     <td><code>{{.Name}}</code>{{if .Required}} <span class="mcp-req">{{T "required"}}</span>{{end}}</td>
                     <td><span class="mcp-type-pill">{{.Type}}</span></td>
-                    <td>{{.What}}</td>
+                    <td>{{T .What}}</td>
                   </tr>{{end}}
                 </tbody>
               </table></div>
