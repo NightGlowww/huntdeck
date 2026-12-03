@@ -8,6 +8,7 @@
 
 /* Policy diffs: a line per row, changed words marked within edited lines. */
 .diff { font-size: calc(13px * var(--fs, 1)); line-height: 1.55; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.panel > .diff { border: 0; border-radius: 0; }
 .diff .dl { display: flex; gap: 10px; padding: 1px 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .diff .dl .sign { flex: none; width: 1ch; font-family: var(--mono); color: var(--muted); user-select: none; }
 .diff .dl .t { flex: 1; min-width: 0; }

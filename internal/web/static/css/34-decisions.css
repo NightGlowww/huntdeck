@@ -41,6 +41,7 @@
 }
 
 .decision-selection > span { min-width: 0; overflow-wrap: anywhere; }
+.queue-selection { margin: 0 0 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 
 /* Explanations belong in the full-width reason area, never in the score cell. */
 table.qlist th.c-qscore { width: 100px; }

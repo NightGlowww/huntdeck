@@ -29,6 +29,10 @@ table.fixed.flist td.asset { white-space: nowrap; }
 .lead-more .icon-link { display: inline-flex; align-items: center; gap: 4px; margin-top: 8px; }
 .lead-more .icon-link .i { width: 13px; height: 13px; }
 .queue-filters .chip.clear .i { width: 12px; height: 12px; }
+.queue-panel .panel-head { flex-wrap: wrap; }
+.queue-panel .panel-head h2 { color: var(--text); font-size: calc(14.5px * var(--fs, 1)); letter-spacing: 0; text-transform: none; }
+.queue-panel .panel-head .sub { margin-right: auto; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; color: var(--muted); font-size: calc(12.5px * var(--fs, 1)); }
+.match-form button[type="submit"] { height: 44px; padding: 0 18px; }
 
 .qlist th.c-prog { width: 210px; }
 .qlist th.c-qscore { width: 100px; }
@@ -91,4 +95,11 @@ tbody tr[data-href] { cursor: pointer; }
   .tlist th.c-prog { width: 180px; }
   .tlist th.c-bounty { width: 150px; }
   .tlist th.c-added { width: 130px; }
+  .dlist th.c-prog { width: 150px; }
+  .dlist th.c-sev { width: 78px; }
+  .dlist th.c-weak { width: 130px; }
+  .dlist th.c-bounty { width: 88px; }
+  .dlist th.c-votes { width: 64px; }
+  .dlist th.c-date { width: 96px; }
+  .paylist th.c-took { width: 78px; }
 }

@@ -30,7 +30,10 @@
       if (html === null) {
         const box = document.createElement("section");
         box.className = "panel";
-        box.innerHTML = '<div class="empty-state err">Couldn\'t open that message. Try again, or open it on its own page.</div>';
+        const err = document.createElement("div");
+        err.className = "empty-state err";
+        err.textContent = t("Couldn't open that message. Try again, or open it on its own page.");
+        box.append(err);
         pane.replaceChildren(box);
       } else {
         pane.innerHTML = html;

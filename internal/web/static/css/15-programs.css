@@ -81,7 +81,7 @@
      its hit area, which pushed its text two pixels off the link's. Baseline
      alignment ignores the padding and lines the words up. */
   align-items: baseline; }
-.activef .qv { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border: 1px solid var(--border); border-radius: 12px;
+.activef .qv { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border: 1px solid var(--border-input); border-radius: 12px;
   color: var(--text-2); font-size: calc(12px * var(--fs, 1)); font-weight: 550; line-height: 1; white-space: nowrap; }
 .activef .qv:hover { border-color: var(--accent); color: var(--accent); }
 .activef .qv.on { border-color: var(--accent); background: var(--accent-weak); color: var(--accent); }
@@ -282,7 +282,8 @@
    open-on-the-platform icon is redundant — and it sits where the floating
    "back to the top" button lands. */
 @media (pointer: coarse) {
-  .plist-table td.c-open { display: none; }
+  .plist-table td.c-open:not(:has(.accept-form)) { display: none; }
+  .plist-table td.c-open .open-ext { display: none; }
 }
 
 /* A chip row's own label (the Scope tab's two rows: type, then when it was

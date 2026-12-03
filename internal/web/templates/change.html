@@ -32,7 +32,7 @@
     {{range .Rewards}}
       <tr>
         <td class="asset">{{.Scope}}</td>
-        <td class="shrink">{{if .Severity}}<span class="sev {{.Severity}}">{{.Severity}}</span>{{else if .Before}}<span class="tag del">{{T "row removed"}}</span>{{else}}<span class="tag add">{{T "new row"}}</span>{{end}}</td>
+        <td class="shrink">{{if .Severity}}<span class="sev {{.Severity}}">{{T .Severity}}</span>{{else if .Before}}<span class="tag del">{{T "row removed"}}</span>{{else}}<span class="tag add">{{T "new row"}}</span>{{end}}</td>
         <td class="shrink">{{if .Before}}<span class="diff-old">{{.Before}}</span>{{else}}<span class="zero" title="{{T "Nothing before"}}">—</span>{{end}}</td>
         <td class="shrink">{{if .After}}<span class="diff-new">{{.After}}</span>{{else}}<span class="zero" title="{{T "Nothing after"}}">—</span>{{end}}</td>
       </tr>

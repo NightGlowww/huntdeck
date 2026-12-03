@@ -116,7 +116,8 @@
       const a = document.createElement("a");
       a.href = href(v);
       a.textContent = v.name;
-      a.title = v.name + "\nLoad: " + (clean(v.query) || "the page's defaults") + (v.cols ? ", with its columns" : "");
+      const desc = (clean(v.query) || t("the page's defaults")) + (v.cols ? t(", with its columns") : "");
+      a.title = v.name + "\n" + t("Load: %s", desc);
       if (clean(v.query) === now) a.setAttribute("aria-current", "true");
       a.addEventListener("click", () => putColumns(v));
       const svgIcon = (id) => {
@@ -182,9 +183,9 @@
     const v = { name, query: here(), cols: columnsNow(), saved: new Date().toISOString() };
     if (update((views) => {
       const rest = views.filter((x) => !same(x.name, name));
-      if (rest.length >= PER_PAGE) { say(`At most ${PER_PAGE} views a page: delete one first`); return null; }
+      if (rest.length >= PER_PAGE) { say(t("At most %d views a page: delete one first", PER_PAGE)); return null; }
       return [...rest, v].sort((a, b) => a.name.localeCompare(b.name));
-    })) say(`Saved “${name}”`);
+    })) say(t("Saved “%s”", name));
   });
   const rename = async (old) => {
     menu.open = false;
@@ -193,12 +194,12 @@
     if (update((views) => {
       const rest = views.filter((x) => same(x.name, old) || !same(x.name, name)); // a view already called that is replaced
       return rest.map((x) => (same(x.name, old) ? { ...x, name } : x)).sort((a, b) => a.name.localeCompare(b.name));
-    })) say(`Renamed to “${name}”`);
+    })) say(t("Renamed to “%s”", name));
   };
   const remove = async (name) => {
     menu.open = false;
     if (!(await ask({ title: t("Delete view"), text: t("Delete “%s”? Its filters stay as they are on the page.", name), ok: t("Delete") }))) return;
-    if (update((views) => views.filter((x) => !same(x.name, name)))) say(`Deleted “${name}”`);
+    if (update((views) => views.filter((x) => !same(x.name, name)))) say(t("Deleted “%s”", name));
   };
 
   box.querySelector("[data-view-export]").addEventListener("click", () => {
@@ -218,7 +219,7 @@
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    say(`Exported ${n} ${n === 1 ? "view" : "views"}`);
+    say(n === 1 ? t("Exported %d view", n) : t("Exported %d views", n));
   });
   const file = box.querySelector("[data-view-file]");
   box.querySelector("[data-view-import]").addEventListener("click", () => file.click());
@@ -256,7 +257,10 @@
     }
     if (!write(all)) { say(t("Not imported: this browser's storage is full or turned off")); return; }
     render();
-    say(`Imported ${added}${kept ? `, kept ${kept} newer here` : ""}${bad ? `, skipped ${bad}` : ""}`);
+    const parts = [t("Imported %d", added)];
+    if (kept) parts.push(t("kept %d newer here", kept));
+    if (bad) parts.push(t("skipped %d", bad));
+    say(parts.join(", "));
   });
 
   window.addEventListener("storage", (e) => { if (e.key === KEY) render(); }, { signal });

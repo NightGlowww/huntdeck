@@ -82,7 +82,7 @@
     const note = document.querySelector("[data-since-note]");
     if (note && n) {
       const when = new Date(visit.prev);
-      note.textContent = `${n}${more} new since your last visit`;
+      note.textContent = t("%s new since your last visit", n + more);
       note.title = t("Your last visit ended %s (remembered in this browser)", when.toLocaleString());
       note.hidden = false;
     }

@@ -1,6 +1,6 @@
 {{define "content"}}{{with .Data}}
 <section class="panel">
-  <form class="toolbar" method="get" action="/match">
+  <form class="toolbar match-form" method="get" action="/match">
     <label class="search big grow"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg>
       <input type="search" name="q" value="{{.Query}}" placeholder="app.example.com, 203.0.113.7 {{T "or"}} https://…" aria-label="{{T "Host"}}" autofocus spellcheck="false"></label>
     <button type="submit">{{T "Check"}}</button>
@@ -20,7 +20,7 @@
     </tbody>
   </table>
   </div>
-  <p class="small muted">{{T "In scope here means the queue ranks it and the scanner can take it"}} — <a class="link" href="/queue">{{T "see the hunt queue"}}</a> · <a class="link" href="/scan">{{T "scan page"}}</a></p>
+  <p class="panel-foot">{{T "In scope here means the queue ranks it and the scanner can take it"}} — <a class="link" href="/queue">{{T "see the hunt queue"}}</a> · <a class="link" href="/scan">{{T "scan page"}}</a></p>
   {{else}}
   <div class="empty-state">
     <p>{{T "No stored program lists"}} <code>{{.Query}}</code>{{if .Past}} {{T "any more"}}{{end}}.</p>

@@ -6,6 +6,7 @@
    saved for the 90-day numbers. "—" is a number the platform doesn't
    publish. */}}
 {{define "content"}}{{with .Data}}{{$a := .All}}{{$m := .Month}}
+<h1 class="m-heading">{{T "Stats"}}</h1>
 {{template "vis-toggle-m" .Vis}}
 {{template "ov-highlights" $a}}
 

@@ -25,8 +25,8 @@
 .bx.sized tr.xl { display: table-row; } .bx.sized li.xl { display: flex; } .bx.sized .dcard.lg, .bx.sized .dcard.xl { display: block; }
 .board .panel + .panel { margin-top: 0; }
 .board .stats { margin-bottom: 0; }
-.board .panel-head h2 { color: var(--text); font-size: calc(14.5px * var(--fs, 1)); letter-spacing: 0; text-transform: none; }
-.board .panel-head .sub { margin-right: auto; color: var(--muted); font-size: calc(12.5px * var(--fs, 1)); }
+.board .panel-head h2, .queue-strip .panel-head h2 { color: var(--text); font-size: calc(14.5px * var(--fs, 1)); letter-spacing: 0; text-transform: none; }
+.board .panel-head .sub, .queue-strip .panel-head .sub { margin-right: auto; color: var(--muted); font-size: calc(12.5px * var(--fs, 1)); }
 .board .panel-head .aside a { display: inline-flex; align-items: center; gap: 4px; }
 .board .panel-head .aside a .i { width: 13px; height: 13px; }
 
