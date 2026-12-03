@@ -32,15 +32,21 @@ func (c *Client) FetchProgramStats(ctx context.Context, handles []string, save p
 			if err != nil {
 				continue
 			}
-			detail, err := c.fetchProjectDetail(ctx, projectID)
-			if err != nil {
-				if errors.Is(err, ErrSessionExpired) || ctx.Err() != nil {
+			if meta, ok := c.getMeta(h); ok && meta.State == platform.StateClosed && !meta.IsJoined {
+				continue
+			}
+			detail, ok := c.getCachedDetail(projectID)
+			if !ok {
+				detail, err = c.fetchProjectDetail(ctx, projectID)
+				if err != nil {
+					if errors.Is(err, ErrSessionExpired) || ctx.Err() != nil {
+						return fmt.Errorf("vulbox: program stats for %s: %w", h, err)
+					}
+					if isSoftStatsErr(err) {
+						continue
+					}
 					return fmt.Errorf("vulbox: program stats for %s: %w", h, err)
 				}
-				if isSoftStatsErr(err) {
-					continue
-				}
-				return fmt.Errorf("vulbox: program stats for %s: %w", h, err)
 			}
 			if st, ok := convertProgramStats(detail); ok {
 				out[h] = st

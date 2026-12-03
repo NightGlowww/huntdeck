@@ -125,6 +125,12 @@ func (c *Client) doJSONWithBase(ctx context.Context, base *url.URL, method, path
 		}
 		c.attachHeaders(req, payload != nil, extraHeaders)
 
+		if c.pace != nil {
+			if err := c.pace.Wait(ctx); err != nil {
+				return err
+			}
+		}
+
 		res, err := hc.Do(ctx, req)
 		if err != nil {
 			return err
@@ -143,6 +149,7 @@ func (c *Client) doJSONWithBase(ctx context.Context, base *url.URL, method, path
 			return decodeData(env.Data, into)
 
 		case isAuthCode(env.Code):
+			c.clearSessionVerified()
 			if allowRenew && !renewed && c.canBrowserLogin() {
 				renewed = true
 				if err := c.renewSession(ctx); err != nil {
@@ -184,6 +191,7 @@ func (c *Client) doJSONWithBase(ctx context.Context, base *url.URL, method, path
 }
 
 func (c *Client) handleAuthFailure(ctx context.Context, allowRenew bool, renewed *bool) error {
+	c.clearSessionVerified()
 	if allowRenew && !*renewed && c.canBrowserLogin() {
 		*renewed = true
 		if err := c.renewSession(ctx); err != nil {

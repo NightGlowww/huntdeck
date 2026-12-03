@@ -111,13 +111,14 @@ func (c *Client) ListPrograms(ctx context.Context) (platform.Listing, error) {
 			return
 		}
 		if existing, exists := byHandle[prog.Handle]; exists {
-			byHandle[prog.Handle] = mergeProgram(existing, prog)
-			c.recordProjectMeta(prog.Handle, item)
+			merged := mergeProgram(existing, prog)
+			byHandle[prog.Handle] = merged
+			c.recordProjectMeta(prog.Handle, item, merged.State)
 			return
 		}
 		byHandle[prog.Handle] = prog
 		order = append(order, prog.Handle)
-		c.recordProjectMeta(prog.Handle, item)
+		c.recordProjectMeta(prog.Handle, item, prog.State)
 	}
 
 	buildResult := func() []platform.Program {
@@ -243,10 +244,13 @@ func (c *Client) fetchProjectPages(ctx context.Context, pathFmt, label string) (
 	return items, nil
 }
 
-func (c *Client) recordProjectMeta(handle string, item projectItemJSON) {
+func (c *Client) recordProjectMeta(handle string, item projectItemJSON, state string) {
 	c.setMeta(handle, func(m *projectMeta) {
 		if id := item.effectiveID(); id > 0 {
 			m.ID = id
+		}
+		if state != "" {
+			m.State = state
 		}
 		if item.SRCURL != "" {
 			m.SRCURL = strings.TrimSpace(item.SRCURL)

@@ -32,6 +32,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"golang.org/x/time/rate"
+
 	"github.com/mdpsec/huntdeck/internal/httpclient"
 	"github.com/mdpsec/huntdeck/internal/platform"
 	"github.com/mdpsec/huntdeck/internal/weblogin"
@@ -49,11 +51,15 @@ const (
 	defaultUserURL = "https://user.vulbox.com"
 	defaultRootURL = "https://vulbox.com"
 
-	tokenCookie     = "vulbox_token" //nolint:gosec // cookie name, not a credential
-	uuidCookie      = "uuid"
-	currencyCNY     = "CNY"
-	maxPages        = 200
-	vulboxUserAgent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+	tokenCookie         = "vulbox_token" //nolint:gosec // cookie name, not a credential
+	uuidCookie          = "uuid"
+	currencyCNY         = "CNY"
+	maxPages            = 200
+	sessionVerifyTTL    = 10 * time.Minute
+	sessionExpiryBuffer = 2 * time.Minute
+	detailCacheTTL      = 30 * time.Minute
+	detailCacheMax      = 512
+	vulboxUserAgent     = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 )
 
 var (
@@ -102,6 +108,7 @@ type Options struct {
 type Client struct {
 	http   *httpclient.Client // retries network/5xx/429 for safe GETs
 	action *httpclient.Client // MaxAttempts: 1 for state-changing POSTs
+	pace   *rate.Limiter      // shared 1-at-a-time pacing across http and action
 	jar    http.CookieJar
 
 	base *url.URL // vapi.vulbox.com (or httptest server)
@@ -130,18 +137,27 @@ type Client struct {
 	authMu sync.Mutex
 	cred   platform.CredentialState
 
-	stateMu    sync.RWMutex
-	apiBaseURL *url.URL // active API base (c.base, or user.vulbox.com/api on live fallback)
-	token      string   // explicit active vulbox_token synced from login/Take or Session
-	userAgent  string   // synced from Chrome navigator.userAgent when available
+	stateMu           sync.RWMutex
+	apiBaseURL        *url.URL // active API base (c.base, or user.vulbox.com/api on live fallback)
+	token             string   // explicit active vulbox_token synced from login/Take or Session
+	userAgent         string   // synced from Chrome navigator.userAgent when available
+	sessionVerifiedAt time.Time
 
 	appRateLimited atomic.Int64
 
 	metaMu sync.Mutex
 	meta   map[string]projectMeta // handle -> metadata learned during listing/invites
+
+	detailMu sync.Mutex
+	details  map[int64]cachedDetail // project ID -> recently fetched detail
 }
 
-// projectMeta remembers listing/invite fields needed by FetchScopeDetail and AcceptInvite.
+type cachedDetail struct {
+	detail projectDetailJSON
+	at     time.Time
+}
+
+// projectMeta remembers listing/invite fields needed by FetchScopeDetail, Stats, and AcceptInvite.
 type projectMeta struct {
 	ID            int64
 	SRCURL        string
@@ -152,6 +168,7 @@ type projectMeta struct {
 	IsMarginWhite bool
 	IsSRC         bool
 	ProjectType   int
+	State         string
 	Title         string
 }
 
@@ -160,9 +177,9 @@ func New(opts Options) (*Client, error) {
 	if !opts.PublicOnly && (opts.Account == "") != (opts.Password == "") {
 		return nil, errors.New("vulbox: account and password must be set together")
 	}
-	rate := opts.Rate
-	if rate <= 0 {
-		rate = 1
+	rps := opts.Rate
+	if rps <= 0 {
+		rps = 1
 	}
 	log := opts.Log
 	if log == nil {
@@ -181,6 +198,8 @@ func New(opts Options) (*Client, error) {
 		now:         time.Now,
 		sleep:       sleepCtx,
 		meta:        map[string]projectMeta{},
+		details:     map[int64]cachedDetail{},
+		pace:        rate.NewLimiter(rate.Limit(rps), 1),
 	}
 	c.browserLoginFn = c.browserLogin
 
@@ -247,8 +266,8 @@ func New(opts Options) (*Client, error) {
 	}
 
 	ho := httpclient.Options{
-		RatePerSecond: rate,
-		Burst:         2,
+		RatePerSecond: rps,
+		Burst:         1,
 		Proxy:         proxyURL,
 		Jar:           c.jar,
 		UserAgent:     vulboxUserAgent,
@@ -316,6 +335,7 @@ func (c *Client) KeepAlive(ctx context.Context) error {
 	if !c.authenticated() {
 		return nil
 	}
+	c.clearSessionVerified()
 	if c.canBrowserLogin() {
 		return c.ensureSession(ctx)
 	}
@@ -336,6 +356,7 @@ func (c *Client) SignInNow(ctx context.Context) error {
 	if !c.canBrowserLogin() {
 		return platform.ErrNoWebLogin
 	}
+	c.clearSessionVerified()
 	if c.logins != nil {
 		c.logins.Reset()
 	}
@@ -343,14 +364,21 @@ func (c *Client) SignInNow(ctx context.Context) error {
 }
 
 // ensureSession verifies that a live VulBox session is held, refreshing via
-// the shared login browser when configured.
+// the shared login browser when configured. A live verification is reused
+// within sessionVerifyTTL unless cleared on auth rejection, KeepAlive, or SignInNow.
 func (c *Client) ensureSession(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if !c.authenticated() {
 		return platform.ErrNoWebLogin
 	}
 	c.authMu.Lock()
 	defer c.authMu.Unlock()
 
+	if c.sessionRecentlyVerified() {
+		return nil
+	}
 	if c.currentToken() != "" {
 		ok, err := c.sessionValid(ctx)
 		if err != nil {
@@ -383,6 +411,7 @@ func (c *Client) ensureSession(ctx context.Context) error {
 
 // renewSession forces a browser re-login after an API call received 401/402/401004.
 func (c *Client) renewSession(ctx context.Context) error {
+	c.clearSessionVerified()
 	c.authMu.Lock()
 	defer c.authMu.Unlock()
 
@@ -429,6 +458,7 @@ func (c *Client) sessionCheck(ctx context.Context) (bool, string, error) {
 	var info basicInfoResp
 	err := c.getJSONNoRenew(ctx, "/web/account/basic-info", nil, &info)
 	if err != nil {
+		c.clearSessionVerified()
 		if errors.Is(err, ErrSessionExpired) {
 			c.log.Warn("vulbox: session check rejected",
 				"reason", err.Error(),
@@ -453,6 +483,7 @@ func (c *Client) sessionCheck(ctx context.Context) (bool, string, error) {
 		return false, err.Error(), err
 	}
 	if info.Logged.Bool() {
+		c.markSessionVerified()
 		if c.authenticated() {
 			c.cred.Accepted()
 			c.updateTokenExpiry()
@@ -482,6 +513,7 @@ func (c *Client) sessionCheck(ctx context.Context) (bool, string, error) {
 		}
 		herr := c.getJSONNoRenew(ctx, "/hacker/user/account/info", nil, &hinfo)
 		if herr == nil && (hinfo.UID.Int64() > 0 || hinfo.Username != "" || hinfo.User.UID.Int64() > 0 || hinfo.User.Username != "") {
+			c.markSessionVerified()
 			if c.authenticated() {
 				c.cred.Accepted()
 				c.updateTokenExpiry()
@@ -509,6 +541,7 @@ func (c *Client) sessionCheck(ctx context.Context) (bool, string, error) {
 				userAPILogged = uerr == nil && uinfo.Logged.Bool()
 				if userAPILogged {
 					c.setAPIBase(userAPIBase)
+					c.markSessionVerified()
 					if c.authenticated() {
 						c.cred.Accepted()
 						c.updateTokenExpiry()
@@ -531,6 +564,7 @@ func (c *Client) sessionCheck(ctx context.Context) (bool, string, error) {
 		if herr != nil {
 			reason = fmt.Sprintf("basic-info logged=false; user/info: %v", herr)
 		}
+		c.clearSessionVerified()
 		c.log.Warn("vulbox: session not accepted",
 			"reason", reason,
 			"jwt_len", tokLen,
@@ -545,6 +579,7 @@ func (c *Client) sessionCheck(ctx context.Context) (bool, string, error) {
 		return false, reason, nil
 	}
 
+	c.clearSessionVerified()
 	c.log.Warn("vulbox: session not accepted",
 		"reason", "empty vulbox_token and logged=false",
 		"jwt_len", tokLen,
@@ -576,7 +611,41 @@ func (c *Client) setAPIBase(u *url.URL) {
 func (c *Client) setToken(tok string) {
 	c.stateMu.Lock()
 	c.token = strings.TrimSpace(tok)
+	c.sessionVerifiedAt = time.Time{}
 	c.stateMu.Unlock()
+}
+
+func (c *Client) markSessionVerified() {
+	c.stateMu.Lock()
+	c.sessionVerifiedAt = c.now()
+	c.stateMu.Unlock()
+}
+
+func (c *Client) clearSessionVerified() {
+	c.stateMu.Lock()
+	c.sessionVerifiedAt = time.Time{}
+	c.stateMu.Unlock()
+}
+
+func (c *Client) sessionRecentlyVerified() bool {
+	tok := c.currentToken()
+	if tok == "" {
+		return false
+	}
+	c.stateMu.RLock()
+	verifiedAt := c.sessionVerifiedAt
+	c.stateMu.RUnlock()
+	if verifiedAt.IsZero() {
+		return false
+	}
+	now := c.now()
+	if now.Sub(verifiedAt) >= sessionVerifyTTL {
+		return false
+	}
+	if exp := parseJWTExpiry(tok); exp != nil && !now.Before(exp.Add(-sessionExpiryBuffer)) {
+		return false
+	}
+	return true
 }
 
 func (c *Client) currentUserAgent() string {
@@ -744,4 +813,42 @@ func (c *Client) getMeta(handle string) (projectMeta, bool) {
 	defer c.metaMu.Unlock()
 	m, ok := c.meta[handle]
 	return m, ok
+}
+
+func (c *Client) getCachedDetail(projectID int64) (projectDetailJSON, bool) {
+	c.detailMu.Lock()
+	defer c.detailMu.Unlock()
+	entry, ok := c.details[projectID]
+	if !ok {
+		return projectDetailJSON{}, false
+	}
+	if c.now().Sub(entry.at) >= detailCacheTTL {
+		delete(c.details, projectID)
+		return projectDetailJSON{}, false
+	}
+	return entry.detail, true
+}
+
+func (c *Client) setCachedDetail(projectID int64, d projectDetailJSON) {
+	c.detailMu.Lock()
+	defer c.detailMu.Unlock()
+	now := c.now()
+	if len(c.details) >= detailCacheMax {
+		for k, v := range c.details {
+			if now.Sub(v.at) >= detailCacheTTL {
+				delete(c.details, k)
+			}
+		}
+		if len(c.details) >= detailCacheMax {
+			var oldestID int64
+			var oldestAt time.Time
+			for k, v := range c.details {
+				if oldestAt.IsZero() || v.at.Before(oldestAt) {
+					oldestID, oldestAt = k, v.at
+				}
+			}
+			delete(c.details, oldestID)
+		}
+	}
+	c.details[projectID] = cachedDetail{detail: d, at: now}
 }

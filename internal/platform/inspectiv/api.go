@@ -60,6 +60,7 @@ func (c *Client) doGET(ctx context.Context, path string, into any, allowRenew bo
 		}
 
 		if res.StatusCode == http.StatusUnauthorized {
+			c.clearSessionVerified()
 			msg := parseErrorMessage(res.Body)
 			if allowRenew && !renewed && c.canBrowserLogin() {
 				renewed = true

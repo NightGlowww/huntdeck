@@ -107,6 +107,10 @@ func (c *Client) FetchScopeDetail(ctx context.Context, p platform.Program) ([]pl
 	if !c.authenticated() {
 		return nil, platform.ScopeDetail{}, fmt.Errorf("vulbox: project %d requires login to read scope: %w", projectID, platform.ErrScopeUnavailable)
 	}
+	meta, _ := c.getMeta(p.Handle)
+	if p.State == platform.StateClosed && !meta.IsJoined && !meta.IsInvited {
+		return nil, platform.ScopeDetail{}, fmt.Errorf("vulbox: closed unjoined project %d: %w", projectID, platform.ErrScopeUnavailable)
+	}
 	if err := c.ensureSession(ctx); err != nil {
 		return nil, platform.ScopeDetail{}, err
 	}
@@ -116,7 +120,6 @@ func (c *Client) FetchScopeDetail(ctx context.Context, p platform.Program) ([]pl
 		return nil, platform.ScopeDetail{}, err
 	}
 
-	meta, _ := c.getMeta(p.Handle)
 	detail, joinInfo, err := c.maybeAutoJoin(ctx, projectID, detail, meta)
 	if err != nil {
 		return nil, buildScopeDetail(detail, joinInfo), err
@@ -161,6 +164,7 @@ func (c *Client) fetchProjectDetail(ctx context.Context, projectID int64) (proje
 	if err := c.getJSON(ctx, u, nil, &detail); err != nil {
 		return projectDetailJSON{}, fmt.Errorf("vulbox: project %d detail: %w", projectID, err)
 	}
+	c.setCachedDetail(projectID, detail)
 	return detail, nil
 }
 
@@ -183,6 +187,13 @@ func (c *Client) fetchStructuredAssets(ctx context.Context, projectID int64) ([]
 // when AutoJoin is enabled, while strictly refusing margin-deposit projects and
 // never spending tickets.
 func (c *Client) maybeAutoJoin(ctx context.Context, projectID int64, detail projectDetailJSON, meta projectMeta) (projectDetailJSON, *joinInfoJSON, error) {
+	if st := detailState(detail); st != platform.StateOpen {
+		if detail.HideProjectInfo.Bool() || (!detail.IsJoined.Bool() && strings.TrimSpace(detail.TaskRange) == "") {
+			return detail, nil, fmt.Errorf("vulbox: project %d is %s and cannot be joined: %w", projectID, st, platform.ErrScopeUnavailable)
+		}
+		return detail, nil, nil
+	}
+
 	isInvited := detail.IsInvited.Bool() || detail.HallStatus == 8 || strings.TrimSpace(detail.HallStatusName) == "接受邀请"
 	needsJoin := !detail.IsJoined.Bool() || detail.HideProjectInfo.Bool() || detail.HallStatus == 1 || strings.TrimSpace(detail.HallStatusName) == "立即加入"
 	needsAgreement := detail.NeedSignAgreement.Bool()
@@ -391,14 +402,7 @@ func buildScopeDetail(d projectDetailJSON, ji *joinInfoJSON) platform.ScopeDetai
 		}
 	}
 
-	stateCode := d.Status
-	if d.TaskStatus != nil && stateCode == 0 {
-		stateCode = *d.TaskStatus
-	}
-	state := mapProgramState(stateCode)
-	if d.Archived.Bool() || d.HallStatus == 4 {
-		state = platform.StateClosed
-	}
+	state := detailState(d)
 
 	req := &platform.Requirements{
 		Application: d.AuditApplication.Bool() || strings.TrimSpace(d.HallStatusName) == "立即报名",
@@ -437,6 +441,18 @@ func buildScopeDetail(d projectDetailJSON, ji *joinInfoJSON) platform.ScopeDetai
 		Facts:        facts,
 		State:        state,
 	}
+}
+
+func detailState(d projectDetailJSON) string {
+	stateCode := d.Status
+	if d.TaskStatus != nil && stateCode == 0 {
+		stateCode = *d.TaskStatus
+	}
+	state := mapProgramState(stateCode)
+	if d.Archived.Bool() || d.HallStatus == 4 {
+		state = platform.StateClosed
+	}
+	return state
 }
 
 func rewardScopeName(r rewardRowJSON) string {

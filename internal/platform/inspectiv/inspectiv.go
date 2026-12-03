@@ -21,6 +21,7 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/mdpsec/huntdeck/internal/httpclient"
 	"github.com/mdpsec/huntdeck/internal/platform"
@@ -43,6 +44,7 @@ const (
 	tokenCookie        = "inspectiv_token"
 	currencyUSD        = "USD"
 	maxPages           = 200
+	sessionVerifyTTL   = 10 * time.Minute
 )
 
 // ErrSessionExpired means Inspectiv rejected the token and HuntDeck cannot
@@ -74,6 +76,7 @@ type Options struct {
 	LoginState  string         // path to sessions/inspectiv-login.json
 	WebHost     *weblogin.Host
 	Log         *slog.Logger
+	Now         func() time.Time // tests only
 }
 
 // Client talks to Inspectiv. It is safe for concurrent use.
@@ -98,14 +101,16 @@ type Client struct {
 	logins  *weblogin.History
 
 	// Test hook.
+	now            func() time.Time
 	browserLoginFn func(context.Context) error
 
 	authMu sync.Mutex
 	cred   platform.CredentialState
 
-	stateMu  sync.RWMutex
-	token    string
-	username string
+	stateMu           sync.RWMutex
+	token             string
+	username          string
+	sessionVerifiedAt time.Time
 
 	metaMu sync.Mutex
 	meta   map[string]programJSON // UUID -> cached program detail from /programs/all/
@@ -135,7 +140,11 @@ func New(opts Options) (*Client, error) {
 		password:    opts.Password,
 		concurrency: concurrency,
 		log:         log,
+		now:         opts.Now,
 		meta:        map[string]programJSON{},
+	}
+	if c.now == nil {
+		c.now = time.Now
 	}
 	c.browserLoginFn = c.browserLogin
 
@@ -241,6 +250,7 @@ func (c *Client) KeepAlive(ctx context.Context) error {
 	if !c.authenticated() {
 		return nil
 	}
+	c.clearSessionVerified()
 	return c.ensureSession(ctx)
 }
 
@@ -250,6 +260,7 @@ func (c *Client) SignInNow(ctx context.Context) error {
 	if !c.canBrowserLogin() {
 		return platform.ErrNoWebLogin
 	}
+	c.clearSessionVerified()
 	if c.logins != nil {
 		c.logins.Reset()
 	}
@@ -265,11 +276,18 @@ func (c *Client) canBrowserLogin() bool {
 }
 
 func (c *Client) ensureSession(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if !c.authenticated() {
 		return ErrSessionExpired
 	}
 	c.authMu.Lock()
 	defer c.authMu.Unlock()
+
+	if c.sessionRecentlyVerified() {
+		return nil
+	}
 
 	if c.currentToken() != "" {
 		ok, err := c.verifySession(ctx)
@@ -304,6 +322,7 @@ func (c *Client) ensureSession(ctx context.Context) error {
 }
 
 func (c *Client) renewSession(ctx context.Context) error {
+	c.clearSessionVerified()
 	c.authMu.Lock()
 	defer c.authMu.Unlock()
 
@@ -348,12 +367,14 @@ type accountProfileResp struct {
 func (c *Client) verifySession(ctx context.Context) (bool, error) {
 	var user accountUserResp
 	if err := c.getJSONNoRenew(ctx, "/accounts/user", &user); err != nil {
+		c.clearSessionVerified()
 		if errors.Is(err, ErrSessionExpired) {
 			return false, nil
 		}
 		return false, err
 	}
 	if user.Token != "" && !user.Active {
+		c.clearSessionVerified()
 		c.cred.Refused("Inspectiv account is inactive", true)
 		return false, ErrSessionExpired
 	}
@@ -362,10 +383,12 @@ func (c *Client) verifySession(ctx context.Context) (bool, error) {
 		var prof accountProfileResp
 		if err := c.getJSONNoRenew(ctx, "/accounts/profile/", &prof); err != nil {
 			if errors.Is(err, ErrSessionExpired) {
+				c.clearSessionVerified()
 				return false, nil
 			}
 			var ae *apiError
 			if !errors.As(err, &ae) || ae.StatusCode != http.StatusNotFound {
+				c.clearSessionVerified()
 				return false, err
 			}
 		} else if name := strings.TrimSpace(prof.UserName); name != "" {
@@ -375,6 +398,7 @@ func (c *Client) verifySession(ctx context.Context) (bool, error) {
 		}
 	}
 
+	c.markSessionVerified()
 	c.cred.Accepted()
 	return true, nil
 }
@@ -410,7 +434,33 @@ func (c *Client) targetURLs() []*url.URL {
 func (c *Client) setToken(tok string) {
 	c.stateMu.Lock()
 	c.token = strings.TrimSpace(tok)
+	c.sessionVerifiedAt = time.Time{}
 	c.stateMu.Unlock()
+}
+
+func (c *Client) markSessionVerified() {
+	c.stateMu.Lock()
+	c.sessionVerifiedAt = c.now()
+	c.stateMu.Unlock()
+}
+
+func (c *Client) clearSessionVerified() {
+	c.stateMu.Lock()
+	c.sessionVerifiedAt = time.Time{}
+	c.stateMu.Unlock()
+}
+
+func (c *Client) sessionRecentlyVerified() bool {
+	if c.currentToken() == "" {
+		return false
+	}
+	c.stateMu.RLock()
+	verifiedAt := c.sessionVerifiedAt
+	c.stateMu.RUnlock()
+	if verifiedAt.IsZero() {
+		return false
+	}
+	return c.now().Sub(verifiedAt) < sessionVerifyTTL
 }
 
 func (c *Client) setUsername(name string) {

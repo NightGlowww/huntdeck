@@ -15,6 +15,28 @@ start) stay compatible within a major version.
 - HuntDeck Public has a shorter banner with a single self-hosting link.
   Feedback and the optional X account link are in the sidebar.
 
+## [2.3.1] - 2026-12-03
+
+### Fixed & Improved
+
+- **VulBox Full-Poll Latency & 429 Reduction (`vulbox`)**:
+  - Added a 10-minute session-verification TTL cache (`sessionVerifyTTL`,
+    cleared on auth rejection, token rotation, `KeepAlive`, and `SignInNow`,
+    while keeping `ListPrograms` post-listing validation live) to eliminate
+    1,500+ redundant `/web/account/basic-info` calls per full poll.
+  - Skipped `/hacker/project/detail` and auto-join attempts for closed
+    unjoined projects in both `FetchScopeDetail` and `FetchProgramStats`, and
+    blocked `maybeAutoJoin` from attempting joins on non-open projects even if
+    listing metadata was stale.
+  - Added an in-memory 30-minute `projectDetailJSON` cache (bounded to 512
+    entries) so `FetchProgramStats` reuses details fetched by `FetchScopeDetail`.
+  - Shared one unified 1-at-a-time rate limiter (`c.pace`, `Burst: 1`) across
+    both GET and POST requests against VulBox's WAF.
+- **Inspectiv Session Verification TTL (`inspectiv`)**:
+  - Added the same 10-minute session-verification TTL cache for `/accounts/user`
+    (with context cancellation checks and immediate invalidation on 401,
+    `KeepAlive`, and `SignInNow`).
+
 ## [2.3.0] - 2026-12-03
 
 ### Added
