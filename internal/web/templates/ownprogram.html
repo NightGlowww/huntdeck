@@ -49,7 +49,7 @@
   {{if not .ReadOnly}}<section class="panel">
     <div class="panel-head"><h2>{{T "Sharing"}}</h2></div>
     <div class="panel-body profile-form column">
-      <label class="check"><input type="checkbox" name="in_seeds" value="1"{{if .InSeeds}} checked{{end}}> {{T "Include in seeds"}}</label>
+      <label class="toggle"><input type="checkbox" name="in_seeds" value="1"{{if .InSeeds}} checked{{end}}><span>{{T "Include in seeds"}}</span></label>
       <span class="muted small">{{T "Seeds are the public snapshots new installs start from, and a read-only copy loads. Programs you add stay out of them unless you tick this, and invite-only ones always do."}}</span>
     </div>
   </section>{{end}}

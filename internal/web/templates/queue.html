@@ -42,13 +42,13 @@
 {{if .BelowFloorUnknown}}<p class="board-status muted">{{T "How many targets the floor left out could not be read."}}</p>{{else if .BelowFloor}}<p class="board-status muted">{{TF "Another %s target(s) scored under the floor and are not listed." (num .BelowFloor)}}</p>{{end}}
 <p class="board-status">{{T "Built"}} <span data-ago data-at="{{iso .ComputedAt}}">{{ago .ComputedAt}}</span> · {{T "Known currencies use a fixed approximate conversion for ranking. Unknown currencies and missing payout evidence are not treated as dollars."}}{{if .Stale}} · <span class="warn">{{T "older than expected: is HuntDeck still running?"}}</span>{{end}}</p>
 
-{{with .Filter.Program}}<p class="decision-selection"><span>{{T "Selected program"}}: <code>{{.}}</code></span><a class="link" href="{{$.Data.ProgramClearURL}}">{{T "Clear program selection"}}</a></p>{{end}}
+{{with .Filter.Program}}<div class="note-bar decision-selection queue-selection"><span>{{T "Selected program"}}: <code>{{.}}</code></span><a class="link" href="{{$.Data.ProgramClearURL}}">{{T "Clear program selection"}}</a></div>{{end}}
 {{if .Chips}}
 <p class="queue-filters">
   {{range .Chips}}<a href="{{.Href}}"{{if .On}} class="chip on"{{else if .Clear}} class="chip clear"{{else}} class="chip"{{end}}>{{if .Clear}}<svg class="i" aria-hidden="true"><use href="#i-close"/></svg><span>{{T "Clear filters"}}</span>{{else if eq .Label "All platforms"}}{{T "All platforms"}}{{else if eq .Label "Paying only"}}{{T "Paying only"}}{{else if eq .Label "Added in 7 days"}}{{T "Added in 7 days"}}{{else if isQueueChipLabel .Label}}{{T .Label}}{{else}}{{platformLabel .Label}}{{end}}{{if .HasCount}} <span class="n muted">{{num .Count}}</span>{{end}}</a> {{end}}
 </p>
 {{end}}
-<section class="panel">
+<section class="panel queue-panel">
   <div class="panel-head"><h2>{{T "Recommended targets"}}</h2><span class="sub">{{TF "%d of %d targets" (len .Rows) .Total}}</span></div>
   {{if and (not .Rows) .Pager.Beyond}}
   {{template "past-end" .Pager}}
@@ -87,8 +87,8 @@
 
 {{if not .Gated}}<p class="board-status muted small">{{if .GatedUnknown}}{{T "How many targets are blocked could not be read just now."}}{{else}}{{T "No known blockers are listed for this selection. Entry requirements and current program rules still need review."}}{{end}}</p>{{end}}
 {{if .Gated}}
-<section class="panel">
-  <div class="panel-head"><h2>{{T "Blocked"}}</h2><span class="sub">{{if .GatedUnknown}}{{T "Blocked count unavailable"}}{{else}}{{TF "%d cannot be started today, showing %d" .GatedTotal (len .Gated)}}{{end}}{{range .GatedBy}} · <span class="chip small" title="{{T "blocked by this gate"}}">{{T (printf "gate %s" .Gate)}} {{num .Count}}</span>{{end}}</span></div>
+<section class="panel queue-panel">
+  <div class="panel-head"><h2>{{T "Blocked"}}</h2><span class="sub">{{if .GatedUnknown}}{{T "Blocked count unavailable"}}{{else}}{{TF "%d cannot be started today, showing %d" .GatedTotal (len .Gated)}}{{end}}{{range .GatedBy}} · <span class="chip" title="{{T "blocked by this gate"}}">{{T (printf "gate %s" .Gate)}} {{num .Count}}</span>{{end}}</span></div>
   <div class="table-wrap">
   <table class="fixed cards">
     <thead><tr><th>{{T "Program"}}</th><th>{{T "Target"}}</th><th>{{T "Why"}}</th></tr></thead>

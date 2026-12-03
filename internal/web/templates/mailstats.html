@@ -34,15 +34,15 @@
 </section>
 <section class="panel">
   <div class="panel-head"><h2>{{T "Mail by domain"}}</h2><span class="aside">{{T "the last 30 days"}}</span></div>
-  {{if .Domains}}<table class="fixed mdomains">
+  {{if .Domains}}<div class="table-wrap"><table class="fixed mdomains cards">
     <thead><tr><th>{{T "Domain"}}</th><th class="c-bar"></th><th class="num">{{T "30 days"}}</th><th class="num">{{T "Today"}}</th></tr></thead>
     <tbody>{{range .Domains}}<tr>
-      <td><a class="link" href="/email?domain={{.Domain}}" title="{{TF "Mail to %s" .Domain}}">{{.Domain}}</a>{{if not .SetUp}} <span class="chip" title="{{T "Mail arrived for it, but HuntMail wasn't set up for it"}}">{{T "not set up"}}</span>{{end}}</td>
+      <td class="c-what"><a class="link" href="/email?domain={{.Domain}}" title="{{TF "Mail to %s" .Domain}}">{{.Domain}}</a>{{if not .SetUp}} <span class="chip" title="{{T "Mail arrived for it, but HuntMail wasn't set up for it"}}">{{T "not set up"}}</span>{{end}}</td>
       <td class="c-bar"><svg class="mbar" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="mbar-fill" width="{{printf "%.1f" .Share}}" height="4" rx="2"/></svg></td>
-      <td class="num">{{if .Received}}{{num .Received}}{{else}}<span class="zero">0</span>{{end}}</td>
-      <td class="num">{{if .Today}}{{num .Today}}{{else}}<span class="zero">0</span>{{end}}</td>
+      <td class="num" data-label="{{T "30 days"}}">{{if .Received}}{{num .Received}}{{else}}<span class="zero">0</span>{{end}}</td>
+      <td class="num" data-label="{{T "Today"}}">{{if .Today}}{{num .Today}}{{else}}<span class="zero">0</span>{{end}}</td>
     </tr>{{end}}</tbody>
-  </table>{{else}}<div class="empty-state small">{{T "No domains yet."}}</div>{{end}}
+  </table></div>{{else}}<div class="empty-state small">{{T "No domains yet."}}</div>{{end}}
 </section>
 </div>
 {{/* Top senders beside the blocks they lead to, where there's room. */}}

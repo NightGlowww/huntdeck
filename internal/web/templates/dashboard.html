@@ -72,7 +72,7 @@
       <tbody>
       {{range $i, $t := .Targets}}{{with $t}}
         <tr{{if ge $i boardRows}} class="xl"{{end}} data-href="/programs/{{.Program.Platform}}/{{.Program.Handle}}?tab=scope">
-          <td data-norow><input type="checkbox" class="pick" value="{{.Value}}" aria-label="{{TF "Select %s" .Value}}"></td>
+          <td class="c-check" data-norow><input type="checkbox" class="pick" value="{{.Value}}" aria-label="{{TF "Select %s" .Value}}"></td>
           <td class="c-prog">{{template "pname" (plink .Program)}}</td>
           <td class="c-target asset" title="{{.Value}}"><div class="tv-row"><div class="tv">{{softBreak .Value}}</div>{{if .MoreJoined}}<a class="more" href="/programs/{{.Program.Platform}}/{{.Program.Handle}}?tab=scope" title="{{TF "%s more of %s's scope is new to you: see it all" (num .MoreJoined) .Program.Name}}">+{{TF "%s more" (num .MoreJoined)}} →</a>{{end}}</div><div class="prog-under">{{template "pname" (plink .Program)}}</div><div class="kind-under"><span class="lbl kind {{.Kind}}">{{template "kind-name" .Kind}}</span>{{if .PayMax}}<span class="lbl pay">{{if not .PayMin}}{{T "up to"}} {{end}}{{amountRange .PayMin .PayMax .Currency}}</span>{{end}}</div></td>
           <td class="c-kind"><span class="kd {{.Kind}}">{{template "kind-name" .Kind}}</span></td>

@@ -49,7 +49,7 @@ svg.rdist-bar { display: block; width: 100%; height: 6px; border-radius: 3px; ov
 .rdist-item b { margin-left: 4px; color: var(--text); font: 600 calc(11.5px * var(--fs, 1)) var(--mono); font-variant-numeric: tabular-nums; }
 .rdist-item.zero b { color: var(--faint); }
 .rdist-plats { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.rplat-badge { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 7px 0 3px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); color: var(--text-2); font-size: calc(11.5px * var(--fs, 1)); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rplat-badge { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 7px 0 3px; border: 1px solid var(--border-input); border-radius: 6px; background: var(--surface-2); color: var(--text-2); font-size: calc(11.5px * var(--fs, 1)); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rplat-badge:hover { border-color: var(--accent); color: var(--text); }
 .rplat-n { font-family: var(--mono); font-weight: 600; }
 .rstatus-segs { flex-wrap: wrap; }
@@ -64,6 +64,7 @@ svg.rdist-bar { display: block; width: 100%; height: 6px; border-radius: 3px; ov
 .kv td { padding: 9px 16px; border-top: 1px solid var(--border); vertical-align: top; }
 .kv tr:first-child :is(th, td) { border-top: 0; }
 .kv td.num { font-variant-numeric: tabular-nums; text-align: right; }
+.kv + .panel-body { border-top: 1px solid var(--border); }
 .rtimeline { margin: 0; padding: 6px 0; list-style: none; }
 .rtimeline li { display: grid; grid-template-columns: 96px 1fr; gap: 12px; padding: 6px 16px; border-left: 3px solid transparent; }
 .rtimeline li .when { color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -77,12 +78,14 @@ svg.rdist-bar { display: block; width: 100%; height: 6px; border-radius: 3px; ov
 .rpays input.cur { width: 64px; text-transform: uppercase; }
 input[type="date"] { color-scheme: light dark; }
 .rpays .profile-form { gap: 10px 20px; }
-.rpays .profile-form + .profile-form > label > span:first-child { display: none; } /* the labels once, over the first row */
+@media (min-width: 701px) {
+  .rpays .profile-form + .profile-form > label > span:first-child { display: none; } /* the labels once, over the first row */
+}
 
 /* Analytics (reportsanalytics.html). */
 .ahead { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 16px; }
 .ahead .segs, .arange { align-items: center; }
-.ahead .segs a { height: 30px; }
+.ahead .segs a { height: 28px; }
 .arange { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .drp {
   display: inline-flex; align-items: center; gap: 4px; height: 34px; padding: 0 8px 0 10px;
@@ -234,9 +237,9 @@ svg.agree { display: block; width: 100%; height: 12px; margin-bottom: 10px; bord
 .pmine .atable th { border-top: 1px solid var(--border); }
 .pmine .atable tr:first-child th { border-top: 0; }
 .mine-list td { padding: 8px 16px; border-top: 1px solid var(--border); }
-.mine-list .ml-when { width: 34px; padding-right: 6px; color: var(--muted); }
+.mine-list .ml-when { width: 80px; padding-right: 8px; color: var(--muted); white-space: nowrap; }
 .mine-list .ml-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mine-list .ml-state { width: 104px; padding-left: 6px; text-align: right; }
+.mine-list .ml-state { width: 112px; padding-left: 6px; text-align: right; white-space: nowrap; }
 
 /* Settings › Reports: a number of days. */
 .zone-field input.quiet-days { width: 120px; max-width: 100%; }
@@ -269,7 +272,7 @@ svg.agree { display: block; width: 100%; height: 12px; margin-bottom: 10px; bord
 .h1s-card:has(.h1s-r-90d:checked) label[data-h1s="90d"],
 .h1s-card:has(.h1s-r-1y:checked) label[data-h1s="1y"],
 .h1s-card:has(.h1s-r-all:checked) label[data-h1s="all"] {
-  background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, .12);
+  background: var(--surface); color: var(--text); box-shadow: inset 0 0 0 1px var(--border-2), 0 1px 2px rgba(0, 0, 0, .12);
 }
 .h1s-card:has(.h1s-r-90d:focus-visible) label[data-h1s="90d"],
 .h1s-card:has(.h1s-r-1y:focus-visible) label[data-h1s="1y"],
@@ -301,4 +304,7 @@ svg.agree { display: block; width: 100%; height: 12px; margin-bottom: 10px; bord
   nav.rstatus-segs { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
   nav.rstatus-segs::-webkit-scrollbar { display: none; }
   nav.rstatus-segs a { flex: none; padding: 4px 8px; gap: 4px; }
+  .pmine .kv { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pmine .kv dd { white-space: normal; overflow-wrap: anywhere; }
+  .rpays .profile-form + .profile-form { padding-top: 12px; border-top: 1px solid var(--border); }
 }

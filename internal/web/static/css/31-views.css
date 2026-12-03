@@ -38,3 +38,6 @@
 /* The question a destructive action asks: in the page, because a suppressed
    window.confirm made every such button do nothing. */
 .vdialog .ask-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
+@media (max-width: 1600px) {
+  .fgroups > .myviews .tb-menu .menu { left: 0; right: auto; min-width: min(260px, 90vw); max-width: min(340px, 90vw); }
+}

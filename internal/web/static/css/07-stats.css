@@ -37,3 +37,6 @@ col.w-weak { width: 22%; }
 .presets b { color: var(--text); font-weight: 600; }
 .chip.interrupted, .chip.disabled { background: var(--surface-3); color: var(--muted); }
 .chip.lg { height: 24px; padding: 0 9px; font-size: calc(11.5px * var(--fs, 1)); }
+@media (max-width: 700px) {
+  .profile-form:not(.column) > :is(button, .button) { margin-top: 0; }
+}

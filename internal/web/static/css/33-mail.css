@@ -11,12 +11,23 @@
 .mlist td.c-code .icon-btn { margin-left: 4px; vertical-align: middle; }
 code.mcode { padding: 1px 6px; border-radius: 5px; background: var(--accent-weak); color: var(--accent); font: 600 calc(12.5px * var(--fs, 1)) var(--mono); }
 @media (max-width: 1600px) { .mlist th.c-to { width: 240px; } .mlist th.c-from { width: 170px; } }
+@media (max-width: 1279px) {
+  .mlist th.c-prog { width: 150px; }
+  .mlist th.c-to { width: 160px; }
+  .mlist th.c-from { width: 140px; }
+  .mlist th.c-code { width: 112px; }
+  .mlist th.c-when { width: 82px; }
+}
 
 .mfilter .search-field { display: inline-flex; flex: 1 1 280px; align-items: center; gap: 6px; max-width: 420px; height: 30px; padding: 0 9px;
-  border: 1px solid var(--border-2); border-radius: 6px; background: var(--surface); }
+  border: 1px solid var(--border-2); border-radius: 6px; background: var(--surface);
+  transition: border-color .14s ease, box-shadow .14s ease; }
+.mfilter .search-field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-weak); }
 .mfilter .search-field .i { width: 14px; height: 14px; color: var(--muted); }
 .mfilter .search-field input { flex: 1; min-width: 0; height: 28px; padding: 0; border: 0; background: none; box-shadow: none; }
+.mfilter .search-field input:focus-visible { outline: none; border-color: transparent; box-shadow: none; }
 .mfilter select { height: 30px; max-width: 260px; }
+.mfilter :is(button.small, .button.small) { min-height: 30px; }
 .mfilter .what { margin-left: auto; color: var(--muted); font-size: calc(12.5px * var(--fs, 1)); }
 .mpager { border-top: 1px solid var(--border); }
 .mpager .mp-size b { color: var(--text); }
@@ -172,9 +183,9 @@ h2.mpane-title { margin: 0 0 6px; font-size: calc(18px * var(--fs, 1)); line-hei
 /* Email › Blocks. */
 .mblockf > button { display: inline-flex; align-items: center; gap: 6px; }
 .mblockf > button .i { width: 14px; height: 14px; }
-.mblocks th.c-hits { width: 90px; }
-.mblocks th.c-when { width: 110px; }
-.mblocks th.c-acts { width: 280px; } /* "Only newsletters" and "Unblock" side by side */
+.mblocks th.c-hits { width: 76px; }
+.mblocks th.c-when { width: 92px; }
+.mblocks th.c-acts { width: 196px; } /* "Only newsletters" and "Unblock" side by side */
 .mblocks td.c-what { overflow-wrap: anywhere; }
 .mblock-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .mblocks tr.on > td { background: var(--accent-weak); } /* the one just added */
@@ -228,7 +239,22 @@ h2.mpane-title { margin: 0 0 6px; font-size: calc(18px * var(--fs, 1)); line-hei
 .mlists { align-items: start; margin-top: 16px; }
 .mlists > #mail-senders, .mlists > #mail-blocks { margin-top: 0; }
 @media (max-width: 1500px) { .mlists { grid-template-columns: minmax(0, 1fr); } .mlists > #mail-blocks { margin-top: 0; } }
-.msenders th.c-n { width: 110px; }
-.msenders th.c-acts { width: 270px; } /* "newsletters blocked" and Unblock side by side */
+.msenders th.c-n { width: 84px; }
+.msenders th.c-acts { width: 204px; } /* "newsletters blocked" and Unblock side by side */
 .msenders td.c-what { overflow-wrap: anywhere; }
 .msenders td.c-acts { text-align: right; }
+
+@media (max-width: 900px) {
+  .mlist.cards td.c-to, .mlist.cards td.c-from .msender { white-space: normal; overflow-wrap: anywhere; }
+  .msenders.cards td.c-acts, .mblocks.cards td.c-acts { flex: 1 1 100%; text-align: left; }
+  .msenders.cards .mblock-btns, .mblocks.cards .mblock-btns { justify-content: flex-start; }
+  .mdomains.cards td.c-bar { display: none; }
+  .mdomains.cards td.c-what { white-space: normal; overflow-wrap: anywhere; }
+}
+@media (max-width: 700px) {
+  .mfilter .search-field { flex: 1 1 100%; max-width: none; }
+  .mfilter .what { margin-left: 0; }
+  .mhead { position: relative; }
+  .mhead .mblock-menu, .mhead .mblock-menu[open] { position: static; }
+  .mblock-menu .menu { left: 0; right: auto; top: auto; margin-top: 6px; min-width: min(300px, calc(100vw - 28px)); max-width: calc(100vw - 28px); }
+}
