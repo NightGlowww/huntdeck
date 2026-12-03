@@ -2393,7 +2393,7 @@
   "Update HuntMail": "更新 HuntMail",
   "Optional: leave empty to update HuntMail only.": "可选：留空则只更新 HuntMail。",
   "Several: separate them with commas. Each must be on the token's account.": "多个域用逗号分隔；每个域都必须在这个 token 所属的账号下。",
-  "API key": "API key",
+  "API key": "API 密钥",
   "Domains for new addresses": "新地址可用的域",
   "Your HuntMail's address with its base path, as its setup printed it: https://<worker>.<subdomain>.workers.dev/<base path>. Kept secret like the key.": "你的 HuntMail 地址（含基础路径），按它安装时打印的填：https://<worker>.<subdomain>.workers.dev/<基础路径>。与 key 一样按机密处理。",
   "Comma-separated, such as example.com, example.net. Empty: the domains HuntMail was set up for.": "逗号分隔，例如 example.com，example.net。留空则用 HuntMail 安装时的域。",
@@ -3401,6 +3401,11 @@
   "the program's handle": "项目的 handle",
   "what you intend to do, in a sentence": "一句话说明你打算进行的测试",
   "step": "步",
-  "steps": "步"
+  "steps": "步",
+  "Schedule": "轮询周期",
+  "Needs website login": "需先配置网站登录",
+  "Last read": "上次读取",
+  "Synced with polls": "随轮询同步",
+  "Intervals and sync rules": "轮询周期与同步说明"
  }
 }

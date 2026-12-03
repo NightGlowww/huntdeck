@@ -167,7 +167,8 @@
    diff" links grow to it (the links by padding that doesn't move the
    line). Mice keep them small. */
 @media (pointer: coarse) {
-  input:is([type="checkbox"], [type="radio"]):not(td.c-check input, th.c-check input, [data-select-all]) { flex: none; width: 24px; height: 24px; }
+  input:is([type="checkbox"], [type="radio"]):not(td.c-check input, th.c-check input, [data-select-all], label.toggle input) { flex: none; width: 24px; height: 24px; }
+  label.toggle { min-height: 36px; }
   :is(td.c-check, th.c-check) input[type="checkbox"], input[type="checkbox"][data-select-all] {
     position: relative; flex: none; width: 18px; height: 18px; margin: 0; vertical-align: middle;
   }

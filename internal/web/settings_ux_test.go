@@ -14,10 +14,25 @@ func TestSettingsUX(t *testing.T) {
 	e := newTestEnv(t)
 	c := e.client()
 
-	t.Run("interval hints in table cells", func(t *testing.T) {
+	t.Run("interval hints and grouped platform layout", func(t *testing.T) {
 		res, body := e.do(c, http.MethodGet, "/settings", nil, nil)
 		if res.StatusCode != http.StatusOK {
 			t.Fatalf("GET /settings: %d", res.StatusCode)
+		}
+		if strings.Contains(body, `<table class="schedule`) {
+			t.Error("GET /settings still renders legacy table.schedule")
+		}
+		for _, want := range []string{
+			`class="sched-head"`,
+			`class="sched-list"`,
+			`class="sched-row`,
+			`class="sched-extras"`,
+			`class="sched-help panel-foot"`,
+			`class="toggle"`,
+		} {
+			if !strings.Contains(body, want) {
+				t.Errorf("GET /settings missing %s", want)
+			}
 		}
 		doc, err := html.Parse(strings.NewReader(body))
 		if err != nil {
@@ -45,8 +60,8 @@ func TestSettingsUX(t *testing.T) {
 			t.Fatal("found 0 .ival-hint elements")
 		}
 		for _, h := range hints {
-			if !hasAncestor(h, "td") {
-				t.Errorf(".ival-hint found outside <td> (parent=%q)", nodeTag(h.Parent))
+			if h.Parent == nil || !hasClass(h.Parent, "ival-box") || !hasAncestorClass(h, "sched-row") {
+				t.Errorf(".ival-hint not nested cleanly inside .sched-row .ival-box (parent=%q)", nodeTag(h.Parent))
 			}
 		}
 		for _, in := range inputs {
@@ -56,7 +71,7 @@ func TestSettingsUX(t *testing.T) {
 				continue
 			}
 			if !hasClass(parent, "ival-box") || parent.Data != "div" {
-				t.Errorf("input.interval %q parent is <%s class=%q>, want <div class=\"ival-box\"> (span would be hidden by #platforms .pollc > span)", attrVal(in, "name"), parent.Data, attrVal(parent, "class"))
+				t.Errorf("input.interval %q parent is <%s class=%q>, want <div class=\"ival-box\">", attrVal(in, "name"), parent.Data, attrVal(parent, "class"))
 			}
 			var siblingHints int
 			walkHTML(parent, func(n *html.Node) {
@@ -66,6 +81,37 @@ func TestSettingsUX(t *testing.T) {
 			})
 			if siblingHints != 1 {
 				t.Errorf("input.interval %q parent has %d .ival-hint elements, want 1", attrVal(in, "name"), siblingHints)
+			}
+		}
+
+		formsCSS, err := fs.ReadFile(staticFS, "static/css/09-forms.css")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var hasPillToggle bool
+		for _, r := range parseCSS(string(formsCSS), "09-forms.css") {
+			if r.sel == `label.toggle input[type="checkbox"]` && r.props["border-radius"] == "999px" {
+				hasPillToggle = true
+			}
+		}
+		if !hasPillToggle {
+			t.Error("09-forms.css missing pill toggle switch rule for label.toggle input[type=\"checkbox\"]")
+		}
+
+		acctCSS, err := fs.ReadFile(staticFS, "static/css/25-accounts.css")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range parseCSS(string(acctCSS), "25-accounts.css") {
+			if r.sel == "#platforms .pollc > span" && r.props["display"] == "none" {
+				t.Error("25-accounts.css still hides #platforms .pollc > span below 1700px")
+			}
+		}
+
+		_, zhBody := e.do(c, http.MethodGet, "/settings", nil, http.Header{"Accept-Language": {"zh-CN,zh;q=0.9"}})
+		for _, want := range []string{"轮询周期", "轮询周期与同步说明"} {
+			if !strings.Contains(zhBody, want) {
+				t.Errorf("Chinese /settings missing %q", want)
 			}
 		}
 	})
@@ -143,9 +189,9 @@ func walkHTML(n *html.Node, fn func(*html.Node)) {
 	}
 }
 
-func hasAncestor(n *html.Node, tag string) bool {
+func hasAncestorClass(n *html.Node, cls string) bool {
 	for p := n.Parent; p != nil; p = p.Parent {
-		if p.Type == html.ElementNode && p.Data == tag {
+		if p.Type == html.ElementNode && hasClass(p, cls) {
 			return true
 		}
 	}

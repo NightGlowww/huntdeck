@@ -212,10 +212,8 @@
   .acct-workbench .acct-form { padding-inline: 18px; }
   .acct-workbench .acct-field { grid-template-columns: minmax(140px, 200px) minmax(0, 1fr); gap: 10px 14px; }
 }
-/* Below 1700px the last-run status goes (it is in the poll history right below),
-   while Sign-in badges, labels, timestamps and actions wrap cleanly without clipping. */
+/* Sign-in badges, labels, timestamps and actions wrap cleanly without clipping. */
 @media (max-width: 1700px) {
-  #platforms .pollc > span { display: none; }
   #platforms .c-wide .signin { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; white-space: normal; }
   #platforms .c-wide .signin a.link { white-space: nowrap; flex: none; }
 }

@@ -12,48 +12,94 @@
 
 /* ---------- Settings: tabs, as on a program's page ---------- */
 .page > .ptabs:first-child, .page > .flash + .ptabs { margin-top: 0; }
-.savebar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--border); }
+.savebar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; padding: 11px 18px;
+  border-top: 1px solid var(--border); background: var(--surface-2); }
 #theme { grid-column: 1 / -1; }
 #theme .palettes { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
 @media (max-width: 700px) { #theme .palettes { grid-template-columns: minmax(0, 1fr); } }
-/* Platforms: each credential's sign-in on a line; a browser sync is a
-   row under its platform's. */
-.signins { display: grid; gap: 4px; }
+/* Platforms: each platform is one cohesive card/row with its toggle, sign-in
+   health, compact quick/full schedule, poll buttons, and a recessed strip for
+   reports & browser sync underneath. */
+.signins { display: grid; gap: 6px; }
 .signin { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; white-space: normal; font-size: calc(13px * var(--fs, 1)); }
 .signin .chip, .signin a.link { white-space: nowrap; flex: none; }
-.signin .sn { color: var(--text); font-weight: 500; white-space: nowrap; }
+.signin .sn { color: var(--text); font-weight: 550; white-space: nowrap; }
 .signin .sp { min-width: 0; }
-.signin-why { max-width: 460px; margin: 2px 0 2px; color: var(--bad); line-height: 1.4; white-space: normal; }
-table.schedule tr.has-sub td { border-bottom: 0; }
-table.schedule tr.sub td { padding-top: 4px; padding-bottom: 10px; border-top: 0; background: color-mix(in srgb, var(--surface-2) 60%, transparent); }
-.subl { display: inline-flex; align-items: center; gap: 8px; padding-left: 4px; color: var(--text-2); font-size: calc(13px * var(--fs, 1)); }
-.subl::before { content: ""; width: 10px; height: 10px; margin-top: -8px; border-left: 1.5px solid var(--border); border-bottom: 1.5px solid var(--border); border-radius: 0 0 0 3px; }
-/* Narrower, the table keeps to the page: runs lose how long they took,
-   then headings shorten and boxes tighten. */
-@media (max-width: 1440px) { #platforms .took { display: none; } }
-/* Under 1280px, until the rows become cards: smaller boxes, closer
-   cells, and Quick by its icon (the word in its tooltip). */
-@media (max-width: 1280px) and (min-width: 901px) {
-  #platforms th, #platforms td { padding-left: 9px; padding-right: 9px; }
-  #platforms input.interval { width: 58px; }
-  #platforms .pollc { gap: 6px; }
-  #platforms button[value=quick] .bl { display: none; }
-}
-/* A poll's interval and how its last run went, on one shared 28px baseline. */
-.pollc { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
-#platforms .pollc { align-items: flex-start; }
-#platforms .pollc > span { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; }
-#platforms .pollc.subc { align-items: center; }
+.signin-acts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+.signin-why { max-width: 52ch; margin: 2px 0 0; color: var(--bad); line-height: 1.4; white-space: normal; }
+.sched-head { display: grid; grid-template-columns: minmax(185px, 220px) minmax(240px, 1fr) minmax(198px, 232px) 136px;
+  gap: 16px; align-items: center; padding: 8px 18px; border-bottom: 1px solid var(--border); background: var(--surface-2);
+  color: var(--muted); font-size: calc(10.5px * var(--fs, 1)); font-weight: 650; letter-spacing: .07em; text-transform: uppercase; }
+.sched-head .num { text-align: right; }
+.sched-list { display: grid; }
+.sched-row { padding: 14px 18px; border-bottom: 1px solid var(--border); transition: background-color .14s ease; }
+.sched-row:last-child { border-bottom: 0; }
+.sched-row:hover { background: var(--row-hover); }
+.sched-row.off .sched-pf-meta,
+.sched-row.off .sched-intervals { opacity: .62; }
+.sched-main { display: grid; grid-template-columns: minmax(185px, 220px) minmax(240px, 1fr) minmax(198px, 232px) 136px;
+  gap: 16px; align-items: start; }
+.sched-pf { display: flex; align-items: flex-start; gap: 11px; min-width: 0; padding-top: 2px; }
+.sched-pf > label.toggle { margin-top: 2px; }
+.sched-pf-meta { display: grid; gap: 4px; min-width: 0; }
+.sched-pf-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.sched-signin { min-width: 0; padding-top: 1px; }
+.sched-intervals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px; align-items: start; }
+.sched-ival { display: grid; gap: 3px; min-width: 0; }
+.sched-ival-label { color: var(--muted); font-size: calc(10.5px * var(--fs, 1)); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; line-height: 1.2; }
+.sched-ival input.interval { width: 100%; min-width: 0; height: 28px; padding: 0 8px; }
+.sched-ival-meta { display: inline-flex; align-items: center; gap: 5px; min-width: 0; color: var(--muted); font-size: calc(11.5px * var(--fs, 1));
+  font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sched-dot { width: 6px; height: 6px; border-radius: 50%; flex: none; background: var(--muted); }
+.sched-dot.ok { background: var(--good); }
+.sched-dot.partial, .sched-dot.running { background: var(--warn); }
+.sched-dot.failed { background: var(--bad); }
+.sched-acts { display: flex; justify-content: flex-end; align-items: center; padding-top: 14px; }
+.sched-poll-group { display: inline-flex; align-items: center; gap: 6px; }
+.sched-extras { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: 10px; margin-left: 45px;
+  padding: 7px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); }
+.sched-extra { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 9px; min-width: 0; font-size: calc(12.5px * var(--fs, 1)); }
+.sched-extra.off > :not(label.toggle) { opacity: .68; }
+.sched-extra + .sched-extra { padding-left: 16px; border-left: 1px solid var(--border); }
+.sched-extra-name { color: var(--text-2); font-weight: 550; white-space: nowrap; }
+.sched-pill-link { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border: 1px solid var(--border);
+  border-radius: 999px; background: var(--surface); color: var(--accent); font-size: calc(11.5px * var(--fs, 1));
+  font-weight: 550; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sched-pill-link:hover { border-color: var(--accent); background: var(--accent-weak); }
+.sched-extra-web { flex: 1 1 auto; }
+.sched-extra-act { margin-left: auto; }
+.interval-sm { width: 58px; height: 26px; padding: 0 7px; font-size: calc(12px * var(--fs, 1)); }
 .ival-box { display: inline-grid; align-items: start; vertical-align: middle; max-width: 100%; }
 .ival-box .ival-hint { white-space: normal; }
 #platforms .ival-box .ival-hint:not(.bad) { display: none; }
 #platforms .ival-box:focus-within .ival-hint { display: block; }
-/* As cards (26-cards.css): a browser sync's line wraps, and its card is
-   shaded as its row was. */
-@media (max-width: 900px) {
-  #platforms .pollc { flex-wrap: wrap; row-gap: 4px; }
-  table.schedule.cards tr.sub { background: color-mix(in srgb, var(--surface-2) 60%, transparent); }
-  table.schedule.cards tr.sub td { background: none; }
+.sched-help { padding: 0; }
+.sched-help > summary { display: flex; align-items: center; gap: 7px; padding: 10px 18px; color: var(--muted);
+  font-size: calc(12.5px * var(--fs, 1)); font-weight: 550; cursor: pointer; list-style: none; }
+.sched-help > summary::-webkit-details-marker { display: none; }
+.sched-help > summary:hover { color: var(--text); }
+.sched-help > summary .chev { width: 14px; height: 14px; transition: transform .16s ease; }
+.sched-help[open] > summary .chev { transform: rotate(90deg); }
+.sched-help > p { margin: 0; padding: 0 18px 14px; line-height: 1.6; }
+@media (max-width: 1440px) { .sched-extra-run .took { display: none; } }
+@media (max-width: 1179px) {
+  .sched-head { display: none; }
+  .sched-main { grid-template-columns: minmax(0, 1fr) auto; gap: 10px 14px; }
+  .sched-pf { grid-column: 1; }
+  .sched-acts { grid-column: 2; padding-top: 0; }
+  .sched-signin { grid-column: 1 / -1; }
+  .sched-intervals { grid-column: 1 / -1; max-width: 340px; }
+  .sched-extras { margin-left: 0; }
+}
+@media (max-width: 760px) {
+  .sched-row { padding: 12px 14px; }
+  .sched-main { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .sched-pf { grid-column: 1; }
+  .sched-acts { grid-column: 1; justify-content: flex-start; }
+  .sched-intervals { max-width: none; }
+  .signin-acts { margin-left: 0; }
+  .sched-extra + .sched-extra { padding-left: 0; padding-top: 8px; border-left: 0; border-top: 1px solid var(--border); flex-basis: 100%; }
+  .sched-extra-act { margin-left: 0; }
 }
 
 /* Poll history: a line a row; an error is cut short (whole in its tooltip),
@@ -358,8 +404,6 @@ details.macc > summary.macc-head .chev { flex: none; color: var(--muted); }
 /* Settings > Polling's Demo seed: the last export, then its buttons. */
 .seed-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; }
 .seed-row > span { margin-right: auto; }
-/* On a card, a platform's name keeps its "disabled" chip beside it rather than under the cells that follow. */
-@media (max-width: 900px) { table.schedule.cards td.c-name { flex: 1 0 auto; } }
 
 /* ---------- A program added by hand: its form (ownprogram.html) ---------- */
 .own-form { max-width: 1100px; }

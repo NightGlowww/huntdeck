@@ -15,6 +15,26 @@ start) stay compatible within a major version.
 - HuntDeck Public has a shorter banner with a single self-hosting link.
   Feedback and the optional X account link are in the sidebar.
 
+## [2.2.1] - 2026-12-03
+
+### Improved
+
+- **Settings › Polling (`/settings`) Redesign**:
+  - Replaced the cluttered 15-row `table.schedule` grid and `<1700px` hidden
+    interval status spans with a clean **grouped platform card layout**
+    (`.sched-head`, `.sched-list`, `.sched-row`) unifying each platform's
+    status, sign-in health, compact Quick/Full schedule pair (with status dot
+    and next run time), and poll action group (`settings.html`, `21-system.css`,
+    `25-accounts.css`).
+  - Upgraded bare checkboxes (`label.toggle`) into pure-CSS pill toggle switches
+    across Polling and Application forms (`09-forms.css`, `10-responsive.css`).
+  - Consolidated `Your reports` and `Browser sync` sub-rows into one recessed
+    sub-feature strip (`.sched-extras`), separated `.signin-acts` from
+    status timestamps (`signin.html`), and tucked the 5-line interval essay into
+    a collapsible `<details class="sched-help">`.
+  - Translated `"API key"` -> `"API 密钥"` and added localized Polling schedule
+    labels in `zh.json`; updated regression guards in `settings_ux_test.go`.
+
 ## [2.2.0] - 2026-12-03
 
 ### Improved
