@@ -15,6 +15,44 @@ start) stay compatible within a major version.
 - HuntDeck Public has a shorter banner with a single self-hosting link.
   Feedback and the optional X account link are in the sidebar.
 
+## [2.2.0] - 2026-12-03
+
+### Improved
+
+- **Canonical SVG Icon System (`layout.html`, `favicon.svg`, `accountview.go`, `workbench.go`)**:
+  - Normalized stroke weights, optical padding, search stem geometry, and
+    solid dot fills across existing `<symbol>` sprites, synced `login.html` &
+    `favicon.svg`, and added 24 semantic icons (`#i-compass`, `#i-archive`,
+    `#i-book`, `#i-bug`, `#i-radar`, `#i-shield`, `#i-lock`, `#i-key`,
+    `#i-palette`, `#i-browser`, `#i-server`, `#i-cpu`, `#i-gauge`, `#i-tag`,
+    `#i-columns`, `#i-layout`, `#i-calendar`, `#i-alert`, `#i-filter`,
+    `#i-close`, and directional arrows).
+  - Deduplicated every sidebar navigation link, column picker (`#i-columns`),
+    Settings category icon, System/Integrations workbench card, and program
+    readiness/action control; replaced raw ASCII/Unicode chrome (`×`, `→`,
+    `←`, `↗`, `▾/▴`, `✎`, `✓`, `+/-`) and inline SVGs with sprite icons.
+  - Fixed `.to-top .i` pointing left instead of up (`#i-arrow-up`), switched
+    `.i` baseline to `vertical-align: -0.175em` (`01-base.css`), and fixed
+    missing `.i` class on `queue.html`'s empty state star/compass icon.
+- **Global Shell, Forms, & Mobile Polish**:
+  - Unified `.icon-btn` base styling in `09-forms.css`, made `<select>`
+    chevrons theme-adaptive, scoped `.seg` (`18-program.css`) and removed
+    global `button.danger` override (`32-reports.css`), and fixed coarse-pointer
+    checkbox sizing on mobile table cards (`10-responsive.css`, `26-cards.css`).
+  - Refined sidebar active highlight & topbar glass balance (`02-shell.css`),
+    scaled hardcoded pixel font sizes with `--fs` (`07-stats.css`,
+    `25-accounts.css`, `28-logs.css`, `32-reports.css`, `33-mail.css`,
+    `34-credentials.css`), and deduplicated repeated CSS rules.
+- **Hunting Lists, Program Workspace, Settings & Localization**:
+  - Fixed `.ov-table` responsive orphan blank cells & empty-state table on
+    `/stats` (`19-overview.css`, `stats.html`), grouped `.chipbar` clusters to
+    avoid orphan dividers on `/`, and localized `queue.html` gate reasons.
+  - Fixed mobile `own-overview` table scope chip clipping, `.ph .metaline`
+    wrapping, `.rstatus-segs` scrolling, `email.html` CTA spacing, `report.html`
+    step plurals, `accounts.html` details chevrons + mobile rail scroll fade,
+    and added 145 Chinese translations covering `/api`, `/mcp`, `/pojia`,
+    `/scan`, `/settings`, and asset types (`zh.json`).
+
 ## [2.1.6] - 2026-12-02
 
 ### Improved

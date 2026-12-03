@@ -24,7 +24,7 @@ func TestRailFoldButton(t *testing.T) {
 	tests := []struct {
 		path, want string
 	}{
-		{"/programs", `<span class="hide">Hide filters</span><svg class="i chev">`},
+		{"/programs", `<span class="hide">Hide filters</span><svg class="i chev" aria-hidden="true">`},
 		{"/programs?bounty=1&wild=1", `<span class="hide">Hide filters</span><b title="2 filters on">2</b>`},
 		{"/programs?bounty=1", `<b title="1 filter on">1</b>`},
 	}
