@@ -22,7 +22,7 @@
       }
     };
     for (const tab of tabs) {
-      tab.addEventListener("click", () => activate(tab.dataset.mcpTab));
+      tab.addEventListener("click", () => activate(tab.dataset.mcpTab), { signal });
       tab.addEventListener("keydown", (e) => {
         const idx = tabs.indexOf(tab);
         if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
@@ -32,7 +32,7 @@
           activate(next.dataset.mcpTab);
           next.focus();
         }
-      });
+      }, { signal });
     }
     if (tabs.length) activate(tabs[0].dataset.mcpTab);
   }
@@ -93,7 +93,7 @@
       }
     };
 
-    filterInput.addEventListener("input", applyFilter);
+    filterInput.addEventListener("input", applyFilter, { signal });
   }
 
   // 3. Expand all / Collapse all tool cards + auto-open on anchor jump
@@ -128,9 +128,9 @@
       const openAll = toggleAllBtn.dataset.state === "collapsed";
       for (const d of disclosures) d.open = openAll;
       syncToggleLabel();
-    });
+    }, { signal });
     for (const d of disclosures) {
-      d.addEventListener("toggle", syncToggleLabel);
+      d.addEventListener("toggle", syncToggleLabel, { signal });
     }
   }
   };

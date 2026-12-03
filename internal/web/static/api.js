@@ -5,9 +5,19 @@
 //   status badge, latency, size, and JSON output in the dark console.
 
 (() => {
-const init = () => {
+const init = (_root, signal) => {
 const shownLines = 400; // a longer answer is cut, with a link to all of it
 const hasAuth = document.querySelector(".apid")?.dataset.auth === "1";
+
+const apiFilter = document.querySelector("input[data-filter-api]");
+const apiEmpty = document.querySelector("[data-api-empty]");
+if (apiFilter && apiEmpty) {
+  const syncApiEmpty = () => {
+    apiEmpty.hidden = Boolean(document.querySelector(".eps .ep:not([hidden])"));
+  };
+  apiFilter.addEventListener("input", () => queueMicrotask(syncApiEmpty), { signal });
+  syncApiEmpty();
+}
 
 // Highlight {param} tokens inside endpoint summary paths without altering
 // server-rendered HTML structure.
@@ -230,5 +240,5 @@ for (const ex of document.querySelectorAll(".ep-ex")) {
 }
 };
 if (window.HuntDeck) window.HuntDeck.onMount(init);
-else init();
+else init(document, new AbortController().signal);
 })();

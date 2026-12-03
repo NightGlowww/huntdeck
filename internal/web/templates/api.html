@@ -48,10 +48,7 @@
     <div class="api-terminal">
       <div class="api-terminal-head">
         <span class="api-terminal-label">{{T "Base URL"}}</span>
-        <span class="api-auth-chip {{if .ReadOnly}}is-readonly{{else if .Password}}is-protected{{else}}is-open{{end}}">
-          <span class="api-auth-dot" aria-hidden="true"></span>
-          {{if .ReadOnly}}{{T "Public read-only"}}{{else if .Password}}{{T "Password protected"}}{{else}}{{T "Open on this private network"}}{{end}}
-        </span>
+        <span class="api-terminal-auth">{{if .ReadOnly}}{{T "Read-only"}}{{else if .Password}}{{T "Bearer token or session"}}{{else}}{{T "Local / private network"}}{{end}}</span>
       </div>
       <div class="api-terminal-row">
         <span class="api-terminal-prompt" aria-hidden="true">$</span>
@@ -98,18 +95,18 @@
       {{if .Tokens}}<div class="credential-bulk">
         <label class="credential-select-all"><input type="checkbox" data-select-all> {{T "Select all"}}</label>
         <span class="credential-selection muted small" data-selbar hidden role="status" aria-live="polite"><span data-selcount></span></span>
-        <form method="post" action="/api/tokens/delete-bulk" id="api-token-delete" data-confirm="{{T "Delete the selected revoked tokens? Live tokens stay until they are revoked."}}">
-          <button type="submit" class="small secondary danger">{{T "Delete selected revoked"}}</button>
-          <button type="submit" formaction="/api/tokens/revoke-bulk" class="small ghost danger" data-confirm="{{T "Revoke the selected tokens? Clients using them will lose access immediately."}}">{{T "Revoke selected"}}</button>
+        <form method="post" action="/api/tokens/delete-bulk" id="api-token-delete" class="credential-bulk-actions" data-confirm="{{T "Delete the selected revoked tokens? Live tokens stay until they are revoked."}}">
+          <button type="submit" class="small secondary danger" data-need-selection>{{T "Delete selected revoked"}}</button>
+          <button type="submit" formaction="/api/tokens/revoke-bulk" class="small ghost danger" data-need-selection data-confirm="{{T "Revoke the selected tokens? Clients using them will lose access immediately."}}">{{T "Revoke selected"}}</button>
         </form>
       </div>
-      <div class="table-wrap"><table class="credential-table cards">
-        <thead><tr><th scope="col"><span class="sr-only">{{T "Select"}}</span></th><th scope="col">{{T "Name"}}</th><th scope="col">{{T "Created"}}</th><th scope="col">{{T "Last used"}}</th><th scope="col">{{T "State"}}</th><th scope="col">{{T "Actions"}}</th></tr></thead>
+      <div class="table-wrap credential-scroll"><table class="credential-table cards">
+        <thead><tr><th scope="col" class="c-check"><span class="sr-only">{{T "Select"}}</span></th><th scope="col">{{T "Name"}}</th><th scope="col">{{T "Created"}}</th><th scope="col">{{T "Last used"}}</th><th scope="col">{{T "State"}}</th><th scope="col">{{T "Actions"}}</th></tr></thead>
         <tbody>{{range .Tokens}}<tr>
           <td class="c-check"><input type="checkbox" class="pick" name="id" value="{{.ID}}" form="api-token-delete" aria-label="{{TF "Select %s" .Name}} #{{.ID}}"></td>
           <td class="c-name">{{.Name}} <span class="credential-id">#{{.ID}}</span></td>
-          <td data-label="{{T "Created"}}"><span class="when" title="{{datetime .Created}}" data-ago data-at="{{iso .Created}}">{{ago .Created}}</span></td>
-          <td data-label="{{T "Last used"}}">{{if .LastUsed}}<span class="when" title="{{datetime .LastUsed}}" data-ago data-at="{{iso .LastUsed}}">{{ago .LastUsed}}</span>{{else}}<span class="zero">—</span>{{end}}</td>
+          <td class="nowrap" data-label="{{T "Created"}}"><span class="when" title="{{datetime .Created}}" data-ago data-at="{{iso .Created}}">{{ago .Created}}</span></td>
+          <td class="nowrap" data-label="{{T "Last used"}}">{{if .LastUsed}}<span class="when" title="{{datetime .LastUsed}}" data-ago data-at="{{iso .LastUsed}}">{{ago .LastUsed}}</span>{{else}}<span class="zero">—</span>{{end}}</td>
           <td class="c-side">{{if .Revoked}}<span class="chip failed">{{T "revoked"}}</span>{{else}}<span class="chip ok">{{T "live"}}</span>{{end}}</td>
           <td class="credential-actions"><div>
             {{if .Revoked}}<form method="post" action="/api/tokens/delete" data-confirm="{{TF "Delete the token %s and its history? This cannot be undone." .Name}}">
@@ -123,10 +120,10 @@
             </form>{{end}}
           </div></td>
         </tr>{{end}}</tbody>
-      </table></div>{{else}}<p class="credential-empty">{{T "No tokens yet."}}</p>{{end}}
+      </table></div>{{else}}<div class="empty-state small"><p>{{T "No tokens yet."}}</p></div>{{end}}
     </div>
   </details>
-</section>{{else}}<section class="panel credentials" id="tokens"><details><summary class="credential-summary"><span class="credential-title">{{T "API tokens"}}</span><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></summary><p class="credential-empty">{{T "No access password is set, so there is nothing for a token to unlock: every script reaches this API directly."}}</p></details></section>{{end}}
+</section>{{else}}<section class="panel credentials" id="tokens"><details><summary class="credential-summary"><span class="credential-title">{{T "API tokens"}}</span><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></summary><div class="empty-state small"><p>{{T "No access password is set, so there is nothing for a token to unlock: every script reaches this API directly."}}</p></div></details></section>{{end}}
 {{range .Groups}}{{if .Ops}}
 <h2 class="apigroup" id="{{.ID}}">{{T .Name}}<span>{{T .Description}}</span></h2>
 {{range .Ops}}
@@ -201,6 +198,7 @@
 </details>
 </section>
 {{end}}{{end}}{{end}}
+<div class="panel empty-state small" data-api-empty hidden><p>{{T "No endpoints match that filter."}}</p></div>
 </div>
 </div>
 <script src="{{static "api.js"}}" defer></script>

@@ -68,7 +68,9 @@ func (s *server) scanPage(w http.ResponseWriter, r *http.Request) {
 	d.Saved = q.Get("saved") != ""
 	d.Created = q.Get("created")
 	d.Failure = q.Get("error")
-	d.Busy = q.Get("busy")
+	if busy := q.Get("busy"); busy != "" {
+		d.BusyKey, d.Busy = decodeScanBusy(busy)
+	}
 	d.Retried, _ = strconv.Atoi(q.Get("retried"))
 	if q.Get("read") != "" {
 		d.Read, _ = strconv.Atoi(q.Get("read"))
@@ -80,14 +82,16 @@ func (s *server) scanPage(w http.ResponseWriter, r *http.Request) {
 	// A failed read is not an empty queue: the page used to show "nothing
 	// waiting" over a database error, which reads as a quiet day.
 	if d.Waiting, err = s.Store.ScanSelectedCandidates(r.Context(), d.Config.Kinds, scanhandoff.CandidateLimit(d.Config, d.Selection), d.Selection); err != nil {
-		d.WaitingError = "could not read the candidates: " + err.Error()
+		d.WaitingErrorKey = "could not read the candidates"
+		d.WaitingError = err.Error()
 	} else {
 		// A host in two programs is one row to a reader, as it is one task to the
 		// handoff: the same name twice reads as a bug in the list.
 		d.Waiting = firstPerTarget(d.Waiting)
 	}
 	if d.HandedOff, d.LastHandoff, err = s.Store.ScanHandoffCount(r.Context()); err != nil && d.WaitingError == "" {
-		d.WaitingError = "could not read the handoff count: " + err.Error()
+		d.WaitingErrorKey = "could not read the handoff count"
+		d.WaitingError = err.Error()
 	}
 	// A backlog that has not moved for hours is the state that took an evening to
 	// notice by hand: say it on the page, with the scanner's own reason if the
@@ -111,7 +115,8 @@ func (s *server) scanPage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if d.Recent, d.RecentOrder, err = s.Store.RecentHandoffs(r.Context(), 8); err != nil && d.WaitingError == "" {
-		d.WaitingError = "could not read the recent handoffs: " + err.Error()
+		d.WaitingErrorKey = "could not read the recent handoffs"
+		d.WaitingError = err.Error()
 	}
 	if !d.Off {
 		d.SettingsReturnContext, err = s.scanReturnToken(selection, selection, "settings")
@@ -184,7 +189,7 @@ func (s *server) scanNow(w http.ResponseWriter, r *http.Request) {
 		// in the warning colour, and does not call it a failure.
 		if errors.Is(err, scanhandoff.ErrBusy) {
 			s.Log.InfoContext(r.Context(), "scan: scanner busy", "error", err)
-			returnTo.redirect(w, r, "busy", err.Error())
+			returnTo.redirect(w, r, "busy", scanBusyReason(err))
 			return
 		}
 		s.Log.WarnContext(r.Context(), "scan: handoff failed", "error", err)
@@ -333,7 +338,8 @@ type scanPageData struct {
 	RecentState map[string]store.HandoffTask
 	// WaitingError is this side failing to read its own tables: shown whether or
 	// not a scanner is configured, because it says nothing about the scanner.
-	WaitingError string
+	WaitingErrorKey string
+	WaitingError    string
 	// Read is what a "read now" pass did: how many tasks it asked about, what came
 	// back finished or failed, and whether the scanner asked it to slow down.
 	Read        int
@@ -344,8 +350,42 @@ type scanPageData struct {
 	// Retried is how many handoff rows a retry cleared: those targets are back in
 	// the queue for the next run.
 	Retried int
-	// Busy is the scanner refusing for capacity: nothing failed, it is full.
-	Busy string
+	// Busy / BusyKey is the scanner refusing for capacity: nothing failed, it is full.
+	BusyKey string
+	Busy    string
+}
+
+func scanBusyReason(err error) string {
+	msg := stripBusyPrefixes(err.Error())
+	if msg == "every online node is at its queue limit" {
+		return "queue-limit"
+	}
+	if msg == "" {
+		return "busy"
+	}
+	return msg
+}
+
+func decodeScanBusy(raw string) (key, detail string) {
+	reason := stripBusyPrefixes(raw)
+	switch reason {
+	case "queue-limit", "every online node is at its queue limit":
+		return "Every online node is at its queue limit.", ""
+	case "", "busy":
+		return "Try again when it has caught up.", ""
+	default:
+		return "", reason
+	}
+}
+
+func stripBusyPrefixes(s string) string {
+	s = strings.TrimSpace(s)
+	for _, p := range []string{scanhandoff.ErrBusy.Error(), scopesentry.ErrBusy.Error()} {
+		s = strings.TrimPrefix(s, p)
+		s = strings.TrimPrefix(s, ": ")
+		s = strings.TrimSpace(s)
+	}
+	return s
 }
 
 // firstPerTarget keeps one candidate per target, first appearance first: the
