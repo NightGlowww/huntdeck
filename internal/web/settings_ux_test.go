@@ -1,6 +1,7 @@
 package web
 
 import (
+	"io/fs"
 	"net/http"
 	"slices"
 	"strings"
@@ -94,6 +95,43 @@ func TestSettingsUX(t *testing.T) {
 			if !strings.Contains(body, `<nav class="trail"`) {
 				t.Errorf("%s lacks topbar .trail navigation", path)
 			}
+		}
+	})
+
+	t.Run("system css deduplication and template localization hooks", func(t *testing.T) {
+		sysCSS, err := fs.ReadFile(staticFS, "static/css/21-system.css")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var evgLegendCount, evGridCount int
+		for _, r := range parseCSS(string(sysCSS), "21-system.css") {
+			if r.sel == ".evg legend" {
+				evgLegendCount++
+			}
+			if r.sel == ".evgroups .events-grid" {
+				evGridCount++
+			}
+		}
+		if evgLegendCount != 1 || evGridCount != 1 {
+			t.Errorf("21-system.css duplicate event-grid rules: legend=%d grid=%d, want 1 each", evgLegendCount, evGridCount)
+		}
+
+		logsCSS, err := fs.ReadFile(staticFS, "static/css/28-logs.css")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range parseCSS(string(logsCSS), "28-logs.css") {
+			if fsVal := r.props["font-size"]; fsVal != "" && !strings.Contains(fsVal, "var(--fs") {
+				t.Errorf("28-logs.css %q font-size %q does not scale with --fs", r.sel, fsVal)
+			}
+		}
+
+		seedTmpl, err := fs.ReadFile(templateFS, "templates/partials/demo-seed.html")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(seedTmpl), `{{T "Last exported"}}`) {
+			t.Error("demo-seed.html missing {{T \"Last exported\"}}")
 		}
 	})
 }

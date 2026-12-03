@@ -2,6 +2,7 @@ package web
 
 import (
 	"html"
+	"io/fs"
 	"net/http"
 	"strings"
 	"testing"
@@ -110,5 +111,20 @@ func TestMCPPageListsEveryTool(t *testing.T) {
 	}
 	if triageIsWrite || !pollIsWrite {
 		t.Errorf("MCP write classification mismatch: triage=%v (want false) poll=%v (want true)", triageIsWrite, pollIsWrite)
+	}
+
+	mcpTmpl, err := fs.ReadFile(templateFS, "templates/mcp.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(mcpTmpl), `<td>{{T .What}}</td>`) {
+		t.Error("mcp.html argument description does not pass through {{T .What}}")
+	}
+	apiTmpl, err := fs.ReadFile(templateFS, "templates/api.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(apiTmpl), `<p class="ep-desc">{{T .Description}}</p>`) || !strings.Contains(string(apiTmpl), `<div class="pdesc">{{T .Description}}</div>`) {
+		t.Error("api.html endpoint or parameter description does not pass through {{T .Description}}")
 	}
 }

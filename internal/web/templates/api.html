@@ -139,7 +139,7 @@
   </summary>
   <div class="ep-layout">
   <div class="ep-doc">
-    <p class="ep-desc">{{.Description}}</p>
+    <p class="ep-desc">{{T .Description}}</p>
     {{if .Params}}<div class="ptab-wrap"><table class="ptab">
       <thead>
         <tr>
@@ -159,14 +159,14 @@
         </td>
         <td class="ptab-type"><code class="ptype">{{.Type}}</code></td>
         <td class="ptab-desc">
-          <div class="pdesc">{{.Description}}</div>
+          <div class="pdesc">{{T .Description}}</div>
           {{with .Default}}<div class="pdef"><span class="pdef-label">{{T "Default"}}</span> <code>{{.}}</code></div>{{end}}
           {{with .Values}}<div class="pvals">{{.}}</div>{{end}}
         </td>
       </tr>{{end}}
       </tbody>
     </table></div>{{else}}<p class="ep-noparams muted small">{{T "No parameters."}}</p>{{end}}
-    {{if .Body}}<div class="ep-body"><span class="ep-body-head"><b>{{T "Request body"}}</b> <code>{{.BodyType}}</code></span><p>{{.Body}}</p></div>{{end}}
+    {{if .Body}}<div class="ep-body"><span class="ep-body-head"><b>{{T "Request body"}}</b> <code>{{.BodyType}}</code></span><p>{{T .Body}}</p></div>{{end}}
   </div>
   <div class="ep-ex">
     <div class="console-card console-req">

@@ -7,8 +7,8 @@
 .mcp-main > .panel + .panel { margin-top: 0; }
 
 /* Sticky left directory sidebar */
-.mcp-nav { position: sticky; top: calc(72px + var(--db-h)); border: 0; background: transparent; }
-.mcp-directory { overflow: hidden; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: 0 8px 24px rgb(20 16 50 / .05); }
+.mcp-nav { position: sticky; top: calc(72px + var(--db-h)); border: 0; background: transparent; box-shadow: none; }
+.mcp-directory { overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-card); }
 .mcp-directory > summary { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 10px 14px;
   border-bottom: 1px solid var(--border); background: var(--surface-2); color: var(--text); font-weight: 650; cursor: pointer; list-style: none; }
 .mcp-directory > summary::-webkit-details-marker { display: none; }
@@ -29,7 +29,7 @@
 .mcp-nav-dot.write { background: light-dark(#d97706, #fbbf24); }
 
 /* Hero Quickstart Panel */
-.mcp-hero-panel { overflow: hidden; border-radius: 14px; border-color: color-mix(in srgb, var(--accent) 24%, var(--border)); box-shadow: 0 10px 28px rgb(20 16 50 / .06); }
+.mcp-hero-panel { overflow: hidden; border-radius: var(--radius); border-color: color-mix(in srgb, var(--accent) 26%, var(--border)); box-shadow: var(--shadow-card); }
 .mcp-hero-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 20px 22px 16px;
   border-bottom: 1px solid var(--border); background: linear-gradient(180deg, color-mix(in srgb, var(--accent-weak) 42%, var(--surface)) 0%, var(--surface) 100%); }
 .mcp-hero-kicker { display: block; margin-bottom: 4px; color: var(--accent); font-size: calc(11px * var(--fs, 1)); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
@@ -45,7 +45,7 @@
 .mcp-endpoint-bar code { min-width: 0; flex: 1 1 220px; padding: 0; background: transparent; color: var(--text); font: 550 calc(12.5px * var(--fs, 1)) var(--mono); overflow-wrap: anywhere; }
 .mcp-proto-badge { padding: 2px 8px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface);
   color: var(--muted); font: 550 calc(11px * var(--fs, 1)) var(--mono); white-space: nowrap; }
-.mcp-status-strip { margin-top: 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; }
+.mcp-status-strip { margin-top: 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; box-shadow: none; }
 
 /* Dark developer console (#0d1117 surface, #161b22 header, #e6edf3 fg) */
 .mcp-console { min-width: 0; overflow: hidden; border: 1px solid #30363d; border-radius: 10px; background: #0d1117; color: #e6edf3;
@@ -68,8 +68,8 @@
 .mcp-console-code code { padding: 0; background: transparent; color: #e6edf3; font: inherit; }
 
 /* Vault & Stdio panels */
-.mcp-vault { border-radius: 14px; overflow: hidden; box-shadow: 0 8px 24px rgb(20 16 50 / .04); }
-.mcp-secondary { margin-top: 0; overflow: hidden; border-radius: 14px; box-shadow: 0 8px 24px rgb(20 16 50 / .04); }
+.mcp-vault { border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow-card); }
+.mcp-secondary { margin-top: 0; overflow: hidden; border-radius: var(--radius); box-shadow: var(--shadow-card); }
 .mcp-secondary > summary { list-style: none; cursor: pointer; }
 .mcp-secondary > summary::-webkit-details-marker { display: none; }
 .mcp-secondary > summary .aside { margin-left: auto; }
@@ -88,7 +88,7 @@
   color: var(--text); font-size: calc(16px * var(--fs, 1)); font-weight: 650; line-height: 1.35; }
 .mcp-group-head span { color: var(--muted); font-size: calc(12.5px * var(--fs, 1)); font-weight: 400; }
 
-.mcp-tool-card { display: block; overflow: hidden; border-radius: 14px; box-shadow: 0 8px 24px rgb(20 16 50 / .04); }
+.mcp-tool-card { display: block; overflow: hidden; border-radius: var(--radius); box-shadow: var(--shadow-card); }
 .mcp-tool-disclosure > summary { list-style: none; }
 .mcp-tool-disclosure > summary::-webkit-details-marker { display: none; }
 .mcp-tool-summary { display: flex; align-items: center; gap: 14px; min-height: 60px; padding: 12px 18px; cursor: pointer; background: var(--surface); }
@@ -153,9 +153,12 @@
 /* Search results as rows: severity chip, the title as the action, the rest
    quiet. Anything the parser misses falls back to the raw text above. */
 .pojia-results { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.pojia-results li { display: flex; align-items: baseline; gap: 8px; padding: 6px 4px;
+.pojia-results li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 6px 4px;
   border-bottom: 1px solid var(--border-weak, var(--border)); font-size: calc(13px * var(--fs, 1)); }
 .pojia-results li:last-child { border-bottom: 0; }
+.pojia-ext { display: inline-flex; align-items: center; justify-content: center; flex: none; padding: 2px; border-radius: var(--radius-badge); }
+.pojia-ext .i { width: 13px; height: 13px; }
+.pojia-ext:hover { color: var(--accent); }
 .pojia-results .chip.sev { flex: none; min-width: 52px; text-align: center; }
 .pojia-results .chip.sev.critical, .pojia-results .chip.sev.high { background: var(--bad-weak); color: var(--bad); }
 .pojia-results .chip.sev.medium { background: var(--warn-weak, var(--accent-weak)); color: var(--text); }
