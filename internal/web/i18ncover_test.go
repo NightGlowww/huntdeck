@@ -136,7 +136,7 @@ func TestReportsAndAnalyticsRenderCleanChinese(t *testing.T) {
 	e := newTestEnv(t, func(d *Deps) { d.Mail = newFakeMail() })
 	e.addReports(t)
 	h := http.Header{"Accept-Language": {"zh-CN"}}
-	for _, p := range []string{"/", "/queue", "/disclosed", "/email", "/email/stats", "/email/m1", "/system", "/integrations", "/logs", "/reports", "/reports/analytics"} {
+	for _, p := range []string{"/", "/queue", "/disclosed", "/email", "/email/stats", "/email/m1", "/system", "/integrations", "/logs", "/reports", "/reports/analytics", "/reports/standing"} {
 		res, body := e.do(e.client(), "GET", p, nil, h)
 		if res.StatusCode != http.StatusOK {
 			t.Errorf("%s: status %d", p, res.StatusCode)
@@ -169,6 +169,12 @@ func TestReportsAndAnalyticsRenderCleanChinese(t *testing.T) {
 	for _, want := range []string{"分诊", "报告分析", "与提交一致"} {
 		if !strings.Contains(ana, want) {
 			t.Errorf("/reports/analytics missing %q", want)
+		}
+	}
+	_, st := e.do(e.client(), "GET", "/reports/standing", nil, h)
+	for _, want := range []string{"个人指标", "已同步指标", "账户"} {
+		if !strings.Contains(st, want) {
+			t.Errorf("/reports/standing missing %q", want)
 		}
 	}
 }

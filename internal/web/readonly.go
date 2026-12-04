@@ -110,6 +110,9 @@ func demoTour(nav, visibility string) string {
 	case "analytics":
 		return "In your own copy, Analytics works out your acceptance and duplicate rates, reports and earnings per month and how triage treats your severities. " +
 			"HuntDeck Public holds no one's reports, so this is a picture with made-up ones."
+	case "standing":
+		return "In your own copy, Standing brings together your reputation, rank, acceptance rate, submission allowance and verification status across all configured bug bounty platforms. " +
+			"HuntDeck Public holds no personal accounts, so this is a picture with made-up standing."
 	case "email":
 		return "In your own copy, Email shows your HuntMail inbox: a catch-all on your own Cloudflare, an address per signup, each message with its program, code or verify link. " +
 			"HuntDeck Public reads no one's mail, so this is a picture with made-up mail."
@@ -134,6 +137,7 @@ var ownTours = map[string]ownTour{
 	"/invites":           {"Invites", "invites", "tour/invites.webp", "Invites: made-up private programs on the four platforms, three waiting to be accepted, with HuntScore, bounties, 90-day trends and requirements"},
 	"/reports":           {"Reports", "reports", "tour/reports.webp", "Reports: made-up reports across the four platforms, with what needs a reply, what has gone quiet and what was earned"},
 	"/reports/analytics": {"Analytics", "analytics", "tour/analytics.webp", "Analytics: made-up acceptance and duplicate rates, reports and earnings per month"},
+	"/reports/standing":  {"Standing", "standing", "tour/analytics.webp", "Standing: researcher standing, acceptance rates, submission caps and verification across bug bounty platforms"},
 	"/email":             {"Email", "email", "tour/email.webp", "Email: a made-up HuntMail inbox, each message with its program and code or verify link, one open beside the list"},
 	"/email/stats":       {"HuntMail", "emailstats", "tour/huntmail.webp", "HuntMail: made-up mail per day and per domain, storage, and blocks"},
 }

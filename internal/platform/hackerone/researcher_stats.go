@@ -147,6 +147,9 @@ func (c *Client) FetchResearcherStats(ctx context.Context) (platform.ResearcherS
 	if data.Me.PastYear != nil {
 		out.PastYear = data.Me.PastYear.toPlatform()
 	}
+	if out.Username != "" {
+		out.ProfileURL = "https://hackerone.com/" + out.Username
+	}
 	return out, nil
 }
 
@@ -165,12 +168,14 @@ func (c *Client) fetchResearcherStatsSeparate(ctx context.Context) (platform.Res
 		return platform.ResearcherStats{}, errors.New("hackerone: researcher stats: the website session isn't signed in")
 	}
 	out := platform.ResearcherStats{
-		Username: strings.TrimSpace(allData.Me.Username),
-		AllTime:  allData.Me.toPlatform(),
+		Username:   strings.TrimSpace(allData.Me.Username),
+		ProfileURL: "",
+		AllTime:    allData.Me.toPlatform(),
 	}
 	if out.Username == "" {
 		return out, nil
 	}
+	out.ProfileURL = "https://hackerone.com/" + out.Username
 	for _, snap := range []struct {
 		typ string
 		dst *platform.ResearcherWindowStats

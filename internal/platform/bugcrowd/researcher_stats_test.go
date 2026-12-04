@@ -1,0 +1,56 @@
+package bugcrowd
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/mdpsec/huntdeck/internal/platform"
+)
+
+func TestFetchResearcherStats(t *testing.T) {
+	t.Run("public client returns ErrNoWebLogin", func(t *testing.T) {
+		c, err := New(Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = c.FetchResearcherStats(context.Background())
+		if !errors.Is(err, platform.ErrNoWebLogin) {
+			t.Fatalf("err = %v, want ErrNoWebLogin", err)
+		}
+	})
+
+	t.Run("reads submission caps and accuracy rate", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path != "/engagements/acme-bb/submissions/new" {
+				http.NotFound(w, r)
+				return
+			}
+			w.Header().Set("Content-Type", "text/html")
+			_, _ = w.Write([]byte(`<div data-react-props="{&quot;submissionThrottleCaps&quot;:{&quot;reason&quot;:&quot;weekly_limit&quot;,&quot;weeklyCap&quot;:6,&quot;weeklyRemaining&quot;:4,&quot;atCap&quot;:false,&quot;acceptanceRate&quot;:83.5,&quot;threshold&quot;:50.0,&quot;evaluatedCount&quot;:12,&quot;minEvaluated&quot;:5,&quot;evaluationWindowDays&quot;:90}}"></div>`))
+		}))
+		defer srv.Close()
+
+		c, err := New(Options{BaseURL: srv.URL, Email: "hunter@example.com", Password: "secret"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.SetCapHandle("acme-bb")
+
+		rs, err := c.FetchResearcherStats(context.Background())
+		if err != nil {
+			t.Fatalf("FetchResearcherStats: %v", err)
+		}
+		if rs.WeeklyCap == nil || *rs.WeeklyCap != 6 || rs.WeeklyRemaining == nil || *rs.WeeklyRemaining != 4 {
+			t.Errorf("weekly cap/rem = %v/%v, want 6/4", rs.WeeklyCap, rs.WeeklyRemaining)
+		}
+		if rs.AcceptanceRate == nil || *rs.AcceptanceRate != 83.5 || rs.AcceptanceThreshold == nil || *rs.AcceptanceThreshold != 50.0 {
+			t.Errorf("acceptance = %v/%v, want 83.5/50.0", rs.AcceptanceRate, rs.AcceptanceThreshold)
+		}
+		if rs.EvaluatedCount == nil || *rs.EvaluatedCount != 12 || rs.EvaluationWindow == nil || *rs.EvaluationWindow != 90 {
+			t.Errorf("eval = %v in %v days", rs.EvaluatedCount, rs.EvaluationWindow)
+		}
+	})
+}

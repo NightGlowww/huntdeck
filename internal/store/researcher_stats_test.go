@@ -77,4 +77,42 @@ func TestResearcherStatsRoundTrip(t *testing.T) {
 	if !got2.CapturedAt.Equal(now) {
 		t.Errorf("capturedAt = %v, want %v", got2.CapturedAt, now)
 	}
+
+	rate := 82.5
+	thresh := 50.0
+	wcap, wrem := 6, 4
+	atCap := false
+	pts, rk := 1200, 18
+	if err := s.SaveResearcherStats(ctx, "bugcrowd", platform.ResearcherStats{
+		WeeklyCap:           &wcap,
+		WeeklyRemaining:     &wrem,
+		AtCap:               &atCap,
+		AcceptanceRate:      &rate,
+		AcceptanceThreshold: &thresh,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SaveResearcherStats(ctx, "yeswehack", platform.ResearcherStats{
+		Username: "hunter_ywh",
+		Points:   &pts,
+		Rank:     &rk,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	all, err := s.AllResearcherStats(ctx)
+	if err != nil {
+		t.Fatalf("AllResearcherStats() error = %v", err)
+	}
+	if len(all) != 3 {
+		t.Fatalf("len(AllResearcherStats) = %d, want 3", len(all))
+	}
+	bc := all["bugcrowd"]
+	if bc.WeeklyRemaining == nil || *bc.WeeklyRemaining != 4 || bc.AcceptanceRate == nil || *bc.AcceptanceRate != 82.5 {
+		t.Errorf("bugcrowd = %+v", bc)
+	}
+	ywh := all["yeswehack"]
+	if ywh.Username != "hunter_ywh" || ywh.Points == nil || *ywh.Points != 1200 || ywh.Rank == nil || *ywh.Rank != 18 {
+		t.Errorf("yeswehack = %+v", ywh)
+	}
 }

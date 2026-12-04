@@ -47,6 +47,7 @@ func (c *Client) ListPrograms(ctx context.Context) (platform.Listing, error) {
 	listed := map[string]bool{} // every item, including skipped demos
 	ranks := map[string]int{}
 	unpriced := map[string]bool{} // bug bounties showing no rewards
+	capHandle := ""
 	total := -1
 	var itemErr error // a malformed item makes the listing incomplete, not empty
 	for pageNo := 1; ; pageNo++ {
@@ -91,6 +92,9 @@ func (c *Client) ListPrograms(ctx context.Context) (platform.Listing, error) {
 			if prog.BountyUnknown {
 				unpriced[prog.Handle] = true
 			}
+			if capHandle == "" && prog.State == platform.StateOpen && prog.Handle != "" {
+				capHandle = prog.Handle
+			}
 			out.Programs = append(out.Programs, prog)
 		}
 		if len(p.Engagements) == 0 || len(listed) >= total {
@@ -121,6 +125,9 @@ func (c *Client) ListPrograms(ctx context.Context) (platform.Listing, error) {
 	}
 	c.rankMu.Lock()
 	c.ranks, c.unpriced, c.ranksAt = ranks, unpriced, c.now()
+	if capHandle != "" {
+		c.capHandle = capHandle
+	}
 	c.rankMu.Unlock()
 	out.Complete = true
 	return out, nil
@@ -178,14 +185,21 @@ func (c *Client) ListRecent(ctx context.Context) (platform.Listing, error) {
 		return out, fmt.Errorf("bugcrowd: list newest engagements: %w", err)
 	}
 	var itemErr error
+	capHandle := ""
 	for _, raw := range p.Engagements {
 		prog, ok, err := c.parseEngagement(raw)
 		switch {
 		case err != nil && itemErr == nil:
 			itemErr = fmt.Errorf("bugcrowd: list newest engagements: %w", err)
 		case err == nil && ok:
+			if capHandle == "" && prog.State == platform.StateOpen && prog.Handle != "" {
+				capHandle = prog.Handle
+			}
 			out.Programs = append(out.Programs, prog)
 		}
+	}
+	if capHandle != "" {
+		c.SetCapHandle(capHandle)
 	}
 	if c.authenticated() && itemErr == nil {
 		// New invitations show up between complete listings too.

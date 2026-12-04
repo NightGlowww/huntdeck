@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -13,23 +14,53 @@ import (
 func TestHackerOneResearcherStatsCard(t *testing.T) {
 	ctx := context.Background()
 	withH1 := func(d *Deps) { d.Platforms = append(d.Platforms, PlatformInfo{Name: "hackerone"}) }
+	seedH1Prog := func(t *testing.T, e *testEnv) {
+		t.Helper()
+		if err := e.store.Write(ctx, func(tx *store.Tx) error {
+			_, err := tx.UpsertProgram(ctx, "hackerone", platform.Program{
+				Handle: "acme",
+				Name:   "Acme",
+				URL:    "https://hackerone.com/acme",
+				State:  platform.StateOpen,
+			})
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
 
-	t.Run("empty state shown when hackerone configured without synced stats", func(t *testing.T) {
+	t.Run("empty state moved to standing and platform stats page", func(t *testing.T) {
 		e := newTestEnv(t, withH1)
+		seedH1Prog(t, e)
 		c := e.client()
 		for _, path := range []string{"/reports", "/reports/analytics"} {
 			res, body := e.do(c, "GET", path, nil, nil)
 			if res.StatusCode != http.StatusOK {
 				t.Fatalf("%s status %d", path, res.StatusCode)
 			}
-			if !strings.Contains(body, `class="panel h1s-card"`) || !strings.Contains(body, "No HackerOne stats synced yet.") {
-				t.Errorf("%s missing empty H1 stats card", path)
+			if strings.Contains(body, `h1s-card`) {
+				t.Errorf("%s should no longer render compact h1s-card", path)
 			}
+		}
+		res, body := e.do(c, "GET", "/reports/standing", nil, nil)
+		if res.StatusCode != http.StatusOK {
+			t.Fatalf("/reports/standing status %d", res.StatusCode)
+		}
+		if !strings.Contains(body, `class="panel st-card is-empty"`) || !strings.Contains(body, "HackerOne") {
+			t.Errorf("/reports/standing missing empty HackerOne standing card")
+		}
+		res, body = e.do(c, "GET", "/stats/hackerone", nil, nil)
+		if res.StatusCode != http.StatusOK {
+			t.Fatalf("/stats/hackerone status %d", res.StatusCode)
+		}
+		if !strings.Contains(body, `class="panel h1s-card"`) || !strings.Contains(body, "No HackerOne stats synced yet.") {
+			t.Errorf("/stats/hackerone missing empty H1 stats card")
 		}
 	})
 
-	t.Run("populated 90d, 1y and all-time metrics and rank cutoff", func(t *testing.T) {
+	t.Run("populated 90d, 1y and all-time metrics and rank cutoff on standing and stats", func(t *testing.T) {
 		e := newTestEnv(t, withH1)
+		seedH1Prog(t, e)
 		rep90 := 7
 		sig1y := -2.67
 		repAll, pctAll, rankAll := 1250, 78, 42
@@ -50,42 +81,52 @@ func TestHackerOneResearcherStatsCard(t *testing.T) {
 			t.Fatal(err)
 		}
 		c := e.client()
-		for _, path := range []string{"/reports", "/reports/analytics"} {
-			res, body := e.do(c, "GET", path, nil, nil)
+		for _, tc := range []struct {
+			path string
+			ids  []string
+		}{
+			{"/reports/standing", []string{`id="st-h1-90d"`, `id="st-h1-1y"`, `id="st-h1-all"`}},
+			{"/stats/hackerone", []string{`id="h1s-90d"`, `id="h1s-1y"`, `id="h1s-all"`}},
+		} {
+			res, body := e.do(c, "GET", tc.path, nil, nil)
 			if res.StatusCode != http.StatusOK {
-				t.Fatalf("%s status %d", path, res.StatusCode)
+				t.Fatalf("%s status %d", tc.path, res.StatusCode)
+			}
+			for _, idAttr := range tc.ids {
+				if !strings.Contains(body, idAttr) {
+					t.Errorf("%s missing %s", tc.path, idAttr)
+				}
 			}
 			for _, want := range []string{
-				`id="h1s-90d"`, `id="h1s-1y"`, `id="h1s-all"`,
 				`90 Days`, `Past Year`, `All time`,
 				`h1s-val neg">-2.67</span>`,
 				`>3.40</span>`, `>78%</span>`, `>19.25</span>`, `>1,250</span>`, `>#42</span>`,
 				`href="https://hackerone.com/alice_example"`,
 			} {
 				if !strings.Contains(body, want) {
-					t.Errorf("%s missing %q", path, want)
+					t.Errorf("%s missing %q", tc.path, want)
 				}
 			}
 			if strings.Contains(body, "#250") {
-				t.Errorf("%s should not render rank > 100 (#250)", path)
+				t.Errorf("%s should not render rank > 100 (#250)", tc.path)
 			}
 		}
 
-		// Chinese locale renders translated headings and labels cleanly.
-		res, body := e.do(c, "GET", "/reports", nil, http.Header{"Accept-Language": {"zh-CN"}})
+		// Chinese locale renders translated headings and labels cleanly on /reports/standing.
+		res, body := e.do(c, "GET", "/reports/standing", nil, http.Header{"Accept-Language": {"zh-CN"}})
 		if res.StatusCode != http.StatusOK {
-			t.Fatalf("/reports (zh) status %d", res.StatusCode)
+			t.Fatalf("/reports/standing (zh) status %d", res.StatusCode)
 		}
-		for _, want := range []string{"HackerOne 个人指标", "最近 90 天", "过去一年", "全部时间", "声望值"} {
+		for _, want := range []string{"个人指标", "最近 90 天", "过去一年", "全部时间", "声望值"} {
 			if !strings.Contains(body, want) {
-				t.Errorf("/reports (zh) missing %q", want)
+				t.Errorf("/reports/standing (zh) missing %q", want)
 			}
 		}
 	})
 
 	t.Run("read-only copy hides personal H1 researcher stats", func(t *testing.T) {
 		e := newTestEnv(t, withH1, func(d *Deps) { d.ReadOnly = true })
-		rep := 7
+		rep := 1250
 		if err := e.store.SaveResearcherStats(ctx, "hackerone", platform.ResearcherStats{
 			Username:   "alice_example",
 			Last90Days: platform.ResearcherWindowStats{Reputation: &rep},
@@ -93,12 +134,157 @@ func TestHackerOneResearcherStatsCard(t *testing.T) {
 			t.Fatal(err)
 		}
 		c := e.client()
-		res, body := e.do(c, "GET", "/reports", nil, nil)
+		for _, path := range []string{"/reports", "/reports/analytics", "/reports/standing"} {
+			res, body := e.do(c, "GET", path, nil, nil)
+			if res.StatusCode != http.StatusOK {
+				t.Fatalf("%s status %d", path, res.StatusCode)
+			}
+			if strings.Contains(body, "alice_example") || strings.Contains(body, "h1s-card") || strings.Contains(body, "st-card") {
+				t.Errorf("readOnly %s leaked personal researcher stats", path)
+			}
+		}
+	})
+}
+
+func TestReportsStandingAndRefresh(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("empty standing page renders onboarding notice", func(t *testing.T) {
+		e := newTestEnv(t, func(d *Deps) { d.Platforms = nil })
+		res, body := e.do(e.client(), "GET", "/reports/standing", nil, nil)
 		if res.StatusCode != http.StatusOK {
 			t.Fatalf("status %d", res.StatusCode)
 		}
-		if strings.Contains(body, "alice_example") || strings.Contains(body, "h1s-card") {
-			t.Error("readOnly /reports leaked H1 researcher stats")
+		if !strings.Contains(body, "No platform accounts or reports found yet.") {
+			t.Error("expected empty state notice on /reports/standing")
+		}
+	})
+
+	t.Run("renders multi-platform cards, meters, alerts, and local report footer counts", func(t *testing.T) {
+		e := newTestEnv(t, func(d *Deps) {
+			for _, p := range []string{"hackerone", "bugcrowd", "intigriti", "yeswehack", "vulbox", "issuehunt", "gobugfree", "inspectiv"} {
+				d.Platforms = append(d.Platforms, PlatformInfo{Name: p})
+			}
+		})
+		e.addReports(t)
+
+		intPtr := func(v int) *int { return &v }
+		floatPtr := func(v float64) *float64 { return &v }
+		boolPtr := func(v bool) *bool { return &v }
+
+		fixtures := map[string]platform.ResearcherStats{
+			"bugcrowd": {
+				Username:            "bc_hunter",
+				Points:              intPtr(850),
+				Rank:                intPtr(321),
+				WeeklyCap:           intPtr(5),
+				WeeklyRemaining:     intPtr(0),
+				AtCap:               boolPtr(true),
+				CapReason:           "Submission accuracy below minimum threshold",
+				CapLiftAt:           "2026-12-10T00:00:00Z",
+				AcceptanceRate:      floatPtr(18.5),
+				AcceptanceThreshold: floatPtr(25),
+				EvaluatedCount:      intPtr(12),
+				MinEvaluated:        intPtr(10),
+				EvaluationWindow:    intPtr(90),
+			},
+			"intigriti": {
+				Username:         "it_hunter",
+				ProfileURL:       "https://app.intigriti.com/profile/it_hunter",
+				Country:          "BE",
+				Rank:             intPtr(112),
+				Verified:         boolPtr(true),
+				SanctionCleared:  boolPtr(true),
+				ProfileCompleted: boolPtr(true),
+				AllTime:          platform.ResearcherWindowStats{Reputation: intPtr(340)},
+			},
+			"yeswehack": {
+				Username:     "ywh_hunter",
+				ProfileURL:   "https://yeswehack.com/hunters/ywh_hunter",
+				Country:      "FR",
+				Points:       intPtr(450),
+				Rank:         intPtr(88),
+				Impact:       floatPtr(12.5),
+				ReportsCount: intPtr(19),
+				Verified:     boolPtr(true),
+			},
+			"vulbox": {
+				Username:       "vb_hunter",
+				RankLabel:      "9999+",
+				AcceptanceRate: floatPtr(20),
+				ReportsCount:   intPtr(5),
+				SeasonScore:    intPtr(120),
+				SeasonTier:     "白银",
+				LevelName:      "初级白帽",
+				LevelCur:       intPtr(33),
+				LevelMax:       intPtr(360),
+				LevelExp:       intPtr(114),
+			},
+			"issuehunt": {
+				Username:         "ih_hunter",
+				Country:          "JP",
+				FollowedPrograms: intPtr(4),
+			},
+			"gobugfree": {
+				Username:         "gbf_hunter",
+				Country:          "CH",
+				Points:           intPtr(75),
+				AssignedPrograms: intPtr(3),
+				Verified:         boolPtr(true),
+			},
+			"inspectiv": {
+				Username:    "ins_hunter",
+				DisplayName: "Ins Hunter",
+				Verified:    boolPtr(true),
+			},
+		}
+		for plat, rs := range fixtures {
+			if err := e.store.SaveResearcherStats(ctx, plat, rs); err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		res, body := e.do(e.client(), "GET", "/reports/standing", nil, nil)
+		if res.StatusCode != http.StatusOK {
+			t.Fatalf("status %d", res.StatusCode)
+		}
+		for _, want := range []string{
+			`@bc_hunter`, `0 / 5`, `18.5%`, `Submission allowance reached`, `Submission accuracy below minimum threshold`,
+			`class="st-meter"`, `@it_hunter`, `Sanction cleared`, `@ywh_hunter`, `>450</span>`, `>#88</span>`,
+			`@vb_hunter`, `9999&#43;`, `白银`, `初级白帽`, `33 / 360 EXP`,
+			`@ih_hunter`, `@gbf_hunter`, `@ins_hunter`,
+		} {
+			if !strings.Contains(body, want) {
+				t.Errorf("/reports/standing missing %q", want)
+			}
+		}
+	})
+
+	t.Run("refresh POST handler maps outcomes to flash redirects", func(t *testing.T) {
+		cases := []struct {
+			name    string
+			fn      func(context.Context) (int, int)
+			wantLoc string
+		}{
+			{"unavailable", nil, "/reports/standing?err=standing-unavailable"},
+			{"refreshed", func(context.Context) (int, int) { return 3, 0 }, "/reports/standing?msg=standing-refreshed"},
+			{"partial", func(context.Context) (int, int) { return 2, 1 }, "/reports/standing?msg=standing-partial"},
+			{"failed", func(context.Context) (int, int) { return 0, 2 }, "/reports/standing?err=standing-failed"},
+			{"none", func(context.Context) (int, int) { return 0, 0 }, "/reports/standing?msg=standing-none"},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				e := newTestEnv(t, func(d *Deps) { d.RefreshStanding = tc.fn })
+				c := e.client()
+				c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+				res, _ := e.do(c, "POST", "/reports/standing/refresh", url.Values{}, nil)
+				if res.StatusCode != http.StatusSeeOther {
+					t.Fatalf("status = %d, want 303", res.StatusCode)
+				}
+				if got := res.Header.Get("Location"); got != tc.wantLoc {
+					t.Fatalf("Location = %q, want %q", got, tc.wantLoc)
+				}
+			})
 		}
 	})
 }

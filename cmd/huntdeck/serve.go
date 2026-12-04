@@ -36,6 +36,7 @@ import (
 	"github.com/mdpsec/huntdeck/internal/testcreds"
 	"github.com/mdpsec/huntdeck/internal/version"
 	"github.com/mdpsec/huntdeck/internal/web"
+	"github.com/mdpsec/huntdeck/internal/weblogin"
 )
 
 const shutdownTimeout = 10 * time.Second
@@ -362,6 +363,9 @@ func serveOnce(parent context.Context, stderr io.Writer) (code int, again bool) 
 	seeds := &demoSeeds{st: a.store, dir: a.cfg.DataDir, log: log}
 	if !a.cfg.ReadOnly {
 		deps.DemoSeed, deps.SaveOwn = seeds, a.syncer.SaveOwn
+		deps.RefreshStanding = func(rctx context.Context) (int, int) {
+			return refreshPlatformStanding(rctx, platforms, sched, a.store, log)
+		}
 	}
 	if !a.cfg.ReadOnly { // a read-only copy never holds test credentials
 		keeper := testcreds.New(a.store, log, testcreds.Options{
@@ -585,4 +589,75 @@ func aiClient(cfg config.Config) *ai.Client {
 		return nil
 	}
 	return &ai.Client{BaseURL: cfg.AIBaseURL, APIKey: cfg.AIKey.Reveal(), Model: cfg.AIModel}
+}
+
+// refreshPlatformStanding fetches researcher standing concurrently from every
+// enabled platform that implements platform.ResearcherStatsFetcher and stores
+// each successful result under a 25s bound.
+func refreshPlatformStanding(ctx context.Context, platforms []configured, sched *scheduler.Schedule, st *store.Store, log *slog.Logger) (updated, failed int) {
+	rctx, cancel := context.WithTimeout(ctx, 25*time.Second)
+	defer cancel()
+
+	var bc *bugcrowd.Client
+	var fetchers []struct {
+		name    string
+		fetcher platform.ResearcherStatsFetcher
+	}
+	for _, p := range platforms {
+		name := p.Name()
+		if !sched.Enabled(name) {
+			continue
+		}
+		if name == "bugcrowd" {
+			if c, ok := p.Platform.(*bugcrowd.Client); ok {
+				bc = c
+			}
+		}
+		if f, ok := p.Platform.(platform.ResearcherStatsFetcher); ok {
+			fetchers = append(fetchers, struct {
+				name    string
+				fetcher platform.ResearcherStatsFetcher
+			}{name: name, fetcher: f})
+		}
+	}
+	if bc != nil {
+		if h, err := st.OpenHandle(rctx, "bugcrowd"); err == nil && h != "" {
+			bc.SetCapHandle(h)
+		}
+	}
+	if len(fetchers) == 0 {
+		return 0, 0
+	}
+
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	for _, target := range fetchers {
+		wg.Add(1)
+		go func(name string, f platform.ResearcherStatsFetcher) {
+			defer wg.Done()
+			rs, err := f.FetchResearcherStats(rctx)
+			if err != nil {
+				if errors.Is(err, platform.ErrNoWebLogin) || errors.Is(err, weblogin.ErrWaiting) {
+					return
+				}
+				log.Warn("researcher standing refresh failed", "platform", name, "err", err)
+				mu.Lock()
+				failed++
+				mu.Unlock()
+				return
+			}
+			if err := st.SaveResearcherStats(rctx, name, rs); err != nil {
+				log.Warn("researcher standing save failed", "platform", name, "err", err)
+				mu.Lock()
+				failed++
+				mu.Unlock()
+				return
+			}
+			mu.Lock()
+			updated++
+			mu.Unlock()
+		}(target.name, target.fetcher)
+	}
+	wg.Wait()
+	return updated, failed
 }

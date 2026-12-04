@@ -54,9 +54,47 @@ func (s *Store) ResearcherStats(ctx context.Context, platformName string) (*Rese
 	if err != nil {
 		return nil, fmt.Errorf("researcher stats %s: %w", platformName, err)
 	}
-	out := &ResearcherStats{Platform: platformName}
+	out, err := decodeResearcherStatsRow(platformName, username, capturedAt, raw)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// AllResearcherStats returns every platform's stored researcher standing, keyed by platform name.
+func (s *Store) AllResearcherStats(ctx context.Context) (map[string]ResearcherStats, error) {
+	rows, err := s.db.R.QueryContext(ctx, `
+		SELECT platform, username, captured_at, data
+		FROM researcher_stats
+		ORDER BY platform
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("all researcher stats: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	out := make(map[string]ResearcherStats)
+	for rows.Next() {
+		var platformName, username, capturedAt, raw string
+		if err := rows.Scan(&platformName, &username, &capturedAt, &raw); err != nil {
+			return nil, fmt.Errorf("all researcher stats scan: %w", err)
+		}
+		item, err := decodeResearcherStatsRow(platformName, username, capturedAt, raw)
+		if err != nil {
+			return nil, err
+		}
+		out[platformName] = item
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("all researcher stats rows: %w", err)
+	}
+	return out, nil
+}
+
+func decodeResearcherStatsRow(platformName, username, capturedAt, raw string) (ResearcherStats, error) {
+	out := ResearcherStats{Platform: platformName}
 	if err := json.Unmarshal([]byte(raw), &out.ResearcherStats); err != nil {
-		return nil, fmt.Errorf("researcher stats %s: decode: %w", platformName, err)
+		return out, fmt.Errorf("researcher stats %s: decode: %w", platformName, err)
 	}
 	if out.Username == "" {
 		out.Username = username

@@ -15,6 +15,18 @@ start) stay compatible within a major version.
 - HuntDeck Public has a shorter banner with a single self-hosting link.
   Feedback and the optional X account link are in the sidebar.
 
+## [2.4.0] - 2026-12-04
+
+### Added & Changed
+
+- **Reports › Standing (`/reports/standing`, `个人指标`)**:
+  - Added a dedicated third sub-tab (`Standing` / `个人指标`) alongside `Reports` and `Analytics` across `/reports`, `/reports/analytics`, and `/reports/standing`, keeping `Reports` navigation highlighted in the sidebar.
+  - Added `POST /reports/standing/refresh` for on-demand concurrent refreshing of stored personal researcher standing across all configured platforms, plus responsive cards (`32-reports.css`), semantic `<meter>` gauges for allowances/acceptance/level EXP, verification & tier badges, per-platform local report rollups, read-only tour/guard isolation, and full Chinese localization (`zh.json`).
+  - Removed the cramped compact HackerOne stats card from `/reports` and `/reports/analytics` headers so summary metrics span cleanly while keeping the compact H1 card on `/stats/hackerone`.
+- **Multi-Platform Researcher Standing (`platform.ResearcherStats`, `store.AllResearcherStats`)**:
+  - Extended `platform.ResearcherStats` with profile links, points/rank/impact, acceptance rates & evaluation thresholds, Bugcrowd weekly submission allowance & cap state, KYC/sanction/profile verification flags, season score/tier, level EXP progress, and followed/assigned program counts.
+  - Implemented `platform.ResearcherStatsFetcher` across Bugcrowd, Intigriti, YesWeHack, VulBox, IssueHunt, GObugfree, and Inspectiv alongside HackerOne (`ProfileURL`).
+
 ## [2.3.3] - 2026-12-04
 
 ### Fixed & Polished

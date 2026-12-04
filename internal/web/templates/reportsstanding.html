@@ -1,0 +1,118 @@
+{{define "topbar-actions"}}{{if .Data.CanRefresh}}<form class="tb-form" method="post" action="/reports/standing/refresh"><button type="submit" class="tb-btn" title="{{T "Fetch latest standing from configured platforms"}}"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg><span class="label">{{T "Refresh standing"}}</span></button></form>{{end}}<a class="tb-btn" href="/settings?tab=accounts" title="{{T "Manage platform credentials"}}"><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg><span class="label">{{T "Accounts"}}</span></a>{{end}}
+{{define "content"}}{{with .Data}}
+<h1 class="m-heading">{{T "Standing"}}</h1>
+<nav class="seg rsubnav" aria-label="{{T "Reports sections"}}"><a href="/reports">{{T "Reports"}}</a><a href="/reports/analytics">{{T "Analytics"}}</a><a class="on" aria-current="page" href="/reports/standing">{{T "Standing"}}</a></nav>
+<div class="stats rstats st-summary">
+  <div class="stat"><span class="l">{{T "Standing synced"}}</span><span class="v{{if not .SyncedCount}} zero{{end}}">{{num .SyncedCount}}</span><span class="h">{{if .ConfiguredCount}}{{TF "of %s configured" (num .ConfiguredCount)}}{{else}}{{T "across configured platforms"}}{{end}}</span></div>
+  <div class="stat"><span class="l">{{T "Verified accounts"}}</span><span class="v{{if not .VerifiedCount}} zero{{end}}">{{num .VerifiedCount}}</span><span class="h">{{T "KYC or identity verified"}}</span></div>
+  <a class="stat" href="/reports?status=all"><span class="l">{{T "Reports tracked"}}</span><span class="v{{if not .TotalReports}} zero{{end}}">{{num .TotalReports}}</span><span class="h">{{TF "%s valid · %s open" (num .TotalValid) (num .TotalOpen)}}</span></a>
+  <div class="stat"><span class="l">{{T "Last synced"}}</span><span class="v{{if .LatestCapture.IsZero}} zero{{end}}">{{if not .LatestCapture.IsZero}}{{ago .LatestCapture}}{{else}}—{{end}}</span><span class="h">{{if not .LatestCapture.IsZero}}{{datetime .LatestCapture}}{{else}}{{T "click Refresh or run a poll"}}{{end}}</span></div>
+</div>
+{{if not .Cards}}
+<section class="panel"><div class="empty-state">{{T "No platform accounts or reports found yet. Add your credentials in"}} <a class="link" href="/settings?tab=accounts">{{T "Settings"}} › {{T "Accounts"}}</a> {{T "and sync to view your standing across platforms."}}</div></section>
+{{else}}
+<div class="st-grid">
+{{range .Cards}}
+  <section class="panel st-card{{if not .HasData}} is-empty{{end}}">
+    <header class="panel-head st-head">
+      <div class="st-id">
+        {{template "ptag" .Platform}}
+        <div class="st-names">
+          <div class="st-title-row">
+            <h2>{{platformLabel .Platform}}</h2>
+            {{if .ProfileURL}}<a class="h1s-ext" href="{{.ProfileURL}}" target="_blank" rel="noopener noreferrer nofollow" title="{{T "Open profile"}}" aria-label="{{T "Open profile"}}"><svg class="i" aria-hidden="true"><use href="#i-external"/></svg></a>{{end}}
+          </div>
+          {{if or .Username .DisplayName .Country}}<div class="st-handle muted small">{{if .Username}}@{{.Username}}{{else if .DisplayName}}{{.DisplayName}}{{end}}{{if and .Username .DisplayName (ne .Username .DisplayName)}} · {{.DisplayName}}{{end}}{{with .Country}} · {{.}}{{end}}</div>{{end}}
+        </div>
+      </div>
+      <div class="st-right">
+        {{if .Badges}}<div class="st-badges">{{range .Badges}}<span class="chip st-chip{{with .Tone}} tone-{{.}}{{end}}">{{if .LabelKey}}{{T .LabelKey}}{{else}}{{.RawLabel}}{{end}}</span>{{end}}</div>{{end}}
+        {{if .HasData}}<span class="st-updated" title="{{datetime .CapturedAt}}">{{ago .CapturedAt}}</span>{{else}}<span class="chip st-chip">{{T "Not synced"}}</span>{{end}}
+      </div>
+    </header>
+    {{if .HasData}}
+      {{if .H1}}
+      <div class="h1s-card st-h1">
+        {{range .H1.Windows}}<input class="h1s-radio h1s-r-{{.Key}}" type="radio" name="st-h1-win" id="st-h1-{{.Key}}"{{if .Checked}} checked{{end}}>{{end}}
+        <div class="st-h1-bar">
+          <span class="muted small">{{T "Time window"}}</span>
+          <nav class="seg h1s-tabs" aria-label="{{T "Signal, Impact, Reputation and Rank across time windows"}}">
+            {{range .H1.Windows}}<label for="st-h1-{{.Key}}" data-h1s="{{.Key}}">{{T .LabelKey}}</label>{{end}}
+          </nav>
+        </div>
+        {{range .H1.Windows}}
+        <div class="h1s-pane h1s-p-{{.Key}}" role="region" aria-label="{{T .LabelKey}}">
+          <div class="h1s-metric" title="{{T "Average quality and validity of your recent submissions (up to 7)"}}">
+            <span class="h1s-val{{if .SignalNeg}} neg{{end}}">{{.Signal}}</span>
+            <span class="h1s-lbl">{{T "Signal"}}{{if ne .SignalPct "—"}} <span class="h1s-pct" title="{{T "How your Signal compares with other active researchers on HackerOne"}}">{{.SignalPct}}</span>{{end}}</span>
+          </div>
+          <div class="h1s-metric" title="{{T "Average severity and bounty weight of your valid submissions"}}">
+            <span class="h1s-val">{{.Impact}}</span>
+            <span class="h1s-lbl">{{T "Impact"}}{{if ne .ImpactPct "—"}} <span class="h1s-pct" title="{{T "How your Impact compares with other active researchers on HackerOne"}}">{{.ImpactPct}}</span>{{end}}</span>
+          </div>
+          <div class="h1s-metric">
+            <span class="h1s-val">{{.Reputation}}</span>
+            <span class="h1s-lbl">{{T "Reputation"}}</span>
+          </div>
+          <div class="h1s-metric" title="{{T "Global rank on HackerOne (shown when inside top 100)"}}">
+            <span class="h1s-val">{{.Rank}}</span>
+            <span class="h1s-lbl">{{T "Rank"}}</span>
+          </div>
+        </div>
+        {{end}}
+      </div>
+      {{else}}
+      <div class="st-body">
+        {{if .Metrics}}
+        <div class="st-metrics">
+          {{range .Metrics}}
+          <div class="st-metric">
+            <span class="st-mlbl">{{T .LabelKey}}</span>
+            <span class="st-mval{{with .Tone}} tone-{{.}}{{end}}">{{.Value}}</span>
+            {{if or .SubKey .SubValue}}<span class="st-msub">{{if .SubKey}}{{T .SubKey}}{{end}}{{if and .SubKey .SubValue}} {{end}}{{if .SubValue}}{{.SubValue}}{{end}}</span>{{end}}
+          </div>
+          {{end}}
+        </div>
+        {{end}}
+        {{if .Bars}}
+        <div class="st-bars">
+          {{range .Bars}}
+          <div class="st-bar-row">
+            <div class="st-bar-head"><span>{{T .LabelKey}}</span><span class="mono">{{.ValueText}}</span></div>
+            <meter class="st-meter" min="{{.Min}}" max="{{.Max}}" low="{{.Low}}" high="{{.High}}" optimum="{{.Optimum}}" value="{{.Value}}">{{.ValueText}}</meter>
+          </div>
+          {{end}}
+        </div>
+        {{end}}
+        {{if .AlertKey}}
+        <div class="st-alert" role="status">
+          <svg class="i" aria-hidden="true"><use href="#i-alert"/></svg>
+          <div>
+            <strong>{{T .AlertKey}}</strong>
+            {{with .AlertReason}}<div class="muted small">{{.}}</div>{{end}}
+            {{with .CapLiftAt}}<div class="muted small">{{T "Resets at"}} {{.}}</div>{{end}}
+          </div>
+        </div>
+        {{end}}
+        {{if and (not .Metrics) (not .Bars) (not .AlertKey)}}
+        <div class="empty-state small st-empty-body">{{T "Account session is active; no extra standing scores published by this platform."}}</div>
+        {{end}}
+      </div>
+      {{end}}
+    {{else}}
+    <div class="empty-state small st-empty-body">{{T .EmptyHintKey}}</div>
+    {{end}}
+    <footer class="st-foot">
+      {{if .ReportsTotal}}
+      <span class="st-foot-stats">{{num .ReportsTotal}} {{T (plural .ReportsTotal "report" "reports")}} · {{TF "%s valid · %s open" (num .ReportsValid) (num .ReportsOpen)}}{{with .Earned}} · {{range $i, $a := .}}{{if $i}} + {{end}}<span title="{{moneyFull $a.Value $a.Currency}}">{{money $a.Value $a.Currency}}</span>{{end}}{{end}}</span>
+      {{else}}
+      <span class="st-foot-stats muted">{{T "No synced reports yet"}}</span>
+      {{end}}
+      <a class="link st-foot-link" href="/reports?platform={{.Platform}}&amp;status=all">{{T "View reports"}} →</a>
+    </footer>
+  </section>
+{{end}}
+</div>
+{{end}}
+{{end}}
+{{end}}

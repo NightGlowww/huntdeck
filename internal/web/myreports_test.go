@@ -57,6 +57,7 @@ func TestReportsPages(t *testing.T) {
 	for _, want := range []string{
 		`class="seg rsubnav"`,
 		`href="/reports/analytics">Analytics</a>`,
+		`href="/reports/standing">Standing</a>`,
 		`class="rdist-bar"`,
 		`href="/reports?status=valid"`,
 		`href="/reports?platform=fake&amp;status=all"`,
@@ -184,7 +185,7 @@ func TestReportActions(t *testing.T) {
 func TestReportsHiddenReadOnly(t *testing.T) {
 	e := newTestEnv(t, func(d *Deps) { d.ReadOnly = true })
 	c := e.client()
-	for p, shot := range map[string]string{"/reports": "tour/reports.webp", "/reports/analytics": "tour/analytics.webp"} {
+	for p, shot := range map[string]string{"/reports": "tour/reports.webp", "/reports/analytics": "tour/analytics.webp", "/reports/standing": "tour/analytics.webp"} {
 		res, body := e.do(c, "GET", p, nil, nil)
 		if res.StatusCode != http.StatusOK || !strings.Contains(body, shot) || !strings.Contains(body, "made-up") || strings.Contains(body, "<table") {
 			t.Errorf("%s in a read-only copy: %d, not the tour", p, res.StatusCode)
@@ -194,6 +195,9 @@ func TestReportsHiddenReadOnly(t *testing.T) {
 		if res, _ := e.do(c, "GET", p, nil, nil); res.StatusCode != http.StatusNotFound {
 			t.Errorf("%s: %d in a read-only copy", p, res.StatusCode)
 		}
+	}
+	if res, _ := e.do(c, "POST", "/reports/standing/refresh", url.Values{}, nil); res.StatusCode != http.StatusNotFound {
+		t.Errorf("POST /reports/standing/refresh in read-only copy: %d, want 404", res.StatusCode)
 	}
 	if res, _ := e.do(c, "POST", "/reports", url.Values{}, nil); res.StatusCode == http.StatusOK {
 		t.Error("a read-only copy takes a POST to Reports")

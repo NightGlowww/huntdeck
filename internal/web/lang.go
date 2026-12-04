@@ -28,7 +28,7 @@ var pageTitleKeys = map[string]bool{
 	"Targets": true, "Changes": true, "Disclosed": true, "Methodology": true,
 	"Settings": true, "Notifications": true, "API": true, "Feedback": true,
 	"Match": true, "Search": true, "Sign in": true, "Disclosed reports": true,
-	"Scope check": true,
+	"Scope check": true, "Standing": true,
 }
 
 // langLink is one language in the switcher.

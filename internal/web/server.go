@@ -103,6 +103,9 @@ type Deps struct {
 	Platforms []PlatformInfo
 	// BugcrowdCaps answers what the account may still submit, for the polling row.
 	BugcrowdCaps func(ctx context.Context) (bugcrowd.SubmissionCaps, bool)
+	// RefreshStanding refreshes researcher standing across configured
+	// platforms on demand, saving any updated rows into the store.
+	RefreshStanding func(ctx context.Context) (updated int, failed int)
 	// WebSyncs are the platforms with a browser sync set up, by name.
 	WebSyncs map[string]platform.WebSyncer
 	Schedule Schedule
@@ -236,7 +239,7 @@ type server struct {
 // NewHandler returns the root HTTP handler.
 func NewHandler(d Deps) (http.Handler, error) {
 	if d.ReadOnly { // never anything of the account's, whatever the caller passed
-		d.Accounts, d.Restart, d.Browser, d.SignIn, d.VNC, d.DemoSeed, d.WebSyncs, d.MailBundle, d.Logs = nil, nil, nil, nil, nil, nil, nil, nil, nil
+		d.Accounts, d.Restart, d.Browser, d.SignIn, d.VNC, d.DemoSeed, d.WebSyncs, d.MailBundle, d.Logs, d.RefreshStanding = nil, nil, nil, nil, nil, nil, nil, nil, nil, nil
 		d.TestCredentials = nil
 	}
 	s := &server{Deps: d}
@@ -334,6 +337,8 @@ func NewHandler(d Deps) (http.Handler, error) {
 	mux.HandleFunc("GET /paid", s.paid)
 	mux.HandleFunc("GET /reports", s.myReports)
 	mux.HandleFunc("GET /reports/analytics", s.reportsAnalytics)
+	mux.HandleFunc("GET /reports/standing", s.reportsStanding)
+	mux.HandleFunc("POST /reports/standing/refresh", s.refreshStanding)
 	mux.HandleFunc("GET /reports.csv", s.myReportsCSV)
 	mux.HandleFunc("GET /reports/new", s.newReportForm)
 	mux.HandleFunc("POST /reports/new", s.saveNewReport)
@@ -761,6 +766,9 @@ var flashMessages = map[string]string{
 	"report-deleted":             "Report deleted.",
 	"invite-accepting":           "Accepting: the platform is slow to answer (it may be signing in). Refresh in a minute; the program refreshes once it's accepted.",
 	"browser-signin-started":     "Sign-in started. Watch the screen or refresh in a moment.",
+	"standing-refreshed":         "Standing refreshed from configured platforms.",
+	"standing-partial":           "Standing refreshed; one or more platforms could not be read (see server log).",
+	"standing-none":              "No platform logins are ready to fetch standing yet.",
 }
 
 var flashErrors = map[string]string{ //nolint:gosec // flash message keys, not credentials
@@ -779,4 +787,6 @@ var flashErrors = map[string]string{ //nolint:gosec // flash message keys, not c
 	"browser-busy":               "A login is running in the browser just now: close it once that's done.",
 	"browser-signin-unavailable": "Immediate sign-in isn't available in this process.",
 	"browser-signin-busy":        "A sign-in for this platform is already running.",
+	"standing-unavailable":       "Refreshing standing isn't available in this process.",
+	"standing-failed":            "Could not refresh standing from any configured platform; see the server log.",
 }

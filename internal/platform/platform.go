@@ -729,11 +729,43 @@ type ResearcherWindowStats struct {
 	Rank             *int     `json:"rank,omitempty"`
 }
 
-// ResearcherStats is the user's own standing on a platform across time windows.
+// ResearcherStats is the user's own standing on a platform across time windows
+// and platform-specific standing indicators (allowance, accuracy, rank, KYC).
 type ResearcherStats struct {
 	Username           string                `json:"username,omitempty"`
+	ProfileURL         string                `json:"profile_url,omitempty"`
+	DisplayName        string                `json:"display_name,omitempty"`
+	Country            string                `json:"country,omitempty"`
 	Last90Days         ResearcherWindowStats `json:"last_90_days"`
 	PastYear           ResearcherWindowStats `json:"past_year"`
 	AllTime            ResearcherWindowStats `json:"all_time"`
 	TrialResetOnTriage *bool                 `json:"trial_reset_on_triage,omitempty"`
+
+	Points              *int     `json:"points,omitempty"`
+	Rank                *int     `json:"rank,omitempty"`
+	RankLabel           string   `json:"rank_label,omitempty"`
+	Impact              *float64 `json:"impact,omitempty"`
+	AcceptanceRate      *float64 `json:"acceptance_rate,omitempty"`
+	AcceptanceThreshold *float64 `json:"acceptance_threshold,omitempty"`
+	EvaluatedCount      *int     `json:"evaluated_count,omitempty"`
+	MinEvaluated        *int     `json:"min_evaluated,omitempty"`
+	EvaluationWindow    *int     `json:"evaluation_window_days,omitempty"`
+	WeeklyCap           *int     `json:"weekly_cap,omitempty"`
+	WeeklyRemaining     *int     `json:"weekly_remaining,omitempty"`
+	AtCap               *bool    `json:"at_cap,omitempty"`
+	CapReason           string   `json:"cap_reason,omitempty"`
+	CapLiftAt           string   `json:"cap_lift_at,omitempty"`
+	Verified            *bool    `json:"verified,omitempty"`
+	SanctionCleared     *bool    `json:"sanction_cleared,omitempty"`
+	ProfileCompleted    *bool    `json:"profile_completed,omitempty"`
+	ReportsCount        *int     `json:"reports_count,omitempty"`
+	SeasonScore         *int     `json:"season_score,omitempty"`
+	SeasonTier          string   `json:"season_tier,omitempty"`
+	LevelName           string   `json:"level_name,omitempty"`
+	LevelExp            *int     `json:"level_exp,omitempty"`
+	LevelCur            *int     `json:"level_cur,omitempty"`
+	LevelMax            *int     `json:"level_max,omitempty"`
+	MonthBounty         string   `json:"month_bounty,omitempty"`
+	FollowedPrograms    *int     `json:"followed_programs,omitempty"`
+	AssignedPrograms    *int     `json:"assigned_programs,omitempty"`
 }
