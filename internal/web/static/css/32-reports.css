@@ -1,16 +1,18 @@
 /* Your reports (reports.html, report.html, reportform.html,
    reportsanalytics.html): private pages of the user's own reports. */
-.rlist th.c-prog { width: 230px; }
-.rlist th.c-sev { width: 150px; }
-.rlist th.c-state { width: 124px; }
-.rlist th.c-bounty { width: 96px; }
+.rlist th.c-prog { width: 210px; }
+.rlist th.c-sev { width: 108px; }
+.rlist th.c-state { width: 100px; }
+.rlist th.c-bounty { width: 88px; }
 .rlist th:is(.c-submitted, .c-triaged, .c-closed) { width: 104px; }
-.rlist th.c-activity { width: 112px; }
+.rlist th.c-activity { width: 118px; }
 table.rlist :is(.c-triaged, .c-closed):not(.col-show) { display: none !important; } /* until chosen in Customize; cards too */
+.rlist :is(th, td):is(.c-sev, .c-state, .c-bounty, .c-submitted, .c-triaged, .c-closed) { padding-inline: 8px; text-align: center; }
+.rlist th:is(.c-sev, .c-state, .c-bounty, .c-submitted, .c-triaged, .c-closed) a { justify-content: center; }
 .rlist td.c-bounty { line-height: 1.25; }
 .rlist tr.quiet td { opacity: .62; }
-.rlist .rtitle-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
-.rlist .rtitle { min-width: 0; overflow-wrap: anywhere; }
+.rlist .rtitle-row { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; min-width: 0; }
+.rlist .rtitle { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rlist .ic { width: 12px; height: 12px; margin-left: 0; vertical-align: middle; }
 .rlist .c-report .chip { margin-left: 0; vertical-align: middle; flex: none; }
 .rlist td.c-activity .rcomments { display: inline-flex; align-items: center; gap: 3px; vertical-align: middle; }
@@ -20,10 +22,12 @@ table.rlist :is(.c-triaged, .c-closed):not(.col-show) { display: none !important
 .c-report .ext:hover, .rhead .ext:hover { color: var(--accent); }
 .c-report .ext .i { width: 13px; height: 13px; }
 @media (max-width: 1600px) {
-  .rlist th.c-prog { width: 190px; }
-  .rlist th.c-sev { width: 128px; }
+  .rlist th.c-prog { width: 180px; }
+  .rlist th.c-sev { width: 100px; }
+  .rlist th.c-state { width: 94px; }
+  .rlist th.c-bounty { width: 84px; }
 }
-@media (min-width: 2200px) { .rlist th.c-prog { width: 300px; } }
+@media (min-width: 2200px) { .rlist th.c-prog { width: 260px; } }
 
 /* A report's state: open neutral, valid good, duplicate or informative a
    warning, the rest rejected. */
@@ -299,6 +303,10 @@ svg.agree { display: block; width: 100%; height: 12px; margin-bottom: 10px; bord
   .h1s-pane { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .h1s-metric:nth-child(odd) { border-left: 0; }
   .h1s-metric:nth-child(n + 3) { border-top: 1px solid var(--border); }
+}
+@media (max-width: 900px) {
+  .rlist .rtitle-row { flex-wrap: wrap; gap: 4px 6px; }
+  .rlist .rtitle { flex: 1 1 auto; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 }
 @media (max-width: 700px) {
   nav.rstatus-segs { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; scrollbar-width: none; }

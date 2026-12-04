@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"io/fs"
 	"net/http"
 	"net/url"
 	"slices"
@@ -452,5 +453,24 @@ func TestReportTimelinePayments(t *testing.T) {
 	}
 	if !slices.Equal(got, []string{"Bounty awarded: $2,000"}) {
 		t.Errorf("payment-only timeline = %q", got)
+	}
+}
+
+func TestReportsTableAlignmentAndEllipsis(t *testing.T) {
+	cssBytes, err := fs.ReadFile(staticFS, "static/css/32-reports.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	css := string(cssBytes)
+	for _, want := range []string{
+		`.rlist :is(th, td):is(.c-sev, .c-state, .c-bounty, .c-submitted, .c-triaged, .c-closed) { padding-inline: 8px; text-align: center; }`,
+		`.rlist th:is(.c-sev, .c-state, .c-bounty, .c-submitted, .c-triaged, .c-closed) a { justify-content: center; }`,
+		`.rlist .rtitle-row { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; min-width: 0; }`,
+		`.rlist .rtitle { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }`,
+		`@media (max-width: 900px)`,
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("32-reports.css lacks %q", want)
+		}
 	}
 }

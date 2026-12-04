@@ -15,6 +15,14 @@ start) stay compatible within a major version.
 - HuntDeck Public has a shorter banner with a single self-hosting link.
   Feedback and the optional X account link are in the sidebar.
 
+## [2.3.3] - 2026-12-04
+
+### Fixed & Polished
+
+- **Reports Table Alignment & Title Ellipsis (`/reports`, `32-reports.css`)**:
+  - Centered `.c-sev`, `.c-state`, `.c-bounty`, `.c-submitted`, `.c-triaged`, and `.c-closed` headers and cells under uniform, tighter column widths so status/severity/payout/date columns read with balanced spacing instead of wide visual gaps.
+  - Truncated `.rlist .rtitle` cleanly with a single-line ellipsis on desktop so external link icons and status chips stay inline rather than wrapping beneath long report titles, while preserving full multi-line wrapping on `<=900px` mobile cards.
+
 ## [2.3.2] - 2026-12-04
 
 ### Changed & Polished
