@@ -29,7 +29,7 @@ func TestFetchResearcherStats(t *testing.T) {
 				return
 			}
 			w.Header().Set("Content-Type", "text/html")
-			_, _ = w.Write([]byte(`<div data-react-props="{&quot;submissionThrottleCaps&quot;:{&quot;reason&quot;:&quot;weekly_limit&quot;,&quot;weeklyCap&quot;:6,&quot;weeklyRemaining&quot;:4,&quot;atCap&quot;:false,&quot;acceptanceRate&quot;:83.5,&quot;threshold&quot;:50.0,&quot;evaluatedCount&quot;:12,&quot;minEvaluated&quot;:5,&quot;evaluationWindowDays&quot;:90}}"></div>`))
+			_, _ = w.Write([]byte(`<div data-react-props="{&quot;submissionThrottleCaps&quot;:{&quot;reason&quot;:&quot;weekly_limit&quot;,&quot;weeklyCap&quot;:6,&quot;weeklyRemaining&quot;:4,&quot;weeklyNextSlotAt&quot;:&quot;2026-10-16T12:00:00Z&quot;,&quot;openLimit&quot;:5,&quot;earliestLiftAt&quot;:&quot;2026-10-17T08:00:00Z&quot;,&quot;atCap&quot;:false,&quot;acceptanceRate&quot;:83.5,&quot;threshold&quot;:50.0,&quot;evaluatedCount&quot;:12,&quot;minEvaluated&quot;:5,&quot;evaluationWindowDays&quot;:90}}"></div>`))
 		}))
 		defer srv.Close()
 
@@ -45,6 +45,15 @@ func TestFetchResearcherStats(t *testing.T) {
 		}
 		if rs.WeeklyCap == nil || *rs.WeeklyCap != 6 || rs.WeeklyRemaining == nil || *rs.WeeklyRemaining != 4 {
 			t.Errorf("weekly cap/rem = %v/%v, want 6/4", rs.WeeklyCap, rs.WeeklyRemaining)
+		}
+		if rs.WeeklyNextSlotAt != "2026-10-16T12:00:00Z" {
+			t.Errorf("weeklyNextSlotAt = %q, want 2026-10-16T12:00:00Z", rs.WeeklyNextSlotAt)
+		}
+		if rs.OpenLimit == nil || *rs.OpenLimit != 5 {
+			t.Errorf("openLimit = %v, want 5", rs.OpenLimit)
+		}
+		if rs.CapLiftAt != "2026-10-17T08:00:00Z" {
+			t.Errorf("capLiftAt = %q, want 2026-10-17T08:00:00Z", rs.CapLiftAt)
 		}
 		if rs.AcceptanceRate == nil || *rs.AcceptanceRate != 83.5 || rs.AcceptanceThreshold == nil || *rs.AcceptanceThreshold != 50.0 {
 			t.Errorf("acceptance = %v/%v, want 83.5/50.0", rs.AcceptanceRate, rs.AcceptanceThreshold)

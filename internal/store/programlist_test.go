@@ -515,3 +515,42 @@ func TestIgnoredFacet(t *testing.T) {
 		}
 	}
 }
+
+func TestSignalRequirementHandle(t *testing.T) {
+	ctx := context.Background()
+	s, _ := listFixture(t)
+
+	// listFixture sets MinSignal on globex ("fake" platform) and not on acme/initech/hooli.
+	got, err := s.SignalRequirementHandle(ctx, "fake")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != "globex" {
+		t.Fatalf("SignalRequirementHandle(fake) = %q, want globex", got)
+	}
+
+	// Missing platform returns "", nil.
+	empty, err := s.SignalRequirementHandle(ctx, "hackerone")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if empty != "" {
+		t.Fatalf("SignalRequirementHandle(hackerone) = %q, want empty", empty)
+	}
+
+	// Ignored program is excluded.
+	p, err := s.Program(ctx, "fake", "globex")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetIgnored(ctx, p.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	got, err = s.SignalRequirementHandle(ctx, "fake")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != "" {
+		t.Fatalf("SignalRequirementHandle after ignore = %q, want empty", got)
+	}
+}

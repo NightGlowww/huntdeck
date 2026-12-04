@@ -74,6 +74,9 @@ type Client struct {
 	invitesMu sync.Mutex
 	invites   []webInvite // from the last listing (see invitePrograms)
 	invitesAt time.Time
+
+	quotaMu     sync.Mutex
+	quotaHandle string
 }
 
 // Options configures a Client.

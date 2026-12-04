@@ -97,9 +97,49 @@ const researcherStatsSnapshotQuery = `query UserProfileStatsCardSnapshot($userna
   }
 }`
 
+const defaultQuotaHandle = "security"
+
+// SetQuotaHandle sets the program handle used to query per-researcher
+// submission quota. Empty values are ignored.
+func (c *Client) SetQuotaHandle(handle string) {
+	handle = strings.TrimSpace(handle)
+	if handle == "" {
+		return
+	}
+	c.quotaMu.Lock()
+	c.quotaHandle = handle
+	c.quotaMu.Unlock()
+}
+
+func (c *Client) effectiveQuotaHandle() string {
+	c.quotaMu.Lock()
+	h := c.quotaHandle
+	c.quotaMu.Unlock()
+	if h == "" {
+		return defaultQuotaHandle
+	}
+	return h
+}
+
+const researcherTrialResetQuery = `query ResearcherTrialReset {
+  me {
+    id
+    trial_report_reset_process
+  }
+}`
+
+const researcherSubmissionQuotaQuery = `query ResearcherSubmissionQuota($handle: String!) {
+  me {
+    id
+    remaining_reports(team_handle: $handle)
+    exhaustion_reason(team_handle: $handle)
+    subject_to_signal_requirement(team_handle: $handle)
+  }
+}`
+
 // FetchResearcherStats reads the signed-in user's Signal, Impact,
 // Reputation and Rank across 90 days, past year and all time via the
-// website GraphQL endpoint.
+// website GraphQL endpoint, plus best-effort submission quota.
 func (c *Client) FetchResearcherStats(ctx context.Context) (platform.ResearcherStats, error) {
 	if !c.loggedIn() {
 		return platform.ResearcherStats{}, ErrNoSession
@@ -119,17 +159,23 @@ func (c *Client) FetchResearcherStats(ctx context.Context) (platform.ResearcherS
 			PastYear           *gqlWindowStats `json:"past_year"`
 		} `json:"me"`
 	}
+	var out platform.ResearcherStats
 	err := c.webGraphQL(ctx, researcherStatsCombinedQuery, nil, &data, func() bool { return data.Me != nil })
 	if err != nil {
 		if strings.Contains(err.Error(), "graphql:") {
-			return c.fetchResearcherStatsSeparate(ctx)
+			out, err = c.fetchResearcherStatsSeparate(ctx)
+			if err != nil {
+				return platform.ResearcherStats{}, err
+			}
+			c.fetchSubmissionQuota(ctx, &out)
+			return out, nil
 		}
 		return platform.ResearcherStats{}, fmt.Errorf("hackerone: researcher stats: %w", err)
 	}
 	if data.Me == nil {
 		return platform.ResearcherStats{}, errors.New("hackerone: researcher stats: the website session isn't signed in")
 	}
-	out := platform.ResearcherStats{
+	out = platform.ResearcherStats{
 		Username:           strings.TrimSpace(data.Me.Username),
 		TrialResetOnTriage: data.Me.TrialResetOnTriage,
 		AllTime: gqlWindowStats{
@@ -150,6 +196,7 @@ func (c *Client) FetchResearcherStats(ctx context.Context) (platform.ResearcherS
 	if out.Username != "" {
 		out.ProfileURL = "https://hackerone.com/" + out.Username
 	}
+	c.fetchSubmissionQuota(ctx, &out)
 	return out, nil
 }
 
@@ -158,7 +205,8 @@ func (c *Client) fetchResearcherStatsSeparate(ctx context.Context) (platform.Res
 		Me *struct {
 			ID string `json:"id"`
 			gqlWindowStats
-			Username string `json:"username"`
+			Username           string `json:"username"`
+			TrialResetOnTriage *bool  `json:"trial_report_reset_process"`
 		} `json:"me"`
 	}
 	if err := c.webGraphQL(ctx, researcherStatsAllTimeQuery, nil, &allData, func() bool { return allData.Me != nil }); err != nil {
@@ -168,9 +216,21 @@ func (c *Client) fetchResearcherStatsSeparate(ctx context.Context) (platform.Res
 		return platform.ResearcherStats{}, errors.New("hackerone: researcher stats: the website session isn't signed in")
 	}
 	out := platform.ResearcherStats{
-		Username:   strings.TrimSpace(allData.Me.Username),
-		ProfileURL: "",
-		AllTime:    allData.Me.toPlatform(),
+		Username:           strings.TrimSpace(allData.Me.Username),
+		ProfileURL:         "",
+		TrialResetOnTriage: allData.Me.TrialResetOnTriage,
+		AllTime:            allData.Me.toPlatform(),
+	}
+	if out.TrialResetOnTriage == nil {
+		var tData struct {
+			Me *struct {
+				ID                 string `json:"id"`
+				TrialResetOnTriage *bool  `json:"trial_report_reset_process"`
+			} `json:"me"`
+		}
+		if err := c.webGraphQL(ctx, researcherTrialResetQuery, nil, &tData, nil); err == nil && tData.Me != nil {
+			out.TrialResetOnTriage = tData.Me.TrialResetOnTriage
+		}
 	}
 	if out.Username == "" {
 		return out, nil
@@ -197,4 +257,27 @@ func (c *Client) fetchResearcherStatsSeparate(ctx context.Context) (platform.Res
 		}
 	}
 	return out, nil
+}
+
+// fetchSubmissionQuota queries per-researcher submission quota best-effort.
+// Any GraphQL error, null response, or partial failure is ignored so
+// researcher stats never fail because of quota field availability.
+func (c *Client) fetchSubmissionQuota(ctx context.Context, out *platform.ResearcherStats) {
+	var qData struct {
+		Me *struct {
+			ID                         string  `json:"id"`
+			RemainingReports           *int    `json:"remaining_reports"`
+			ExhaustionReason           *string `json:"exhaustion_reason"`
+			SubjectToSignalRequirement *bool   `json:"subject_to_signal_requirement"`
+		} `json:"me"`
+	}
+	vars := map[string]any{"handle": c.effectiveQuotaHandle()}
+	if err := c.webGraphQL(ctx, researcherSubmissionQuotaQuery, vars, &qData, nil); err != nil || qData.Me == nil {
+		return
+	}
+	out.RemainingReports = qData.Me.RemainingReports
+	if qData.Me.ExhaustionReason != nil {
+		out.ExhaustionReason = strings.TrimSpace(*qData.Me.ExhaustionReason)
+	}
+	out.SubjectToSignalReq = qData.Me.SubjectToSignalRequirement
 }

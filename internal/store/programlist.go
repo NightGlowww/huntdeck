@@ -602,3 +602,20 @@ func (s *Store) OpenHandle(ctx context.Context, platform string) (string, error)
 	}
 	return handle, nil
 }
+
+// SignalRequirementHandle returns an open, non-removed, non-ignored program
+// handle on platform that has a non-null Signal requirement, ordered by highest
+// HuntScore then handle. Returns "", nil when none exists.
+func (s *Store) SignalRequirementHandle(ctx context.Context, platform string) (string, error) {
+	var handle string
+	err := s.db.R.QueryRowContext(ctx, `SELECT handle FROM programs
+		WHERE platform = ? AND state = 'open' AND removed_at IS NULL AND ignored = 0 AND req_min_signal IS NOT NULL
+		ORDER BY hunt_score DESC, handle LIMIT 1`, platform).Scan(&handle)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("signal requirement handle: %w", err)
+	}
+	return handle, nil
+}

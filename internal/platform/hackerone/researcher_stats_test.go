@@ -33,6 +33,7 @@ func TestFetchResearcherStats(t *testing.T) {
 	tests := []struct {
 		name         string
 		noWeb        bool
+		quotaHandle  string
 		handler      func(t *testing.T, bodyQuery string, vars map[string]any, sess string, w http.ResponseWriter)
 		wantErr      bool
 		wantNoWeb    bool
@@ -193,6 +194,174 @@ func TestFetchResearcherStats(t *testing.T) {
 				}
 			},
 		},
+		{
+			name:        "submission quota numeric remaining_reports and subject_to_signal_requirement",
+			quotaHandle: "  acme-h1  ",
+			handler: func(t *testing.T, q string, vars map[string]any, _ string, w http.ResponseWriter) {
+				switch {
+				case strings.Contains(q, "me { id }"):
+					_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"me": map[string]any{"id": "gid://1"}}})
+				case strings.HasPrefix(q, "query ResearcherSubmissionQuota"):
+					if gotHandle, _ := vars["handle"].(string); gotHandle != "acme-h1" {
+						t.Errorf("quota handle = %q, want acme-h1", gotHandle)
+					}
+					_ = json.NewEncoder(w).Encode(map[string]any{
+						"data": map[string]any{
+							"me": map[string]any{
+								"id":                            "gid://1",
+								"remaining_reports":             3,
+								"exhaustion_reason":             nil,
+								"subject_to_signal_requirement": true,
+							},
+						},
+					})
+				default:
+					_ = json.NewEncoder(w).Encode(map[string]any{
+						"data": map[string]any{
+							"me": map[string]any{
+								"id":       "gid://1",
+								"username": "alice_example",
+							},
+						},
+					})
+				}
+			},
+			wantUsername: "alice_example",
+			check: func(t *testing.T, rs platform.ResearcherStats) {
+				t.Helper()
+				if rs.RemainingReports == nil || *rs.RemainingReports != 3 {
+					t.Errorf("remaining_reports = %v, want 3", rs.RemainingReports)
+				}
+				if rs.ExhaustionReason != "" {
+					t.Errorf("exhaustion_reason = %q, want empty", rs.ExhaustionReason)
+				}
+				if rs.SubjectToSignalReq == nil || !*rs.SubjectToSignalReq {
+					t.Errorf("subject_to_signal_requirement = %v, want true", rs.SubjectToSignalReq)
+				}
+			},
+		},
+		{
+			name: "submission quota zero remaining_reports with exhaustion_reason and default security handle",
+			handler: func(t *testing.T, q string, vars map[string]any, _ string, w http.ResponseWriter) {
+				switch {
+				case strings.Contains(q, "me { id }"):
+					_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"me": map[string]any{"id": "gid://1"}}})
+				case strings.HasPrefix(q, "query ResearcherSubmissionQuota"):
+					if gotHandle, _ := vars["handle"].(string); gotHandle != "security" {
+						t.Errorf("default quota handle = %q, want security", gotHandle)
+					}
+					_ = json.NewEncoder(w).Encode(map[string]any{
+						"data": map[string]any{
+							"me": map[string]any{
+								"id":                            "gid://1",
+								"remaining_reports":             0,
+								"exhaustion_reason":             "platform_budget",
+								"subject_to_signal_requirement": false,
+							},
+						},
+					})
+				default:
+					_ = json.NewEncoder(w).Encode(map[string]any{
+						"data": map[string]any{
+							"me": map[string]any{
+								"id":       "gid://1",
+								"username": "alice_example",
+							},
+						},
+					})
+				}
+			},
+			wantUsername: "alice_example",
+			check: func(t *testing.T, rs platform.ResearcherStats) {
+				t.Helper()
+				if rs.RemainingReports == nil || *rs.RemainingReports != 0 {
+					t.Errorf("remaining_reports = %v, want 0", rs.RemainingReports)
+				}
+				if rs.ExhaustionReason != "platform_budget" {
+					t.Errorf("exhaustion_reason = %q, want platform_budget", rs.ExhaustionReason)
+				}
+				if rs.SubjectToSignalReq == nil || *rs.SubjectToSignalReq {
+					t.Errorf("subject_to_signal_requirement = %v, want false", rs.SubjectToSignalReq)
+				}
+			},
+		},
+		{
+			name: "submission quota graphql error is ignored gracefully",
+			handler: func(_ *testing.T, q string, _ map[string]any, _ string, w http.ResponseWriter) {
+				switch {
+				case strings.Contains(q, "me { id }"):
+					_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"me": map[string]any{"id": "gid://1"}}})
+				case strings.HasPrefix(q, "query ResearcherSubmissionQuota"):
+					_ = json.NewEncoder(w).Encode(map[string]any{
+						"errors": []map[string]any{{"message": "Field 'remaining_reports' doesn't exist"}},
+					})
+				default:
+					_ = json.NewEncoder(w).Encode(map[string]any{
+						"data": map[string]any{
+							"me": map[string]any{
+								"id":       "gid://1",
+								"username": "alice_example",
+								"signal":   2.0,
+							},
+						},
+					})
+				}
+			},
+			wantUsername: "alice_example",
+			check: func(t *testing.T, rs platform.ResearcherStats) {
+				t.Helper()
+				if rs.AllTime.Signal == nil || *rs.AllTime.Signal != 2.0 {
+					t.Errorf("all_time signal = %v, want 2.0", rs.AllTime.Signal)
+				}
+				if rs.RemainingReports != nil || rs.ExhaustionReason != "" || rs.SubjectToSignalReq != nil {
+					t.Errorf("expected nil/empty quota fields on fallback, got rem=%v reason=%q sig=%v", rs.RemainingReports, rs.ExhaustionReason, rs.SubjectToSignalReq)
+				}
+			},
+		},
+		{
+			name: "separate fallback path still populates trial_report_reset_process and quota",
+			handler: func(_ *testing.T, q string, vars map[string]any, _ string, w http.ResponseWriter) {
+				switch {
+				case strings.Contains(q, "me { id }"):
+					_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"me": map[string]any{"id": "gid://1"}}})
+				case strings.HasPrefix(q, "query ResearcherStats "):
+					_ = json.NewEncoder(w).Encode(map[string]any{"errors": []map[string]any{{"message": "Field 'statistics_snapshot' doesn't exist"}}})
+				case strings.HasPrefix(q, "query ResearcherStatsAllTime"):
+					_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"me": map[string]any{"id": "gid://1", "username": "dave_example", "reputation": 22}}})
+				case strings.HasPrefix(q, "query ResearcherTrialReset"):
+					_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"me": map[string]any{"id": "gid://1", "trial_report_reset_process": true}}})
+				case strings.HasPrefix(q, "query UserProfileStatsCardSnapshot"):
+					snap, _ := vars["snapshotType"].(string)
+					_ = json.NewEncoder(w).Encode(map[string]any{
+						"data": map[string]any{
+							"user": map[string]any{
+								"id":                  "gid://1",
+								"statistics_snapshot": map[string]any{"signal": 1.5, "reputation": map[string]int{"last_90_days": 3, "past_year": 10}[snap]},
+							},
+						},
+					})
+				case strings.HasPrefix(q, "query ResearcherSubmissionQuota"):
+					_ = json.NewEncoder(w).Encode(map[string]any{
+						"data": map[string]any{
+							"me": map[string]any{
+								"id":                "gid://1",
+								"remaining_reports": 2,
+							},
+						},
+					})
+				}
+			},
+			wantUsername: "dave_example",
+			check: func(t *testing.T, rs platform.ResearcherStats) {
+				t.Helper()
+				if rs.TrialResetOnTriage == nil || !*rs.TrialResetOnTriage {
+					t.Errorf("trial_reset_on_triage = %v, want true", rs.TrialResetOnTriage)
+				}
+				if rs.RemainingReports == nil || *rs.RemainingReports != 2 {
+					t.Errorf("remaining_reports = %v, want 2", rs.RemainingReports)
+				}
+			},
+		},
 	}
 
 	for _, tc := range tests {
@@ -254,6 +423,9 @@ func TestFetchResearcherStats(t *testing.T) {
 			})
 			if err != nil {
 				t.Fatal(err)
+			}
+			if tc.quotaHandle != "" {
+				c.SetQuotaHandle(tc.quotaHandle)
 			}
 
 			got, err := c.FetchResearcherStats(context.Background())

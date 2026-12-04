@@ -752,9 +752,14 @@ type ResearcherStats struct {
 	EvaluationWindow    *int     `json:"evaluation_window_days,omitempty"`
 	WeeklyCap           *int     `json:"weekly_cap,omitempty"`
 	WeeklyRemaining     *int     `json:"weekly_remaining,omitempty"`
+	WeeklyNextSlotAt    string   `json:"weekly_next_slot_at,omitempty"`
+	OpenLimit           *int     `json:"open_limit,omitempty"`
 	AtCap               *bool    `json:"at_cap,omitempty"`
 	CapReason           string   `json:"cap_reason,omitempty"`
 	CapLiftAt           string   `json:"cap_lift_at,omitempty"`
+	RemainingReports    *int     `json:"remaining_reports,omitempty"`
+	ExhaustionReason    string   `json:"exhaustion_reason,omitempty"`
+	SubjectToSignalReq  *bool    `json:"subject_to_signal_requirement,omitempty"`
 	Verified            *bool    `json:"verified,omitempty"`
 	SanctionCleared     *bool    `json:"sanction_cleared,omitempty"`
 	ProfileCompleted    *bool    `json:"profile_completed,omitempty"`

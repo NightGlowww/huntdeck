@@ -598,7 +598,6 @@ func refreshPlatformStanding(ctx context.Context, platforms []configured, sched 
 	rctx, cancel := context.WithTimeout(ctx, 25*time.Second)
 	defer cancel()
 
-	var bc *bugcrowd.Client
 	var fetchers []struct {
 		name    string
 		fetcher platform.ResearcherStatsFetcher
@@ -608,11 +607,6 @@ func refreshPlatformStanding(ctx context.Context, platforms []configured, sched 
 		if !sched.Enabled(name) {
 			continue
 		}
-		if name == "bugcrowd" {
-			if c, ok := p.Platform.(*bugcrowd.Client); ok {
-				bc = c
-			}
-		}
 		if f, ok := p.Platform.(platform.ResearcherStatsFetcher); ok {
 			fetchers = append(fetchers, struct {
 				name    string
@@ -620,13 +614,24 @@ func refreshPlatformStanding(ctx context.Context, platforms []configured, sched 
 			}{name: name, fetcher: f})
 		}
 	}
-	if bc != nil {
-		if h, err := st.OpenHandle(rctx, "bugcrowd"); err == nil && h != "" {
-			bc.SetCapHandle(h)
-		}
-	}
 	if len(fetchers) == 0 {
 		return 0, 0
+	}
+	for _, target := range fetchers {
+		if ch, ok := target.fetcher.(interface{ SetCapHandle(string) }); ok {
+			if h, err := st.OpenHandle(rctx, target.name); err == nil && h != "" {
+				ch.SetCapHandle(h)
+			}
+		}
+		if qh, ok := target.fetcher.(interface{ SetQuotaHandle(string) }); ok {
+			h, err := st.SignalRequirementHandle(rctx, target.name)
+			if err != nil || h == "" {
+				h, err = st.OpenHandle(rctx, target.name)
+			}
+			if err == nil && h != "" {
+				qh.SetQuotaHandle(h)
+			}
+		}
 	}
 
 	var mu sync.Mutex

@@ -57,6 +57,8 @@ func (c *Client) FetchResearcherStats(ctx context.Context) (platform.ResearcherS
 		AcceptanceThreshold: &thresh,
 		WeeklyCap:           &wcap,
 		WeeklyRemaining:     &wrem,
+		WeeklyNextSlotAt:    caps.WeeklyNextSlotAt,
+		OpenLimit:           caps.OpenLimit,
 		AtCap:               &atCap,
 		CapReason:           caps.Reason,
 		CapLiftAt:           caps.EarliestLiftAt,

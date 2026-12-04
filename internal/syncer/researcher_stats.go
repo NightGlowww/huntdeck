@@ -22,6 +22,20 @@ func (s *Syncer) syncResearcherStats(ctx context.Context, log *slog.Logger, rf p
 			return
 		}
 	}
+	if ch, ok := rf.(interface{ SetCapHandle(string) }); ok {
+		if h, err := s.store.OpenHandle(ctx, platformName); err == nil && h != "" {
+			ch.SetCapHandle(h)
+		}
+	}
+	if qh, ok := rf.(interface{ SetQuotaHandle(string) }); ok {
+		h, err := s.store.SignalRequirementHandle(ctx, platformName)
+		if err != nil || h == "" {
+			h, err = s.store.OpenHandle(ctx, platformName)
+		}
+		if err == nil && h != "" {
+			qh.SetQuotaHandle(h)
+		}
+	}
 	rs, err := rf.FetchResearcherStats(ctx)
 	if err != nil {
 		if errors.Is(err, platform.ErrNoWebLogin) || errors.Is(err, weblogin.ErrWaiting) {

@@ -23,6 +23,24 @@ func TestParseSubmissionCaps(t *testing.T) {
 	if caps.EarliestLiftAt != "2026-10-15T05:17:23Z" {
 		t.Fatalf("earliestLiftAt = %q", caps.EarliestLiftAt)
 	}
+	if caps.WeeklyNextSlotAt != "" || caps.OpenLimit != nil {
+		t.Fatalf("expected empty weeklyNextSlotAt and nil openLimit, got %q / %v", caps.WeeklyNextSlotAt, caps.OpenLimit)
+	}
+
+	pageWithSlot := `<div data-props="{&quot;submissionThrottleCaps&quot;:{&quot;reason&quot;:&quot;weekly_limit&quot;,&quot;weeklyCap&quot;:6,&quot;weeklyRemaining&quot;:0,&quot;weeklyNextSlotAt&quot;:&quot;2026-10-16T12:00:00Z&quot;,&quot;atCap&quot;:true,&quot;acceptanceRate&quot;:80.0,&quot;evaluationWindowDays&quot;:90,&quot;evaluatedCount&quot;:10,&quot;minEvaluated&quot;:5,&quot;threshold&quot;:50.0,&quot;earliestLiftAt&quot;:&quot;2026-10-16T12:00:00Z&quot;,&quot;openLimit&quot;:3}}"></div>`
+	caps2, err := ParseSubmissionCaps(pageWithSlot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if caps2.WeeklyNextSlotAt != "2026-10-16T12:00:00Z" {
+		t.Fatalf("weeklyNextSlotAt = %q, want 2026-10-16T12:00:00Z", caps2.WeeklyNextSlotAt)
+	}
+	if caps2.OpenLimit == nil || *caps2.OpenLimit != 3 {
+		t.Fatalf("openLimit = %v, want 3", caps2.OpenLimit)
+	}
+	if caps2.EarliestLiftAt != "2026-10-16T12:00:00Z" {
+		t.Fatalf("earliestLiftAt = %q, want 2026-10-16T12:00:00Z", caps2.EarliestLiftAt)
+	}
 }
 
 // A page without the object is an error, not a zero-valued answer an operator

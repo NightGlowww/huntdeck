@@ -45,4 +45,35 @@ func TestFetchResearcherStats(t *testing.T) {
 			t.Errorf("got = %+v", rs)
 		}
 	})
+
+	t.Run("UUID uniqueName hides raw UUID username while keeping DisplayName and ProfileURL", func(t *testing.T) {
+		const uid = "a1b2c3d4-e5f6-4789-abcd-0123456789ef"
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path != "/users/authenticated" {
+				http.NotFound(w, r)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"data":{"id":"` + uid + `","uniqueName":"` + uid + `","displayName":"Sample Researcher","country":"JP"}}`))
+		}))
+		defer srv.Close()
+
+		c, err := New(Options{BaseURL: srv.URL, APIKey: "ih_test"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		rs, err := c.FetchResearcherStats(context.Background())
+		if err != nil {
+			t.Fatalf("FetchResearcherStats: %v", err)
+		}
+		if rs.Username != "" {
+			t.Errorf("Username = %q, want empty when uniqueName is UUID", rs.Username)
+		}
+		if rs.DisplayName != "Sample Researcher" {
+			t.Errorf("DisplayName = %q, want Sample Researcher", rs.DisplayName)
+		}
+		if rs.ProfileURL != "https://issuehunt.io/"+uid {
+			t.Errorf("ProfileURL = %q, want https://issuehunt.io/%s", rs.ProfileURL, uid)
+		}
+	})
 }

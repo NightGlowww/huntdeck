@@ -18,16 +18,18 @@ import (
 // inside a "submissionThrottleCaps" object in the HTML. There is no API for it:
 // the researcher API's own submission endpoint only fails once the cap is hit.
 type SubmissionCaps struct {
-	Reason          string  `json:"reason"`
-	WeeklyCap       int     `json:"weeklyCap"`
-	WeeklyRemaining int     `json:"weeklyRemaining"`
-	AtCap           bool    `json:"atCap"`
-	AcceptanceRate  float64 `json:"acceptanceRate"`
-	Threshold       float64 `json:"threshold"`
-	EvaluatedCount  int     `json:"evaluatedCount"`
-	MinEvaluated    int     `json:"minEvaluated"`
-	WindowDays      int     `json:"evaluationWindowDays"`
-	EarliestLiftAt  string  `json:"earliestLiftAt"`
+	Reason           string  `json:"reason"`
+	WeeklyCap        int     `json:"weeklyCap"`
+	WeeklyRemaining  int     `json:"weeklyRemaining"`
+	WeeklyNextSlotAt string  `json:"weeklyNextSlotAt"`
+	OpenLimit        *int    `json:"openLimit"`
+	AtCap            bool    `json:"atCap"`
+	AcceptanceRate   float64 `json:"acceptanceRate"`
+	Threshold        float64 `json:"threshold"`
+	EvaluatedCount   int     `json:"evaluatedCount"`
+	MinEvaluated     int     `json:"minEvaluated"`
+	WindowDays       int     `json:"evaluationWindowDays"`
+	EarliestLiftAt   string  `json:"earliestLiftAt"`
 }
 
 // SubmissionCaps reads the caps from one engagement's submission page. The
