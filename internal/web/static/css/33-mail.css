@@ -82,18 +82,8 @@ pre.mail-text { margin: 0; padding: 14px 16px; max-height: 70vh; overflow: auto;
 .msetup-steps b { font-weight: 550; }
 .msetup-steps li > span:last-child:not(.chip) { overflow-wrap: anywhere; }
 .msetup-err { color: var(--bad); }
-.profile-form > label.msetup-check { display: flex; align-items: flex-start; height: auto; padding: 8px 10px; white-space: normal; }
-.msetup-check input { margin-top: 3px; }
-.msetup-check .hint { display: block; margin-top: 2px; }
 .msetup-note { margin: 0; padding: 10px 16px; border-top: 1px solid var(--border); }
 .msetup-intro p { margin: 0 0 10px; }
-.msetup-perms { margin: 0 0 10px; }
-.msetup-perms th { width: 90px; color: var(--muted); font-weight: 500; }
-.msetup-perms th, .msetup-perms td { padding: 5px 0; border-top: 1px solid var(--border); text-align: left; }
-@media (max-width: 700px) {
-  .msetup-steps li { grid-template-columns: 72px 1fr; }
-  .msetup-steps li > span:last-child:not(.chip) { grid-column: 2; }
-}
 
 /* Email › Stats. */
 svg.mbar { display: block; width: 100%; height: 4px; margin-top: 6px; overflow: visible; }
@@ -222,17 +212,42 @@ h2.mpane-title { margin: 0 0 6px; font-size: calc(18px * var(--fs, 1)); line-hei
 
 /* HuntMail › Setup: its address and key beside setting it up, what that
    does below. */
-.msetup-top { align-items: start; }
-.msetup-conn .acct-grid { grid-template-columns: minmax(0, 1fr); }
-@media (min-width: 1700px) { .msetup-conn .acct-field { grid-template-columns: 170px minmax(0, 1fr) 90px; } }
-/* Narrower, the box is half the page or less: each label above its input. */
-@media (max-width: 1699px) {
-  .msetup-conn .acct-field { grid-template-columns: minmax(0, 1fr) auto; }
-  .msetup-conn .acct-field > .acct-label { grid-column: 1 / -1; }
-  .msetup-conn .acct-help { grid-column: 1 / -1; }
-}
+.rsubnav:has(+ .ptabs) { margin-bottom: 4px; }
+.rsubnav + .ptabs { margin-top: 0; margin-bottom: 16px; }
+.msetup-top { align-items: stretch; }
+.msetup-conn { display: flex; flex-direction: column; min-width: 0; }
+.msetup-conn .acct-grid { flex: 1; grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+.msetup-conn .acct { height: 100%; display: flex; flex-direction: column; border-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; box-shadow: inset 0 1px 0 light-dark(rgb(255 255 255 / .8), rgb(255 255 255 / .05)); }
+.msetup-conn .acct-foot { margin: 0; padding: 11px 18px 13px; border: 1px solid var(--border); border-radius: 0 0 var(--radius) var(--radius); background: var(--surface-2); box-shadow: 0 1px 2px light-dark(rgb(15 23 42 / .04), rgb(0 0 0 / .3)), 0 4px 12px -2px light-dark(rgb(15 23 42 / .05), rgb(0 0 0 / .28)); line-height: 1.5; }
+#msetup-form { display: flex; flex-direction: column; }
+#msetup-form .panel-head h2 { font-size: calc(15.5px * var(--fs, 1)); }
+#msetup-form > form.profile-form { flex: 1; gap: 14px; }
+#msetup-form label.wide { gap: 6px; }
+#msetup-form label.wide > span:first-child { text-transform: none; letter-spacing: 0; font-size: calc(13px * var(--fs, 1)); font-weight: 550; line-height: 1.35; color: var(--text); }
+#msetup-form label.wide input { font-family: var(--mono); }
+.profile-form > label.msetup-check { display: flex; align-items: flex-start; align-self: stretch; width: 100%; box-sizing: border-box; gap: 9px; height: auto; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); color: var(--text); white-space: normal; transition: border-color .14s ease, background-color .14s ease; }
+.profile-form > label.msetup-check:hover { border-color: var(--border-2); }
+.profile-form > label.msetup-check:has(input:checked) { border-color: var(--accent); background: var(--accent-weak); color: var(--accent); }
+.msetup-check input { flex: none; margin-top: 3px; }
+.msetup-check > span { font-weight: 550; line-height: 1.4; }
+.msetup-check .hint { display: block; margin-top: 3px; font-weight: 400; line-height: 1.45; }
+#msetup-form > form.profile-form > button[type="submit"] { margin-top: auto; }
 .msetup-about { margin-top: 16px; }
-.msetup-about .msetup-intro p, .msetup-about .msetup-perms { max-width: 120ch; }
+.msetup-about .msetup-intro { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.msetup-about-copy p { margin: 0 0 10px; color: var(--text-2); line-height: 1.6; }
+.msetup-about-copy p:last-child { margin-bottom: 0; }
+.msetup-perms-card { padding: 14px 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); }
+.msetup-perms-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.msetup-perms-head .i { width: 15px; height: 15px; flex: none; color: var(--muted); }
+.msetup-perms-head h3 { margin: 0; color: var(--text); font-size: calc(13px * var(--fs, 1)); font-weight: 600; }
+.kv.msetup-perms { margin: 0; width: 100%; }
+.kv.msetup-perms tr { border-bottom: 0; }
+.kv.msetup-perms tbody tr:hover { background: transparent; }
+.kv.msetup-perms th { width: 1%; white-space: nowrap; padding: 6px 12px 6px 0; border-top: 1px solid var(--border); font-weight: 500; text-align: left; }
+.kv.msetup-perms td { padding: 6px 0; border-top: 1px solid var(--border); text-align: left; }
+.kv.msetup-perms td code { padding: 0; background: none; color: var(--text); font-size: calc(12.5px * var(--fs, 1)); }
+.kv.msetup-perms tr:first-child :is(th, td) { border-top: 0; }
+.msetup-perms-note { margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--border); line-height: 1.5; }
 
 /* HuntMail › Overview: top senders, each with its block. */
 #mail-senders { margin-top: 16px; }
@@ -251,7 +266,25 @@ h2.mpane-title { margin: 0 0 6px; font-size: calc(18px * var(--fs, 1)); line-hei
   .mdomains.cards td.c-bar { display: none; }
   .mdomains.cards td.c-what { white-space: normal; overflow-wrap: anywhere; }
 }
+@media (min-width: 1700px) {
+  .msetup-conn .acct-field { grid-template-columns: 170px minmax(0, 1fr) 90px; }
+}
+/* Narrower, the box is half the page or less: each label above its input. */
+@media (max-width: 1699px) {
+  .msetup-conn .acct-field { grid-template-columns: minmax(0, 1fr) auto; }
+  .msetup-conn .acct-field > .acct-label { grid-column: 1 / -1; }
+  .msetup-conn .acct-help, .msetup-conn .acct-error { grid-column: 1 / -1; }
+}
+@media (min-width: 1000px) {
+  .msetup-about .msetup-intro { grid-template-columns: minmax(0, 1.25fr) minmax(300px, 1fr); gap: 16px 24px; align-items: start; }
+}
+@media (min-width: 701px) {
+  #msetup-form label.wide input { font-size: calc(12.5px * var(--fs, 1)); }
+}
 @media (max-width: 700px) {
+  .msetup-steps li { grid-template-columns: 72px 1fr; }
+  .msetup-steps li > span:last-child:not(.chip) { grid-column: 2; }
+  #msetup-form > form.profile-form > button[type="submit"] { min-height: 44px; }
   .mfilter .search-field { flex: 1 1 100%; max-width: none; }
   .mfilter .what { margin-left: 0; }
   .mhead { position: relative; }
