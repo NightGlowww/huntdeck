@@ -3483,6 +3483,22 @@
   "Standing: researcher standing, acceptance rates, submission caps and verification across bug bounty platforms": "个人指标：各赏金平台的声望、有效率、提交配额与认证状态",
   "valid": "有效",
   "%s valid · %s open": "%s 有效 · %s 处理中",
-  "Verified": "已认证"
+  "Verified": "已认证",
+  "%s days · min %s": "%s 天 · 最低 %s 份",
+  "%s days": "%s 天",
+  "Weekly quota": "本周配额",
+  "Next quota slot": "下个配额恢复",
+  "Estimated next slot": "预计下个配额恢复",
+  "Estimated from your local submissions in the last 7 days": "根据本地最近 7 天提交记录估算",
+  "Full allowance": "已满额",
+  "Next reassessment": "下次重评时间",
+  "Trial reports left": "剩余试投机会",
+  "Resets on triage/resolve": "分诊或解决后重置",
+  "Regenerates over 30 days": "每 30 天滚动恢复",
+  "Program limit reached": "已达项目试投上限",
+  "Platform budget exhausted": "平台试投配额用尽",
+  "Other connected platforms": "其他已连接平台",
+  "Session active": "会话有效",
+  "Not synced yet": "尚未同步"
  }
 }

@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"io/fs"
 	"net/http"
@@ -10,8 +11,10 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mdpsec/huntdeck/internal/i18n"
+	"github.com/mdpsec/huntdeck/internal/platform"
 )
 
 // Every string a template asks the catalog for exists in it. Without this,
@@ -175,6 +178,70 @@ func TestReportsAndAnalyticsRenderCleanChinese(t *testing.T) {
 	for _, want := range []string{"个人指标", "已同步指标", "账户"} {
 		if !strings.Contains(st, want) {
 			t.Errorf("/reports/standing missing %q", want)
+		}
+	}
+
+	// Verify populated standing page in Chinese has every programmatic key translated.
+	b, err := i18n.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{
+		"%s days · min %s", "%s days", "Weekly quota", "Next quota slot",
+		"Estimated next slot", "Estimated from your local submissions in the last 7 days",
+		"Full allowance", "Next reassessment", "Trial reports left",
+		"Resets on triage/resolve", "Regenerates over 30 days",
+		"Program limit reached", "Platform budget exhausted",
+		"Other connected platforms", "Session active", "Not synced yet",
+	} {
+		if !b.HasMsg("zh", key) {
+			t.Errorf("zh catalog missing standing key %q", key)
+		}
+	}
+
+	ctx := context.Background()
+	intPtr := func(v int) *int { return &v }
+	floatPtr := func(v float64) *float64 { return &v }
+	boolPtr := func(v bool) *bool { return &v }
+	future := time.Now().UTC().Add(48 * time.Hour).Format(time.RFC3339)
+	for plat, rs := range map[string]platform.ResearcherStats{
+		"hackerone": {
+			Username:           "alice_zh",
+			Last90Days:         platform.ResearcherWindowStats{Reputation: intPtr(50)},
+			RemainingReports:   intPtr(2),
+			TrialResetOnTriage: boolPtr(true),
+		},
+		"bugcrowd": {
+			Username:            "bc_zh",
+			WeeklyCap:           intPtr(6),
+			WeeklyRemaining:     intPtr(4),
+			WeeklyNextSlotAt:    future,
+			CapLiftAt:           future,
+			AcceptanceRate:      floatPtr(80),
+			AcceptanceThreshold: floatPtr(50),
+			EvaluatedCount:      intPtr(15),
+			MinEvaluated:        intPtr(5),
+			EvaluationWindow:    intPtr(90),
+		},
+		"issuehunt": {
+			Username:         "123e4567-e89b-12d3-a456-426614174000",
+			DisplayName:      "IH_ZH",
+			FollowedPrograms: intPtr(4),
+		},
+	} {
+		if err := e.store.SaveResearcherStats(ctx, plat, rs); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, stPop := e.do(e.client(), "GET", "/reports/standing", nil, h)
+	for _, want := range []string{"个人指标", "剩余试投机会", "分诊或解决后重置", "下个配额恢复", "下次重评时间", "90 天 · 最低 5 份", "其他已连接平台"} {
+		if !strings.Contains(stPop, want) {
+			t.Errorf("/reports/standing populated (zh) missing %q", want)
+		}
+	}
+	for _, bad := range []string{"{{", "}}", "Next quota slot", "Trial reports left", "Other connected platforms", "90d · min"} {
+		if strings.Contains(stPop, bad) {
+			t.Errorf("/reports/standing populated (zh) leaked raw/untranslated %q", bad)
 		}
 	}
 }

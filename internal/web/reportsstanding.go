@@ -39,20 +39,28 @@ type standingView struct {
 	TotalOpen       int
 	LatestCapture   time.Time
 	CanRefresh      bool
-	Cards           []standingCard
+	PrimaryCards    []standingCard
+	ScoreCards      []standingCard
+	OtherRows       []standingCard
 }
 
 type standingMetric struct {
-	LabelKey string
-	Value    string
-	SubKey   string
-	SubValue string
-	Tone     string // "", "ok", "warn", "bad"
+	LabelKey     string
+	Value        string
+	SubKey       string
+	SubValue     string
+	SubFormatKey string
+	SubArg1      string
+	SubArg2      string
+	Tone         string // "", "ok", "warn", "bad"
 }
 
 type standingBar struct {
 	LabelKey  string
+	Prefix    string
 	ValueText string
+	SuffixKey string
+	SuffixVal string
 	Min       float64
 	Max       float64
 	Low       float64
@@ -62,9 +70,32 @@ type standingBar struct {
 }
 
 type standingBadge struct {
-	LabelKey string
-	RawLabel string
-	Tone     string // "", "ok", "warn", "bad", "info"
+	LabelKey  string
+	RawLabel  string
+	TitleKeys []string
+	Tone      string // "", "ok", "warn", "bad", "info"
+}
+
+type standingRecovery struct {
+	SlotLabelKey   string
+	SlotTooltipKey string
+	SlotAt         time.Time
+	SlotDisplay    string
+	SlotFull       bool
+	LiftLabelKey   string
+	LiftAt         time.Time
+	LiftDisplay    string
+	LiftRaw        string
+}
+
+type h1QuotaView struct {
+	HasRemaining   bool
+	Remaining      int
+	Exhausted      bool
+	ExhaustionKey  string
+	ExhaustionRaw  string
+	HasResetPolicy bool
+	ResetPolicyKey string
 }
 
 type standingCard struct {
@@ -78,11 +109,12 @@ type standingCard struct {
 	Country      string
 	Badges       []standingBadge
 	H1           *researcherStatsView
+	H1Quota      *h1QuotaView
 	Metrics      []standingMetric
 	Bars         []standingBar
+	Recovery     *standingRecovery
 	AlertKey     string
 	AlertReason  string
-	CapLiftAt    string
 	EmptyHintKey string
 	ReportsTotal int
 	ReportsValid int
@@ -110,6 +142,9 @@ func (s *server) refreshStanding(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) reportsStanding(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	zone := s.location(ctx)
+	now := s.Store.Now()
+
 	allStats, err := s.Store.AllResearcherStats(ctx)
 	if err != nil {
 		s.serverError(w, r, err)
@@ -209,9 +244,14 @@ func (s *server) reportsStanding(w http.ResponseWriter, r *http.Request) {
 			if st.Verified != nil && *st.Verified {
 				v.VerifiedCount++
 			}
+			username := strings.TrimSpace(st.Username)
+			displayName := strings.TrimSpace(st.DisplayName)
+			if isUUID(username) && displayName != "" {
+				username = ""
+			}
 			card.CapturedAt = st.CapturedAt
-			card.Username = st.Username
-			card.DisplayName = st.DisplayName
+			card.Username = username
+			card.DisplayName = displayName
 			card.ProfileURL = st.ProfileURL
 			if name == "hackerone" && card.ProfileURL == "" && card.Username != "" {
 				card.ProfileURL = "https://hackerone.com/" + url.PathEscape(card.Username)
@@ -220,17 +260,83 @@ func (s *server) reportsStanding(w http.ResponseWriter, r *http.Request) {
 			card.Badges = buildStandingBadges(st.ResearcherStats)
 
 			if name == "hackerone" {
-				card.H1 = buildStandingH1View(st)
+				card.H1 = buildStandingH1View(st, username, card.ProfileURL)
+				card.H1Quota = buildH1QuotaView(st.ResearcherStats)
 			} else {
-				card.Metrics, card.Bars, card.AlertKey, card.AlertReason, card.CapLiftAt = buildStandingMetrics(name, st.ResearcherStats)
+				card.Metrics, card.Bars, card.AlertKey, card.AlertReason = buildStandingMetrics(name, st.ResearcherStats)
+				if name == "bugcrowd" {
+					card.Recovery = buildBugcrowdRecovery(st.ResearcherStats, rsList, zone, now)
+				}
 			}
 		} else {
 			card.EmptyHintKey = standingEmptyHint(name, configured[name])
 		}
-		v.Cards = append(v.Cards, card)
+
+		switch classifyStandingTier(name, card) {
+		case 1:
+			v.PrimaryCards = append(v.PrimaryCards, card)
+		case 2:
+			v.ScoreCards = append(v.ScoreCards, card)
+		default:
+			v.OtherRows = append(v.OtherRows, card)
+		}
 	}
 
 	s.render(w, r, http.StatusOK, "reportsstanding", pageData{Title: "Standing", Nav: "standing", Data: v})
+}
+
+func classifyStandingTier(name string, card standingCard) int {
+	if !card.HasData {
+		return 3
+	}
+	if name == "bugcrowd" || name == "vulbox" || len(card.Bars) > 0 || card.Recovery != nil {
+		return 1
+	}
+	switch name {
+	case "hackerone", "intigriti", "yeswehack":
+		return 2
+	case "issuehunt", "gobugfree", "inspectiv":
+		return 3
+	default:
+		if len(card.Metrics) >= 3 {
+			return 2
+		}
+		return 3
+	}
+}
+
+func isUUID(s string) bool {
+	if len(s) != 36 {
+		return false
+	}
+	for i := 0; i < 36; i++ {
+		c := s[i]
+		switch i {
+		case 8, 13, 18, 23:
+			if c != '-' {
+				return false
+			}
+		default:
+			if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func parseStandingTime(raw string) (time.Time, bool) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return time.Time{}, false
+	}
+	if t, err := time.Parse(time.RFC3339Nano, s); err == nil {
+		return t, true
+	}
+	if t, err := time.Parse(time.RFC3339, s); err == nil {
+		return t, true
+	}
+	return time.Time{}, false
 }
 
 func standingEmptyHint(platformName string, configured bool) string {
@@ -250,41 +356,82 @@ func standingEmptyHint(platformName string, configured bool) string {
 func buildStandingBadges(rs platform.ResearcherStats) []standingBadge {
 	var badges []standingBadge
 	if rs.Verified != nil {
-		if *rs.Verified {
-			badges = append(badges, standingBadge{LabelKey: "Verified", Tone: "ok"})
-		} else {
-			badges = append(badges, standingBadge{LabelKey: "Unverified", Tone: "warn"})
+		var titleKeys []string
+		if rs.SanctionCleared != nil && *rs.SanctionCleared {
+			titleKeys = append(titleKeys, "Sanction cleared")
 		}
-	}
-	if rs.SanctionCleared != nil && *rs.SanctionCleared {
+		if rs.ProfileCompleted != nil && *rs.ProfileCompleted {
+			titleKeys = append(titleKeys, "Profile complete")
+		}
+		if *rs.Verified {
+			badges = append(badges, standingBadge{LabelKey: "Verified", TitleKeys: titleKeys, Tone: "ok"})
+		} else {
+			badges = append(badges, standingBadge{LabelKey: "Unverified", TitleKeys: titleKeys, Tone: "warn"})
+		}
+	} else if rs.SanctionCleared != nil && *rs.SanctionCleared {
 		badges = append(badges, standingBadge{LabelKey: "Sanction cleared", Tone: "info"})
-	}
-	if rs.ProfileCompleted != nil && *rs.ProfileCompleted {
-		badges = append(badges, standingBadge{LabelKey: "Profile complete", Tone: ""})
 	}
 	if rs.AtCap != nil && *rs.AtCap {
 		badges = append(badges, standingBadge{LabelKey: "At cap", Tone: "bad"})
 	}
-	if rs.SeasonTier != "" {
-		badges = append(badges, standingBadge{RawLabel: rs.SeasonTier, Tone: "info"})
-	}
-	if rs.LevelName != "" {
+	if rs.LevelName != "" && (rs.LevelMax == nil || *rs.LevelMax <= 0) && len(badges) < 2 {
 		badges = append(badges, standingBadge{RawLabel: rs.LevelName, Tone: ""})
+	}
+	if len(badges) > 2 {
+		badges = badges[:2]
 	}
 	return badges
 }
 
-func buildStandingH1View(st store.ResearcherStats) *researcherStatsView {
+func buildStandingH1View(st store.ResearcherStats, username, profileURL string) *researcherStatsView {
 	return &researcherStatsView{
 		HasData:    true,
-		Username:   st.Username,
-		ProfileURL: st.ProfileURL,
+		Username:   username,
+		ProfileURL: profileURL,
 		CapturedAt: st.CapturedAt,
 		Windows: []researcherWindowView{
 			standingH1Window("90d", "90 Days", true, st.Last90Days),
 			standingH1Window("1y", "Past Year", false, st.PastYear),
 			standingH1Window("all", "All time", false, st.AllTime),
 		},
+	}
+}
+
+func buildH1QuotaView(rs platform.ResearcherStats) *h1QuotaView {
+	if rs.RemainingReports == nil && rs.TrialResetOnTriage == nil {
+		return nil
+	}
+	q := &h1QuotaView{}
+	if rs.RemainingReports != nil {
+		q.HasRemaining = true
+		q.Remaining = *rs.RemainingReports
+		q.Exhausted = *rs.RemainingReports <= 0
+		if q.Exhausted {
+			q.ExhaustionKey, q.ExhaustionRaw = h1ExhaustionLabel(rs.ExhaustionReason)
+		}
+	}
+	if rs.TrialResetOnTriage != nil {
+		q.HasResetPolicy = true
+		if *rs.TrialResetOnTriage {
+			q.ResetPolicyKey = "Resets on triage/resolve"
+		} else {
+			q.ResetPolicyKey = "Regenerates over 30 days"
+		}
+	}
+	return q
+}
+
+func h1ExhaustionLabel(reason string) (key, raw string) {
+	trimmed := strings.TrimSpace(reason)
+	switch strings.ToLower(trimmed) {
+	case "":
+		return "", ""
+	case "program_limit":
+		return "Program limit reached", ""
+	case "platform_budget":
+		return "Platform budget exhausted", ""
+	default:
+		return "", trimmed
 	}
 }
 
@@ -322,7 +469,7 @@ func standingH1Window(key, labelKey string, checked bool, w platform.ResearcherW
 	return v
 }
 
-func buildStandingMetrics(platformName string, rs platform.ResearcherStats) (metrics []standingMetric, bars []standingBar, alertKey, alertReason, capLiftAt string) {
+func buildStandingMetrics(platformName string, rs platform.ResearcherStats) (metrics []standingMetric, bars []standingBar, alertKey, alertReason string) {
 	if rs.WeeklyCap != nil || rs.WeeklyRemaining != nil {
 		rem := deref(rs.WeeklyRemaining)
 		capVal := deref(rs.WeeklyCap)
@@ -341,7 +488,7 @@ func buildStandingMetrics(platformName string, rs platform.ResearcherStats) (met
 		if capVal > 0 {
 			used := max(0, capVal-rem)
 			bars = append(bars, standingBar{
-				LabelKey:  "Weekly quota used",
+				LabelKey:  "Weekly quota",
 				ValueText: fmt.Sprintf("%d / %d", used, capVal),
 				Min:       0,
 				Max:       float64(capVal),
@@ -389,20 +536,19 @@ func buildStandingMetrics(platformName string, rs platform.ResearcherStats) (met
 	}
 
 	if rs.EvaluatedCount != nil {
-		var subKey, subVal string
-		if rs.MinEvaluated != nil && rs.EvaluationWindow != nil {
-			subKey = "Window"
-			subVal = fmt.Sprintf("%dd · min %d", *rs.EvaluationWindow, *rs.MinEvaluated)
-		} else if rs.EvaluationWindow != nil {
-			subKey = "Window"
-			subVal = fmt.Sprintf("%dd", *rs.EvaluationWindow)
-		}
-		metrics = append(metrics, standingMetric{
+		m := standingMetric{
 			LabelKey: "Evaluated",
 			Value:    strconv.Itoa(*rs.EvaluatedCount),
-			SubKey:   subKey,
-			SubValue: subVal,
-		})
+		}
+		if rs.MinEvaluated != nil && rs.EvaluationWindow != nil {
+			m.SubFormatKey = "%s days · min %s"
+			m.SubArg1 = strconv.Itoa(*rs.EvaluationWindow)
+			m.SubArg2 = strconv.Itoa(*rs.MinEvaluated)
+		} else if rs.EvaluationWindow != nil {
+			m.SubFormatKey = "%s days"
+			m.SubArg1 = strconv.Itoa(*rs.EvaluationWindow)
+		}
+		metrics = append(metrics, m)
 	}
 
 	if rs.AllTime.Reputation != nil {
@@ -412,11 +558,17 @@ func buildStandingMetrics(platformName string, rs platform.ResearcherStats) (met
 		})
 	}
 
+	combinePointsRank := platformName == "bugcrowd" && rs.Points != nil && rs.Rank != nil && *rs.Rank > 0
 	if rs.Points != nil {
-		metrics = append(metrics, standingMetric{
+		m := standingMetric{
 			LabelKey: "Points",
 			Value:    thousands(strconv.Itoa(*rs.Points)),
-		})
+		}
+		if combinePointsRank {
+			m.SubKey = "Rank"
+			m.SubValue = "#" + thousands(strconv.Itoa(*rs.Rank))
+		}
+		metrics = append(metrics, m)
 	}
 
 	if rs.Impact != nil {
@@ -434,16 +586,18 @@ func buildStandingMetrics(platformName string, rs platform.ResearcherStats) (met
 		})
 	}
 
-	if rs.Rank != nil && *rs.Rank > 0 {
-		metrics = append(metrics, standingMetric{
-			LabelKey: "Rank",
-			Value:    "#" + thousands(strconv.Itoa(*rs.Rank)),
-		})
-	} else if rs.RankLabel != "" {
-		metrics = append(metrics, standingMetric{
-			LabelKey: "Rank",
-			Value:    rs.RankLabel,
-		})
+	if !combinePointsRank {
+		if rs.Rank != nil && *rs.Rank > 0 {
+			metrics = append(metrics, standingMetric{
+				LabelKey: "Rank",
+				Value:    "#" + thousands(strconv.Itoa(*rs.Rank)),
+			})
+		} else if rs.RankLabel != "" {
+			metrics = append(metrics, standingMetric{
+				LabelKey: "Rank",
+				Value:    rs.RankLabel,
+			})
+		}
 	}
 
 	if rs.ReportsCount != nil {
@@ -461,13 +615,9 @@ func buildStandingMetrics(platformName string, rs platform.ResearcherStats) (met
 	}
 
 	if rs.LevelCur != nil && rs.LevelMax != nil && *rs.LevelMax > 0 {
-		var subKey, subVal string
-		if rs.LevelExp != nil {
-			subKey = "Total EXP"
-			subVal = thousands(strconv.Itoa(*rs.LevelExp))
-		}
-		bars = append(bars, standingBar{
+		bar := standingBar{
 			LabelKey:  "Level progress",
+			Prefix:    strings.TrimSpace(rs.LevelName),
 			ValueText: fmt.Sprintf("%d / %d EXP", *rs.LevelCur, *rs.LevelMax),
 			Min:       0,
 			Max:       float64(*rs.LevelMax),
@@ -475,15 +625,12 @@ func buildStandingMetrics(platformName string, rs platform.ResearcherStats) (met
 			High:      float64(*rs.LevelMax) * 0.75,
 			Optimum:   float64(*rs.LevelMax),
 			Value:     math.Min(float64(*rs.LevelMax), float64(max(0, *rs.LevelCur))),
-		})
-		if subKey != "" || rs.LevelName != "" {
-			metrics = append(metrics, standingMetric{
-				LabelKey: "Level",
-				Value:    rs.LevelName,
-				SubKey:   subKey,
-				SubValue: subVal,
-			})
 		}
+		if rs.LevelExp != nil {
+			bar.SuffixKey = "Total EXP"
+			bar.SuffixVal = thousands(strconv.Itoa(*rs.LevelExp))
+		}
+		bars = append(bars, bar)
 	}
 
 	if rs.FollowedPrograms != nil {
@@ -503,10 +650,54 @@ func buildStandingMetrics(platformName string, rs platform.ResearcherStats) (met
 	if platformName == "bugcrowd" && rs.AtCap != nil && *rs.AtCap {
 		alertKey = "Submission allowance reached"
 		alertReason = strings.TrimSpace(rs.CapReason)
-		capLiftAt = strings.TrimSpace(rs.CapLiftAt)
 	}
 
-	return metrics, bars, alertKey, alertReason, capLiftAt
+	return metrics, bars, alertKey, alertReason
+}
+
+func buildBugcrowdRecovery(rs platform.ResearcherStats, bcReports []store.MyReport, zone *time.Location, now time.Time) *standingRecovery {
+	var rec standingRecovery
+
+	if t, ok := parseStandingTime(rs.WeeklyNextSlotAt); ok {
+		rec.SlotLabelKey = "Next quota slot"
+		rec.SlotAt = t
+		rec.SlotDisplay = t.In(zone).Format("01-02 15:04")
+	} else if rs.WeeklyCap != nil && rs.WeeklyRemaining != nil && *rs.WeeklyRemaining < *rs.WeeklyCap {
+		windowStart := now.Add(-7 * 24 * time.Hour)
+		var earliest time.Time
+		for _, rep := range bcReports {
+			if rep.SubmittedAt.After(windowStart) && !rep.SubmittedAt.After(now) {
+				if earliest.IsZero() || rep.SubmittedAt.Before(earliest) {
+					earliest = rep.SubmittedAt
+				}
+			}
+		}
+		if !earliest.IsZero() {
+			est := earliest.Add(7 * 24 * time.Hour)
+			rec.SlotLabelKey = "Estimated next slot"
+			rec.SlotTooltipKey = "Estimated from your local submissions in the last 7 days"
+			rec.SlotAt = est
+			rec.SlotDisplay = est.In(zone).Format("01-02 15:04")
+		}
+	} else if rs.WeeklyCap != nil && rs.WeeklyRemaining != nil && *rs.WeeklyRemaining >= *rs.WeeklyCap {
+		rec.SlotLabelKey = "Weekly quota"
+		rec.SlotFull = true
+	}
+
+	if raw := strings.TrimSpace(rs.CapLiftAt); raw != "" {
+		rec.LiftLabelKey = "Next reassessment"
+		if t, ok := parseStandingTime(raw); ok {
+			rec.LiftAt = t
+			rec.LiftDisplay = t.In(zone).Format("01-02 15:04")
+		} else {
+			rec.LiftRaw = raw
+		}
+	}
+
+	if rec.SlotLabelKey == "" && rec.LiftLabelKey == "" {
+		return nil
+	}
+	return &rec
 }
 
 func trimFloat(v float64, prec int) string {

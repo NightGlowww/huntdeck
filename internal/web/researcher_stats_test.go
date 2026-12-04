@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mdpsec/huntdeck/internal/platform"
 	"github.com/mdpsec/huntdeck/internal/store"
@@ -46,8 +47,8 @@ func TestHackerOneResearcherStatsCard(t *testing.T) {
 		if res.StatusCode != http.StatusOK {
 			t.Fatalf("/reports/standing status %d", res.StatusCode)
 		}
-		if !strings.Contains(body, `class="panel st-card is-empty"`) || !strings.Contains(body, "HackerOne") {
-			t.Errorf("/reports/standing missing empty HackerOne standing card")
+		if !strings.Contains(body, `class="panel st-other-panel"`) || !strings.Contains(body, `class="st-other-row is-empty"`) || !strings.Contains(body, "HackerOne") {
+			t.Errorf("/reports/standing missing unsynced HackerOne row in Tier 3 other platforms panel")
 		}
 		res, body = e.do(c, "GET", "/stats/hackerone", nil, nil)
 		if res.StatusCode != http.StatusOK {
@@ -139,8 +140,62 @@ func TestHackerOneResearcherStatsCard(t *testing.T) {
 			if res.StatusCode != http.StatusOK {
 				t.Fatalf("%s status %d", path, res.StatusCode)
 			}
-			if strings.Contains(body, "alice_example") || strings.Contains(body, "h1s-card") || strings.Contains(body, "st-card") {
+			if strings.Contains(body, "alice_example") || strings.Contains(body, "h1s-card") || strings.Contains(body, "st-card") || strings.Contains(body, "st-other-panel") {
 				t.Errorf("readOnly %s leaked personal researcher stats", path)
+			}
+		}
+	})
+	t.Run("hackerone header-inline tabs and submission quota strip", func(t *testing.T) {
+		e := newTestEnv(t, withH1)
+		rem := 3
+		resetOnTriage := true
+		rep := 100
+		if err := e.store.SaveResearcherStats(ctx, "hackerone", platform.ResearcherStats{
+			Username:           "alice_example",
+			Last90Days:         platform.ResearcherWindowStats{Reputation: &rep},
+			RemainingReports:   &rem,
+			TrialResetOnTriage: &resetOnTriage,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		c := e.client()
+		res, body := e.do(c, "GET", "/reports/standing", nil, nil)
+		if res.StatusCode != http.StatusOK {
+			t.Fatalf("status %d", res.StatusCode)
+		}
+		for _, want := range []string{
+			`st-grid-scores`, `st-h1-tabs`, `class="st-quota"`,
+			`Trial reports left`, `tone-ok">3</span>`, `Resets on triage/resolve`,
+		} {
+			if !strings.Contains(body, want) {
+				t.Errorf("/reports/standing missing %q", want)
+			}
+		}
+		if strings.Contains(body, "st-h1-bar") {
+			t.Error("HackerOne card should keep tabs inline in header without sub-header st-h1-bar")
+		}
+
+		// Exhausted quota with platform_budget and 30-day regeneration.
+		zero := 0
+		resetOnTriage = false
+		if err := e.store.SaveResearcherStats(ctx, "hackerone", platform.ResearcherStats{
+			Username:           "alice_example",
+			Last90Days:         platform.ResearcherWindowStats{Reputation: &rep},
+			RemainingReports:   &zero,
+			ExhaustionReason:   "platform_budget",
+			TrialResetOnTriage: &resetOnTriage,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		res, body = e.do(c, "GET", "/reports/standing", nil, http.Header{"Accept-Language": {"zh-CN"}})
+		if res.StatusCode != http.StatusOK {
+			t.Fatalf("zh status %d", res.StatusCode)
+		}
+		for _, want := range []string{
+			`剩余试投机会`, `tone-bad">0</span>`, `平台试投配额用尽`, `每 30 天滚动恢复`,
+		} {
+			if !strings.Contains(body, want) {
+				t.Errorf("/reports/standing (zh) missing %q", want)
 			}
 		}
 	})
@@ -160,7 +215,7 @@ func TestReportsStandingAndRefresh(t *testing.T) {
 		}
 	})
 
-	t.Run("renders multi-platform cards, meters, alerts, and local report footer counts", func(t *testing.T) {
+	t.Run("renders 3-tier standing cards, meters, recovery, UUID masking, and local report footer counts", func(t *testing.T) {
 		e := newTestEnv(t, func(d *Deps) {
 			for _, p := range []string{"hackerone", "bugcrowd", "intigriti", "yeswehack", "vulbox", "issuehunt", "gobugfree", "inspectiv"} {
 				d.Platforms = append(d.Platforms, PlatformInfo{Name: p})
@@ -172,16 +227,27 @@ func TestReportsStandingAndRefresh(t *testing.T) {
 		floatPtr := func(v float64) *float64 { return &v }
 		boolPtr := func(v bool) *bool { return &v }
 
+		now := time.Now().UTC()
+		nextSlot := now.Add(36 * time.Hour).Format(time.RFC3339)
+		capLift := now.Add(96 * time.Hour).Format(time.RFC3339)
+
 		fixtures := map[string]platform.ResearcherStats{
+			"hackerone": {
+				Username:           "h1_hunter",
+				Last90Days:         platform.ResearcherWindowStats{Reputation: intPtr(120)},
+				RemainingReports:   intPtr(2),
+				TrialResetOnTriage: boolPtr(true),
+			},
 			"bugcrowd": {
 				Username:            "bc_hunter",
 				Points:              intPtr(850),
 				Rank:                intPtr(321),
 				WeeklyCap:           intPtr(5),
 				WeeklyRemaining:     intPtr(0),
+				WeeklyNextSlotAt:    nextSlot,
 				AtCap:               boolPtr(true),
 				CapReason:           "Submission accuracy below minimum threshold",
-				CapLiftAt:           "2026-12-10T00:00:00Z",
+				CapLiftAt:           capLift,
 				AcceptanceRate:      floatPtr(18.5),
 				AcceptanceThreshold: floatPtr(25),
 				EvaluatedCount:      intPtr(12),
@@ -221,7 +287,9 @@ func TestReportsStandingAndRefresh(t *testing.T) {
 				LevelExp:       intPtr(114),
 			},
 			"issuehunt": {
-				Username:         "ih_hunter",
+				Username:         "123e4567-e89b-12d3-a456-426614174000",
+				DisplayName:      "IH Hunter",
+				ProfileURL:       "https://issuehunt.io/123e4567-e89b-12d3-a456-426614174000",
 				Country:          "JP",
 				FollowedPrograms: intPtr(4),
 			},
@@ -249,14 +317,103 @@ func TestReportsStandingAndRefresh(t *testing.T) {
 			t.Fatalf("status %d", res.StatusCode)
 		}
 		for _, want := range []string{
-			`@bc_hunter`, `0 / 5`, `18.5%`, `Submission allowance reached`, `Submission accuracy below minimum threshold`,
-			`class="st-meter"`, `@it_hunter`, `Sanction cleared`, `@ywh_hunter`, `>450</span>`, `>#88</span>`,
-			`@vb_hunter`, `9999&#43;`, `白银`, `初级白帽`, `33 / 360 EXP`,
-			`@ih_hunter`, `@gbf_hunter`, `@ins_hunter`,
+			`st-grid-primary`, `st-grid-scores`, `st-other-panel`, `st-kpis`, `st-meters`, `st-recovery`,
+			`@bc_hunter`, `0 / 5`, `18.5%`, `90 days · min 10`, `Next quota slot`, `Next reassessment`,
+			`Submission allowance reached`, `Submission accuracy below minimum threshold`,
+			`class="st-meter"`, `@it_hunter`, `title="Sanction cleared · Profile complete"`,
+			`@ywh_hunter`, `>450</span>`, `>#88</span>`,
+			`@vb_hunter`, `9999&#43;`, `白银`, `初级白帽 · 33 / 360 EXP · Total EXP 114`,
+			`IH Hunter`, `@gbf_hunter`, `Assigned programs:`, `@ins_hunter`,
 		} {
 			if !strings.Contains(body, want) {
 				t.Errorf("/reports/standing missing %q", want)
 			}
+		}
+		for _, unwanted := range []string{
+			`@123e4567-e89b-12d3-a456-426614174000`,
+			`<span class="chip st-chip tone-info">Sanction cleared</span>`,
+			`<span class="chip st-chip">Profile complete</span>`,
+			`<span class="st-mlbl">Level</span>`,
+		} {
+			if strings.Contains(body, unwanted) {
+				t.Errorf("/reports/standing should not render %q", unwanted)
+			}
+		}
+
+		// Verify Chinese localization of programmatic labels and formats.
+		res, zhBody := e.do(e.client(), "GET", "/reports/standing", nil, http.Header{"Accept-Language": {"zh-CN"}})
+		if res.StatusCode != http.StatusOK {
+			t.Fatalf("zh status %d", res.StatusCode)
+		}
+		for _, want := range []string{
+			`90 天 · 最低 10 份`, `下个配额恢复`, `下次重评时间`, `合规审查通过 · 资料已完善`,
+			`初级白帽 · 33 / 360 EXP · 总经验 114`, `其他已连接平台`,
+		} {
+			if !strings.Contains(zhBody, want) {
+				t.Errorf("/reports/standing (zh) missing %q", want)
+			}
+		}
+	})
+
+	t.Run("bugcrowd 7-day rolling slot estimate, full allowance, and always-shown CapLiftAt", func(t *testing.T) {
+		e := newTestEnv(t, func(d *Deps) { d.Platforms = []PlatformInfo{{Name: "bugcrowd"}} })
+		intPtr := func(v int) *int { return &v }
+		boolPtr := func(v bool) *bool { return &v }
+		now := time.Now().UTC()
+
+		// Seed one old report (9d ago, outside 7d window) and one recent report (2d ago, inside 7d window).
+		if _, err := e.store.SaveReports(ctx, "bugcrowd", []platform.Report{
+			{Key: "bc-old", Title: "bc-old", State: platform.ReportTriaged, SubmittedAt: now.Add(-9 * 24 * time.Hour)},
+			{Key: "bc-recent", Title: "bc-recent", State: platform.ReportTriaged, SubmittedAt: now.Add(-2 * 24 * time.Hour)},
+		}); err != nil {
+			t.Fatal(err)
+		}
+
+		capLift := now.Add(72 * time.Hour).Format(time.RFC3339)
+		if err := e.store.SaveResearcherStats(ctx, "bugcrowd", platform.ResearcherStats{
+			Username:        "bc_est",
+			WeeklyCap:       intPtr(6),
+			WeeklyRemaining: intPtr(4),
+			AtCap:           boolPtr(false),
+			CapLiftAt:       capLift,
+		}); err != nil {
+			t.Fatal(err)
+		}
+
+		res, body := e.do(e.client(), "GET", "/reports/standing", nil, nil)
+		if res.StatusCode != http.StatusOK {
+			t.Fatalf("status %d", res.StatusCode)
+		}
+		for _, want := range []string{
+			`Estimated next slot`,
+			`Estimated from your local submissions in the last 7 days`,
+			`Next reassessment`,
+			`in 4d`,
+		} {
+			if !strings.Contains(body, want) {
+				t.Errorf("bugcrowd estimate missing %q", want)
+			}
+		}
+		if strings.Contains(body, "Submission allowance reached") {
+			t.Error("AtCap=false should not show Submission allowance reached alert")
+		}
+
+		// When WeeklyRemaining == WeeklyCap, render Full allowance.
+		if err := e.store.SaveResearcherStats(ctx, "bugcrowd", platform.ResearcherStats{
+			Username:        "bc_full",
+			WeeklyCap:       intPtr(6),
+			WeeklyRemaining: intPtr(6),
+			AtCap:           boolPtr(false),
+			CapLiftAt:       capLift,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		res, body = e.do(e.client(), "GET", "/reports/standing", nil, nil)
+		if res.StatusCode != http.StatusOK {
+			t.Fatalf("status %d", res.StatusCode)
+		}
+		if !strings.Contains(body, `Full allowance`) || !strings.Contains(body, `Next reassessment`) {
+			t.Errorf("expected Full allowance and Next reassessment when WeeklyRemaining==WeeklyCap")
 		}
 	})
 
