@@ -80,7 +80,7 @@
       {{if .H1}}
       <div class="st-h1-head-tools">
         <nav class="seg h1s-tabs st-h1-tabs" aria-label="{{T "Signal, Impact, Reputation and Rank across time windows"}}">
-          {{range .H1.Windows}}<label for="st-h1-{{.Key}}" data-h1s="{{.Key}}">{{T .LabelKey}}</label>{{end}}
+          {{range .H1.Windows}}<label for="st-h1-{{.Key}}" data-h1s="{{.Key}}" title="{{T .LabelKey}}" aria-label="{{T .LabelKey}}">{{T .ShortLabelKey}}</label>{{end}}
         </nav>
         <span class="st-updated" title="{{datetime .CapturedAt}}">{{ago .CapturedAt}}</span>
       </div>
@@ -96,12 +96,12 @@
       {{range .H1.Windows}}
       <div class="h1s-pane h1s-p-{{.Key}} st-kpis" role="region" aria-label="{{T .LabelKey}}">
         <div class="st-kpi" title="{{T "Average quality and validity of your recent submissions (up to 7)"}}">
-          <span class="st-mlbl">{{T "Signal"}}</span>
+          <span class="st-mlbl">{{T "Signal (short)"}}</span>
           <span class="st-mval h1s-val{{if .SignalNeg}} neg{{end}}">{{.Signal}}</span>
           {{if ne .SignalPct "—"}}<span class="st-msub h1s-pct" title="{{T "How your Signal compares with other active researchers on HackerOne"}}">{{.SignalPct}}</span>{{end}}
         </div>
         <div class="st-kpi" title="{{T "Average severity and bounty weight of your valid submissions"}}">
-          <span class="st-mlbl">{{T "Impact"}}</span>
+          <span class="st-mlbl">{{T "Impact (short)"}}</span>
           <span class="st-mval h1s-val">{{.Impact}}</span>
           {{if ne .ImpactPct "—"}}<span class="st-msub h1s-pct" title="{{T "How your Impact compares with other active researchers on HackerOne"}}">{{.ImpactPct}}</span>{{end}}
         </div>
@@ -148,8 +148,8 @@
       {{if .Bars}}
       <div class="st-meters">
         {{range .Bars}}
-        <div class="st-bar-row">
-          <div class="st-bar-head"><span>{{T .LabelKey}}</span><span class="mono st-bar-val">{{with .Prefix}}{{.}} · {{end}}{{.ValueText}}{{if .SuffixKey}} · {{T .SuffixKey}} {{.SuffixVal}}{{end}}</span></div>
+        <div class="st-bar-row"{{if .SuffixKey}} title="{{T .SuffixKey}} {{.SuffixVal}}"{{end}}>
+          <div class="st-bar-head"><span>{{T .LabelKey}}</span><span class="mono st-bar-val">{{with .Prefix}}{{.}} · {{end}}{{.ValueText}}</span></div>
           <meter class="st-meter" min="{{.Min}}" max="{{.Max}}" low="{{.Low}}" high="{{.High}}" optimum="{{.Optimum}}" value="{{.Value}}">{{.ValueText}}</meter>
         </div>
         {{end}}

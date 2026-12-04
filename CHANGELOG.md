@@ -15,6 +15,20 @@ start) stay compatible within a major version.
 - HuntDeck Public has a shorter banner with a single self-hosting link.
   Feedback and the optional X account link are in the sidebar.
 
+## [2.5.0] - 2026-12-05
+
+### Added & Polished
+
+- **Reports › Standing UI/UX Redesign (`/reports/standing`, `32-reports.css`)**:
+  - Replaced the flat 2-column nested-box grid with a clean 3-tier hierarchy: Quota & Progress cards (`Bugcrowd`, `VulBox` with borderless hairline KPIs and compact side-by-side `<meter>` gauges), 3-column Standing Score cards (`HackerOne`, `Intigriti`, `YesWeHack`), and a compact `Other connected platforms` list (`IssueHunt`, `GObugfree`, `Inspectiv`, and unsynced platforms).
+  - Normalized card headings to natural brand casing (`HackerOne`, `Bugcrowd`, `Intigriti`, `YesWeHack`, `VulBox`), consolidated Intigriti verification badges into a single chip with tooltip details, put HackerOne's `90d / 1y / All` (`90天 / 1年 / 全部`) segmented tabs directly in the card header, eliminated duplicate VulBox `Level` / `SeasonTier` cells, and localized future countdowns cleanly (`%d 分钟后`, `%d 小时后`, `%d 天后`).
+  - Masked raw UUID handles on IssueHunt in both the platform fetcher (`issuehunt/researcher_stats.go`) and UI layer (`reportsstanding.go`) when a human display name is available.
+- **Submission Quota & Recovery Tracking (`hackerone`, `bugcrowd`)**:
+  - Added best-effort HackerOne GraphQL `ResearcherSubmissionQuota` (`remaining_reports`, `exhaustion_reason`, `subject_to_signal_requirement`) alongside `trial_report_reset_process` (`Store.SignalRequirementHandle`), displaying remaining trial reports and reset policy directly on the HackerOne card.
+  - Parsed Bugcrowd `weeklyNextSlotAt` and `openLimit` (`bugcrowd/caps.go`), always displaying `Next reassessment` (`earliestLiftAt`) when present plus exact `Next quota slot` or rolling 7-day local-report recovery estimate (`Estimated next slot`) when slots are used.
+- **HuntMail Setup UI/UX Polish (`/email/setup`, `mailsetup.html`, `33-mail.css`)**:
+  - Equalized the two-column setup card heights with integrated disclaimer footer styling, normalized `#msetup-form` field labels, unified checkbox cards to full 100% width, matched card header iconography/badges, and redesigned the bottom explanation & Cloudflare API token permissions section into a balanced 2-column layout.
+
 ## [2.4.0] - 2026-12-04
 
 ### Added & Changed

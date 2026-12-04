@@ -118,7 +118,7 @@ func TestHackerOneResearcherStatsCard(t *testing.T) {
 		if res.StatusCode != http.StatusOK {
 			t.Fatalf("/reports/standing (zh) status %d", res.StatusCode)
 		}
-		for _, want := range []string{"个人指标", "最近 90 天", "过去一年", "全部时间", "声望值"} {
+		for _, want := range []string{"个人指标", "90天", "1年", "全部", "声望值"} {
 			if !strings.Contains(body, want) {
 				t.Errorf("/reports/standing (zh) missing %q", want)
 			}
@@ -322,7 +322,7 @@ func TestReportsStandingAndRefresh(t *testing.T) {
 			`Submission allowance reached`, `Submission accuracy below minimum threshold`,
 			`class="st-meter"`, `@it_hunter`, `title="Sanction cleared · Profile complete"`,
 			`@ywh_hunter`, `>450</span>`, `>#88</span>`,
-			`@vb_hunter`, `9999&#43;`, `白银`, `初级白帽 · 33 / 360 EXP · Total EXP 114`,
+			`@vb_hunter`, `9999&#43;`, `白银`, `初级白帽 · 33 / 360 EXP`, `title="Total EXP 114"`,
 			`IH Hunter`, `@gbf_hunter`, `Assigned programs:`, `@ins_hunter`,
 		} {
 			if !strings.Contains(body, want) {
@@ -347,7 +347,7 @@ func TestReportsStandingAndRefresh(t *testing.T) {
 		}
 		for _, want := range []string{
 			`90 天 · 最低 10 份`, `下个配额恢复`, `下次重评时间`, `合规审查通过 · 资料已完善`,
-			`初级白帽 · 33 / 360 EXP · 总经验 114`, `其他已连接平台`,
+			`初级白帽 · 33 / 360 EXP`, `title="总经验 114"`, `其他已连接平台`,
 		} {
 			if !strings.Contains(zhBody, want) {
 				t.Errorf("/reports/standing (zh) missing %q", want)

@@ -1355,7 +1355,7 @@
   "Bounties shown on Bugcrowd CrowdStream for the month's accepted reports; many aren't shown": "Bugcrowd CrowdStream 上该月已接受报告显示的赏金；许多并未显示",
   "Bounties paid, from the rises in Intigriti programs' published totals; ≈ before the first save, from the programs' monthly leaderboards": "实际支付的赏金：由 Intigriti 项目公开总额的增量推算；首次保存前由月度排行榜估算（≈）",
   "Bounties shown on reports (HackerOne Hacktivity, Bugcrowd CrowdStream; many aren't shown) or paid (Intigriti, from its published totals); ≈ where estimated": "赏金：报告上显示的（HackerOne Hacktivity、Bugcrowd CrowdStream；许多并未显示）或实际支付的（Intigriti，由其公开总额推算）；估算处标 ≈",
-  "90d": "90 天",
+  "90d": "90天",
   "Skip to the main content": "跳到主要内容",
   "Caps Lock is on.": "大写锁定已开启。",
   "Totals": "总计",
@@ -3499,6 +3499,12 @@
   "Platform budget exhausted": "平台试投配额用尽",
   "Other connected platforms": "其他已连接平台",
   "Session active": "会话有效",
-  "Not synced yet": "尚未同步"
+  "Not synced yet": "尚未同步",
+  "in %dm": "%d 分钟后",
+  "in %dh": "%d 小时后",
+  "in %dd": "%d 天后",
+  "1y": "1年",
+  "Signal (short)": "Signal",
+  "Impact (short)": "Impact"
  }
 }

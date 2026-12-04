@@ -1,7 +1,6 @@
 package web
 
 import (
-	"fmt"
 	"time"
 
 	"github.com/mdpsec/huntdeck/internal/i18n"
@@ -43,16 +42,17 @@ func untilLang(lang string, m *i18n.Bundle, t time.Time) string {
 	if d <= 0 {
 		return m.T(lang, "now")
 	}
-	var span string
+	var key string
+	var val int
 	switch {
 	case d < time.Hour:
-		span = fmt.Sprintf("%dm", int(d.Minutes()))
+		key, val = "in %dm", int(d.Minutes())
 	case d < 48*time.Hour:
-		span = fmt.Sprintf("%dh", int(d.Hours()))
+		key, val = "in %dh", int(d.Hours())
 	default:
-		span = fmt.Sprintf("%dd", int(d.Hours()/24))
+		key, val = "in %dd", int(d.Hours()/24)
 	}
-	return m.TF(lang, "in %s", span)
+	return m.TF(lang, key, val)
 }
 
 func ageLang(lang string, m *i18n.Bundle, t time.Time) string {

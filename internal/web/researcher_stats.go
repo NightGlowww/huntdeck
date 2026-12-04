@@ -13,16 +13,17 @@ import (
 )
 
 type researcherWindowView struct {
-	Key        string
-	LabelKey   string
-	Checked    bool
-	Signal     string
-	SignalPct  string
-	SignalNeg  bool
-	Impact     string
-	ImpactPct  string
-	Reputation string
-	Rank       string
+	Key           string
+	LabelKey      string
+	ShortLabelKey string
+	Checked       bool
+	Signal        string
+	SignalPct     string
+	SignalNeg     bool
+	Impact        string
+	ImpactPct     string
+	Reputation    string
+	Rank          string
 }
 
 type researcherStatsView struct {

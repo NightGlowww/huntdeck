@@ -246,7 +246,7 @@ func (s *server) reportsStanding(w http.ResponseWriter, r *http.Request) {
 			}
 			username := strings.TrimSpace(st.Username)
 			displayName := strings.TrimSpace(st.DisplayName)
-			if isUUID(username) && displayName != "" {
+			if platform.IsUUID(username) && displayName != "" {
 				username = ""
 			}
 			card.CapturedAt = st.CapturedAt
@@ -303,26 +303,6 @@ func classifyStandingTier(name string, card standingCard) int {
 		}
 		return 3
 	}
-}
-
-func isUUID(s string) bool {
-	if len(s) != 36 {
-		return false
-	}
-	for i := 0; i < 36; i++ {
-		c := s[i]
-		switch i {
-		case 8, 13, 18, 23:
-			if c != '-' {
-				return false
-			}
-		default:
-			if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) {
-				return false
-			}
-		}
-	}
-	return true
 }
 
 func parseStandingTime(raw string) (time.Time, bool) {
@@ -390,9 +370,9 @@ func buildStandingH1View(st store.ResearcherStats, username, profileURL string) 
 		ProfileURL: profileURL,
 		CapturedAt: st.CapturedAt,
 		Windows: []researcherWindowView{
-			standingH1Window("90d", "90 Days", true, st.Last90Days),
-			standingH1Window("1y", "Past Year", false, st.PastYear),
-			standingH1Window("all", "All time", false, st.AllTime),
+			standingH1Window("90d", "90 Days", "90d", true, st.Last90Days),
+			standingH1Window("1y", "Past Year", "1y", false, st.PastYear),
+			standingH1Window("all", "All time", "All", false, st.AllTime),
 		},
 	}
 }
@@ -435,17 +415,18 @@ func h1ExhaustionLabel(reason string) (key, raw string) {
 	}
 }
 
-func standingH1Window(key, labelKey string, checked bool, w platform.ResearcherWindowStats) researcherWindowView {
+func standingH1Window(key, labelKey, shortLabelKey string, checked bool, w platform.ResearcherWindowStats) researcherWindowView {
 	v := researcherWindowView{
-		Key:        key,
-		LabelKey:   labelKey,
-		Checked:    checked,
-		Signal:     "—",
-		SignalPct:  "—",
-		Impact:     "—",
-		ImpactPct:  "—",
-		Reputation: "—",
-		Rank:       "—",
+		Key:           key,
+		LabelKey:      labelKey,
+		ShortLabelKey: shortLabelKey,
+		Checked:       checked,
+		Signal:        "—",
+		SignalPct:     "—",
+		Impact:        "—",
+		ImpactPct:     "—",
+		Reputation:    "—",
+		Rank:          "—",
 	}
 	if w.Signal != nil {
 		v.Signal = fmt.Sprintf("%.2f", *w.Signal)
