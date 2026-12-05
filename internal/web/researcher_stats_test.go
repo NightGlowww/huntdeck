@@ -42,13 +42,30 @@ func TestHackerOneResearcherStatsCard(t *testing.T) {
 			if strings.Contains(body, `h1s-card`) {
 				t.Errorf("%s should no longer render compact h1s-card", path)
 			}
+			if strings.Contains(body, `href="/reports/standing"`) {
+				t.Errorf("%s should no longer contain href=\"/reports/standing\"", path)
+			}
 		}
-		res, body := e.do(c, "GET", "/reports/standing", nil, nil)
+
+		// Legacy /reports/standing redirects (302) to /standing.
+		noRedir := e.client()
+		noRedir.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+		if res, _ := e.do(noRedir, "GET", "/reports/standing", nil, nil); res.StatusCode != http.StatusFound || res.Header.Get("Location") != "/standing" {
+			t.Errorf("GET /reports/standing = %d Location=%q, want 302 -> /standing", res.StatusCode, res.Header.Get("Location"))
+		}
+
+		res, body := e.do(c, "GET", "/standing", nil, nil)
 		if res.StatusCode != http.StatusOK {
-			t.Fatalf("/reports/standing status %d", res.StatusCode)
+			t.Fatalf("/standing status %d", res.StatusCode)
 		}
-		if !strings.Contains(body, `class="panel st-other-panel"`) || !strings.Contains(body, `class="st-other-row is-empty"`) || !strings.Contains(body, "HackerOne") {
-			t.Errorf("/reports/standing missing unsynced HackerOne row in Tier 3 other platforms panel")
+		if !strings.Contains(body, `href="/standing" aria-current="page"`) {
+			t.Errorf("/standing missing sidebar aria-current=\"page\" on /standing link")
+		}
+		if strings.Contains(body, `href="/reports" aria-current="page"`) {
+			t.Errorf("/standing should not highlight /reports in sidebar")
+		}
+		if !strings.Contains(body, `class="st-table"`) || !strings.Contains(body, `<tr class="is-empty">`) || !strings.Contains(body, "HackerOne") {
+			t.Errorf("/standing missing unsynced HackerOne row in unified st-table")
 		}
 		res, body = e.do(c, "GET", "/stats/hackerone", nil, nil)
 		if res.StatusCode != http.StatusOK {
@@ -86,7 +103,7 @@ func TestHackerOneResearcherStatsCard(t *testing.T) {
 			path string
 			ids  []string
 		}{
-			{"/reports/standing", []string{`id="st-h1-90d"`, `id="st-h1-1y"`, `id="st-h1-all"`}},
+			{"/standing", []string{`id="st-h1-90d"`, `id="st-h1-1y"`, `id="st-h1-all"`}},
 			{"/stats/hackerone", []string{`id="h1s-90d"`, `id="h1s-1y"`, `id="h1s-all"`}},
 		} {
 			res, body := e.do(c, "GET", tc.path, nil, nil)
@@ -113,15 +130,18 @@ func TestHackerOneResearcherStatsCard(t *testing.T) {
 			}
 		}
 
-		// Chinese locale renders translated headings and labels cleanly on /reports/standing.
-		res, body := e.do(c, "GET", "/reports/standing", nil, http.Header{"Accept-Language": {"zh-CN"}})
+		// Chinese locale renders translated headings and labels cleanly on /standing.
+		res, body := e.do(c, "GET", "/standing", nil, http.Header{"Accept-Language": {"zh-CN"}})
 		if res.StatusCode != http.StatusOK {
-			t.Fatalf("/reports/standing (zh) status %d", res.StatusCode)
+			t.Fatalf("/standing (zh) status %d", res.StatusCode)
 		}
-		for _, want := range []string{"个人指标", "90天", "1年", "全部", "声望值"} {
+		for _, want := range []string{"个人中心", "已同步平台", "声望与积分", "90天", "1年", "全部", "声望值"} {
 			if !strings.Contains(body, want) {
-				t.Errorf("/reports/standing (zh) missing %q", want)
+				t.Errorf("/standing (zh) missing %q", want)
 			}
+		}
+		if strings.Contains(body, "个人指标") {
+			t.Error("/standing (zh) still contains deprecated term 个人指标")
 		}
 	})
 
@@ -135,12 +155,12 @@ func TestHackerOneResearcherStatsCard(t *testing.T) {
 			t.Fatal(err)
 		}
 		c := e.client()
-		for _, path := range []string{"/reports", "/reports/analytics", "/reports/standing"} {
+		for _, path := range []string{"/reports", "/reports/analytics", "/standing", "/reports/standing"} {
 			res, body := e.do(c, "GET", path, nil, nil)
 			if res.StatusCode != http.StatusOK {
 				t.Fatalf("%s status %d", path, res.StatusCode)
 			}
-			if strings.Contains(body, "alice_example") || strings.Contains(body, "h1s-card") || strings.Contains(body, "st-card") || strings.Contains(body, "st-other-panel") {
+			if strings.Contains(body, "alice_example") || strings.Contains(body, "h1s-card") || strings.Contains(body, "st-table") || strings.Contains(body, "st-table-panel") {
 				t.Errorf("readOnly %s leaked personal researcher stats", path)
 			}
 		}
@@ -159,20 +179,20 @@ func TestHackerOneResearcherStatsCard(t *testing.T) {
 			t.Fatal(err)
 		}
 		c := e.client()
-		res, body := e.do(c, "GET", "/reports/standing", nil, nil)
+		res, body := e.do(c, "GET", "/standing", nil, nil)
 		if res.StatusCode != http.StatusOK {
 			t.Fatalf("status %d", res.StatusCode)
 		}
 		for _, want := range []string{
-			`class="st-grid"`, `st-h1-tabs`, `class="st-quota"`,
+			`class="st-table"`, `st-h1-tabs`, `class="st-quota-cell"`,
 			`Trial reports left`, `tone-ok">3</span>`, `Resets on triage/resolve`,
 		} {
 			if !strings.Contains(body, want) {
-				t.Errorf("/reports/standing missing %q", want)
+				t.Errorf("/standing missing %q", want)
 			}
 		}
 		if strings.Contains(body, "st-h1-bar") {
-			t.Error("HackerOne card should keep tabs inline in header without sub-header st-h1-bar")
+			t.Error("HackerOne row should keep tabs in panel header without sub-header st-h1-bar")
 		}
 
 		// Exhausted quota with platform_budget and 30-day regeneration.
@@ -187,7 +207,7 @@ func TestHackerOneResearcherStatsCard(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
-		res, body = e.do(c, "GET", "/reports/standing", nil, http.Header{"Accept-Language": {"zh-CN"}})
+		res, body = e.do(c, "GET", "/standing", nil, http.Header{"Accept-Language": {"zh-CN"}})
 		if res.StatusCode != http.StatusOK {
 			t.Fatalf("zh status %d", res.StatusCode)
 		}
@@ -195,7 +215,7 @@ func TestHackerOneResearcherStatsCard(t *testing.T) {
 			`剩余试投机会`, `tone-bad">0</span>`, `平台试投配额用尽`, `每 30 天滚动恢复`,
 		} {
 			if !strings.Contains(body, want) {
-				t.Errorf("/reports/standing (zh) missing %q", want)
+				t.Errorf("/standing (zh) missing %q", want)
 			}
 		}
 	})
@@ -206,12 +226,12 @@ func TestReportsStandingAndRefresh(t *testing.T) {
 
 	t.Run("empty standing page renders onboarding notice", func(t *testing.T) {
 		e := newTestEnv(t, func(d *Deps) { d.Platforms = nil })
-		res, body := e.do(e.client(), "GET", "/reports/standing", nil, nil)
+		res, body := e.do(e.client(), "GET", "/standing", nil, nil)
 		if res.StatusCode != http.StatusOK {
 			t.Fatalf("status %d", res.StatusCode)
 		}
 		if !strings.Contains(body, "No platform accounts or reports found yet.") {
-			t.Error("expected empty state notice on /reports/standing")
+			t.Error("expected empty state notice on /standing")
 		}
 	})
 
@@ -312,45 +332,53 @@ func TestReportsStandingAndRefresh(t *testing.T) {
 			}
 		}
 
-		res, body := e.do(e.client(), "GET", "/reports/standing", nil, nil)
+		res, body := e.do(e.client(), "GET", "/standing", nil, nil)
 		if res.StatusCode != http.StatusOK {
 			t.Fatalf("status %d", res.StatusCode)
 		}
 		for _, want := range []string{
-			`class="st-grid"`, `st-other-panel`, `st-kpis`, `st-meters`, `st-recovery`,
+			`class="st-table"`, `st-table-panel`, `st-h1-tabs`, `st-kv-list`, `st-mini-bars`, `st-rec-sub`, `st-alert-inline`,
 			`@bc_hunter`, `0 / 5`, `18.5%`, `90 days · min 10`, `Next quota slot`, `Next reassessment`,
 			`Submission allowance reached`, `Submission accuracy below minimum threshold`,
-			`class="st-meter"`, `@it_hunter`, `title="Sanction cleared · Profile complete"`,
+			`class="st-mini-meter"`, `@it_hunter`, `title="Sanction cleared · Profile complete"`,
 			`@ywh_hunter`, `>450</span>`, `>#88</span>`,
 			`@vb_hunter`, `9999&#43;`, `白银`, `初级白帽 · 33 / 360 EXP`, `title="Total EXP 114"`,
-			`IH Hunter`, `@gbf_hunter`, `<span class="st-mlbl">Assigned programs</span>`, `@ins_hunter`,
+			`IH Hunter`, `@gbf_hunter`, `<span class="st-kv-k">Assigned programs</span>`, `@ins_hunter`,
 		} {
 			if !strings.Contains(body, want) {
-				t.Errorf("/reports/standing missing %q", want)
+				t.Errorf("/standing missing %q", want)
 			}
 		}
 		for _, unwanted := range []string{
 			`@123e4567-e89b-12d3-a456-426614174000`,
+			`st-other-panel`,
+			`st-grid`,
 			`<span class="chip st-chip tone-info">Sanction cleared</span>`,
 			`<span class="chip st-chip">Profile complete</span>`,
-			`<span class="st-mlbl">Level</span>`,
+			`<span class="st-kv-k">Level</span>`,
 		} {
 			if strings.Contains(body, unwanted) {
-				t.Errorf("/reports/standing should not render %q", unwanted)
+				t.Errorf("/standing should not render %q", unwanted)
 			}
 		}
 
 		// Verify Chinese localization of programmatic labels and formats.
-		res, zhBody := e.do(e.client(), "GET", "/reports/standing", nil, http.Header{"Accept-Language": {"zh-CN"}})
+		res, zhBody := e.do(e.client(), "GET", "/standing", nil, http.Header{"Accept-Language": {"zh-CN"}})
 		if res.StatusCode != http.StatusOK {
 			t.Fatalf("zh status %d", res.StatusCode)
 		}
 		for _, want := range []string{
+			`个人中心`, `已同步平台`, `声望与积分`,
 			`90 天 · 最低 10 份`, `下个配额恢复`, `下次重评时间`, `合规审查通过 · 资料已完善`,
-			`初级白帽 · 33 / 360 EXP`, `title="总经验 114"`, `其他已连接平台`,
+			`初级白帽 · 33 / 360 EXP`, `title="总经验 114"`,
 		} {
 			if !strings.Contains(zhBody, want) {
-				t.Errorf("/reports/standing (zh) missing %q", want)
+				t.Errorf("/standing (zh) missing %q", want)
+			}
+		}
+		for _, unwanted := range []string{`个人指标`, `其他已连接平台`} {
+			if strings.Contains(zhBody, unwanted) {
+				t.Errorf("/standing (zh) should not contain %q", unwanted)
 			}
 		}
 	})
@@ -380,7 +408,7 @@ func TestReportsStandingAndRefresh(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		res, body := e.do(e.client(), "GET", "/reports/standing", nil, nil)
+		res, body := e.do(e.client(), "GET", "/standing", nil, nil)
 		if res.StatusCode != http.StatusOK {
 			t.Fatalf("status %d", res.StatusCode)
 		}
@@ -408,7 +436,7 @@ func TestReportsStandingAndRefresh(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
-		res, body = e.do(e.client(), "GET", "/reports/standing", nil, nil)
+		res, body = e.do(e.client(), "GET", "/standing", nil, nil)
 		if res.StatusCode != http.StatusOK {
 			t.Fatalf("status %d", res.StatusCode)
 		}
@@ -446,7 +474,7 @@ func TestReportsStandingAndRefresh(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		res, body := e.do(e.client(), "GET", "/reports/standing", nil, nil)
+		res, body := e.do(e.client(), "GET", "/standing", nil, nil)
 		if res.StatusCode != http.StatusOK {
 			t.Fatalf("status %d", res.StatusCode)
 		}
@@ -454,14 +482,14 @@ func TestReportsStandingAndRefresh(t *testing.T) {
 			`0 / 0`,
 			`0 days · min 0`,
 			`Full allowance`,
-			`class="st-quota"`,
+			`class="st-quota-cell"`,
 			`Resets on triage/resolve`,
 		} {
 			if strings.Contains(body, unwanted) {
-				t.Errorf("/reports/standing should not render %q", unwanted)
+				t.Errorf("/standing should not render %q", unwanted)
 			}
 		}
-		if !strings.Contains(body, `data-reload-hint hidden href="/reports/standing" data-no-pjax`) {
+		if !strings.Contains(body, `data-reload-hint hidden href="/standing" data-no-pjax`) {
 			t.Error("expected data-reload-hint anchor to carry data-no-pjax")
 		}
 	})
@@ -511,36 +539,31 @@ func TestReportsStandingAndRefresh(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		res, body := e.do(e.client(), "GET", "/reports/standing", nil, nil)
+		res, body := e.do(e.client(), "GET", "/standing", nil, nil)
 		if res.StatusCode != http.StatusOK {
 			t.Fatalf("status %d", res.StatusCode)
 		}
-		// Check exact HTML tokens in unified grid vs other list.
+		// Check exact HTML tokens in unified table.
 		for _, want := range []string{
+			`class="st-table"`,
 			`>240</span>`,
 			`#1,234`,
 			`>Verified</span>`,
 			`title="Sanction cleared">Verified</span>`,
 			`>42</span>`,
+			`IH Points`,
+			`@gbf_session`,
+			`Session active`,
 		} {
 			if !strings.Contains(body, want) {
-				t.Errorf("/reports/standing missing %q", want)
+				t.Errorf("/standing missing %q", want)
 			}
 		}
 		if strings.Contains(body, "Next reassessment") {
 			t.Error("expected past CapLiftAt to be suppressed")
 		}
-		otherIdx := strings.Index(body, `class="panel st-other-panel"`)
-		if otherIdx < 0 {
-			t.Fatal("missing st-other-panel for metric-free gobugfree")
-		}
-		gridPart := body[:otherIdx]
-		otherPart := body[otherIdx:]
-		if !strings.Contains(gridPart, `IH Points`) || strings.Contains(otherPart, `IH Points`) {
-			t.Error("expected IssueHunt with points to render in uniform .st-grid rather than st-other-panel")
-		}
-		if !strings.Contains(otherPart, `@gbf_session`) {
-			t.Error("expected metric-free gobugfree to remain in st-other-panel")
+		if strings.Contains(body, "st-other-panel") {
+			t.Error("unified /standing table should not render legacy st-other-panel")
 		}
 	})
 
@@ -550,18 +573,18 @@ func TestReportsStandingAndRefresh(t *testing.T) {
 			fn      func(context.Context) (int, int)
 			wantLoc string
 		}{
-			{"unavailable", nil, "/reports/standing?err=standing-unavailable"},
-			{"refreshed", func(context.Context) (int, int) { return 3, 0 }, "/reports/standing?msg=standing-refreshed"},
-			{"partial", func(context.Context) (int, int) { return 2, 1 }, "/reports/standing?msg=standing-partial"},
-			{"failed", func(context.Context) (int, int) { return 0, 2 }, "/reports/standing?err=standing-failed"},
-			{"none", func(context.Context) (int, int) { return 0, 0 }, "/reports/standing?msg=standing-none"},
+			{"unavailable", nil, "/standing?err=standing-unavailable"},
+			{"refreshed", func(context.Context) (int, int) { return 3, 0 }, "/standing?msg=standing-refreshed"},
+			{"partial", func(context.Context) (int, int) { return 2, 1 }, "/standing?msg=standing-partial"},
+			{"failed", func(context.Context) (int, int) { return 0, 2 }, "/standing?err=standing-failed"},
+			{"none", func(context.Context) (int, int) { return 0, 0 }, "/standing?msg=standing-none"},
 		}
 		for _, tc := range cases {
 			t.Run(tc.name, func(t *testing.T) {
 				e := newTestEnv(t, func(d *Deps) { d.RefreshStanding = tc.fn })
 				c := e.client()
 				c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-				res, _ := e.do(c, "POST", "/reports/standing/refresh", url.Values{}, nil)
+				res, _ := e.do(c, "POST", "/standing/refresh", url.Values{}, nil)
 				if res.StatusCode != http.StatusSeeOther {
 					t.Fatalf("status = %d, want 303", res.StatusCode)
 				}

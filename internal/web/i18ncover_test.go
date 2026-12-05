@@ -139,7 +139,7 @@ func TestReportsAndAnalyticsRenderCleanChinese(t *testing.T) {
 	e := newTestEnv(t, func(d *Deps) { d.Mail = newFakeMail() })
 	e.addReports(t)
 	h := http.Header{"Accept-Language": {"zh-CN"}}
-	for _, p := range []string{"/", "/queue", "/disclosed", "/email", "/email/stats", "/email/m1", "/system", "/integrations", "/logs", "/reports", "/reports/analytics", "/reports/standing"} {
+	for _, p := range []string{"/", "/queue", "/disclosed", "/email", "/email/stats", "/email/m1", "/system", "/integrations", "/logs", "/reports", "/reports/analytics", "/standing"} {
 		res, body := e.do(e.client(), "GET", p, nil, h)
 		if res.StatusCode != http.StatusOK {
 			t.Errorf("%s: status %d", p, res.StatusCode)
@@ -174,10 +174,10 @@ func TestReportsAndAnalyticsRenderCleanChinese(t *testing.T) {
 			t.Errorf("/reports/analytics missing %q", want)
 		}
 	}
-	_, st := e.do(e.client(), "GET", "/reports/standing", nil, h)
-	for _, want := range []string{"个人指标", "已同步指标", "账户"} {
+	_, st := e.do(e.client(), "GET", "/standing", nil, h)
+	for _, want := range []string{"个人中心", "已同步平台", "声望与积分", "账户"} {
 		if !strings.Contains(st, want) {
-			t.Errorf("/reports/standing missing %q", want)
+			t.Errorf("/standing missing %q", want)
 		}
 	}
 
@@ -233,15 +233,15 @@ func TestReportsAndAnalyticsRenderCleanChinese(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	_, stPop := e.do(e.client(), "GET", "/reports/standing", nil, h)
-	for _, want := range []string{"个人指标", "剩余试投机会", "分诊或解决后重置", "下个配额恢复", "下次重评时间", "90 天 · 最低 5 份", "其他已连接平台"} {
+	_, stPop := e.do(e.client(), "GET", "/standing", nil, h)
+	for _, want := range []string{"个人中心", "已同步平台", "声望与积分", "剩余试投机会", "分诊或解决后重置", "下个配额恢复", "下次重评时间", "90 天 · 最低 5 份"} {
 		if !strings.Contains(stPop, want) {
-			t.Errorf("/reports/standing populated (zh) missing %q", want)
+			t.Errorf("/standing populated (zh) missing %q", want)
 		}
 	}
-	for _, bad := range []string{"{{", "}}", "Next quota slot", "Trial reports left", "Other connected platforms", "90d · min"} {
+	for _, bad := range []string{"{{", "}}", "Next quota slot", "Trial reports left", "Other connected platforms", "90d · min", "个人指标", "已同步指标", "其他已连接平台"} {
 		if strings.Contains(stPop, bad) {
-			t.Errorf("/reports/standing populated (zh) leaked raw/untranslated %q", bad)
+			t.Errorf("/standing populated (zh) leaked raw/untranslated %q", bad)
 		}
 	}
 }

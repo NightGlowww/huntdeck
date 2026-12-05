@@ -15,6 +15,18 @@ start) stay compatible within a major version.
 - HuntDeck Public has a shorter banner with a single self-hosting link.
   Feedback and the optional X account link are in the sidebar.
 
+## [2.6.1] - 2026-12-05
+
+### Changed & Fixed
+
+- **Standalone Workspace Entry `Standing` / `个人中心` (`/standing`)**:
+  - Split researcher standing out of `Reports` (`/reports` & `/reports/analytics`) into its own top-level Workspace sidebar item pointing to `/standing`, with `GET /reports/standing` redirecting cleanly (`302`) to `/standing` and `readOnlyHidden` enforcing the read-only guard on `/standing/*`.
+  - Updated Chinese workspace copy from `个人指标` / `已同步指标` to `个人中心` / `已同步平台`, with `Reputation & points` (`声望与积分`) in the table header.
+- **Unified Pure-Table Overview on `/standing` (`reportsstanding.go`, `reportsstanding.html`, `32-reports.css`)**:
+  - Replaced multi-tier stacked cards and the separate bottom strip with a 4-column top summary bar (`Standing synced`, `Verified accounts`, `Tracked reports`, `Last synced`) above one full-width aligned platform table (`.st-table`) with shared HackerOne window tabs (`90d` / `1y` / `All time`).
+- **Faster CI & PJAX Cache Reload Guard**:
+  - Updated `.github/workflows/ci.yml` to run race tests on changed Go packages and fixed PJAX cross-deploy head asset version mismatch handling (`pjax.js`, `layout.html`).
+
 ## [2.6.0] - 2026-12-05
 
 ### Added & Fixed

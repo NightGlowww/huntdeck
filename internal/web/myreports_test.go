@@ -57,7 +57,7 @@ func TestReportsPages(t *testing.T) {
 	for _, want := range []string{
 		`class="seg rsubnav"`,
 		`href="/reports/analytics">Analytics</a>`,
-		`href="/reports/standing">Standing</a>`,
+		`href="/standing"`,
 		`class="rdist-bar"`,
 		`href="/reports?status=valid"`,
 		`href="/reports?platform=fake&amp;status=all"`,
@@ -68,6 +68,9 @@ func TestReportsPages(t *testing.T) {
 		if !strings.Contains(body, want) {
 			t.Errorf("/reports lacks %q", want)
 		}
+	}
+	if strings.Contains(body, `href="/reports/standing">Standing</a>`) || strings.Contains(body, `href="/reports/standing"`) {
+		t.Error("/reports should no longer contain /reports/standing link in sub-nav")
 	}
 	if strings.Contains(body, `class="tb-btn" href="/reports/analytics"`) {
 		t.Error("/reports topbar-actions still has redundant Analytics button")
@@ -185,7 +188,7 @@ func TestReportActions(t *testing.T) {
 func TestReportsHiddenReadOnly(t *testing.T) {
 	e := newTestEnv(t, func(d *Deps) { d.ReadOnly = true })
 	c := e.client()
-	for p, shot := range map[string]string{"/reports": "tour/reports.webp", "/reports/analytics": "tour/analytics.webp", "/reports/standing": "tour/analytics.webp"} {
+	for p, shot := range map[string]string{"/reports": "tour/reports.webp", "/reports/analytics": "tour/analytics.webp", "/standing": "tour/analytics.webp", "/reports/standing": "tour/analytics.webp"} {
 		res, body := e.do(c, "GET", p, nil, nil)
 		if res.StatusCode != http.StatusOK || !strings.Contains(body, shot) || !strings.Contains(body, "made-up") || strings.Contains(body, "<table") {
 			t.Errorf("%s in a read-only copy: %d, not the tour", p, res.StatusCode)
@@ -196,14 +199,16 @@ func TestReportsHiddenReadOnly(t *testing.T) {
 			t.Errorf("%s: %d in a read-only copy", p, res.StatusCode)
 		}
 	}
-	if res, _ := e.do(c, "POST", "/reports/standing/refresh", url.Values{}, nil); res.StatusCode != http.StatusNotFound {
-		t.Errorf("POST /reports/standing/refresh in read-only copy: %d, want 404", res.StatusCode)
+	for _, p := range []string{"/standing/refresh", "/reports/standing/refresh"} {
+		if res, _ := e.do(c, "POST", p, url.Values{}, nil); res.StatusCode != http.StatusNotFound {
+			t.Errorf("POST %s in read-only copy: %d, want 404", p, res.StatusCode)
+		}
 	}
 	if res, _ := e.do(c, "POST", "/reports", url.Values{}, nil); res.StatusCode == http.StatusOK {
 		t.Error("a read-only copy takes a POST to Reports")
 	}
-	if _, body := e.do(c, "GET", "/programs", nil, nil); !strings.Contains(body, `href="/reports"`) {
-		t.Error("a read-only copy's sidebar has no Reports tour")
+	if _, body := e.do(c, "GET", "/programs", nil, nil); !strings.Contains(body, `href="/reports"`) || !strings.Contains(body, `href="/standing"`) {
+		t.Error("a read-only copy's sidebar has no Reports/Standing tour")
 	}
 }
 
