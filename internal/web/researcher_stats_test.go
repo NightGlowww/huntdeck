@@ -417,6 +417,55 @@ func TestReportsStandingAndRefresh(t *testing.T) {
 		}
 	})
 
+	t.Run("defensive guards hide zeroed Bugcrowd caps, orphaned H1 reset bar, and mark reload hint data-no-pjax", func(t *testing.T) {
+		e := newTestEnv(t, func(d *Deps) {
+			d.Platforms = []PlatformInfo{{Name: "bugcrowd"}, {Name: "hackerone"}}
+		})
+		intPtr := func(v int) *int { return &v }
+		floatPtr := func(v float64) *float64 { return &v }
+		boolPtr := func(v bool) *bool { return &v }
+
+		if err := e.store.SaveResearcherStats(ctx, "bugcrowd", platform.ResearcherStats{
+			WeeklyCap:           intPtr(0),
+			WeeklyRemaining:     intPtr(0),
+			AcceptanceRate:      floatPtr(0),
+			AcceptanceThreshold: floatPtr(0),
+			EvaluatedCount:      intPtr(0),
+			MinEvaluated:        intPtr(0),
+			EvaluationWindow:    intPtr(0),
+			AtCap:               boolPtr(false),
+		}); err != nil {
+			t.Fatal(err)
+		}
+		rep := 9
+		if err := e.store.SaveResearcherStats(ctx, "hackerone", platform.ResearcherStats{
+			Username:           "h1_no_quota",
+			Last90Days:         platform.ResearcherWindowStats{Reputation: &rep},
+			TrialResetOnTriage: boolPtr(true),
+		}); err != nil {
+			t.Fatal(err)
+		}
+
+		res, body := e.do(e.client(), "GET", "/reports/standing", nil, nil)
+		if res.StatusCode != http.StatusOK {
+			t.Fatalf("status %d", res.StatusCode)
+		}
+		for _, unwanted := range []string{
+			`0 / 0`,
+			`0 days · min 0`,
+			`Full allowance`,
+			`class="st-quota"`,
+			`Resets on triage/resolve`,
+		} {
+			if strings.Contains(body, unwanted) {
+				t.Errorf("/reports/standing should not render %q", unwanted)
+			}
+		}
+		if !strings.Contains(body, `data-reload-hint hidden href="/reports/standing" data-no-pjax`) {
+			t.Error("expected data-reload-hint anchor to carry data-no-pjax")
+		}
+	})
+
 	t.Run("refresh POST handler maps outcomes to flash redirects", func(t *testing.T) {
 		cases := []struct {
 			name    string

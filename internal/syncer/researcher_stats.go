@@ -22,7 +22,11 @@ func (s *Syncer) syncResearcherStats(ctx context.Context, log *slog.Logger, rf p
 			return
 		}
 	}
-	if ch, ok := rf.(interface{ SetCapHandle(string) }); ok {
+	if ch, ok := rf.(interface{ SetCapHandles([]string) }); ok {
+		if hs, err := s.store.OpenHandles(ctx, platformName, 5); err == nil && len(hs) > 0 {
+			ch.SetCapHandles(hs)
+		}
+	} else if ch, ok := rf.(interface{ SetCapHandle(string) }); ok {
 		if h, err := s.store.OpenHandle(ctx, platformName); err == nil && h != "" {
 			ch.SetCapHandle(h)
 		}

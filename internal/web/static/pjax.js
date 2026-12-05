@@ -3,7 +3,7 @@
 // <main class="content" id="main"> cleanly on same-origin HTML links and GET forms.
 (() => {
   const mounts = [];
-  const loadedScripts = new Set();
+  const loadedScripts = new Map(); // pathname -> pathname + search
   const prefetchCache = new Map(); // normalized URL -> { html, finalURL, ts }
   const PREFETCH_TTL = 8000;
   const PREFETCH_MAX = 16;
@@ -19,12 +19,39 @@
   document.addEventListener("DOMContentLoaded", () => {
     for (const s of document.querySelectorAll("script[src]")) {
       try {
-        loadedScripts.add(new URL(s.src, location.origin).pathname);
+        const u = new URL(s.src, location.origin);
+        loadedScripts.set(u.pathname, u.pathname + u.search);
       } catch {
         /* ignore */
       }
     }
   }, { once: true });
+
+  function headAssetSignature(doc) {
+    const sig = [];
+    for (const el of doc.querySelectorAll('head link[rel="stylesheet"][href], head script[src]:not([data-pjax-dynamic])')) {
+      const raw = el.getAttribute("href") || el.getAttribute("src") || "";
+      try {
+        const u = new URL(raw, location.origin);
+        sig.push(el.tagName + ":" + u.pathname + u.search);
+      } catch {
+        sig.push(el.tagName + ":" + raw);
+      }
+    }
+    const ver = (doc.querySelector(".sidebar .version")?.textContent || "").trim();
+    sig.push("VER:" + ver);
+    return sig;
+  }
+
+  function headAssetsChanged(nextDoc) {
+    const curSig = headAssetSignature(document);
+    const nextSig = headAssetSignature(nextDoc);
+    if (curSig.length !== nextSig.length) return true;
+    for (let i = 0; i < curSig.length; i++) {
+      if (curSig[i] !== nextSig[i]) return true;
+    }
+    return false;
+  }
 
   function getBar() {
     let bar = document.getElementById("navbar");
@@ -150,17 +177,21 @@
 
   function loadScriptOnce(src) {
     let pathname;
+    let full;
     try {
-      pathname = new URL(src, location.origin).pathname;
+      const u = new URL(src, location.origin);
+      pathname = u.pathname;
+      full = u.pathname + u.search;
     } catch {
       return Promise.resolve();
     }
-    if (loadedScripts.has(pathname)) return Promise.resolve();
+    if (loadedScripts.get(pathname) === full) return Promise.resolve();
     return new Promise((resolve) => {
       const s = document.createElement("script");
       s.src = src;
+      s.dataset.pjaxDynamic = "1";
       s.addEventListener("load", () => {
-        loadedScripts.add(pathname);
+        loadedScripts.set(pathname, full);
         resolve();
       }, { once: true });
       s.addEventListener("error", () => resolve(), { once: true });
@@ -247,12 +278,32 @@
         location.href = finalURL.href;
         return;
       }
+      if (headAssetsChanged(nextDoc)) {
+        prefetchCache.clear();
+        location.href = finalURL.href;
+        return;
+      }
 
       const prevPath = location.pathname;
       const extraScripts = [];
       for (const s of nextMain.querySelectorAll("script[src]")) {
         const src = s.getAttribute("src");
-        if (src) extraScripts.push(src);
+        if (src) {
+          try {
+            const u = new URL(src, location.origin);
+            const loaded = loadedScripts.get(u.pathname);
+            if (loaded && loaded !== u.pathname + u.search) {
+              prefetchCache.clear();
+              location.href = finalURL.href;
+              return;
+            }
+          } catch {
+            /* ignore */
+          }
+          extraScripts.push(src);
+        }
+      }
+      for (const s of nextMain.querySelectorAll("script[src]")) {
         s.remove();
       }
       // Never inject inline scripts from swapped payloads.

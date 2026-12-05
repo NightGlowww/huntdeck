@@ -52,3 +52,42 @@ func TestParseSubmissionCapsWithoutTheObject(t *testing.T) {
 		t.Fatalf("the error does not say what was missing: %v", err)
 	}
 }
+
+func TestParseSubmissionCapsRejectsNullEmptyAndNonObject(t *testing.T) {
+	cases := []struct {
+		name string
+		page string
+	}{
+		{
+			name: "null followed by another object",
+			page: `<div data-props="{&quot;submissionThrottleCaps&quot;:null,&quot;other&quot;:{&quot;foo&quot;:&quot;bar&quot;}}"></div>`,
+		},
+		{
+			name: "empty object",
+			page: `<div data-props="{&quot;submissionThrottleCaps&quot;:{},&quot;other&quot;:1}"></div>`,
+		},
+		{
+			name: "boolean followed by object with weeklyCap",
+			page: `<div data-props="{&quot;submissionThrottleCaps&quot;:false,&quot;next&quot;:{&quot;weeklyCap&quot;:6}}"></div>`,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			caps, err := ParseSubmissionCaps(tc.page)
+			if err == nil {
+				t.Fatalf("expected error for %s, got %+v", tc.name, caps)
+			}
+		})
+	}
+}
+
+func TestParseSubmissionCapsHandlesBraceInReasonString(t *testing.T) {
+	page := `<div data-props="{&quot;submissionThrottleCaps&quot;:{&quot;reason&quot;:&quot;limit } reached&quot;,&quot;weeklyCap&quot;:6,&quot;weeklyRemaining&quot;:2,&quot;atCap&quot;:false,&quot;acceptanceRate&quot;:75.0,&quot;threshold&quot;:50.0,&quot;evaluatedCount&quot;:8,&quot;minEvaluated&quot;:5,&quot;evaluationWindowDays&quot;:90}}"></div>`
+	caps, err := ParseSubmissionCaps(page)
+	if err != nil {
+		t.Fatalf("ParseSubmissionCaps: %v", err)
+	}
+	if caps.Reason != "limit } reached" || caps.WeeklyCap != 6 || caps.WeeklyRemaining != 2 {
+		t.Fatalf("unexpected caps = %+v", caps)
+	}
+}

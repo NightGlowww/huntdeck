@@ -117,11 +117,11 @@ type Client struct {
 	// so the stats don't need a request each for them.
 	// unpriced are its bug bounties showing no rewards, for the stats to
 	// say whether they pay.
-	rankMu    sync.Mutex
-	ranks     map[string]int
-	unpriced  map[string]bool
-	ranksAt   time.Time
-	capHandle string
+	rankMu     sync.Mutex
+	ranks      map[string]int
+	unpriced   map[string]bool
+	ranksAt    time.Time
+	capHandles []string
 
 	// invites are the pending invitations last read (invites.go).
 	invitesMu sync.Mutex

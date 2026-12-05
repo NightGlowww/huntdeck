@@ -554,3 +554,61 @@ func TestSignalRequirementHandle(t *testing.T) {
 		t.Fatalf("SignalRequirementHandle after ignore = %q, want empty", got)
 	}
 }
+
+func TestOpenHandles(t *testing.T) {
+	ctx := context.Background()
+	s, _ := listFixture(t)
+
+	err := s.Write(ctx, func(tx *Tx) error {
+		// Private bounty with very high score should sort after public programs.
+		pidPriv, err := tx.UpsertProgram(ctx, "fake", platform.Program{
+			Handle: "priv-bb", Name: "Priv BB", URL: "https://example.com/priv-bb",
+			State: "open", Private: true, OffersBounty: true,
+		})
+		if err != nil {
+			return err
+		}
+		if _, err := tx.tx.ExecContext(ctx, `UPDATE programs SET hunt_score = 99 WHERE id = ?`, pidPriv); err != nil {
+			return err
+		}
+		// Closed bounty should be excluded.
+		if _, err := tx.UpsertProgram(ctx, "fake", platform.Program{
+			Handle: "closed-bb", Name: "Closed BB", URL: "https://example.com/closed-bb",
+			State: "closed", OffersBounty: true,
+		}); err != nil {
+			return err
+		}
+		// Give acme a higher hunt_score than globex among public bounty programs.
+		if _, err := tx.tx.ExecContext(ctx, `UPDATE programs SET hunt_score = 80 WHERE handle = 'acme'`); err != nil {
+			return err
+		}
+		if _, err := tx.tx.ExecContext(ctx, `UPDATE programs SET hunt_score = 60 WHERE handle = 'globex'`); err != nil {
+			return err
+		}
+		// Mark hooli ignored so it is excluded.
+		if _, err := tx.tx.ExecContext(ctx, `UPDATE programs SET ignored = 1 WHERE handle = 'hooli'`); err != nil {
+			return err
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := s.OpenHandles(ctx, "fake", 4)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"acme", "globex", "initech", "priv-bb"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("OpenHandles(fake, 4) = %v, want %v", got, want)
+	}
+
+	limited, err := s.OpenHandles(ctx, "fake", 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(limited, []string{"acme", "globex"}) {
+		t.Fatalf("OpenHandles(fake, 2) = %v, want [acme globex]", limited)
+	}
+}

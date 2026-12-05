@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -47,7 +48,6 @@ func (c *Client) ListPrograms(ctx context.Context) (platform.Listing, error) {
 	listed := map[string]bool{} // every item, including skipped demos
 	ranks := map[string]int{}
 	unpriced := map[string]bool{} // bug bounties showing no rewards
-	capHandle := ""
 	total := -1
 	var itemErr error // a malformed item makes the listing incomplete, not empty
 	for pageNo := 1; ; pageNo++ {
@@ -92,9 +92,6 @@ func (c *Client) ListPrograms(ctx context.Context) (platform.Listing, error) {
 			if prog.BountyUnknown {
 				unpriced[prog.Handle] = true
 			}
-			if capHandle == "" && prog.State == platform.StateOpen && prog.Handle != "" {
-				capHandle = prog.Handle
-			}
 			out.Programs = append(out.Programs, prog)
 		}
 		if len(p.Engagements) == 0 || len(listed) >= total {
@@ -123,10 +120,11 @@ func (c *Client) ListPrograms(ctx context.Context) (platform.Listing, error) {
 			return out, err
 		}
 	}
+	capHandles := collectCapHandles(out.Programs, 5)
 	c.rankMu.Lock()
 	c.ranks, c.unpriced, c.ranksAt = ranks, unpriced, c.now()
-	if capHandle != "" {
-		c.capHandle = capHandle
+	if len(capHandles) > 0 {
+		c.mergeCapHandlesLocked(capHandles)
 	}
 	c.rankMu.Unlock()
 	out.Complete = true
@@ -185,21 +183,17 @@ func (c *Client) ListRecent(ctx context.Context) (platform.Listing, error) {
 		return out, fmt.Errorf("bugcrowd: list newest engagements: %w", err)
 	}
 	var itemErr error
-	capHandle := ""
 	for _, raw := range p.Engagements {
 		prog, ok, err := c.parseEngagement(raw)
 		switch {
 		case err != nil && itemErr == nil:
 			itemErr = fmt.Errorf("bugcrowd: list newest engagements: %w", err)
 		case err == nil && ok:
-			if capHandle == "" && prog.State == platform.StateOpen && prog.Handle != "" {
-				capHandle = prog.Handle
-			}
 			out.Programs = append(out.Programs, prog)
 		}
 	}
-	if capHandle != "" {
-		c.SetCapHandle(capHandle)
+	if handles := collectCapHandles(out.Programs, 5); len(handles) > 0 {
+		c.SetCapHandles(handles)
 	}
 	if c.authenticated() && itemErr == nil {
 		// New invitations show up between complete listings too.
@@ -208,6 +202,30 @@ func (c *Client) ListRecent(ctx context.Context) (platform.Listing, error) {
 		return out, err
 	}
 	return out, itemErr
+}
+
+// collectCapHandles selects up to limit open program handles for reading
+// account-wide submissionThrottleCaps, prioritizing public bounty engagements.
+func collectCapHandles(progs []platform.Program, limit int) []string {
+	if limit <= 0 {
+		return nil
+	}
+	var out []string
+	addTier := func(match func(platform.Program) bool) {
+		for _, p := range progs {
+			if len(out) >= limit {
+				return
+			}
+			if p.State != platform.StateOpen || p.Handle == "" || !match(p) || slices.Contains(out, p.Handle) {
+				continue
+			}
+			out = append(out, p.Handle)
+		}
+	}
+	addTier(func(p platform.Program) bool { return !p.Private && p.OffersBounty })
+	addTier(func(p platform.Program) bool { return !p.Private })
+	addTier(func(p platform.Program) bool { return true })
+	return out
 }
 
 // parseEngagement converts one listing item. ok is false for items to skip.

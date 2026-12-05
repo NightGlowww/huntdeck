@@ -15,6 +15,14 @@ start) stay compatible within a major version.
 - HuntDeck Public has a shorter banner with a single self-hosting link.
   Feedback and the optional X account link are in the sidebar.
 
+## [2.5.1] - 2026-12-05
+
+### Fixed
+
+- **PJAX cross-deploy stale asset guard (`pjax.js`, `layout.html`)**: Compare stylesheet, head script, page script, and `.sidebar .version` asset URLs during soft navigation and fall back to a full browser reload when a new release changes asset hashes; added `data-no-pjax` to the top-bar reload hint link so clicking `New data: reload` refreshes assets cleanly.
+- **Bugcrowd `submissionThrottleCaps` strict parsing & multi-handle fallback (`bugcrowd/caps.go`, `bugcrowd/researcher_stats.go`, `bugcrowd/listing.go`, `store/programlist.go`, `syncer/researcher_stats.go`, `cmd/huntdeck/serve.go`)**: Require `submissionThrottleCaps` to be a non-empty JSON object directly following `"submissionThrottleCaps":` (instead of scanning past `null` into the next unrelated JSON object) and fall back across up to 5 open public bounty engagements before failing so transient/VDP pages never overwrite valid stored stats with zeros.
+- **Standing UI defensive guards (`internal/web/reportsstanding.go`)**: Suppress corrupted all-zero Bugcrowd cap metrics, require `WeeklyCap > 0` before displaying `Weekly remaining` or `Full allowance`, and omit the HackerOne `Trial reports left` bar when `RemainingReports` is unavailable.
+
 ## [2.5.0] - 2026-12-05
 
 ### Added & Polished

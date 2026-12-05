@@ -213,7 +213,7 @@
       </form>
       <div class="tb-right">
         <span class="poll-run" data-poll-watch hidden title="{{T "A poll is running: the numbers below move when it finishes"}}"><span class="dot"></span><span class="poll-run-label">{{T "Polling"}}</span></span>
-        <a class="poll-run" data-reload-hint hidden href="{{.Path}}"><span class="dot"></span><span class="poll-run-label">{{T "New data: reload"}}</span></a>
+        <a class="poll-run" data-reload-hint hidden href="{{.Path}}" data-no-pjax><span class="dot"></span><span class="poll-run-label">{{T "New data: reload"}}</span></a>
         {{- if not .Updated.IsZero}}<span class="updated" title="{{if readOnly}}{{TF "HuntDeck Public's data was last refreshed from the platforms %s" (datetime .Updated)}}{{else}}{{TF "The latest poll finished %s" (datetime .Updated)}}{{end}}">{{T "Updated"}} <span data-ago data-at="{{iso .Updated}}">{{ago .Updated}}</span></span>{{end}}
         {{- block "topbar-actions" .}}{{end}}
         {{template "theme-menu"}}

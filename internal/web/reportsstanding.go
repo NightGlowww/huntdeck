@@ -378,7 +378,7 @@ func buildStandingH1View(st store.ResearcherStats, username, profileURL string) 
 }
 
 func buildH1QuotaView(rs platform.ResearcherStats) *h1QuotaView {
-	if rs.RemainingReports == nil && rs.TrialResetOnTriage == nil {
+	if rs.RemainingReports == nil {
 		return nil
 	}
 	q := &h1QuotaView{}
@@ -451,13 +451,16 @@ func standingH1Window(key, labelKey, shortLabelKey string, checked bool, w platf
 }
 
 func buildStandingMetrics(platformName string, rs platform.ResearcherStats) (metrics []standingMetric, bars []standingBar, alertKey, alertReason string) {
-	if rs.WeeklyCap != nil || rs.WeeklyRemaining != nil {
+	if platformName == "bugcrowd" && isZeroBugcrowdCaps(rs) {
+		return nil, nil, "", ""
+	}
+	if rs.WeeklyCap != nil && *rs.WeeklyCap > 0 {
 		rem := deref(rs.WeeklyRemaining)
-		capVal := deref(rs.WeeklyCap)
+		capVal := *rs.WeeklyCap
 		tone := "ok"
 		if rs.AtCap != nil && *rs.AtCap {
 			tone = "bad"
-		} else if capVal > 0 && rem <= 1 {
+		} else if rem <= 1 {
 			tone = "warn"
 		}
 		metrics = append(metrics, standingMetric{
@@ -466,25 +469,23 @@ func buildStandingMetrics(platformName string, rs platform.ResearcherStats) (met
 			SubKey:   "submissions allowed",
 			Tone:     tone,
 		})
-		if capVal > 0 {
-			used := max(0, capVal-rem)
-			bars = append(bars, standingBar{
-				LabelKey:  "Weekly quota",
-				ValueText: fmt.Sprintf("%d / %d", used, capVal),
-				Min:       0,
-				Max:       float64(capVal),
-				Low:       math.Max(1, float64(capVal)*0.5),
-				High:      math.Max(1, float64(capVal)*0.85),
-				Optimum:   0,
-				Value:     float64(used),
-			})
-		}
+		used := max(0, capVal-rem)
+		bars = append(bars, standingBar{
+			LabelKey:  "Weekly quota",
+			ValueText: fmt.Sprintf("%d / %d", used, capVal),
+			Min:       0,
+			Max:       float64(capVal),
+			Low:       math.Max(1, float64(capVal)*0.5),
+			High:      math.Max(1, float64(capVal)*0.85),
+			Optimum:   0,
+			Value:     float64(used),
+		})
 	}
 
 	if rs.AcceptanceRate != nil {
 		tone := ""
 		var subKey, subVal string
-		if rs.AcceptanceThreshold != nil {
+		if rs.AcceptanceThreshold != nil && *rs.AcceptanceThreshold > 0 {
 			subKey = "Threshold"
 			subVal = trimFloat(*rs.AcceptanceThreshold, 1) + "%"
 			if *rs.AcceptanceRate < *rs.AcceptanceThreshold {
@@ -501,7 +502,7 @@ func buildStandingMetrics(platformName string, rs platform.ResearcherStats) (met
 			Tone:     tone,
 		})
 		low := 20.0
-		if rs.AcceptanceThreshold != nil {
+		if rs.AcceptanceThreshold != nil && *rs.AcceptanceThreshold > 0 {
 			low = *rs.AcceptanceThreshold
 		}
 		bars = append(bars, standingBar{
@@ -521,11 +522,13 @@ func buildStandingMetrics(platformName string, rs platform.ResearcherStats) (met
 			LabelKey: "Evaluated",
 			Value:    strconv.Itoa(*rs.EvaluatedCount),
 		}
-		if rs.MinEvaluated != nil && rs.EvaluationWindow != nil {
+		hasWindow := rs.EvaluationWindow != nil && *rs.EvaluationWindow > 0
+		hasMin := rs.MinEvaluated != nil && *rs.MinEvaluated > 0
+		if hasWindow && hasMin {
 			m.SubFormatKey = "%s days · min %s"
 			m.SubArg1 = strconv.Itoa(*rs.EvaluationWindow)
 			m.SubArg2 = strconv.Itoa(*rs.MinEvaluated)
-		} else if rs.EvaluationWindow != nil {
+		} else if hasWindow {
 			m.SubFormatKey = "%s days"
 			m.SubArg1 = strconv.Itoa(*rs.EvaluationWindow)
 		}
@@ -643,7 +646,7 @@ func buildBugcrowdRecovery(rs platform.ResearcherStats, bcReports []store.MyRepo
 		rec.SlotLabelKey = "Next quota slot"
 		rec.SlotAt = t
 		rec.SlotDisplay = t.In(zone).Format("01-02 15:04")
-	} else if rs.WeeklyCap != nil && rs.WeeklyRemaining != nil && *rs.WeeklyRemaining < *rs.WeeklyCap {
+	} else if rs.WeeklyCap != nil && rs.WeeklyRemaining != nil && *rs.WeeklyCap > 0 && *rs.WeeklyRemaining < *rs.WeeklyCap {
 		windowStart := now.Add(-7 * 24 * time.Hour)
 		var earliest time.Time
 		for _, rep := range bcReports {
@@ -660,7 +663,7 @@ func buildBugcrowdRecovery(rs platform.ResearcherStats, bcReports []store.MyRepo
 			rec.SlotAt = est
 			rec.SlotDisplay = est.In(zone).Format("01-02 15:04")
 		}
-	} else if rs.WeeklyCap != nil && rs.WeeklyRemaining != nil && *rs.WeeklyRemaining >= *rs.WeeklyCap {
+	} else if rs.WeeklyCap != nil && rs.WeeklyRemaining != nil && *rs.WeeklyCap > 0 && *rs.WeeklyRemaining >= *rs.WeeklyCap {
 		rec.SlotLabelKey = "Weekly quota"
 		rec.SlotFull = true
 	}
@@ -679,6 +682,20 @@ func buildBugcrowdRecovery(rs platform.ResearcherStats, bcReports []store.MyRepo
 		return nil
 	}
 	return &rec
+}
+
+func isZeroBugcrowdCaps(rs platform.ResearcherStats) bool {
+	return (rs.WeeklyCap == nil || *rs.WeeklyCap <= 0) &&
+		(rs.WeeklyRemaining == nil || *rs.WeeklyRemaining <= 0) &&
+		(rs.AcceptanceRate == nil || *rs.AcceptanceRate == 0) &&
+		(rs.AcceptanceThreshold == nil || *rs.AcceptanceThreshold <= 0) &&
+		(rs.EvaluatedCount == nil || *rs.EvaluatedCount <= 0) &&
+		(rs.MinEvaluated == nil || *rs.MinEvaluated <= 0) &&
+		(rs.EvaluationWindow == nil || *rs.EvaluationWindow <= 0) &&
+		(rs.AtCap == nil || !*rs.AtCap) &&
+		rs.CapReason == "" &&
+		rs.Points == nil &&
+		rs.Rank == nil
 }
 
 func trimFloat(v float64, prec int) string {

@@ -302,22 +302,27 @@ func serveOnce(parent context.Context, stderr io.Writer) (code int, again bool) 
 		p, ok := a.syncer.RunProgress(id)
 		return web.RunProgress(p), ok
 	}
-	// The Bugcrowd submission allowance, for the polling row: one request, and
-	// only when that platform has a client to make it with.
+	// The Bugcrowd submission allowance, for the polling row: tries up to five
+	// open handles until one returns valid submissionThrottleCaps.
 	var bcCaps func(context.Context) (bugcrowd.SubmissionCaps, bool)
 	for _, p := range platforms {
 		if c, ok := p.Platform.(*bugcrowd.Client); ok {
 			client := c
 			bcCaps = func(ctx context.Context) (bugcrowd.SubmissionCaps, bool) {
-				h, err := a.store.OpenHandle(ctx, "bugcrowd")
-				if err != nil || h == "" {
+				handles, err := a.store.OpenHandles(ctx, "bugcrowd", 5)
+				if err != nil || len(handles) == 0 {
 					return bugcrowd.SubmissionCaps{}, false
 				}
-				caps, err := client.SubmissionCaps(ctx, h)
-				if err != nil {
-					return bugcrowd.SubmissionCaps{}, false
+				for _, h := range handles {
+					caps, err := client.SubmissionCaps(ctx, h)
+					if err == nil {
+						return caps, true
+					}
+					if ctx.Err() != nil {
+						return bugcrowd.SubmissionCaps{}, false
+					}
 				}
-				return caps, true
+				return bugcrowd.SubmissionCaps{}, false
 			}
 		}
 	}
@@ -618,7 +623,11 @@ func refreshPlatformStanding(ctx context.Context, platforms []configured, sched 
 		return 0, 0
 	}
 	for _, target := range fetchers {
-		if ch, ok := target.fetcher.(interface{ SetCapHandle(string) }); ok {
+		if ch, ok := target.fetcher.(interface{ SetCapHandles([]string) }); ok {
+			if hs, err := st.OpenHandles(rctx, target.name, 5); err == nil && len(hs) > 0 {
+				ch.SetCapHandles(hs)
+			}
+		} else if ch, ok := target.fetcher.(interface{ SetCapHandle(string) }); ok {
 			if h, err := st.OpenHandle(rctx, target.name); err == nil && h != "" {
 				ch.SetCapHandle(h)
 			}

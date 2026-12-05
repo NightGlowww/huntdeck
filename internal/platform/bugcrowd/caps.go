@@ -62,32 +62,30 @@ func ParseSubmissionCaps(page string) (SubmissionCaps, error) {
 	if i < 0 {
 		return caps, fmt.Errorf("bugcrowd: no submissionThrottleCaps on the page")
 	}
-	rest := page[i+len(key):]
-	start := strings.IndexByte(rest, '{')
-	if start < 0 {
+	rest := strings.TrimLeft(page[i+len(key):], " \t\r\n")
+	if !strings.HasPrefix(rest, "{") {
 		return caps, fmt.Errorf("bugcrowd: submissionThrottleCaps is not an object")
 	}
-	depth := 0
-	end := -1
-	for j := start; j < len(rest); j++ {
-		switch rest[j] {
-		case '{':
-			depth++
-		case '}':
-			depth--
-			if depth == 0 {
-				end = j + 1
-			}
-		}
-		if end > 0 {
-			break
-		}
-	}
-	if end < 0 {
-		return caps, fmt.Errorf("bugcrowd: submissionThrottleCaps is not closed")
-	}
-	if err := json.Unmarshal([]byte(rest[start:end]), &caps); err != nil {
+	if err := json.NewDecoder(strings.NewReader(rest)).Decode(&caps); err != nil {
 		return caps, fmt.Errorf("bugcrowd: submission caps: %w", err)
 	}
+	if caps.empty() {
+		return SubmissionCaps{}, fmt.Errorf("bugcrowd: submissionThrottleCaps is empty")
+	}
 	return caps, nil
+}
+
+func (c SubmissionCaps) empty() bool {
+	return c.WeeklyCap <= 0 &&
+		c.WeeklyRemaining <= 0 &&
+		c.EvaluatedCount <= 0 &&
+		c.WindowDays <= 0 &&
+		c.MinEvaluated <= 0 &&
+		c.Threshold == 0 &&
+		c.AcceptanceRate == 0 &&
+		c.Reason == "" &&
+		!c.AtCap &&
+		c.OpenLimit == nil &&
+		c.WeeklyNextSlotAt == "" &&
+		c.EarliestLiftAt == ""
 }

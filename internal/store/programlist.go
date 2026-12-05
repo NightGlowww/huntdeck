@@ -603,6 +603,33 @@ func (s *Store) OpenHandle(ctx context.Context, platform string) (string, error)
 	return handle, nil
 }
 
+// OpenHandles returns up to limit open program handles on a platform, preferring
+// public bounty programs ordered by highest HuntScore.
+func (s *Store) OpenHandles(ctx context.Context, platform string, limit int) ([]string, error) {
+	if limit <= 0 {
+		limit = 5
+	}
+	rows, err := s.db.R.QueryContext(ctx, `SELECT handle FROM programs
+		WHERE platform = ? AND state = ? AND removed_at IS NULL AND ignored = 0
+		ORDER BY private ASC, offers_bounty DESC, hunt_score DESC, handle LIMIT ?`, platform, "open", limit)
+	if err != nil {
+		return nil, fmt.Errorf("open handles: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var handles []string
+	for rows.Next() {
+		var h string
+		if err := rows.Scan(&h); err != nil {
+			return nil, fmt.Errorf("open handles: %w", err)
+		}
+		handles = append(handles, h)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("open handles: %w", err)
+	}
+	return handles, nil
+}
+
 // SignalRequirementHandle returns an open, non-removed, non-ignored program
 // handle on platform that has a non-null Signal requirement, ordered by highest
 // HuntScore then handle. Returns "", nil when none exists.

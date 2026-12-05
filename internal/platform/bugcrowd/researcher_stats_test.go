@@ -62,4 +62,73 @@ func TestFetchResearcherStats(t *testing.T) {
 			t.Errorf("eval = %v in %v days", rs.EvaluatedCount, rs.EvaluationWindow)
 		}
 	})
+
+	t.Run("falls back across handles on null caps and promotes working handle", func(t *testing.T) {
+		var calls []string
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			calls = append(calls, r.URL.Path)
+			w.Header().Set("Content-Type", "text/html")
+			switch r.URL.Path {
+			case "/engagements/null-vdp/submissions/new":
+				_, _ = w.Write([]byte(`<div data-react-props="{&quot;submissionThrottleCaps&quot;:null,&quot;other&quot;:{&quot;a&quot;:1}}"></div>`))
+			case "/engagements/good-bb/submissions/new":
+				_, _ = w.Write([]byte(`<div data-react-props="{&quot;submissionThrottleCaps&quot;:{&quot;reason&quot;:&quot;weekly_limit&quot;,&quot;weeklyCap&quot;:6,&quot;weeklyRemaining&quot;:4,&quot;atCap&quot;:false,&quot;acceptanceRate&quot;:80.0,&quot;threshold&quot;:50.0,&quot;evaluatedCount&quot;:10,&quot;minEvaluated&quot;:5,&quot;evaluationWindowDays&quot;:90}}"></div>`))
+			default:
+				http.NotFound(w, r)
+			}
+		}))
+		defer srv.Close()
+
+		c, err := New(Options{BaseURL: srv.URL, Email: "hunter@example.com", Password: "secret"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.SetCapHandles([]string{"null-vdp", "good-bb"})
+
+		rs, err := c.FetchResearcherStats(context.Background())
+		if err != nil {
+			t.Fatalf("first FetchResearcherStats: %v", err)
+		}
+		if rs.WeeklyCap == nil || *rs.WeeklyCap != 6 || rs.WeeklyRemaining == nil || *rs.WeeklyRemaining != 4 {
+			t.Fatalf("weekly cap/rem = %v/%v, want 6/4", rs.WeeklyCap, rs.WeeklyRemaining)
+		}
+		if len(calls) != 2 || calls[0] != "/engagements/null-vdp/submissions/new" || calls[1] != "/engagements/good-bb/submissions/new" {
+			t.Fatalf("unexpected first call sequence: %v", calls)
+		}
+
+		// Second call hits the promoted working handle directly.
+		calls = nil
+		rs2, err := c.FetchResearcherStats(context.Background())
+		if err != nil {
+			t.Fatalf("second FetchResearcherStats: %v", err)
+		}
+		if rs2.WeeklyCap == nil || *rs2.WeeklyCap != 6 {
+			t.Fatalf("second weekly cap = %v, want 6", rs2.WeeklyCap)
+		}
+		if len(calls) != 1 || calls[0] != "/engagements/good-bb/submissions/new" {
+			t.Fatalf("promoted handle not used first: %v", calls)
+		}
+	})
+
+	t.Run("returns error when all candidate handles fail or return null", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "text/html")
+			if r.URL.Path == "/engagements/h1/submissions/new" {
+				_, _ = w.Write([]byte(`<div data-react-props="{&quot;submissionThrottleCaps&quot;:null}"></div>`))
+				return
+			}
+			http.NotFound(w, r)
+		}))
+		defer srv.Close()
+
+		c, err := New(Options{BaseURL: srv.URL, Email: "hunter@example.com", Password: "secret"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.SetCapHandles([]string{"h1", "h2"})
+
+		if _, err := c.FetchResearcherStats(context.Background()); err == nil {
+			t.Fatal("expected error when all handles fail or return null")
+		}
+	})
 }
