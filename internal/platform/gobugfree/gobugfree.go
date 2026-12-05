@@ -124,6 +124,7 @@ type Client struct {
 	accessToken   string
 	refreshToken  string
 	accountHandle string
+	capHandles    []string
 
 	metaMu sync.Mutex
 	meta   map[string]engagementMeta // handle -> metadata learned during listing/invites

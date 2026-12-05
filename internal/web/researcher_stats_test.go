@@ -317,6 +317,9 @@ func TestReportsStandingAndRefresh(t *testing.T) {
 				Username:         "gbf_hunter",
 				Country:          "CH",
 				Points:           intPtr(75),
+				SeasonTier:       "New",
+				OpenLimit:        intPtr(10),
+				RemainingReports: intPtr(10),
 				AssignedPrograms: intPtr(3),
 				Verified:         boolPtr(true),
 			},
@@ -343,7 +346,7 @@ func TestReportsStandingAndRefresh(t *testing.T) {
 			`class="st-mini-meter"`, `@it_hunter`, `title="Sanction cleared · Profile complete"`,
 			`@ywh_hunter`, `>450</span>`, `>#88</span>`,
 			`@vb_hunter`, `9999&#43;`, `白银`, `初级白帽 · 33 / 360 EXP`, `title="Total EXP 114"`,
-			`IH Hunter`, `@gbf_hunter`, `<span class="st-kv-k">Assigned programs</span>`, `@ins_hunter`,
+			`IH Hunter`, `@gbf_hunter`, `Pending budget`, `10 / 10`, `Used 0`, `<span class="st-kv-k">Tier</span>`, `>New</span>`, `<span class="st-kv-k">Assigned programs</span>`, `@ins_hunter`,
 		} {
 			if !strings.Contains(body, want) {
 				t.Errorf("/standing missing %q", want)
@@ -383,6 +386,7 @@ func TestReportsStandingAndRefresh(t *testing.T) {
 			`个人中心`, `已同步平台`, `声望与积分`,
 			`90 天 · 最低 10 份`, `下个配额恢复`, `下次重评时间`, `合规审查通过 · 资料已完善`,
 			`初级白帽 · 33 / 360 EXP`, `title="总经验 114"`,
+			`待处理配额`, `10 / 10`, `已用 0`, `<span class="st-kv-k">等级</span>`,
 		} {
 			if !strings.Contains(zhBody, want) {
 				t.Errorf("/standing (zh) missing %q", want)

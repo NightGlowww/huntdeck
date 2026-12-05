@@ -15,6 +15,14 @@ start) stay compatible within a major version.
 - HuntDeck Public has a shorter banner with a single self-hosting link.
   Feedback and the optional X account link are in the sidebar.
 
+## [2.6.4] - 2026-12-05
+
+### Added
+
+- **GObugfree Pending-Report Budget & Tier (`gobugfree/researcher_stats.go`, `reportsstanding.go`)**:
+  - Added `SetCapHandles` and best-effort inspection of `/reports?size=1&page=1` and `/engagements/{org}/{slug}/submit` to populate `OpenLimit`, `RemainingReports`, `AtCap`, and optional `AcceptanceRate`, while saving `tier` (`New`, `Bronze`, ...) from `/researchers/{handle}`.
+  - Rendered open/pending submission budgets as a unified `.st-gauge` (`Pending budget` / `待处理配额`) in the `Quota & rate` column and `Tier` (`等级`) in `Reputation & points` when no separate season score exists.
+
 ## [2.6.3] - 2026-12-05
 
 ### Fixed

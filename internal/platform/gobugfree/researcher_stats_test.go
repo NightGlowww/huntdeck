@@ -82,11 +82,90 @@ func TestFetchResearcherStats(t *testing.T) {
 				if rs.AllTime.Reputation == nil || *rs.AllTime.Reputation != 42 {
 					t.Errorf("AllTime.Reputation = %v, want 42", rs.AllTime.Reputation)
 				}
+				if rs.SeasonTier != "Active" {
+					t.Errorf("SeasonTier = %q, want Active", rs.SeasonTier)
+				}
 				if rs.Verified == nil || *rs.Verified != tc.wantVer {
 					t.Errorf("Verified = %v, want %v", rs.Verified, tc.wantVer)
 				}
 				if rs.Country != "CH" {
 					t.Errorf("Country = %q, want CH", rs.Country)
+				}
+			})
+		}
+	})
+
+	t.Run("reads pending-report budget via SetCapHandles and handles unlimited", func(t *testing.T) {
+		intPtr := func(v int) *int { return &v }
+		for _, tc := range []struct {
+			name        string
+			payload     string
+			wantOpenLim *int
+			wantRem     *int
+			wantAtCap   bool
+			wantTier    string
+		}{
+			{
+				name:        "pendingReportBudget explicit remaining",
+				payload:     `{"pendingReportBudget":{"limit":10,"used":2,"remaining":8,"tier":"New"}}`,
+				wantOpenLim: intPtr(10),
+				wantRem:     intPtr(8),
+				wantTier:    "New",
+			},
+			{
+				name:        "budget computes remaining from max minus used",
+				payload:     `{"budget":{"max":10,"used":0}}`,
+				wantOpenLim: intPtr(10),
+				wantRem:     intPtr(10),
+			},
+			{
+				name:        "unlimited budget leaves OpenLimit nil",
+				payload:     `{"pendingReportBudget":{"unlimited":true}}`,
+				wantOpenLim: nil,
+			},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					w.Header().Set("Content-Type", "application/json")
+					switch r.URL.Path {
+					case "/settings":
+						_, _ = w.Write([]byte(`{"userId":10001,"handle":"sample_hunter","displayName":"Sample User","isPublic":true}`))
+					case "/researchers/sample_hunter":
+						_, _ = w.Write([]byte(`{"handle":"sample_hunter","reputation":0,"tier":"New","verificationLevel":"identity"}`))
+					case "/engagements/acme/acme-bounty/submit":
+						_, _ = w.Write([]byte(tc.payload))
+					default:
+						http.NotFound(w, r)
+					}
+				}))
+				defer srv.Close()
+
+				c, err := New(Options{BaseURL: srv.URL, Token: "Bearer header.payload.sig"})
+				if err != nil {
+					t.Fatal(err)
+				}
+				c.SetCapHandles([]string{"acme--acme-bounty"})
+				rs, err := c.FetchResearcherStats(context.Background())
+				if err != nil {
+					t.Fatalf("FetchResearcherStats: %v", err)
+				}
+				if tc.wantOpenLim == nil {
+					if rs.OpenLimit != nil {
+						t.Errorf("OpenLimit = %v, want nil", *rs.OpenLimit)
+					}
+				} else {
+					if rs.OpenLimit == nil || *rs.OpenLimit != *tc.wantOpenLim {
+						t.Errorf("OpenLimit = %v, want %d", rs.OpenLimit, *tc.wantOpenLim)
+					}
+					if rs.RemainingReports == nil || *rs.RemainingReports != *tc.wantRem {
+						t.Errorf("RemainingReports = %v, want %d", rs.RemainingReports, *tc.wantRem)
+					}
+					if rs.AtCap == nil || *rs.AtCap != tc.wantAtCap {
+						t.Errorf("AtCap = %v, want %v", rs.AtCap, tc.wantAtCap)
+					}
+				}
+				if tc.wantTier != "" && rs.SeasonTier != tc.wantTier {
+					t.Errorf("SeasonTier = %q, want %q", rs.SeasonTier, tc.wantTier)
 				}
 			})
 		}

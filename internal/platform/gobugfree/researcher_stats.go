@@ -19,9 +19,37 @@ type publicResearcherResp struct {
 	Country           string `json:"country"`
 }
 
+// SetCapHandles stores candidate engagement handles used to inspect the
+// caller's pending-report budget via GET /engagements/{org}/{slug}/submit.
+func (c *Client) SetCapHandles(handles []string) {
+	seen := make(map[string]struct{}, len(handles))
+	cleaned := make([]string, 0, len(handles))
+	for _, h := range handles {
+		h = strings.TrimSpace(h)
+		if h == "" {
+			continue
+		}
+		if _, ok := seen[h]; ok {
+			continue
+		}
+		seen[h] = struct{}{}
+		cleaned = append(cleaned, h)
+	}
+	c.stateMu.Lock()
+	c.capHandles = cleaned
+	c.stateMu.Unlock()
+}
+
+func (c *Client) effectiveCapHandles() []string {
+	c.stateMu.RLock()
+	out := append([]string(nil), c.capHandles...)
+	c.stateMu.RUnlock()
+	return out
+}
+
 // FetchResearcherStats reads the authenticated researcher's handle, display name,
-// public profile reputation, and verification status from /settings,
-// /researchers/{handle}, and /verification.
+// public profile reputation/tier, verification status, and pending-report budget
+// from /settings, /researchers/{handle}, /verification, and report/submit routes.
 func (c *Client) FetchResearcherStats(ctx context.Context) (platform.ResearcherStats, error) {
 	if !c.authenticated() {
 		return platform.ResearcherStats{}, fmt.Errorf("gobugfree: researcher stats: %w", platform.ErrNoWebLogin)
@@ -54,6 +82,9 @@ func (c *Client) FetchResearcherStats(ctx context.Context) (platform.ResearcherS
 			if prof.Reputation != nil {
 				out.AllTime.Reputation = prof.Reputation
 			}
+			if t := strings.TrimSpace(prof.Tier); t != "" {
+				out.SeasonTier = t
+			}
 			if v := parseVerificationLevel(prof.VerificationLevel); v != nil {
 				out.Verified = v
 			}
@@ -69,7 +100,238 @@ func (c *Client) FetchResearcherStats(ctx context.Context) (platform.ResearcherS
 		}
 	}
 
+	if ctx.Err() == nil {
+		c.fetchPendingBudget(ctx, &out)
+	}
+
 	return out, nil
+}
+
+func (c *Client) fetchPendingBudget(ctx context.Context, out *platform.ResearcherStats) {
+	apply := func(raw json.RawMessage) bool {
+		limit, rem, unlimited, tier, acc := parsePendingBudget(raw)
+		if out.SeasonTier == "" && tier != "" {
+			out.SeasonTier = tier
+		}
+		if out.AcceptanceRate == nil && acc != nil {
+			out.AcceptanceRate = acc
+		}
+		if unlimited {
+			return true
+		}
+		if limit != nil && *limit > 0 {
+			out.OpenLimit = limit
+			if rem != nil {
+				r := min(*limit, max(0, *rem))
+				out.RemainingReports = &r
+				atCap := r <= 0
+				out.AtCap = &atCap
+			}
+			return true
+		}
+		return false
+	}
+
+	var reportsRaw json.RawMessage
+	if err := c.getJSON(ctx, "/reports?size=1&page=1", &reportsRaw); err == nil {
+		if apply(reportsRaw) {
+			return
+		}
+	}
+
+	handles := c.effectiveCapHandles()
+	if len(handles) == 0 && ctx.Err() == nil {
+		var page engagementListJSON
+		if err := c.getJSON(ctx, "/engagements?page=1", &page); err == nil {
+			for _, rawItem := range page.Items {
+				var item engagementItemJSON
+				if json.Unmarshal(rawItem, &item) != nil || item.Hidden {
+					continue
+				}
+				orgSlug := strings.TrimSpace(item.OrgSlug)
+				slug := strings.TrimSpace(item.Slug)
+				if orgSlug == "" || slug == "" {
+					continue
+				}
+				handles = append(handles, makeHandle(orgSlug, slug))
+				if len(handles) >= 3 {
+					break
+				}
+			}
+		}
+	}
+
+	tried := 0
+	for _, h := range handles {
+		if ctx.Err() != nil || tried >= 5 {
+			break
+		}
+		orgSlug, slug, err := c.resolveOrgSlug(platform.Program{Handle: h})
+		if err != nil {
+			continue
+		}
+		tried++
+		path := "/engagements/" + url.PathEscape(orgSlug) + "/" + url.PathEscape(slug) + "/submit"
+		var subRaw json.RawMessage
+		if err := c.getJSON(ctx, path, &subRaw); err != nil {
+			continue
+		}
+		if apply(subRaw) {
+			return
+		}
+	}
+}
+
+func parsePendingBudget(raw json.RawMessage) (limit, remaining *int, unlimited bool, tier string, accuracy *float64) {
+	var root map[string]json.RawMessage
+	if json.Unmarshal(raw, &root) != nil || len(root) == 0 {
+		return nil, nil, false, "", nil
+	}
+
+	extractMeta := func(obj map[string]json.RawMessage) {
+		if tier == "" {
+			for _, k := range []string{"tier", "researcherTier"} {
+				if s, ok := decodeRawString(obj[k]); ok && strings.TrimSpace(s) != "" {
+					tier = strings.TrimSpace(s)
+					break
+				}
+			}
+		}
+		if accuracy == nil {
+			for _, k := range []string{"recentAccuracy", "recent_accuracy", "accuracy"} {
+				r, ok := obj[k]
+				if !ok || len(r) == 0 {
+					continue
+				}
+				if f, ok := decodeRawFloat(r); ok && f >= 0 && f <= 100 {
+					accuracy = &f
+					break
+				}
+				var sub map[string]json.RawMessage
+				if json.Unmarshal(r, &sub) == nil {
+					for _, ak := range []string{"rate", "percent", "percentage", "accuracy"} {
+						if f, ok := decodeRawFloat(sub[ak]); ok && f >= 0 && f <= 100 {
+							accuracy = &f
+							break
+						}
+					}
+				}
+			}
+		}
+	}
+
+	extractMeta(root)
+
+	extractBudgetObj := func(obj map[string]json.RawMessage) (lPtr, rPtr *int, isUnlim bool) {
+		extractMeta(obj)
+		for _, k := range []string{"unlimited", "isUnlimited", "is_unlimited"} {
+			if b, ok := decodeRawBool(obj[k]); ok && b {
+				return nil, nil, true
+			}
+		}
+		var lim int
+		var hasLim bool
+		for _, k := range []string{"limit", "max", "cap", "total", "slots", "maxSlots", "max_slots"} {
+			if n, ok := decodeRawInt(obj[k]); ok && n > 0 {
+				lim = n
+				hasLim = true
+				break
+			}
+		}
+		if !hasLim {
+			return nil, nil, false
+		}
+		var remVal int
+		var hasRem bool
+		for _, k := range []string{"remaining", "left", "available", "slotsRemaining", "slots_remaining"} {
+			if n, ok := decodeRawInt(obj[k]); ok && n >= 0 {
+				remVal = n
+				hasRem = true
+				break
+			}
+		}
+		if !hasRem {
+			for _, k := range []string{"used", "active", "pending", "current", "slotsUsed", "slots_used"} {
+				if used, ok := decodeRawInt(obj[k]); ok && used >= 0 {
+					remVal = max(0, lim-used)
+					hasRem = true
+					break
+				}
+			}
+		}
+		if !hasRem {
+			remVal = lim
+		}
+		remVal = min(lim, max(0, remVal))
+		return &lim, &remVal, false
+	}
+
+	var scan func(obj map[string]json.RawMessage, depth int) bool
+	scan = func(obj map[string]json.RawMessage, depth int) bool {
+		if depth > 2 || len(obj) == 0 {
+			return false
+		}
+		extractMeta(obj)
+		for _, k := range []string{
+			"pendingReportBudget", "pending_report_budget",
+			"pendingBudget", "pending_budget",
+			"reportBudget", "report_budget",
+			"submissionBudget", "submission_budget",
+			"budget", "data",
+		} {
+			subRaw, ok := obj[k]
+			if !ok || len(subRaw) == 0 {
+				continue
+			}
+			var sub map[string]json.RawMessage
+			if json.Unmarshal(subRaw, &sub) != nil || len(sub) == 0 {
+				continue
+			}
+			if l, r, unlim := extractBudgetObj(sub); unlim {
+				unlimited = true
+				return true
+			} else if l != nil {
+				limit, remaining = l, r
+				return true
+			}
+			if scan(sub, depth+1) {
+				return true
+			}
+		}
+		if l, r, unlim := extractBudgetObj(obj); unlim {
+			unlimited = true
+			return true
+		} else if l != nil {
+			limit, remaining = l, r
+			return true
+		}
+		return false
+	}
+
+	scan(root, 0)
+	return limit, remaining, unlimited, tier, accuracy
+}
+
+func decodeRawInt(raw json.RawMessage) (int, bool) {
+	if len(raw) == 0 {
+		return 0, false
+	}
+	var n int
+	if err := json.Unmarshal(raw, &n); err == nil {
+		return n, true
+	}
+	return 0, false
+}
+
+func decodeRawFloat(raw json.RawMessage) (float64, bool) {
+	if len(raw) == 0 {
+		return 0, false
+	}
+	var f float64
+	if err := json.Unmarshal(raw, &f); err == nil {
+		return f, true
+	}
+	return 0, false
 }
 
 func parseVerificationLevel(s string) *bool {

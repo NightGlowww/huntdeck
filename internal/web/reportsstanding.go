@@ -493,6 +493,43 @@ func buildStandingMetrics(platformName string, rs platform.ResearcherStats) (sco
 			g.MetaTone = "bad"
 		}
 		quotaGauges = append(quotaGauges, g)
+	} else if rs.OpenLimit != nil && *rs.OpenLimit > 0 {
+		capVal := *rs.OpenLimit
+		rem := capVal
+		if rs.RemainingReports != nil {
+			rem = min(capVal, max(0, *rs.RemainingReports))
+		}
+		used := max(0, capVal-rem)
+		tone := "ok"
+		if (rs.AtCap != nil && *rs.AtCap) || rem <= 0 {
+			tone = "bad"
+		} else if rem <= 1 {
+			tone = "warn"
+		}
+		g := standingGauge{
+			LabelKey:      "Pending budget",
+			Value:         fmt.Sprintf("%d / %d", rem, capVal),
+			Tone:          tone,
+			MetaFormatKey: "Used %s",
+			MetaArg1:      strconv.Itoa(used),
+			Bar: standingBar{
+				LabelKey:  "Pending budget",
+				ValueText: fmt.Sprintf("%d / %d", rem, capVal),
+				Min:       0,
+				Max:       float64(capVal),
+				Low:       math.Max(1, float64(capVal)*0.25),
+				High:      math.Max(1, float64(capVal)*0.6),
+				Optimum:   float64(capVal),
+				Value:     float64(rem),
+			},
+		}
+		if (rs.AtCap != nil && *rs.AtCap) || rem <= 0 {
+			g.MetaFormatKey = ""
+			g.MetaArg1 = ""
+			g.MetaKey = "At cap"
+			g.MetaTone = "bad"
+		}
+		quotaGauges = append(quotaGauges, g)
 	}
 
 	if rs.AcceptanceRate != nil {
@@ -576,6 +613,11 @@ func buildStandingMetrics(platformName string, rs platform.ResearcherStats) (sco
 			LabelKey: "Season score",
 			Value:    thousands(strconv.Itoa(*rs.SeasonScore)),
 			SubValue: rs.SeasonTier,
+		})
+	} else if t := strings.TrimSpace(rs.SeasonTier); t != "" {
+		scoreMetrics = append(scoreMetrics, standingMetric{
+			LabelKey: "Tier",
+			Value:    t,
 		})
 	}
 
