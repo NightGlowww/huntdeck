@@ -15,6 +15,14 @@ start) stay compatible within a major version.
 - HuntDeck Public has a shorter banner with a single self-hosting link.
   Feedback and the optional X account link are in the sidebar.
 
+## [2.6.5] - 2026-12-05
+
+### Fixed
+
+- **GObugfree SSR `/reports` HTML Budget Parsing & Tier Normalization (`gobugfree/researcher_stats.go`)**:
+  - Parsed `Pending-report budget` (`X of Y slots used` / `unlimited`) directly from GObugfree's SSR HTML `GET /reports` response before falling back to recursive JSON scanning across `/reports` and `/engagements/{org}/{slug}/submit`.
+  - Normalized lowercase tier labels (`"new"` -> `"New"`) returned by `/researchers/{handle}`.
+
 ## [2.6.4] - 2026-12-05
 
 ### Added

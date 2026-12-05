@@ -171,6 +171,90 @@ func TestFetchResearcherStats(t *testing.T) {
 		}
 	})
 
+	t.Run("parses /reports HTML pending-report budget and normalizes lowercase tier", func(t *testing.T) {
+		intPtr := func(v int) *int { return &v }
+		for _, tc := range []struct {
+			name        string
+			html        string
+			wantOpenLim *int
+			wantRem     *int
+			wantAtCap   bool
+		}{
+			{
+				name:        "0 of 10 slots used",
+				html:        `<html><body><div><p>Pending-report budget</p><strong>0 of 10 slots used</strong><span>10 remaining</span></div></body></html>`,
+				wantOpenLim: intPtr(10),
+				wantRem:     intPtr(10),
+				wantAtCap:   false,
+			},
+			{
+				name:        "3 of 10 slots used",
+				html:        `<html><body><div>Pending-report budget <b>3 of 10 slots used</b></div></body></html>`,
+				wantOpenLim: intPtr(10),
+				wantRem:     intPtr(7),
+				wantAtCap:   false,
+			},
+			{
+				name:        "10 of 10 slots used at cap",
+				html:        `<html><body><div>Pending-report budget <b>10 of 10 slots used</b> 0 remaining</div></body></html>`,
+				wantOpenLim: intPtr(10),
+				wantRem:     intPtr(0),
+				wantAtCap:   true,
+			},
+			{
+				name:        "unlimited pending-report budget",
+				html:        `<html><body><div>Pending-report budget <b>unlimited</b></div></body></html>`,
+				wantOpenLim: nil,
+			},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					switch r.URL.Path {
+					case "/settings":
+						w.Header().Set("Content-Type", "application/json")
+						_, _ = w.Write([]byte(`{"userId":10001,"handle":"sample_hunter","displayName":"Sample User","isPublic":true}`))
+					case "/researchers/sample_hunter":
+						w.Header().Set("Content-Type", "application/json")
+						_, _ = w.Write([]byte(`{"handle":"sample_hunter","reputation":0,"tier":"new","verificationLevel":"identity"}`))
+					case "/reports":
+						w.Header().Set("Content-Type", "text/html; charset=utf-8")
+						_, _ = w.Write([]byte(tc.html))
+					default:
+						http.NotFound(w, r)
+					}
+				}))
+				defer srv.Close()
+
+				c, err := New(Options{BaseURL: srv.URL, Token: "Bearer header.payload.sig"})
+				if err != nil {
+					t.Fatal(err)
+				}
+				rs, err := c.FetchResearcherStats(context.Background())
+				if err != nil {
+					t.Fatalf("FetchResearcherStats: %v", err)
+				}
+				if rs.SeasonTier != "New" {
+					t.Errorf("SeasonTier = %q, want New", rs.SeasonTier)
+				}
+				if tc.wantOpenLim == nil {
+					if rs.OpenLimit != nil {
+						t.Errorf("OpenLimit = %v, want nil", *rs.OpenLimit)
+					}
+					return
+				}
+				if rs.OpenLimit == nil || *rs.OpenLimit != *tc.wantOpenLim {
+					t.Errorf("OpenLimit = %v, want %d", rs.OpenLimit, *tc.wantOpenLim)
+				}
+				if rs.RemainingReports == nil || *rs.RemainingReports != *tc.wantRem {
+					t.Errorf("RemainingReports = %v, want %d", rs.RemainingReports, *tc.wantRem)
+				}
+				if rs.AtCap == nil || *rs.AtCap != tc.wantAtCap {
+					t.Errorf("AtCap = %v, want %v", rs.AtCap, tc.wantAtCap)
+				}
+			})
+		}
+	})
+
 	t.Run("falls back to /verification when /researchers/{handle} returns 404", func(t *testing.T) {
 		for _, payload := range []string{
 			`{"verificationLevel":"identity"}`,

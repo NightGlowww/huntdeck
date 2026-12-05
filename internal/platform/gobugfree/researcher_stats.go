@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/mdpsec/huntdeck/internal/platform"
@@ -82,7 +84,7 @@ func (c *Client) FetchResearcherStats(ctx context.Context) (platform.ResearcherS
 			if prof.Reputation != nil {
 				out.AllTime.Reputation = prof.Reputation
 			}
-			if t := strings.TrimSpace(prof.Tier); t != "" {
+			if t := formatTierLabel(prof.Tier); t != "" {
 				out.SeasonTier = t
 			}
 			if v := parseVerificationLevel(prof.VerificationLevel); v != nil {
@@ -111,7 +113,7 @@ func (c *Client) fetchPendingBudget(ctx context.Context, out *platform.Researche
 	apply := func(raw json.RawMessage) bool {
 		limit, rem, unlimited, tier, acc := parsePendingBudget(raw)
 		if out.SeasonTier == "" && tier != "" {
-			out.SeasonTier = tier
+			out.SeasonTier = formatTierLabel(tier)
 		}
 		if out.AcceptanceRate == nil && acc != nil {
 			out.AcceptanceRate = acc
@@ -130,6 +132,23 @@ func (c *Client) fetchPendingBudget(ctx context.Context, out *platform.Researche
 			return true
 		}
 		return false
+	}
+
+	if body, err := c.getHTMLNoRefuse(ctx, "/reports"); err == nil {
+		limit, rem, unlimited := parsePendingBudgetHTML(body)
+		if unlimited {
+			return
+		}
+		if limit != nil && *limit > 0 {
+			out.OpenLimit = limit
+			if rem != nil {
+				r := min(*limit, max(0, *rem))
+				out.RemainingReports = &r
+				atCap := r <= 0
+				out.AtCap = &atCap
+			}
+			return
+		}
 	}
 
 	var reportsRaw json.RawMessage
@@ -268,36 +287,10 @@ func parsePendingBudget(raw json.RawMessage) (limit, remaining *int, unlimited b
 
 	var scan func(obj map[string]json.RawMessage, depth int) bool
 	scan = func(obj map[string]json.RawMessage, depth int) bool {
-		if depth > 2 || len(obj) == 0 {
+		if depth > 3 || len(obj) == 0 {
 			return false
 		}
 		extractMeta(obj)
-		for _, k := range []string{
-			"pendingReportBudget", "pending_report_budget",
-			"pendingBudget", "pending_budget",
-			"reportBudget", "report_budget",
-			"submissionBudget", "submission_budget",
-			"budget", "data",
-		} {
-			subRaw, ok := obj[k]
-			if !ok || len(subRaw) == 0 {
-				continue
-			}
-			var sub map[string]json.RawMessage
-			if json.Unmarshal(subRaw, &sub) != nil || len(sub) == 0 {
-				continue
-			}
-			if l, r, unlim := extractBudgetObj(sub); unlim {
-				unlimited = true
-				return true
-			} else if l != nil {
-				limit, remaining = l, r
-				return true
-			}
-			if scan(sub, depth+1) {
-				return true
-			}
-		}
 		if l, r, unlim := extractBudgetObj(obj); unlim {
 			unlimited = true
 			return true
@@ -305,11 +298,64 @@ func parsePendingBudget(raw json.RawMessage) (limit, remaining *int, unlimited b
 			limit, remaining = l, r
 			return true
 		}
+		for _, subRaw := range obj {
+			if len(subRaw) == 0 || subRaw[0] != '{' {
+				continue
+			}
+			var sub map[string]json.RawMessage
+			if json.Unmarshal(subRaw, &sub) != nil || len(sub) == 0 {
+				continue
+			}
+			if scan(sub, depth+1) {
+				return true
+			}
+		}
 		return false
 	}
 
 	scan(root, 0)
 	return limit, remaining, unlimited, tier, accuracy
+}
+
+var (
+	htmlTagRE        = regexp.MustCompile(`<[^>]+>`)
+	budgetSlotsUsedRE = regexp.MustCompile(`(?i)(\d+)\s+of\s+(\d+)\s+slots?\s+used`)
+)
+
+func formatTierLabel(s string) string {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return ""
+	}
+	if s[0] >= 'a' && s[0] <= 'z' && strings.ToLower(s) == s {
+		return strings.ToUpper(s[:1]) + s[1:]
+	}
+	return s
+}
+
+func parsePendingBudgetHTML(body []byte) (limit, remaining *int, unlimited bool) {
+	txt := htmlTagRE.ReplaceAllString(string(body), " ")
+	txt = strings.ReplaceAll(txt, "&nbsp;", " ")
+	txt = strings.Join(strings.Fields(txt), " ")
+	if txt == "" {
+		return nil, nil, false
+	}
+	if m := budgetSlotsUsedRE.FindStringSubmatch(txt); len(m) == 3 {
+		used, errUsed := strconv.Atoi(m[1])
+		lim, errLim := strconv.Atoi(m[2])
+		if errUsed == nil && errLim == nil && lim > 0 {
+			rem := min(lim, max(0, lim-used))
+			return &lim, &rem, false
+		}
+	}
+	low := strings.ToLower(txt)
+	if idx := strings.Index(low, "pending-report budget"); idx != -1 {
+		end := min(len(low), idx+len("pending-report budget")+120)
+		if strings.Contains(low[idx:end], "unlimited") {
+			return nil, nil, true
+		}
+	}
+	return nil, nil, false
 }
 
 func decodeRawInt(raw json.RawMessage) (int, bool) {
