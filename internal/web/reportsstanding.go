@@ -98,6 +98,31 @@ type h1QuotaView struct {
 	ResetPolicyKey string
 }
 
+type standingGauge struct {
+	LabelKey       string
+	Value          string
+	Tone           string // "", "ok", "warn", "bad"
+	MetaKey        string
+	MetaValue      string
+	MetaFormatKey  string
+	MetaArg1       string
+	MetaTone       string // "", "ok", "warn", "bad"
+	Bar            standingBar
+	EvalCount      string
+	EvalWindowKey  string
+	EvalWindowArg1 string
+	EvalWindowArg2 string
+	SlotLabelKey   string
+	SlotTooltipKey string
+	SlotAt         time.Time
+	SlotDisplay    string
+	SlotFull       bool
+	LiftLabelKey   string
+	LiftAt         time.Time
+	LiftDisplay    string
+	LiftRaw        string
+}
+
 type standingRow struct {
 	Platform     string
 	Configured   bool
@@ -112,8 +137,7 @@ type standingRow struct {
 	H1Quota      *h1QuotaView
 	ScoreMetrics []standingMetric
 	LevelBar     *standingBar
-	QuotaMetrics []standingMetric
-	RateBars     []standingBar
+	QuotaGauges  []standingGauge
 	Recovery     *standingRecovery
 	AlertKey     string
 	AlertReason  string
@@ -269,9 +293,9 @@ func (s *server) reportsStanding(w http.ResponseWriter, r *http.Request) {
 				v.HasH1 = true
 				v.H1Windows = row.H1.Windows
 			} else {
-				row.ScoreMetrics, row.LevelBar, row.QuotaMetrics, row.RateBars, row.AlertKey, row.AlertReason = buildStandingMetrics(name, st.ResearcherStats)
+				row.ScoreMetrics, row.LevelBar, row.QuotaGauges, row.AlertKey, row.AlertReason = buildStandingMetrics(name, st.ResearcherStats)
 				if name == "bugcrowd" {
-					row.Recovery = buildBugcrowdRecovery(st.ResearcherStats, rsList, zone, now)
+					attachBugcrowdRecovery(&row, buildBugcrowdRecovery(st.ResearcherStats, rsList, zone, now))
 				}
 			}
 			syncedRows = append(syncedRows, row)
@@ -430,89 +454,94 @@ func standingH1Window(key, labelKey, shortLabelKey string, checked bool, w platf
 	return v
 }
 
-func buildStandingMetrics(platformName string, rs platform.ResearcherStats) (scoreMetrics []standingMetric, levelBar *standingBar, quotaMetrics []standingMetric, rateBars []standingBar, alertKey, alertReason string) {
+func buildStandingMetrics(platformName string, rs platform.ResearcherStats) (scoreMetrics []standingMetric, levelBar *standingBar, quotaGauges []standingGauge, alertKey, alertReason string) {
 	if platformName == "bugcrowd" && isZeroBugcrowdCaps(rs) {
-		return nil, nil, nil, nil, "", ""
+		return nil, nil, nil, "", ""
 	}
 	if rs.WeeklyCap != nil && *rs.WeeklyCap > 0 {
-		rem := deref(rs.WeeklyRemaining)
+		rem := max(0, deref(rs.WeeklyRemaining))
 		capVal := *rs.WeeklyCap
+		rem = min(rem, capVal)
 		tone := "ok"
 		if rs.AtCap != nil && *rs.AtCap {
 			tone = "bad"
 		} else if rem <= 1 {
 			tone = "warn"
 		}
-		quotaMetrics = append(quotaMetrics, standingMetric{
-			LabelKey: "Weekly remaining",
-			Value:    fmt.Sprintf("%d / %d", rem, capVal),
-			SubKey:   "submissions allowed",
-			Tone:     tone,
-		})
 		used := max(0, capVal-rem)
-		rateBars = append(rateBars, standingBar{
-			LabelKey:  "Weekly quota",
-			ValueText: fmt.Sprintf("%d / %d", used, capVal),
-			Min:       0,
-			Max:       float64(capVal),
-			Low:       math.Max(1, float64(capVal)*0.5),
-			High:      math.Max(1, float64(capVal)*0.85),
-			Optimum:   0,
-			Value:     float64(used),
-		})
+		g := standingGauge{
+			LabelKey:      "Weekly remaining",
+			Value:         fmt.Sprintf("%d / %d", rem, capVal),
+			Tone:          tone,
+			MetaFormatKey: "Used %s",
+			MetaArg1:      strconv.Itoa(used),
+			Bar: standingBar{
+				LabelKey:  "Weekly quota",
+				ValueText: fmt.Sprintf("%d / %d", rem, capVal),
+				Min:       0,
+				Max:       float64(capVal),
+				Low:       math.Max(1, float64(capVal)*0.34),
+				High:      math.Max(1, float64(capVal)*0.67),
+				Optimum:   float64(capVal),
+				Value:     float64(rem),
+			},
+		}
+		if rs.AtCap != nil && *rs.AtCap {
+			g.MetaFormatKey = ""
+			g.MetaArg1 = ""
+			g.MetaKey = "At cap"
+			g.MetaTone = "bad"
+		}
+		quotaGauges = append(quotaGauges, g)
 	}
 
 	if rs.AcceptanceRate != nil {
 		tone := ""
-		var subKey, subVal string
+		var metaKey, metaVal string
 		if rs.AcceptanceThreshold != nil && *rs.AcceptanceThreshold > 0 {
-			subKey = "Threshold"
-			subVal = trimFloat(*rs.AcceptanceThreshold, 1) + "%"
+			metaKey = "Threshold"
+			metaVal = trimFloat(*rs.AcceptanceThreshold, 1) + "%"
 			if *rs.AcceptanceRate < *rs.AcceptanceThreshold {
 				tone = "warn"
 			} else {
 				tone = "ok"
 			}
 		}
-		quotaMetrics = append(quotaMetrics, standingMetric{
-			LabelKey: "Acceptance rate",
-			Value:    trimFloat(*rs.AcceptanceRate, 1) + "%",
-			SubKey:   subKey,
-			SubValue: subVal,
-			Tone:     tone,
-		})
 		low := 20.0
 		if rs.AcceptanceThreshold != nil && *rs.AcceptanceThreshold > 0 {
 			low = *rs.AcceptanceThreshold
 		}
-		rateBars = append(rateBars, standingBar{
+		g := standingGauge{
 			LabelKey:  "Acceptance rate",
-			ValueText: trimFloat(*rs.AcceptanceRate, 1) + "%",
-			Min:       0,
-			Max:       100,
-			Low:       low,
-			High:      75,
-			Optimum:   100,
-			Value:     math.Min(100, math.Max(0, *rs.AcceptanceRate)),
-		})
-	}
-
-	if rs.EvaluatedCount != nil {
-		m := standingMetric{
-			LabelKey: "Evaluated",
-			Value:    strconv.Itoa(*rs.EvaluatedCount),
+			Value:     trimFloat(*rs.AcceptanceRate, 1) + "%",
+			Tone:      tone,
+			MetaKey:   metaKey,
+			MetaValue: metaVal,
+			Bar: standingBar{
+				LabelKey:  "Acceptance rate",
+				ValueText: trimFloat(*rs.AcceptanceRate, 1) + "%",
+				Min:       0,
+				Max:       100,
+				Low:       low,
+				High:      75,
+				Optimum:   100,
+				Value:     math.Min(100, math.Max(0, *rs.AcceptanceRate)),
+			},
 		}
-		hasWindow := rs.EvaluationWindow != nil && *rs.EvaluationWindow > 0
-		hasMin := rs.MinEvaluated != nil && *rs.MinEvaluated > 0
-		if hasWindow && hasMin {
-			m.SubFormatKey = "%s days · min %s"
-			m.SubArg1 = strconv.Itoa(*rs.EvaluationWindow)
-			m.SubArg2 = strconv.Itoa(*rs.MinEvaluated)
-		} else if hasWindow {
-			m.SubFormatKey = "%s days"
-			m.SubArg1 = strconv.Itoa(*rs.EvaluationWindow)
+		if rs.EvaluatedCount != nil {
+			g.EvalCount = strconv.Itoa(*rs.EvaluatedCount)
+			hasWindow := rs.EvaluationWindow != nil && *rs.EvaluationWindow > 0
+			hasMin := rs.MinEvaluated != nil && *rs.MinEvaluated > 0
+			if hasWindow && hasMin {
+				g.EvalWindowKey = "%s days · min %s"
+				g.EvalWindowArg1 = strconv.Itoa(*rs.EvaluationWindow)
+				g.EvalWindowArg2 = strconv.Itoa(*rs.MinEvaluated)
+			} else if hasWindow {
+				g.EvalWindowKey = "%s days"
+				g.EvalWindowArg1 = strconv.Itoa(*rs.EvaluationWindow)
+			}
 		}
-		quotaMetrics = append(quotaMetrics, m)
+		quotaGauges = append(quotaGauges, g)
 	}
 
 	if rs.AllTime.Reputation != nil {
@@ -616,7 +645,50 @@ func buildStandingMetrics(platformName string, rs platform.ResearcherStats) (sco
 		alertReason = strings.TrimSpace(rs.CapReason)
 	}
 
-	return scoreMetrics, levelBar, quotaMetrics, rateBars, alertKey, alertReason
+	return scoreMetrics, levelBar, quotaGauges, alertKey, alertReason
+}
+
+func attachBugcrowdRecovery(row *standingRow, rec *standingRecovery) {
+	if rec == nil {
+		return
+	}
+	var leftover standingRecovery
+	attachedSlot := false
+	attachedLift := false
+	for i := range row.QuotaGauges {
+		g := &row.QuotaGauges[i]
+		if g.LabelKey == "Weekly remaining" && rec.SlotLabelKey != "" {
+			g.SlotLabelKey = rec.SlotLabelKey
+			g.SlotTooltipKey = rec.SlotTooltipKey
+			g.SlotAt = rec.SlotAt
+			g.SlotDisplay = rec.SlotDisplay
+			g.SlotFull = rec.SlotFull
+			attachedSlot = true
+		}
+		if g.LabelKey == "Acceptance rate" && rec.LiftLabelKey != "" {
+			g.LiftLabelKey = rec.LiftLabelKey
+			g.LiftAt = rec.LiftAt
+			g.LiftDisplay = rec.LiftDisplay
+			g.LiftRaw = rec.LiftRaw
+			attachedLift = true
+		}
+	}
+	if !attachedSlot && rec.SlotLabelKey != "" {
+		leftover.SlotLabelKey = rec.SlotLabelKey
+		leftover.SlotTooltipKey = rec.SlotTooltipKey
+		leftover.SlotAt = rec.SlotAt
+		leftover.SlotDisplay = rec.SlotDisplay
+		leftover.SlotFull = rec.SlotFull
+	}
+	if !attachedLift && rec.LiftLabelKey != "" {
+		leftover.LiftLabelKey = rec.LiftLabelKey
+		leftover.LiftAt = rec.LiftAt
+		leftover.LiftDisplay = rec.LiftDisplay
+		leftover.LiftRaw = rec.LiftRaw
+	}
+	if leftover.SlotLabelKey != "" || leftover.LiftLabelKey != "" {
+		row.Recovery = &leftover
+	}
 }
 
 func buildBugcrowdRecovery(rs platform.ResearcherStats, bcReports []store.MyReport, zone *time.Location, now time.Time) *standingRecovery {

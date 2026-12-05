@@ -12,23 +12,28 @@ import (
 
 var _ platform.ResearcherStatsFetcher = (*Client)(nil)
 
-type ywhKYC struct {
-	Status string `json:"status"`
+type ywhWallet struct {
+	KYC       json.RawMessage `json:"kyc"`
+	KYCStatus json.RawMessage `json:"kyc_status"`
+	KYCLevel  string          `json:"kyc_level"`
 }
 
 type ywhUserProfile struct {
-	Username     string   `json:"username"`
-	FullName     string   `json:"fullname"`
-	Points       *int     `json:"points"`
-	Rank         *int     `json:"rank"`
-	Impact       *float64 `json:"impact"`
-	KYCVerified  *bool    `json:"kyc_verified"`
-	KYCStatus    string   `json:"kyc_status"`
-	KYC          *ywhKYC  `json:"kyc"`
-	Verified     *bool    `json:"verified"`
-	ReportsCount *int     `json:"reports_count"`
-	NbReports    *int     `json:"nb_reports"`
-	Country      string   `json:"country"`
+	Username         string          `json:"username"`
+	FullName         string          `json:"fullname"`
+	Points           *int            `json:"points"`
+	Rank             *int            `json:"rank"`
+	Impact           *float64        `json:"impact"`
+	KYCVerified      *bool           `json:"kyc_verified"`
+	IdentityVerified *bool           `json:"identity_verified"`
+	KYCStatus        json.RawMessage `json:"kyc_status"`
+	KYCLevel         string          `json:"kyc_level"`
+	KYC              json.RawMessage `json:"kyc"`
+	Wallet           *ywhWallet      `json:"wallet"`
+	Verified         *bool           `json:"verified"`
+	ReportsCount     *int            `json:"reports_count"`
+	NbReports        *int            `json:"nb_reports"`
+	Country          string          `json:"country"`
 }
 
 func (c *Client) FetchResearcherStats(ctx context.Context) (platform.ResearcherStats, error) {
@@ -64,11 +69,20 @@ func (c *Client) FetchResearcherStats(ctx context.Context) (platform.ResearcherS
 			if u.KYCVerified == nil {
 				u.KYCVerified = hunter.KYCVerified
 			}
-			if u.KYCStatus == "" {
+			if u.IdentityVerified == nil {
+				u.IdentityVerified = hunter.IdentityVerified
+			}
+			if len(u.KYCStatus) == 0 {
 				u.KYCStatus = hunter.KYCStatus
 			}
-			if u.KYC == nil {
+			if u.KYCLevel == "" {
+				u.KYCLevel = hunter.KYCLevel
+			}
+			if len(u.KYC) == 0 {
 				u.KYC = hunter.KYC
+			}
+			if u.Wallet == nil {
+				u.Wallet = hunter.Wallet
 			}
 			if u.Verified == nil {
 				u.Verified = hunter.Verified
@@ -79,25 +93,7 @@ func (c *Client) FetchResearcherStats(ctx context.Context) (platform.ResearcherS
 		}
 	}
 
-	kycStatus := strings.TrimSpace(u.KYCStatus)
-	if kycStatus == "" && u.KYC != nil {
-		kycStatus = strings.TrimSpace(u.KYC.Status)
-	}
-	var verifiedPtr *bool
-	switch {
-	case u.KYCVerified != nil:
-		v := *u.KYCVerified
-		verifiedPtr = &v
-	case kycStatus != "":
-		v := strings.EqualFold(kycStatus, "V") ||
-			strings.EqualFold(kycStatus, "verified") ||
-			strings.EqualFold(kycStatus, "validated") ||
-			strings.EqualFold(kycStatus, "approved")
-		verifiedPtr = &v
-	case u.Verified != nil:
-		v := *u.Verified
-		verifiedPtr = &v
-	}
+	verifiedPtr := resolveYWHVerified(u)
 	reportsCount := u.ReportsCount
 	if reportsCount == nil {
 		reportsCount = u.NbReports
@@ -123,4 +119,86 @@ func (c *Client) FetchResearcherStats(ctx context.Context) (platform.ResearcherS
 		Verified:     verifiedPtr,
 		ReportsCount: reportsCount,
 	}, nil
+}
+
+func resolveYWHVerified(u ywhUserProfile) *bool {
+	if u.KYCVerified != nil {
+		v := *u.KYCVerified
+		return &v
+	}
+	if u.IdentityVerified != nil {
+		v := *u.IdentityVerified
+		return &v
+	}
+	if v := parseYWHKYCRaw(u.KYCStatus); v != nil {
+		return v
+	}
+	if v := parseYWHKYCStatus(u.KYCLevel); v != nil {
+		return v
+	}
+	if v := parseYWHKYCRaw(u.KYC); v != nil {
+		return v
+	}
+	if u.Wallet != nil {
+		if v := parseYWHKYCRaw(u.Wallet.KYCStatus); v != nil {
+			return v
+		}
+		if v := parseYWHKYCStatus(u.Wallet.KYCLevel); v != nil {
+			return v
+		}
+		if v := parseYWHKYCRaw(u.Wallet.KYC); v != nil {
+			return v
+		}
+	}
+	if u.Verified != nil {
+		v := *u.Verified
+		return &v
+	}
+	return nil
+}
+
+func parseYWHKYCStatus(s string) *bool {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "v", "verified", "validated", "approved", "regular", "ok", "valid", "completed", "complete", "yes", "true":
+		v := true
+		return &v
+	case "u", "unverified", "none", "light", "pending", "refused", "rejected", "out_of_date", "no", "false":
+		v := false
+		return &v
+	}
+	return nil
+}
+
+func parseYWHKYCRaw(raw json.RawMessage) *bool {
+	s := strings.TrimSpace(string(raw))
+	if s == "" || s == "null" {
+		return nil
+	}
+	var b bool
+	if err := json.Unmarshal(raw, &b); err == nil {
+		return &b
+	}
+	var str string
+	if err := json.Unmarshal(raw, &str); err == nil {
+		return parseYWHKYCStatus(str)
+	}
+	var obj map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &obj); err == nil && len(obj) > 0 {
+		for _, k := range []string{"verified", "validated", "approved", "kyc_verified"} {
+			if sub, ok := obj[k]; ok {
+				var vb bool
+				if err := json.Unmarshal(sub, &vb); err == nil {
+					return &vb
+				}
+			}
+		}
+		for _, k := range []string{"status", "kyc_status", "level", "kyc_level"} {
+			if sub, ok := obj[k]; ok {
+				if v := parseYWHKYCRaw(sub); v != nil {
+					return v
+				}
+			}
+		}
+	}
+	return nil
 }

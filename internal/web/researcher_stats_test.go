@@ -337,8 +337,8 @@ func TestReportsStandingAndRefresh(t *testing.T) {
 			t.Fatalf("status %d", res.StatusCode)
 		}
 		for _, want := range []string{
-			`class="st-table"`, `st-table-panel`, `st-h1-tabs`, `st-kv-list`, `st-mini-bars`, `st-rec-sub`, `st-alert-inline`,
-			`@bc_hunter`, `0 / 5`, `18.5%`, `90 days · min 10`, `Next quota slot`, `Next reassessment`,
+			`class="st-table"`, `st-table-panel`, `st-h1-tabs`, `st-kv-list`, `st-gauge-list`, `st-gauge`, `st-gauge-foot`, `st-alert-inline`,
+			`@bc_hunter`, `0 / 5`, `At cap`, `18.5%`, `Threshold 25%`, `Evaluated`, `90 days · min 10`, `Next quota slot`, `Next reassessment`,
 			`Submission allowance reached`, `Submission accuracy below minimum threshold`,
 			`class="st-mini-meter"`, `@it_hunter`, `title="Sanction cleared · Profile complete"`,
 			`@ywh_hunter`, `>450</span>`, `>#88</span>`,
@@ -349,10 +349,22 @@ func TestReportsStandingAndRefresh(t *testing.T) {
 				t.Errorf("/standing missing %q", want)
 			}
 		}
+		// VulBox renders Acceptance rate once inside its single .st-gauge (never duplicated).
+		if vbStart := strings.Index(body, `@vb_hunter`); vbStart != -1 {
+			vbEnd := strings.Index(body[vbStart:], `</tr>`)
+			if vbEnd == -1 {
+				vbEnd = len(body) - vbStart
+			}
+			vbRow := body[vbStart : vbStart+vbEnd]
+			if c := strings.Count(vbRow, `Acceptance rate`); c != 1 {
+				t.Errorf("VulBox row renders %q %d times, want 1", "Acceptance rate", c)
+			}
+		}
 		for _, unwanted := range []string{
 			`@123e4567-e89b-12d3-a456-426614174000`,
 			`st-other-panel`,
 			`st-grid`,
+			`st-mini-bars`,
 			`<span class="chip st-chip tone-info">Sanction cleared</span>`,
 			`<span class="chip st-chip">Profile complete</span>`,
 			`<span class="st-kv-k">Level</span>`,
@@ -379,6 +391,21 @@ func TestReportsStandingAndRefresh(t *testing.T) {
 		for _, unwanted := range []string{`个人指标`, `其他已连接平台`} {
 			if strings.Contains(zhBody, unwanted) {
 				t.Errorf("/standing (zh) should not contain %q", unwanted)
+			}
+		}
+
+		// Partial Bugcrowd allowance (4/6) renders "Used 2" and meter value=4 (matching 4/6 remaining).
+		if err := e.store.SaveResearcherStats(ctx, "bugcrowd", platform.ResearcherStats{
+			Username:        "bc_hunter",
+			WeeklyCap:       intPtr(6),
+			WeeklyRemaining: intPtr(4),
+		}); err != nil {
+			t.Fatal(err)
+		}
+		_, bcPartialBody := e.do(e.client(), "GET", "/standing", nil, http.Header{"Accept-Language": {"zh-CN"}})
+		for _, want := range []string{`4 / 6`, `已用 2`, `value="4"`} {
+			if !strings.Contains(bcPartialBody, want) {
+				t.Errorf("/standing partial bugcrowd (zh) missing %q", want)
 			}
 		}
 	})

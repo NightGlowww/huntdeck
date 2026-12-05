@@ -15,6 +15,18 @@ start) stay compatible within a major version.
 - HuntDeck Public has a shorter banner with a single self-hosting link.
   Feedback and the optional X account link are in the sidebar.
 
+## [2.6.2] - 2026-12-05
+
+### Changed & Fixed
+
+- **GObugfree Verification & Reputation (`gobugfree/researcher_stats.go`)**:
+  - Enriched `FetchResearcherStats` with `/researchers/{handle}` (`reputation`, `verificationLevel`, `country`) and `/verification` fallback (`verificationLevel`, `verified`, `latestAttempt.status`), so verified GObugfree accounts display `Verified` and reputation score.
+- **YesWeHack Flexible KYC Decoding (`yeswehack/researcher_stats.go`)**:
+  - Decoded `kyc` / `kyc_status` cleanly whether returned as a boolean, string (`V`, `validated`, `verified`), or object, plus `kyc_level` (`REGULAR`), `identity_verified`, and `wallet.kyc*`, ensuring verified KYC takes precedence over generic `verified: false`.
+- **Clearer `Quota & rate` (`配额与有效率`) Column & 1280px Desktop Fit (`reportsstanding.go`, `reportsstanding.html`, `32-reports.css`)**:
+  - Replaced duplicate KPI + separate progress-bar layers with unified `.st-gauge` blocks pairing header metrics (`Weekly remaining 4 / 6` + `Used 2`; `Acceptance rate 18%` + `Threshold 50%`), directionally matching progress meters, and contextual evaluation/recovery footers right underneath.
+  - Tightened table column spacing so all 6 columns and window tabs fit cleanly inside 1280px desktop without horizontal scrolling.
+
 ## [2.6.1] - 2026-12-05
 
 ### Changed & Fixed

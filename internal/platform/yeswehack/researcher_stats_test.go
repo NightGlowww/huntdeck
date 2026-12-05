@@ -91,6 +91,36 @@ func TestFetchResearcherStats(t *testing.T) {
 				payload:  `{"username":"sample_hunter","kyc":{"status":"V"}}`,
 				wantBool: true,
 			},
+			{
+				name:     "kyc boolean true overrides verified=false",
+				payload:  `{"username":"sample_hunter","kyc":true,"verified":false}`,
+				wantBool: true,
+			},
+			{
+				name:     "kyc boolean false yields unverified",
+				payload:  `{"username":"sample_hunter","kyc":false}`,
+				wantBool: false,
+			},
+			{
+				name:     "kyc string V yields verified",
+				payload:  `{"username":"sample_hunter","kyc":"V"}`,
+				wantBool: true,
+			},
+			{
+				name:     "kyc_level REGULAR yields verified",
+				payload:  `{"username":"sample_hunter","kyc_level":"REGULAR"}`,
+				wantBool: true,
+			},
+			{
+				name:     "identity_verified true yields verified",
+				payload:  `{"username":"sample_hunter","identity_verified":true,"verified":false}`,
+				wantBool: true,
+			},
+			{
+				name:     "wallet.kyc.status VALIDATED yields verified",
+				payload:  `{"username":"sample_hunter","wallet":{"kyc":{"status":"VALIDATED"}}}`,
+				wantBool: true,
+			},
 		}
 		for _, tc := range cases {
 			t.Run(tc.name, func(t *testing.T) {

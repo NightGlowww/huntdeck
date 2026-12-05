@@ -83,7 +83,7 @@
             {{else if or .ScoreMetrics .LevelBar}}
               {{if .ScoreMetrics}}<div class="st-kv-list">{{range .ScoreMetrics}}{{template "st-metric" .}}{{end}}</div>{{end}}
               {{with .LevelBar}}{{template "st-bar" .}}{{end}}
-            {{else if and (not .QuotaMetrics) (not .RateBars) (not .Recovery) (not .AlertKey) (not .H1Quota)}}
+            {{else if and (not .QuotaGauges) (not .Recovery) (not .AlertKey) (not .H1Quota)}}
               <span class="muted small">{{T "Session active"}}</span>
             {{else}}
               <span class="zero">—</span>
@@ -109,10 +109,59 @@
                 {{end}}
               </div>
               {{end}}
-            {{else if or .QuotaMetrics .RateBars .Recovery .AlertKey}}
+            {{else if or .QuotaGauges .Recovery .AlertKey}}
               <div class="st-quota-stack">
-                {{if .QuotaMetrics}}<div class="st-kv-list">{{range .QuotaMetrics}}{{template "st-metric" .}}{{end}}</div>{{end}}
-                {{if .RateBars}}<div class="st-mini-bars">{{range .RateBars}}{{template "st-bar" .}}{{end}}</div>{{end}}
+                {{if .QuotaGauges}}
+                <div class="st-gauge-list">
+                  {{range .QuotaGauges}}
+                  <div class="st-gauge">
+                    <div class="st-gauge-head">
+                      <span class="st-gauge-main">
+                        <span class="st-kv-k">{{T .LabelKey}}</span>
+                        <span class="st-kv-v{{with .Tone}} tone-{{.}}{{end}}">{{.Value}}</span>
+                      </span>
+                      {{if .MetaFormatKey}}
+                      <span class="st-gauge-meta">{{TF .MetaFormatKey .MetaArg1}}</span>
+                      {{else if .MetaKey}}
+                      <span class="st-gauge-meta{{with .MetaTone}} tone-{{.}}{{end}}">{{T .MetaKey}}{{with .MetaValue}} {{.}}{{end}}</span>
+                      {{end}}
+                    </div>
+                    <meter class="st-mini-meter" min="{{.Bar.Min}}" max="{{.Bar.Max}}" low="{{.Bar.Low}}" high="{{.Bar.High}}" optimum="{{.Bar.Optimum}}" value="{{.Bar.Value}}">{{.Value}}</meter>
+                    {{if or .EvalCount .SlotLabelKey .LiftLabelKey}}
+                    <div class="st-gauge-foot">
+                      {{if .EvalCount}}
+                      <div class="st-rec-item">
+                        <span class="st-rec-lbl">{{T "Evaluated"}}</span>
+                        <span class="st-rec-val">{{.EvalCount}}</span>
+                        {{if .EvalWindowKey}}<span class="st-rec-ts">· {{if .EvalWindowArg2}}{{TF .EvalWindowKey .EvalWindowArg1 .EvalWindowArg2}}{{else}}{{TF .EvalWindowKey .EvalWindowArg1}}{{end}}</span>{{end}}
+                      </div>
+                      {{end}}
+                      {{if .SlotLabelKey}}
+                      <div class="st-rec-item"{{with .SlotTooltipKey}} title="{{T .}}"{{end}}>
+                        <span class="st-rec-lbl">{{T .SlotLabelKey}}</span>
+                        {{if .SlotFull}}
+                        <span class="st-rec-val tone-ok">{{T "Full allowance"}}</span>
+                        {{else}}
+                        <span class="st-rec-val" title="{{datetime .SlotAt}}">{{until .SlotAt}} <span class="st-rec-ts">· {{.SlotDisplay}}</span></span>
+                        {{end}}
+                      </div>
+                      {{end}}
+                      {{if .LiftLabelKey}}
+                      <div class="st-rec-item">
+                        <span class="st-rec-lbl">{{T .LiftLabelKey}}</span>
+                        {{if not .LiftAt.IsZero}}
+                        <span class="st-rec-val" title="{{datetime .LiftAt}}">{{until .LiftAt}} <span class="st-rec-ts">· {{.LiftDisplay}}</span></span>
+                        {{else}}
+                        <span class="st-rec-val">{{.LiftRaw}}</span>
+                        {{end}}
+                      </div>
+                      {{end}}
+                    </div>
+                    {{end}}
+                  </div>
+                  {{end}}
+                </div>
+                {{end}}
                 {{with .Recovery}}
                 <div class="st-rec-sub">
                   {{if .SlotLabelKey}}
