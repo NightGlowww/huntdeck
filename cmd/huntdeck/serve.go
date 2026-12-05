@@ -641,6 +641,11 @@ func refreshPlatformStanding(ctx context.Context, platforms []configured, sched 
 				qh.SetQuotaHandle(h)
 			}
 		}
+		if ku, ok := target.fetcher.(interface{ SetKnownUsername(string) }); ok {
+			if cur, err := st.ResearcherStats(rctx, target.name); err == nil && cur != nil && cur.Username != "" {
+				ku.SetKnownUsername(cur.Username)
+			}
+		}
 	}
 
 	var mu sync.Mutex

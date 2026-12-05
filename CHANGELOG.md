@@ -15,6 +15,14 @@ start) stay compatible within a major version.
 - HuntDeck Public has a shorter banner with a single self-hosting link.
   Feedback and the optional X account link are in the sidebar.
 
+## [2.6.3] - 2026-12-05
+
+### Fixed
+
+- **HackerOne Identity Verification & Public Profile Fallback (`hackerone/researcher_stats.go`)**:
+  - Updated `ResearcherVerification` GraphQL query to read `me.user_identity { identity_verified cleared }` alongside `verified` and `cleared` (replacing nonexistent top-level `me.identity_verified`).
+  - Added `SetKnownUsername` and an unauthenticated public `user(username: ...)` GraphQL fallback in `syncer` and `/standing/refresh` so HackerOne Signal/Impact/Reputation and verification status stay fresh even when the website login session needs renewal.
+
 ## [2.6.2] - 2026-12-05
 
 ### Changed & Fixed

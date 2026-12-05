@@ -372,9 +372,13 @@ func TestFetchResearcherStats(t *testing.T) {
 					_ = json.NewEncoder(w).Encode(map[string]any{
 						"data": map[string]any{
 							"me": map[string]any{
-								"id":                "gid://1",
-								"identity_verified": true,
-								"cleared":           true,
+								"id":       "gid://1",
+								"verified": true,
+								"cleared":  true,
+								"user_identity": map[string]any{
+									"identity_verified": true,
+									"cleared":           true,
+								},
 							},
 						},
 					})
@@ -408,14 +412,14 @@ func TestFetchResearcherStats(t *testing.T) {
 					_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"me": map[string]any{"id": "gid://1"}}})
 				case strings.HasPrefix(q, "query ResearcherVerification"):
 					_ = json.NewEncoder(w).Encode(map[string]any{
-						"errors": []map[string]any{{"message": "Field 'cleared' doesn't exist"}},
+						"errors": []map[string]any{{"message": "Field 'user_identity' doesn't exist"}},
 					})
 				case strings.HasPrefix(q, "query ResearcherIdentityVerified"):
 					_ = json.NewEncoder(w).Encode(map[string]any{
 						"data": map[string]any{
 							"me": map[string]any{
-								"id":                "gid://1",
-								"identity_verified": true,
+								"id":       "gid://1",
+								"verified": true,
 							},
 						},
 					})
@@ -522,4 +526,87 @@ func TestFetchResearcherStats(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("SetKnownUsername falls back to public profile query without website login or when web login fails", func(t *testing.T) {
+		for _, withBrokenWeb := range []bool{false, true} {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != "/graphql" {
+					w.WriteHeader(http.StatusNotFound)
+					return
+				}
+				var body struct {
+					Query     string         `json:"query"`
+					Variables map[string]any `json:"variables"`
+				}
+				_ = json.NewDecoder(r.Body).Decode(&body)
+				if !strings.HasPrefix(body.Query, "query ResearcherPublicProfile") {
+					t.Errorf("unexpected query %q", body.Query)
+					w.WriteHeader(http.StatusBadRequest)
+					return
+				}
+				if got, _ := body.Variables["username"].(string); got != "alice_example" {
+					t.Errorf("username var = %q, want alice_example", got)
+				}
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"data": map[string]any{
+						"user": map[string]any{
+							"id":                "gid://1",
+							"username":          "alice_example",
+							"verified":          false,
+							"cleared":           false,
+							"signal":            3.5,
+							"signal_percentile": 72.0,
+							"impact":            14.2,
+							"impact_percentile": 65.0,
+							"reputation":        120,
+							"user_identity": map[string]any{
+								"identity_verified": true,
+								"cleared":           false,
+							},
+							"last_90_days": map[string]any{"reputation": 9, "rank": 5120},
+							"past_year":    map[string]any{"signal": -2.67, "reputation": -6},
+						},
+					},
+				})
+			}))
+			opts := httpclient.Options{RatePerSecond: 1000, Burst: 100, MaxAttempts: 1, Sleep: func(context.Context, time.Duration) error { return nil }}
+			cfg := Options{
+				Username: "user", Token: "token", BaseURL: "http://127.0.0.1:1",
+				ScopesPerMinute: 1e6, StatsPerSecond: 1e6,
+				HTTP:       httpclient.New(opts),
+				GraphQLURL: srv.URL + "/graphql",
+			}
+			if withBrokenWeb {
+				jar, _ := cookiejar.New(nil)
+				webOpts := opts
+				webOpts.Jar = jar
+				cfg.Email = "hunter@example.com"
+				cfg.Password = "pw"
+				cfg.WebHTTP = httpclient.New(webOpts)
+				cfg.Jar = jar
+				cfg.WebURL = srv.URL
+				cfg.Login = func(context.Context) error { return errors.New("still at \"login\"") }
+			}
+			c, err := New(cfg)
+			if err != nil {
+				srv.Close()
+				t.Fatal(err)
+			}
+			c.SetKnownUsername("alice_example")
+			got, err := c.FetchResearcherStats(context.Background())
+			srv.Close()
+			if err != nil {
+				t.Fatalf("withBrokenWeb=%v FetchResearcherStats() err = %v", withBrokenWeb, err)
+			}
+			if got.Verified == nil || !*got.Verified {
+				t.Errorf("withBrokenWeb=%v Verified = %v, want true", withBrokenWeb, got.Verified)
+			}
+			if got.SanctionCleared == nil || *got.SanctionCleared {
+				t.Errorf("withBrokenWeb=%v SanctionCleared = %v, want false", withBrokenWeb, got.SanctionCleared)
+			}
+			if got.AllTime.Reputation == nil || *got.AllTime.Reputation != 120 || got.Last90Days.Reputation == nil || *got.Last90Days.Reputation != 9 {
+				t.Errorf("withBrokenWeb=%v stats = %+v", withBrokenWeb, got)
+			}
+		}
+	})
 }

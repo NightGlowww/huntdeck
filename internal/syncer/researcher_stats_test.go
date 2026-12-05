@@ -13,9 +13,14 @@ import (
 
 type researcherStatsFake struct {
 	*fake.Platform
-	calls int
-	stats platform.ResearcherStats
-	err   error
+	calls         int
+	knownUsername string
+	stats         platform.ResearcherStats
+	err           error
+}
+
+func (f *researcherStatsFake) SetKnownUsername(u string) {
+	f.knownUsername = u
 }
 
 func (f *researcherStatsFake) FetchResearcherStats(context.Context) (platform.ResearcherStats, error) {
@@ -62,13 +67,16 @@ func TestSyncResearcherStats(t *testing.T) {
 		t.Fatalf("fresh quick poll: status=%s calls=%d, want 1", run.Status, f.calls)
 	}
 
-	// Quick poll after 1h refreshes researcher stats.
+	// Quick poll after 1h refreshes researcher stats and passes previous username to SetKnownUsername.
 	e.clock = e.clock.Add(61 * time.Minute)
 	newSig := 2.50
 	f.stats.PastYear.Signal = &newSig
 	run = pollWith(ModeQuick)
 	if run.Status != store.RunOK || f.calls != 2 {
 		t.Fatalf("stale quick poll: status=%s calls=%d, want 2", run.Status, f.calls)
+	}
+	if f.knownUsername != "alice_example" {
+		t.Fatalf("knownUsername = %q, want alice_example", f.knownUsername)
 	}
 	got, err = e.store.ResearcherStats(context.Background(), e.fake.Name())
 	if err != nil || got == nil || got.PastYear.Signal == nil || *got.PastYear.Signal != 2.50 {

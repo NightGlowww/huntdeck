@@ -16,11 +16,14 @@ const researcherStatsEvery = time.Hour
 // Reputation, Rank) on full polls, and at most once an hour on quick polls.
 // Failures are logged at warning level and never mark the scope poll partial.
 func (s *Syncer) syncResearcherStats(ctx context.Context, log *slog.Logger, rf platform.ResearcherStatsFetcher, platformName, mode string) {
+	cur, curErr := s.store.ResearcherStats(ctx, platformName)
 	if mode == ModeQuick {
-		cur, err := s.store.ResearcherStats(ctx, platformName)
-		if err == nil && cur != nil && s.store.Now().Sub(cur.CapturedAt) < researcherStatsEvery {
+		if curErr == nil && cur != nil && s.store.Now().Sub(cur.CapturedAt) < researcherStatsEvery {
 			return
 		}
+	}
+	if ku, ok := rf.(interface{ SetKnownUsername(string) }); ok && curErr == nil && cur != nil && cur.Username != "" {
+		ku.SetKnownUsername(cur.Username)
 	}
 	if ch, ok := rf.(interface{ SetCapHandles([]string) }); ok {
 		if hs, err := s.store.OpenHandles(ctx, platformName, 5); err == nil && len(hs) > 0 {

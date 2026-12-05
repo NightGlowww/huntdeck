@@ -121,6 +121,26 @@ func (c *Client) effectiveQuotaHandle() string {
 	return h
 }
 
+// SetKnownUsername stores the researcher's HackerOne username so standing
+// and verification status can still be refreshed via the public profile query
+// when the website session cookie is unavailable or expired.
+func (c *Client) SetKnownUsername(username string) {
+	username = strings.TrimSpace(username)
+	if username == "" {
+		return
+	}
+	c.quotaMu.Lock()
+	c.knownUsername = username
+	c.quotaMu.Unlock()
+}
+
+func (c *Client) effectiveKnownUsername() string {
+	c.quotaMu.Lock()
+	u := c.knownUsername
+	c.quotaMu.Unlock()
+	return u
+}
+
 const researcherTrialResetQuery = `query ResearcherTrialReset {
   me {
     id
@@ -137,26 +157,75 @@ const researcherSubmissionQuotaQuery = `query ResearcherSubmissionQuota($handle:
   }
 }`
 
+type gqlUserIdentity struct {
+	IdentityVerified *bool `json:"identity_verified"`
+	Cleared          *bool `json:"cleared"`
+}
+
 const researcherVerificationQuery = `query ResearcherVerification {
   me {
     id
-    identity_verified
+    verified
     cleared
+    user_identity {
+      identity_verified
+      cleared
+    }
   }
 }`
 
 const researcherIdentityVerifiedQuery = `query ResearcherIdentityVerified {
   me {
     id
-    identity_verified
+    verified
+    cleared
+  }
+}`
+
+const researcherPublicProfileQuery = `query ResearcherPublicProfile($username: String!) {
+  user(username: $username) {
+    id
+    username
+    verified
+    cleared
+    user_identity {
+      identity_verified
+      cleared
+    }
+    signal
+    signal_percentile
+    impact
+    impact_percentile
+    reputation
+    last_90_days: statistics_snapshot(snapshot_type: last_90_days) {
+      signal
+      signal_percentile
+      impact
+      impact_percentile
+      reputation
+      rank
+    }
+    past_year: statistics_snapshot(snapshot_type: past_year) {
+      signal
+      signal_percentile
+      impact
+      impact_percentile
+      reputation
+      rank
+    }
   }
 }`
 
 // FetchResearcherStats reads the signed-in user's Signal, Impact,
 // Reputation and Rank across 90 days, past year and all time via the
-// website GraphQL endpoint, plus best-effort submission quota.
+// website GraphQL endpoint, plus best-effort submission quota. When no live
+// website session is available, it falls back to querying the public
+// researcher profile if a known username was supplied via SetKnownUsername.
 func (c *Client) FetchResearcherStats(ctx context.Context) (platform.ResearcherStats, error) {
 	if !c.loggedIn() {
+		if u := c.effectiveKnownUsername(); u != "" {
+			return c.fetchPublicResearcherStats(ctx, u)
+		}
 		return platform.ResearcherStats{}, ErrNoSession
 	}
 	var data struct {
@@ -180,15 +249,30 @@ func (c *Client) FetchResearcherStats(ctx context.Context) (platform.ResearcherS
 		if strings.Contains(err.Error(), "graphql:") {
 			out, err = c.fetchResearcherStatsSeparate(ctx)
 			if err != nil {
+				if u := c.effectiveKnownUsername(); u != "" && ctx.Err() == nil {
+					if pub, pubErr := c.fetchPublicResearcherStats(ctx, u); pubErr == nil {
+						return pub, nil
+					}
+				}
 				return platform.ResearcherStats{}, err
 			}
 			c.fetchSubmissionQuota(ctx, &out)
 			c.fetchVerificationStatus(ctx, &out)
 			return out, nil
 		}
+		if u := c.effectiveKnownUsername(); u != "" && ctx.Err() == nil {
+			if pub, pubErr := c.fetchPublicResearcherStats(ctx, u); pubErr == nil {
+				return pub, nil
+			}
+		}
 		return platform.ResearcherStats{}, fmt.Errorf("hackerone: researcher stats: %w", err)
 	}
 	if data.Me == nil {
+		if u := c.effectiveKnownUsername(); u != "" && ctx.Err() == nil {
+			if pub, pubErr := c.fetchPublicResearcherStats(ctx, u); pubErr == nil {
+				return pub, nil
+			}
+		}
 		return platform.ResearcherStats{}, errors.New("hackerone: researcher stats: the website session isn't signed in")
 	}
 	out = platform.ResearcherStats{
@@ -299,29 +383,93 @@ func (c *Client) fetchSubmissionQuota(ctx context.Context, out *platform.Researc
 	out.SubjectToSignalReq = qData.Me.SubjectToSignalRequirement
 }
 
-// fetchVerificationStatus queries identity_verified and cleared best-effort,
-// falling back to identity_verified alone if cleared is unavailable in the schema.
+func applyH1Verification(out *platform.ResearcherStats, verified, cleared *bool, identity *gqlUserIdentity) {
+	if identity != nil {
+		if identity.IdentityVerified != nil {
+			out.Verified = identity.IdentityVerified
+		}
+		if identity.Cleared != nil {
+			out.SanctionCleared = identity.Cleared
+		}
+	}
+	if out.Verified == nil && verified != nil {
+		out.Verified = verified
+	}
+	if out.SanctionCleared == nil && cleared != nil {
+		out.SanctionCleared = cleared
+	}
+	if out.Verified == nil && out.SanctionCleared != nil && *out.SanctionCleared {
+		v := true
+		out.Verified = &v
+	}
+}
+
+func (c *Client) fetchPublicResearcherStats(ctx context.Context, username string) (platform.ResearcherStats, error) {
+	var pubData struct {
+		User *struct {
+			ID               string           `json:"id"`
+			Username         string           `json:"username"`
+			Verified         *bool            `json:"verified"`
+			Cleared          *bool            `json:"cleared"`
+			UserIdentity     *gqlUserIdentity `json:"user_identity"`
+			Signal           *float64         `json:"signal"`
+			SignalPercentile *float64         `json:"signal_percentile"`
+			Impact           *float64         `json:"impact"`
+			ImpactPercentile *float64         `json:"impact_percentile"`
+			Reputation       *int             `json:"reputation"`
+			Last90Days       *gqlWindowStats  `json:"last_90_days"`
+			PastYear         *gqlWindowStats  `json:"past_year"`
+		} `json:"user"`
+	}
+	vars := map[string]any{"username": username}
+	if _, err := c.gql(ctx, false, researcherPublicProfileQuery, vars, 0, &pubData); err != nil {
+		return platform.ResearcherStats{}, fmt.Errorf("hackerone: public researcher stats: %w", err)
+	}
+	if pubData.User == nil {
+		return platform.ResearcherStats{}, errors.New("hackerone: public researcher stats: user not found")
+	}
+	u := strings.TrimSpace(pubData.User.Username)
+	if u == "" {
+		u = username
+	}
+	out := platform.ResearcherStats{
+		Username:   u,
+		ProfileURL: "https://hackerone.com/" + u,
+		AllTime: gqlWindowStats{
+			Signal:           pubData.User.Signal,
+			SignalPercentile: pubData.User.SignalPercentile,
+			Impact:           pubData.User.Impact,
+			ImpactPercentile: pubData.User.ImpactPercentile,
+			Reputation:       pubData.User.Reputation,
+		}.toPlatform(),
+	}
+	if pubData.User.Last90Days != nil {
+		out.Last90Days = pubData.User.Last90Days.toPlatform()
+	}
+	if pubData.User.PastYear != nil {
+		out.PastYear = pubData.User.PastYear.toPlatform()
+	}
+	applyH1Verification(&out, pubData.User.Verified, pubData.User.Cleared, pubData.User.UserIdentity)
+	return out, nil
+}
+
+// fetchVerificationStatus queries verified, cleared and user_identity best-effort,
+// falling back to verified/cleared alone if user_identity is unavailable in the schema.
 func (c *Client) fetchVerificationStatus(ctx context.Context, out *platform.ResearcherStats) {
 	if ctx.Err() != nil {
 		return
 	}
 	var vData struct {
 		Me *struct {
-			ID               string `json:"id"`
-			IdentityVerified *bool  `json:"identity_verified"`
-			Cleared          *bool  `json:"cleared"`
+			ID           string           `json:"id"`
+			Verified     *bool            `json:"verified"`
+			Cleared      *bool            `json:"cleared"`
+			UserIdentity *gqlUserIdentity `json:"user_identity"`
 		} `json:"me"`
 	}
 	err := c.webGraphQL(ctx, researcherVerificationQuery, nil, &vData, nil)
 	if err == nil && vData.Me != nil {
-		out.Verified = vData.Me.IdentityVerified
-		if vData.Me.Cleared != nil {
-			out.SanctionCleared = vData.Me.Cleared
-			if out.Verified == nil && *vData.Me.Cleared {
-				v := true
-				out.Verified = &v
-			}
-		}
+		applyH1Verification(out, vData.Me.Verified, vData.Me.Cleared, vData.Me.UserIdentity)
 		return
 	}
 	if err == nil || !strings.Contains(err.Error(), "graphql:") || ctx.Err() != nil {
@@ -329,11 +477,12 @@ func (c *Client) fetchVerificationStatus(ctx context.Context, out *platform.Rese
 	}
 	var idData struct {
 		Me *struct {
-			ID               string `json:"id"`
-			IdentityVerified *bool  `json:"identity_verified"`
+			ID       string `json:"id"`
+			Verified *bool  `json:"verified"`
+			Cleared  *bool  `json:"cleared"`
 		} `json:"me"`
 	}
 	if err := c.webGraphQL(ctx, researcherIdentityVerifiedQuery, nil, &idData, nil); err == nil && idData.Me != nil {
-		out.Verified = idData.Me.IdentityVerified
+		applyH1Verification(out, idData.Me.Verified, idData.Me.Cleared, nil)
 	}
 }
