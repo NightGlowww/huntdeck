@@ -3505,6 +3505,10 @@
   "in %dd": "%d 天后",
   "1y": "1年",
   "Signal (short)": "Signal",
-  "Impact (short)": "Impact"
+  "Impact (short)": "Impact",
+  "Platform standing": "各平台个人指标",
+  "Verification": "认证状态",
+  "Quota & rate": "配额与有效率",
+  "Synced": "同步"
  }
 }

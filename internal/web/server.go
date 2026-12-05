@@ -337,7 +337,11 @@ func NewHandler(d Deps) (http.Handler, error) {
 	mux.HandleFunc("GET /paid", s.paid)
 	mux.HandleFunc("GET /reports", s.myReports)
 	mux.HandleFunc("GET /reports/analytics", s.reportsAnalytics)
-	mux.HandleFunc("GET /reports/standing", s.reportsStanding)
+	mux.HandleFunc("GET /standing", s.reportsStanding)
+	mux.HandleFunc("POST /standing/refresh", s.refreshStanding)
+	mux.HandleFunc("GET /reports/standing", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/standing", http.StatusFound)
+	})
 	mux.HandleFunc("POST /reports/standing/refresh", s.refreshStanding)
 	mux.HandleFunc("GET /reports.csv", s.myReportsCSV)
 	mux.HandleFunc("GET /reports/new", s.newReportForm)

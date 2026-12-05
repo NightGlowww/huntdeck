@@ -137,6 +137,7 @@ var ownTours = map[string]ownTour{
 	"/invites":           {"Invites", "invites", "tour/invites.webp", "Invites: made-up private programs on the four platforms, three waiting to be accepted, with HuntScore, bounties, 90-day trends and requirements"},
 	"/reports":           {"Reports", "reports", "tour/reports.webp", "Reports: made-up reports across the four platforms, with what needs a reply, what has gone quiet and what was earned"},
 	"/reports/analytics": {"Analytics", "analytics", "tour/analytics.webp", "Analytics: made-up acceptance and duplicate rates, reports and earnings per month"},
+	"/standing":          {"Standing", "standing", "tour/analytics.webp", "Standing: researcher standing, acceptance rates, submission caps and verification across bug bounty platforms"},
 	"/reports/standing":  {"Standing", "standing", "tour/analytics.webp", "Standing: researcher standing, acceptance rates, submission caps and verification across bug bounty platforms"},
 	"/email":             {"Email", "email", "tour/email.webp", "Email: a made-up HuntMail inbox, each message with its program and code or verify link, one open beside the list"},
 	"/email/stats":       {"HuntMail", "emailstats", "tour/huntmail.webp", "HuntMail: made-up mail per day and per domain, storage, and blocks"},

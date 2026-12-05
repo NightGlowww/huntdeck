@@ -15,9 +15,9 @@ import (
 	"github.com/mdpsec/huntdeck/internal/store"
 )
 
-// Reports › Standing (/reports/standing): the user's researcher standing,
-// acceptance rates, caps, ranks, points and verification state across every
-// configured platform. Private, like Reports and Analytics.
+// Standing (/standing): the user's researcher standing, acceptance rates,
+// caps, ranks, points and verification state across every configured platform.
+// Private, like Reports and Analytics.
 
 var standingPlatformOrder = []string{
 	"hackerone",
@@ -39,8 +39,9 @@ type standingView struct {
 	TotalOpen       int
 	LatestCapture   time.Time
 	CanRefresh      bool
-	Cards           []standingCard
-	OtherRows       []standingCard
+	HasH1           bool
+	H1Windows       []researcherWindowView
+	Rows            []standingRow
 }
 
 type standingMetric struct {
@@ -97,7 +98,7 @@ type h1QuotaView struct {
 	ResetPolicyKey string
 }
 
-type standingCard struct {
+type standingRow struct {
 	Platform     string
 	Configured   bool
 	HasData      bool
@@ -109,8 +110,10 @@ type standingCard struct {
 	Badges       []standingBadge
 	H1           *researcherStatsView
 	H1Quota      *h1QuotaView
-	Metrics      []standingMetric
-	Bars         []standingBar
+	ScoreMetrics []standingMetric
+	LevelBar     *standingBar
+	QuotaMetrics []standingMetric
+	RateBars     []standingBar
 	Recovery     *standingRecovery
 	AlertKey     string
 	AlertReason  string
@@ -123,19 +126,19 @@ type standingCard struct {
 
 func (s *server) refreshStanding(w http.ResponseWriter, r *http.Request) {
 	if s.RefreshStanding == nil {
-		http.Redirect(w, r, "/reports/standing?err=standing-unavailable", http.StatusSeeOther)
+		http.Redirect(w, r, "/standing?err=standing-unavailable", http.StatusSeeOther)
 		return
 	}
 	updated, failed := s.RefreshStanding(r.Context())
 	switch {
 	case updated > 0 && failed > 0:
-		http.Redirect(w, r, "/reports/standing?msg=standing-partial", http.StatusSeeOther)
+		http.Redirect(w, r, "/standing?msg=standing-partial", http.StatusSeeOther)
 	case updated > 0:
-		http.Redirect(w, r, "/reports/standing?msg=standing-refreshed", http.StatusSeeOther)
+		http.Redirect(w, r, "/standing?msg=standing-refreshed", http.StatusSeeOther)
 	case failed > 0:
-		http.Redirect(w, r, "/reports/standing?err=standing-failed", http.StatusSeeOther)
+		http.Redirect(w, r, "/standing?err=standing-failed", http.StatusSeeOther)
 	default:
-		http.Redirect(w, r, "/reports/standing?msg=standing-none", http.StatusSeeOther)
+		http.Redirect(w, r, "/standing?msg=standing-none", http.StatusSeeOther)
 	}
 }
 
@@ -207,8 +210,8 @@ func (s *server) reportsStanding(w http.ResponseWriter, r *http.Request) {
 		ConfiguredCount: len(configured),
 		CanRefresh:      s.RefreshStanding != nil,
 	}
-	var meterCards []standingCard
-	var scoreCards []standingCard
+	var syncedRows []standingRow
+	var unsyncedRows []standingRow
 
 	for _, name := range order {
 		rsList := reportsByPlat[name]
@@ -226,7 +229,7 @@ func (s *server) reportsStanding(w http.ResponseWriter, r *http.Request) {
 		v.TotalOpen += totalOpen
 
 		st, hasData := allStats[name]
-		card := standingCard{
+		row := standingRow{
 			Platform:     name,
 			Configured:   configured[name],
 			HasData:      hasData,
@@ -250,55 +253,36 @@ func (s *server) reportsStanding(w http.ResponseWriter, r *http.Request) {
 			if platform.IsUUID(username) && displayName != "" {
 				username = ""
 			}
-			card.CapturedAt = st.CapturedAt
-			card.Username = username
-			card.DisplayName = displayName
-			card.ProfileURL = st.ProfileURL
-			if name == "hackerone" && card.ProfileURL == "" && card.Username != "" {
-				card.ProfileURL = "https://hackerone.com/" + url.PathEscape(card.Username)
+			row.CapturedAt = st.CapturedAt
+			row.Username = username
+			row.DisplayName = displayName
+			row.ProfileURL = st.ProfileURL
+			if name == "hackerone" && row.ProfileURL == "" && row.Username != "" {
+				row.ProfileURL = "https://hackerone.com/" + url.PathEscape(row.Username)
 			}
-			card.Country = st.Country
-			card.Badges = buildStandingBadges(st.ResearcherStats)
+			row.Country = st.Country
+			row.Badges = buildStandingBadges(st.ResearcherStats)
 
 			if name == "hackerone" {
-				card.H1 = buildStandingH1View(st, username, card.ProfileURL)
-				card.H1Quota = buildH1QuotaView(st.ResearcherStats)
+				row.H1 = buildStandingH1View(st, username, row.ProfileURL)
+				row.H1Quota = buildH1QuotaView(st.ResearcherStats)
+				v.HasH1 = true
+				v.H1Windows = row.H1.Windows
 			} else {
-				card.Metrics, card.Bars, card.AlertKey, card.AlertReason = buildStandingMetrics(name, st.ResearcherStats)
+				row.ScoreMetrics, row.LevelBar, row.QuotaMetrics, row.RateBars, row.AlertKey, row.AlertReason = buildStandingMetrics(name, st.ResearcherStats)
 				if name == "bugcrowd" {
-					card.Recovery = buildBugcrowdRecovery(st.ResearcherStats, rsList, zone, now)
+					row.Recovery = buildBugcrowdRecovery(st.ResearcherStats, rsList, zone, now)
 				}
 			}
+			syncedRows = append(syncedRows, row)
 		} else {
-			card.EmptyHintKey = standingEmptyHint(name, configured[name])
-		}
-
-		switch classifyStandingTier(card) {
-		case 1:
-			meterCards = append(meterCards, card)
-		case 2:
-			scoreCards = append(scoreCards, card)
-		default:
-			v.OtherRows = append(v.OtherRows, card)
+			row.EmptyHintKey = standingEmptyHint(name, configured[name])
+			unsyncedRows = append(unsyncedRows, row)
 		}
 	}
-	v.Cards = append(v.Cards, meterCards...)
-	v.Cards = append(v.Cards, scoreCards...)
+	v.Rows = append(syncedRows, unsyncedRows...)
 
 	s.render(w, r, http.StatusOK, "reportsstanding", pageData{Title: "Standing", Nav: "standing", Data: v})
-}
-
-func classifyStandingTier(card standingCard) int {
-	if !card.HasData {
-		return 3
-	}
-	if len(card.Bars) > 0 || card.Recovery != nil {
-		return 1
-	}
-	if card.H1 != nil || len(card.Metrics) > 0 {
-		return 2
-	}
-	return 3
 }
 
 func parseStandingTime(raw string) (time.Time, bool) {
@@ -446,9 +430,9 @@ func standingH1Window(key, labelKey, shortLabelKey string, checked bool, w platf
 	return v
 }
 
-func buildStandingMetrics(platformName string, rs platform.ResearcherStats) (metrics []standingMetric, bars []standingBar, alertKey, alertReason string) {
+func buildStandingMetrics(platformName string, rs platform.ResearcherStats) (scoreMetrics []standingMetric, levelBar *standingBar, quotaMetrics []standingMetric, rateBars []standingBar, alertKey, alertReason string) {
 	if platformName == "bugcrowd" && isZeroBugcrowdCaps(rs) {
-		return nil, nil, "", ""
+		return nil, nil, nil, nil, "", ""
 	}
 	if rs.WeeklyCap != nil && *rs.WeeklyCap > 0 {
 		rem := deref(rs.WeeklyRemaining)
@@ -459,14 +443,14 @@ func buildStandingMetrics(platformName string, rs platform.ResearcherStats) (met
 		} else if rem <= 1 {
 			tone = "warn"
 		}
-		metrics = append(metrics, standingMetric{
+		quotaMetrics = append(quotaMetrics, standingMetric{
 			LabelKey: "Weekly remaining",
 			Value:    fmt.Sprintf("%d / %d", rem, capVal),
 			SubKey:   "submissions allowed",
 			Tone:     tone,
 		})
 		used := max(0, capVal-rem)
-		bars = append(bars, standingBar{
+		rateBars = append(rateBars, standingBar{
 			LabelKey:  "Weekly quota",
 			ValueText: fmt.Sprintf("%d / %d", used, capVal),
 			Min:       0,
@@ -490,7 +474,7 @@ func buildStandingMetrics(platformName string, rs platform.ResearcherStats) (met
 				tone = "ok"
 			}
 		}
-		metrics = append(metrics, standingMetric{
+		quotaMetrics = append(quotaMetrics, standingMetric{
 			LabelKey: "Acceptance rate",
 			Value:    trimFloat(*rs.AcceptanceRate, 1) + "%",
 			SubKey:   subKey,
@@ -501,7 +485,7 @@ func buildStandingMetrics(platformName string, rs platform.ResearcherStats) (met
 		if rs.AcceptanceThreshold != nil && *rs.AcceptanceThreshold > 0 {
 			low = *rs.AcceptanceThreshold
 		}
-		bars = append(bars, standingBar{
+		rateBars = append(rateBars, standingBar{
 			LabelKey:  "Acceptance rate",
 			ValueText: trimFloat(*rs.AcceptanceRate, 1) + "%",
 			Min:       0,
@@ -528,11 +512,11 @@ func buildStandingMetrics(platformName string, rs platform.ResearcherStats) (met
 			m.SubFormatKey = "%s days"
 			m.SubArg1 = strconv.Itoa(*rs.EvaluationWindow)
 		}
-		metrics = append(metrics, m)
+		quotaMetrics = append(quotaMetrics, m)
 	}
 
 	if rs.AllTime.Reputation != nil {
-		metrics = append(metrics, standingMetric{
+		scoreMetrics = append(scoreMetrics, standingMetric{
 			LabelKey: "Reputation",
 			Value:    thousands(strconv.Itoa(*rs.AllTime.Reputation)),
 		})
@@ -548,18 +532,18 @@ func buildStandingMetrics(platformName string, rs platform.ResearcherStats) (met
 			m.SubKey = "Rank"
 			m.SubValue = "#" + thousands(strconv.Itoa(*rs.Rank))
 		}
-		metrics = append(metrics, m)
+		scoreMetrics = append(scoreMetrics, m)
 	}
 
 	if rs.Impact != nil {
-		metrics = append(metrics, standingMetric{
+		scoreMetrics = append(scoreMetrics, standingMetric{
 			LabelKey: "Impact",
 			Value:    trimFloat(*rs.Impact, 2),
 		})
 	}
 
 	if rs.SeasonScore != nil {
-		metrics = append(metrics, standingMetric{
+		scoreMetrics = append(scoreMetrics, standingMetric{
 			LabelKey: "Season score",
 			Value:    thousands(strconv.Itoa(*rs.SeasonScore)),
 			SubValue: rs.SeasonTier,
@@ -568,12 +552,12 @@ func buildStandingMetrics(platformName string, rs platform.ResearcherStats) (met
 
 	if !combinePointsRank {
 		if rs.Rank != nil && *rs.Rank > 0 {
-			metrics = append(metrics, standingMetric{
+			scoreMetrics = append(scoreMetrics, standingMetric{
 				LabelKey: "Rank",
 				Value:    "#" + thousands(strconv.Itoa(*rs.Rank)),
 			})
 		} else if rs.RankLabel != "" {
-			metrics = append(metrics, standingMetric{
+			scoreMetrics = append(scoreMetrics, standingMetric{
 				LabelKey: "Rank",
 				Value:    rs.RankLabel,
 			})
@@ -581,14 +565,14 @@ func buildStandingMetrics(platformName string, rs platform.ResearcherStats) (met
 	}
 
 	if rs.ReportsCount != nil {
-		metrics = append(metrics, standingMetric{
+		scoreMetrics = append(scoreMetrics, standingMetric{
 			LabelKey: "Platform reports",
 			Value:    thousands(strconv.Itoa(*rs.ReportsCount)),
 		})
 	}
 
 	if rs.MonthBounty != "" {
-		metrics = append(metrics, standingMetric{
+		scoreMetrics = append(scoreMetrics, standingMetric{
 			LabelKey: "Monthly bounty",
 			Value:    rs.MonthBounty,
 		})
@@ -610,18 +594,18 @@ func buildStandingMetrics(platformName string, rs platform.ResearcherStats) (met
 			bar.SuffixKey = "Total EXP"
 			bar.SuffixVal = thousands(strconv.Itoa(*rs.LevelExp))
 		}
-		bars = append(bars, bar)
+		levelBar = &bar
 	}
 
 	if rs.FollowedPrograms != nil {
-		metrics = append(metrics, standingMetric{
+		scoreMetrics = append(scoreMetrics, standingMetric{
 			LabelKey: "Followed programs",
 			Value:    thousands(strconv.Itoa(*rs.FollowedPrograms)),
 		})
 	}
 
 	if rs.AssignedPrograms != nil {
-		metrics = append(metrics, standingMetric{
+		scoreMetrics = append(scoreMetrics, standingMetric{
 			LabelKey: "Assigned programs",
 			Value:    thousands(strconv.Itoa(*rs.AssignedPrograms)),
 		})
@@ -632,7 +616,7 @@ func buildStandingMetrics(platformName string, rs platform.ResearcherStats) (met
 		alertReason = strings.TrimSpace(rs.CapReason)
 	}
 
-	return metrics, bars, alertKey, alertReason
+	return scoreMetrics, levelBar, quotaMetrics, rateBars, alertKey, alertReason
 }
 
 func buildBugcrowdRecovery(rs platform.ResearcherStats, bcReports []store.MyReport, zone *time.Location, now time.Time) *standingRecovery {
