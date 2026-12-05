@@ -39,8 +39,7 @@ type standingView struct {
 	TotalOpen       int
 	LatestCapture   time.Time
 	CanRefresh      bool
-	PrimaryCards    []standingCard
-	ScoreCards      []standingCard
+	Cards           []standingCard
 	OtherRows       []standingCard
 }
 
@@ -208,6 +207,8 @@ func (s *server) reportsStanding(w http.ResponseWriter, r *http.Request) {
 		ConfiguredCount: len(configured),
 		CanRefresh:      s.RefreshStanding != nil,
 	}
+	var meterCards []standingCard
+	var scoreCards []standingCard
 
 	for _, name := range order {
 		rsList := reportsByPlat[name]
@@ -272,37 +273,32 @@ func (s *server) reportsStanding(w http.ResponseWriter, r *http.Request) {
 			card.EmptyHintKey = standingEmptyHint(name, configured[name])
 		}
 
-		switch classifyStandingTier(name, card) {
+		switch classifyStandingTier(card) {
 		case 1:
-			v.PrimaryCards = append(v.PrimaryCards, card)
+			meterCards = append(meterCards, card)
 		case 2:
-			v.ScoreCards = append(v.ScoreCards, card)
+			scoreCards = append(scoreCards, card)
 		default:
 			v.OtherRows = append(v.OtherRows, card)
 		}
 	}
+	v.Cards = append(v.Cards, meterCards...)
+	v.Cards = append(v.Cards, scoreCards...)
 
 	s.render(w, r, http.StatusOK, "reportsstanding", pageData{Title: "Standing", Nav: "standing", Data: v})
 }
 
-func classifyStandingTier(name string, card standingCard) int {
+func classifyStandingTier(card standingCard) int {
 	if !card.HasData {
 		return 3
 	}
-	if name == "bugcrowd" || name == "vulbox" || len(card.Bars) > 0 || card.Recovery != nil {
+	if len(card.Bars) > 0 || card.Recovery != nil {
 		return 1
 	}
-	switch name {
-	case "hackerone", "intigriti", "yeswehack":
+	if card.H1 != nil || len(card.Metrics) > 0 {
 		return 2
-	case "issuehunt", "gobugfree", "inspectiv":
-		return 3
-	default:
-		if len(card.Metrics) >= 3 {
-			return 2
-		}
-		return 3
 	}
+	return 3
 }
 
 func parseStandingTime(raw string) (time.Time, bool) {
@@ -642,7 +638,7 @@ func buildStandingMetrics(platformName string, rs platform.ResearcherStats) (met
 func buildBugcrowdRecovery(rs platform.ResearcherStats, bcReports []store.MyReport, zone *time.Location, now time.Time) *standingRecovery {
 	var rec standingRecovery
 
-	if t, ok := parseStandingTime(rs.WeeklyNextSlotAt); ok {
+	if t, ok := parseStandingTime(rs.WeeklyNextSlotAt); ok && t.After(now) {
 		rec.SlotLabelKey = "Next quota slot"
 		rec.SlotAt = t
 		rec.SlotDisplay = t.In(zone).Format("01-02 15:04")
@@ -669,11 +665,14 @@ func buildBugcrowdRecovery(rs platform.ResearcherStats, bcReports []store.MyRepo
 	}
 
 	if raw := strings.TrimSpace(rs.CapLiftAt); raw != "" {
-		rec.LiftLabelKey = "Next reassessment"
 		if t, ok := parseStandingTime(raw); ok {
-			rec.LiftAt = t
-			rec.LiftDisplay = t.In(zone).Format("01-02 15:04")
+			if t.After(now) {
+				rec.LiftLabelKey = "Next reassessment"
+				rec.LiftAt = t
+				rec.LiftDisplay = t.In(zone).Format("01-02 15:04")
+			}
 		} else {
+			rec.LiftLabelKey = "Next reassessment"
 			rec.LiftRaw = raw
 		}
 	}

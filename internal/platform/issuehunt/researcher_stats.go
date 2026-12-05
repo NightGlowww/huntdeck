@@ -47,10 +47,23 @@ func (c *Client) FetchResearcherStats(ctx context.Context) (platform.ResearcherS
 	if urlSlug != "" {
 		profileURL = "https://issuehunt.io/" + url.PathEscape(urlSlug)
 	}
-	return platform.ResearcherStats{
+	out := platform.ResearcherStats{
 		Username:    uname,
 		DisplayName: dname,
 		Country:     country,
 		ProfileURL:  profileURL,
-	}, nil
+	}
+	if urlSlug != "" && ctx.Err() == nil {
+		var pub struct {
+			Data struct {
+				Points         *int `json:"points"`
+				SubmittedCount *int `json:"submittedCount"`
+			} `json:"data"`
+		}
+		if err := c.getJSON(ctx, "/users/"+url.PathEscape(urlSlug), &pub); err == nil {
+			out.Points = pub.Data.Points
+			out.ReportsCount = pub.Data.SubmittedCount
+		}
+	}
+	return out, nil
 }

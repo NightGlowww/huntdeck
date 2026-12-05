@@ -137,6 +137,21 @@ const researcherSubmissionQuotaQuery = `query ResearcherSubmissionQuota($handle:
   }
 }`
 
+const researcherVerificationQuery = `query ResearcherVerification {
+  me {
+    id
+    identity_verified
+    cleared
+  }
+}`
+
+const researcherIdentityVerifiedQuery = `query ResearcherIdentityVerified {
+  me {
+    id
+    identity_verified
+  }
+}`
+
 // FetchResearcherStats reads the signed-in user's Signal, Impact,
 // Reputation and Rank across 90 days, past year and all time via the
 // website GraphQL endpoint, plus best-effort submission quota.
@@ -168,6 +183,7 @@ func (c *Client) FetchResearcherStats(ctx context.Context) (platform.ResearcherS
 				return platform.ResearcherStats{}, err
 			}
 			c.fetchSubmissionQuota(ctx, &out)
+			c.fetchVerificationStatus(ctx, &out)
 			return out, nil
 		}
 		return platform.ResearcherStats{}, fmt.Errorf("hackerone: researcher stats: %w", err)
@@ -197,6 +213,7 @@ func (c *Client) FetchResearcherStats(ctx context.Context) (platform.ResearcherS
 		out.ProfileURL = "https://hackerone.com/" + out.Username
 	}
 	c.fetchSubmissionQuota(ctx, &out)
+	c.fetchVerificationStatus(ctx, &out)
 	return out, nil
 }
 
@@ -280,4 +297,43 @@ func (c *Client) fetchSubmissionQuota(ctx context.Context, out *platform.Researc
 		out.ExhaustionReason = strings.TrimSpace(*qData.Me.ExhaustionReason)
 	}
 	out.SubjectToSignalReq = qData.Me.SubjectToSignalRequirement
+}
+
+// fetchVerificationStatus queries identity_verified and cleared best-effort,
+// falling back to identity_verified alone if cleared is unavailable in the schema.
+func (c *Client) fetchVerificationStatus(ctx context.Context, out *platform.ResearcherStats) {
+	if ctx.Err() != nil {
+		return
+	}
+	var vData struct {
+		Me *struct {
+			ID               string `json:"id"`
+			IdentityVerified *bool  `json:"identity_verified"`
+			Cleared          *bool  `json:"cleared"`
+		} `json:"me"`
+	}
+	err := c.webGraphQL(ctx, researcherVerificationQuery, nil, &vData, nil)
+	if err == nil && vData.Me != nil {
+		out.Verified = vData.Me.IdentityVerified
+		if vData.Me.Cleared != nil {
+			out.SanctionCleared = vData.Me.Cleared
+			if out.Verified == nil && *vData.Me.Cleared {
+				v := true
+				out.Verified = &v
+			}
+		}
+		return
+	}
+	if err == nil || !strings.Contains(err.Error(), "graphql:") || ctx.Err() != nil {
+		return
+	}
+	var idData struct {
+		Me *struct {
+			ID               string `json:"id"`
+			IdentityVerified *bool  `json:"identity_verified"`
+		} `json:"me"`
+	}
+	if err := c.webGraphQL(ctx, researcherIdentityVerifiedQuery, nil, &idData, nil); err == nil && idData.Me != nil {
+		out.Verified = idData.Me.IdentityVerified
+	}
 }

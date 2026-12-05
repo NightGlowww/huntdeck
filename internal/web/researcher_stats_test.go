@@ -164,7 +164,7 @@ func TestHackerOneResearcherStatsCard(t *testing.T) {
 			t.Fatalf("status %d", res.StatusCode)
 		}
 		for _, want := range []string{
-			`st-grid-scores`, `st-h1-tabs`, `class="st-quota"`,
+			`class="st-grid"`, `st-h1-tabs`, `class="st-quota"`,
 			`Trial reports left`, `tone-ok">3</span>`, `Resets on triage/resolve`,
 		} {
 			if !strings.Contains(body, want) {
@@ -317,13 +317,13 @@ func TestReportsStandingAndRefresh(t *testing.T) {
 			t.Fatalf("status %d", res.StatusCode)
 		}
 		for _, want := range []string{
-			`st-grid-primary`, `st-grid-scores`, `st-other-panel`, `st-kpis`, `st-meters`, `st-recovery`,
+			`class="st-grid"`, `st-other-panel`, `st-kpis`, `st-meters`, `st-recovery`,
 			`@bc_hunter`, `0 / 5`, `18.5%`, `90 days · min 10`, `Next quota slot`, `Next reassessment`,
 			`Submission allowance reached`, `Submission accuracy below minimum threshold`,
 			`class="st-meter"`, `@it_hunter`, `title="Sanction cleared · Profile complete"`,
 			`@ywh_hunter`, `>450</span>`, `>#88</span>`,
 			`@vb_hunter`, `9999&#43;`, `白银`, `初级白帽 · 33 / 360 EXP`, `title="Total EXP 114"`,
-			`IH Hunter`, `@gbf_hunter`, `Assigned programs:`, `@ins_hunter`,
+			`IH Hunter`, `@gbf_hunter`, `<span class="st-mlbl">Assigned programs</span>`, `@ins_hunter`,
 		} {
 			if !strings.Contains(body, want) {
 				t.Errorf("/reports/standing missing %q", want)
@@ -463,6 +463,84 @@ func TestReportsStandingAndRefresh(t *testing.T) {
 		}
 		if !strings.Contains(body, `data-reload-hint hidden href="/reports/standing" data-no-pjax`) {
 			t.Error("expected data-reload-hint anchor to carry data-no-pjax")
+		}
+	})
+
+	t.Run("Bugcrowd points/rank/KYC, past CapLiftAt suppression, H1 Verified chip, and IssueHunt in grid", func(t *testing.T) {
+		e := newTestEnv(t, func(d *Deps) {
+			for _, p := range []string{"hackerone", "bugcrowd", "issuehunt", "gobugfree"} {
+				d.Platforms = append(d.Platforms, PlatformInfo{Name: p})
+			}
+		})
+		intPtr := func(v int) *int { return &v }
+		boolPtr := func(v bool) *bool { return &v }
+		now := time.Now().UTC()
+
+		// Past reassessment timestamp should be suppressed cleanly.
+		pastLift := now.Add(-48 * time.Hour).Format(time.RFC3339)
+		if err := e.store.SaveResearcherStats(ctx, "bugcrowd", platform.ResearcherStats{
+			Username:        "bc_verified",
+			Points:          intPtr(240),
+			Rank:            intPtr(1234),
+			WeeklyCap:       intPtr(6),
+			WeeklyRemaining: intPtr(4),
+			Verified:        boolPtr(true),
+			CapLiftAt:       pastLift,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		rep := 12
+		if err := e.store.SaveResearcherStats(ctx, "hackerone", platform.ResearcherStats{
+			Username:        "h1_verified",
+			Last90Days:      platform.ResearcherWindowStats{Reputation: &rep},
+			Verified:        boolPtr(true),
+			SanctionCleared: boolPtr(true),
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if err := e.store.SaveResearcherStats(ctx, "issuehunt", platform.ResearcherStats{
+			DisplayName:  "IH Points",
+			Points:       intPtr(42),
+			ReportsCount: intPtr(3),
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if err := e.store.SaveResearcherStats(ctx, "gobugfree", platform.ResearcherStats{
+			Username: "gbf_session",
+		}); err != nil {
+			t.Fatal(err)
+		}
+
+		res, body := e.do(e.client(), "GET", "/reports/standing", nil, nil)
+		if res.StatusCode != http.StatusOK {
+			t.Fatalf("status %d", res.StatusCode)
+		}
+		// Check exact HTML tokens in unified grid vs other list.
+		for _, want := range []string{
+			`>240</span>`,
+			`#1,234`,
+			`>Verified</span>`,
+			`title="Sanction cleared">Verified</span>`,
+			`>42</span>`,
+		} {
+			if !strings.Contains(body, want) {
+				t.Errorf("/reports/standing missing %q", want)
+			}
+		}
+		if strings.Contains(body, "Next reassessment") {
+			t.Error("expected past CapLiftAt to be suppressed")
+		}
+		otherIdx := strings.Index(body, `class="panel st-other-panel"`)
+		if otherIdx < 0 {
+			t.Fatal("missing st-other-panel for metric-free gobugfree")
+		}
+		gridPart := body[:otherIdx]
+		otherPart := body[otherIdx:]
+		if !strings.Contains(gridPart, `IH Points`) || strings.Contains(otherPart, `IH Points`) {
+			t.Error("expected IssueHunt with points to render in uniform .st-grid rather than st-other-panel")
+		}
+		if !strings.Contains(otherPart, `@gbf_session`) {
+			t.Error("expected metric-free gobugfree to remain in st-other-panel")
 		}
 	})
 

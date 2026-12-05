@@ -28,8 +28,10 @@ type homeUserInfoResp struct {
 type accountBasicProfileResp struct {
 	Logged flexBool `json:"logged"`
 	User   struct {
-		Username string `json:"username"`
-		Season   struct {
+		Username             string     `json:"username"`
+		RealName             string     `json:"real_name"`
+		CompareForRealStatus *flexInt64 `json:"compare_for_real_status"`
+		Season               struct {
 			Top   flexString `json:"top"`
 			Score *flexInt64 `json:"score"`
 			Dan   string     `json:"dan"`
@@ -130,6 +132,13 @@ func (c *Client) FetchResearcherStats(ctx context.Context) (platform.ResearcherS
 		if basic.Level.ExpMax != nil && basic.Level.ExpMax.Int64() > 0 {
 			n := int(basic.Level.ExpMax.Int64())
 			out.LevelMax = &n
+		}
+		if (basic.User.CompareForRealStatus != nil && basic.User.CompareForRealStatus.Int64() == 2) || strings.TrimSpace(basic.User.RealName) != "" {
+			v := true
+			out.Verified = &v
+		} else if basic.User.CompareForRealStatus != nil {
+			v := false
+			out.Verified = &v
 		}
 	}
 

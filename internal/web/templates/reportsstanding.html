@@ -8,18 +8,13 @@
   <a class="stat" href="/reports?status=all"><span class="l">{{T "Reports tracked"}}</span><span class="v{{if not .TotalReports}} zero{{end}}">{{num .TotalReports}}</span><span class="h">{{TF "%s valid · %s open" (num .TotalValid) (num .TotalOpen)}}</span></a>
   <div class="stat"><span class="l">{{T "Last synced"}}</span><span class="v{{if .LatestCapture.IsZero}} zero{{end}}">{{if not .LatestCapture.IsZero}}{{ago .LatestCapture}}{{else}}—{{end}}</span><span class="h">{{if not .LatestCapture.IsZero}}{{datetime .LatestCapture}}{{else}}{{T "click Refresh or run a poll"}}{{end}}</span></div>
 </div>
-{{if and (not .PrimaryCards) (not .ScoreCards) (not .OtherRows)}}
+{{if and (not .Cards) (not .OtherRows)}}
 <section class="panel"><div class="empty-state">{{T "No platform accounts or reports found yet. Add your credentials in"}} <a class="link" href="/settings?tab=accounts">{{T "Settings"}} › {{T "Accounts"}}</a> {{T "and sync to view your standing across platforms."}}</div></section>
 {{else}}
 <div class="st-sections">
-  {{if .PrimaryCards}}
-  <div class="st-grid st-grid-primary">
-    {{range .PrimaryCards}}{{template "standing-card" .}}{{end}}
-  </div>
-  {{end}}
-  {{if .ScoreCards}}
-  <div class="st-grid st-grid-scores">
-    {{range .ScoreCards}}{{template "standing-card" .}}{{end}}
+  {{if .Cards}}
+  <div class="st-grid">
+    {{range .Cards}}{{template "standing-card" .}}{{end}}
   </div>
   {{end}}
   {{if .OtherRows}}
@@ -79,6 +74,7 @@
     <div class="st-right">
       {{if .H1}}
       <div class="st-h1-head-tools">
+        {{if .Badges}}<div class="st-badges">{{range .Badges}}<span class="chip st-chip{{with .Tone}} tone-{{.}}{{end}}"{{if .TitleKeys}} title="{{range $i, $k := .TitleKeys}}{{if $i}} · {{end}}{{T $k}}{{end}}"{{end}}>{{if .LabelKey}}{{T .LabelKey}}{{else}}{{.RawLabel}}{{end}}</span>{{end}}</div>{{end}}
         <nav class="seg h1s-tabs st-h1-tabs" aria-label="{{T "Signal, Impact, Reputation and Rank across time windows"}}">
           {{range .H1.Windows}}<label for="st-h1-{{.Key}}" data-h1s="{{.Key}}" title="{{T .LabelKey}}" aria-label="{{T .LabelKey}}">{{T .ShortLabelKey}}</label>{{end}}
         </nav>

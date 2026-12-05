@@ -15,6 +15,20 @@ start) stay compatible within a major version.
 - HuntDeck Public has a shorter banner with a single self-hosting link.
   Feedback and the optional X account link are in the sidebar.
 
+## [2.6.0] - 2026-12-05
+
+### Added & Fixed
+
+- **Uniform `/reports/standing` 2-column card grid (`reportsstanding.go`, `reportsstanding.html`, `32-reports.css`)**:
+  - Replaced mixed 2-column + 3-column card rows with a single uniform 2-column `.st-grid` (matching the 4-column summary's 50% centerline), pairing meter cards (`Bugcrowd`, `VulBox`) first followed by equal-width score cards (`HackerOne`, `Intigriti`, `YesWeHack`, `IssueHunt`) and keeping session-only/unsynced platforms in the bottom `Other connected platforms` strip.
+  - Standardized card header height (`min-height: 60px`), balanced KPI stretching, suppressed already-elapsed Bugcrowd reassessment/slot timestamps (`!t.After(now)`), and rendered HackerOne verification badges inline in the card header.
+- **Identity / KYC Verification across platforms**:
+  - **YesWeHack** (`yeswehack/researcher_stats.go`): Recognized official `"V"` `kyc_status` enum (alongside `"verified"`, `"validated"`, `"approved"`, and optional `kyc.status`) so verified accounts show `Verified` instead of `Unverified`.
+  - **Bugcrowd** (`bugcrowd/researcher_stats.go`): Added best-effort `/profile-service/v1/profile/identityVerification` lookup (`SUCCEEDED` / `APPROVED_VERIFIED`) alongside profile username, country, `All-time points`, and `Rank` (`/profile-service/v1/profile` & `/profiles/{username}/performanceStatistics`).
+  - **VulBox** (`vulbox/researcher_stats.go`): Derived real-name verification state from `compare_for_real_status` (`2`) / `real_name` in `/web/account/basic-info`.
+  - **HackerOne** (`hackerone/researcher_stats.go`): Added best-effort GraphQL lookup for `identity_verified` and `cleared` on `me`.
+- **IssueHunt Points & Report Count (`issuehunt/researcher_stats.go`)**: Enriched `FetchResearcherStats` with `/users/{uniqueName}` `points` and `submittedCount` so IssueHunt renders in the main card grid.
+
 ## [2.5.1] - 2026-12-05
 
 ### Fixed

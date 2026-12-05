@@ -5,8 +5,10 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
+	"github.com/mdpsec/huntdeck/internal/httpclient"
 	"github.com/mdpsec/huntdeck/internal/platform"
 )
 
@@ -66,7 +68,9 @@ func TestFetchResearcherStats(t *testing.T) {
 	t.Run("falls back across handles on null caps and promotes working handle", func(t *testing.T) {
 		var calls []string
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			calls = append(calls, r.URL.Path)
+			if strings.HasPrefix(r.URL.Path, "/engagements/") {
+				calls = append(calls, r.URL.Path)
+			}
 			w.Header().Set("Content-Type", "text/html")
 			switch r.URL.Path {
 			case "/engagements/null-vdp/submissions/new":
@@ -129,6 +133,72 @@ func TestFetchResearcherStats(t *testing.T) {
 
 		if _, err := c.FetchResearcherStats(context.Background()); err == nil {
 			t.Fatal("expected error when all handles fail or return null")
+		}
+	})
+
+	t.Run("enriches points, rank, username, country, and identity verification from profile-service", func(t *testing.T) {
+		for _, tc := range []struct {
+			name         string
+			idvJSON      string
+			wantVerified bool
+		}{
+			{
+				name:         "verified",
+				idvJSON:      `{"data":[{"status":"SUCCEEDED","scanResponse":"APPROVED_VERIFIED"}]}`,
+				wantVerified: true,
+			},
+			{
+				name:         "unverified",
+				idvJSON:      `{"data":[]}`,
+				wantVerified: false,
+			},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					switch r.URL.Path {
+					case "/engagements/acme-bb/submissions/new":
+						w.Header().Set("Content-Type", "text/html")
+						_, _ = w.Write([]byte(`<div data-react-props="{&quot;submissionThrottleCaps&quot;:{&quot;reason&quot;:&quot;weekly_limit&quot;,&quot;weeklyCap&quot;:6,&quot;weeklyRemaining&quot;:4,&quot;atCap&quot;:false,&quot;acceptanceRate&quot;:83.5,&quot;threshold&quot;:50.0,&quot;evaluatedCount&quot;:12,&quot;minEvaluated&quot;:5,&quot;evaluationWindowDays&quot;:90}}"></div>`))
+					case "/profile-service/v1/profile":
+						w.Header().Set("Content-Type", "application/json")
+						_, _ = w.Write([]byte(`{"username":"bc_hunter","countryCode":"CHN"}`))
+					case "/profile-service/v1/profiles/bc_hunter/performanceStatistics":
+						w.Header().Set("Content-Type", "application/json")
+						_, _ = w.Write([]byte(`{"rank":1234,"allTimePoints":240,"accuracy":83.5}`))
+					case "/profile-service/v1/profile/identityVerification":
+						w.Header().Set("Content-Type", "application/json")
+						_, _ = w.Write([]byte(tc.idvJSON))
+					default:
+						http.NotFound(w, r)
+					}
+				}))
+				defer srv.Close()
+
+				c, err := New(Options{
+					BaseURL:  srv.URL,
+					Email:    "hunter@example.com",
+					Password: "secret",
+					HTTP:     httpclient.Options{RatePerSecond: 100, Burst: 20},
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+				c.SetCapHandle("acme-bb")
+
+				rs, err := c.FetchResearcherStats(context.Background())
+				if err != nil {
+					t.Fatalf("FetchResearcherStats: %v", err)
+				}
+				if rs.Username != "bc_hunter" || rs.Country != "CHN" || rs.ProfileURL != srv.URL+"/h/bc_hunter" {
+					t.Errorf("identity = %+v", rs)
+				}
+				if rs.Points == nil || *rs.Points != 240 || rs.Rank == nil || *rs.Rank != 1234 {
+					t.Errorf("points/rank = %v/%v, want 240/1234", rs.Points, rs.Rank)
+				}
+				if rs.Verified == nil || *rs.Verified != tc.wantVerified {
+					t.Errorf("verified = %v, want %v", rs.Verified, tc.wantVerified)
+				}
+			})
 		}
 	})
 }

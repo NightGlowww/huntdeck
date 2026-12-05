@@ -76,4 +76,34 @@ func TestFetchResearcherStats(t *testing.T) {
 			t.Errorf("ProfileURL = %q, want https://issuehunt.io/%s", rs.ProfileURL, uid)
 		}
 	})
+
+	t.Run("enriches points and submittedCount from /users/{uniqueName}", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			switch r.URL.Path {
+			case "/users/authenticated":
+				_, _ = w.Write([]byte(`{"data":{"id":"u1","uniqueName":"sample_user","displayName":"Sample Researcher","country":"JP"}}`))
+			case "/users/sample_user":
+				_, _ = w.Write([]byte(`{"data":{"id":"u1","uniqueName":"sample_user","points":42,"submittedCount":7}}`))
+			default:
+				http.NotFound(w, r)
+			}
+		}))
+		defer srv.Close()
+
+		c, err := New(Options{BaseURL: srv.URL, APIKey: "ih_test"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		rs, err := c.FetchResearcherStats(context.Background())
+		if err != nil {
+			t.Fatalf("FetchResearcherStats: %v", err)
+		}
+		if rs.Points == nil || *rs.Points != 42 {
+			t.Errorf("Points = %v, want 42", rs.Points)
+		}
+		if rs.ReportsCount == nil || *rs.ReportsCount != 7 {
+			t.Errorf("ReportsCount = %v, want 7", rs.ReportsCount)
+		}
+	})
 }

@@ -12,6 +12,10 @@ import (
 
 var _ platform.ResearcherStatsFetcher = (*Client)(nil)
 
+type ywhKYC struct {
+	Status string `json:"status"`
+}
+
 type ywhUserProfile struct {
 	Username     string   `json:"username"`
 	FullName     string   `json:"fullname"`
@@ -20,6 +24,7 @@ type ywhUserProfile struct {
 	Impact       *float64 `json:"impact"`
 	KYCVerified  *bool    `json:"kyc_verified"`
 	KYCStatus    string   `json:"kyc_status"`
+	KYC          *ywhKYC  `json:"kyc"`
 	Verified     *bool    `json:"verified"`
 	ReportsCount *int     `json:"reports_count"`
 	NbReports    *int     `json:"nb_reports"`
@@ -62,6 +67,9 @@ func (c *Client) FetchResearcherStats(ctx context.Context) (platform.ResearcherS
 			if u.KYCStatus == "" {
 				u.KYCStatus = hunter.KYCStatus
 			}
+			if u.KYC == nil {
+				u.KYC = hunter.KYC
+			}
 			if u.Verified == nil {
 				u.Verified = hunter.Verified
 			}
@@ -71,13 +79,20 @@ func (c *Client) FetchResearcherStats(ctx context.Context) (platform.ResearcherS
 		}
 	}
 
+	kycStatus := strings.TrimSpace(u.KYCStatus)
+	if kycStatus == "" && u.KYC != nil {
+		kycStatus = strings.TrimSpace(u.KYC.Status)
+	}
 	var verifiedPtr *bool
 	switch {
 	case u.KYCVerified != nil:
 		v := *u.KYCVerified
 		verifiedPtr = &v
-	case u.KYCStatus != "":
-		v := strings.EqualFold(u.KYCStatus, "verified") || strings.EqualFold(u.KYCStatus, "validated") || strings.EqualFold(u.KYCStatus, "approved")
+	case kycStatus != "":
+		v := strings.EqualFold(kycStatus, "V") ||
+			strings.EqualFold(kycStatus, "verified") ||
+			strings.EqualFold(kycStatus, "validated") ||
+			strings.EqualFold(kycStatus, "approved")
 		verifiedPtr = &v
 	case u.Verified != nil:
 		v := *u.Verified

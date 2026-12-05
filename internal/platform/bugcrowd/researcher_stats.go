@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"slices"
 	"strings"
 
@@ -97,7 +98,7 @@ func (c *Client) FetchResearcherStats(ctx context.Context) (platform.ResearcherS
 	eval := caps.EvaluatedCount
 	minEval := caps.MinEvaluated
 	win := caps.WindowDays
-	return platform.ResearcherStats{
+	out := platform.ResearcherStats{
 		ProfileURL:          c.base.String() + "/dashboard",
 		AcceptanceRate:      &rate,
 		AcceptanceThreshold: &thresh,
@@ -111,5 +112,64 @@ func (c *Client) FetchResearcherStats(ctx context.Context) (platform.ResearcherS
 		EvaluatedCount:      &eval,
 		MinEvaluated:        &minEval,
 		EvaluationWindow:    &win,
-	}, nil
+	}
+	c.enrichProfileStats(ctx, &out)
+	return out, nil
+}
+
+// enrichProfileStats fetches Bugcrowd username, country, all-time points/rank,
+// and Jumio identity verification status best-effort. Errors are ignored so
+// submission caps still succeed if profile-service is unavailable.
+func (c *Client) enrichProfileStats(ctx context.Context, out *platform.ResearcherStats) {
+	if ctx.Err() != nil {
+		return
+	}
+	var prof struct {
+		Username    string `json:"username"`
+		CountryCode string `json:"countryCode"`
+	}
+	if err := c.getJSON(ctx, c.base.String()+"/profile-service/v1/profile", &prof); err == nil {
+		out.Username = strings.TrimSpace(prof.Username)
+		out.Country = strings.TrimSpace(prof.CountryCode)
+		if out.Username != "" {
+			out.ProfileURL = c.base.String() + "/h/" + url.PathEscape(out.Username)
+		}
+	}
+	if ctx.Err() != nil {
+		return
+	}
+	if out.Username != "" {
+		var perf struct {
+			Rank          *int     `json:"rank"`
+			AllTimePoints *int     `json:"allTimePoints"`
+			Accuracy      *float64 `json:"accuracy"`
+		}
+		u := c.base.String() + "/profile-service/v1/profiles/" + url.PathEscape(out.Username) + "/performanceStatistics"
+		if err := c.getJSON(ctx, u, &perf); err == nil {
+			out.Points = perf.AllTimePoints
+			if perf.Rank != nil && *perf.Rank > 0 {
+				r := *perf.Rank
+				out.Rank = &r
+			}
+		}
+	}
+	if ctx.Err() != nil {
+		return
+	}
+	var idv struct {
+		Data []struct {
+			Status       string `json:"status"`
+			ScanResponse string `json:"scanResponse"`
+		} `json:"data"`
+	}
+	if err := c.getJSON(ctx, c.base.String()+"/profile-service/v1/profile/identityVerification", &idv); err == nil {
+		verified := false
+		for _, a := range idv.Data {
+			if strings.EqualFold(a.Status, "SUCCEEDED") || strings.EqualFold(a.ScanResponse, "APPROVED_VERIFIED") {
+				verified = true
+				break
+			}
+		}
+		out.Verified = &verified
+	}
 }

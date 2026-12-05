@@ -362,6 +362,85 @@ func TestFetchResearcherStats(t *testing.T) {
 				}
 			},
 		},
+		{
+			name: "fetches identity_verified and cleared verification status",
+			handler: func(_ *testing.T, q string, _ map[string]any, _ string, w http.ResponseWriter) {
+				switch {
+				case strings.Contains(q, "me { id }"):
+					_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"me": map[string]any{"id": "gid://1"}}})
+				case strings.HasPrefix(q, "query ResearcherVerification"):
+					_ = json.NewEncoder(w).Encode(map[string]any{
+						"data": map[string]any{
+							"me": map[string]any{
+								"id":                "gid://1",
+								"identity_verified": true,
+								"cleared":           true,
+							},
+						},
+					})
+				default:
+					_ = json.NewEncoder(w).Encode(map[string]any{
+						"data": map[string]any{
+							"me": map[string]any{
+								"id":       "gid://1",
+								"username": "alice_example",
+							},
+						},
+					})
+				}
+			},
+			wantUsername: "alice_example",
+			check: func(t *testing.T, rs platform.ResearcherStats) {
+				t.Helper()
+				if rs.Verified == nil || !*rs.Verified {
+					t.Errorf("Verified = %v, want true", rs.Verified)
+				}
+				if rs.SanctionCleared == nil || !*rs.SanctionCleared {
+					t.Errorf("SanctionCleared = %v, want true", rs.SanctionCleared)
+				}
+			},
+		},
+		{
+			name: "verification query falls back when cleared field is rejected",
+			handler: func(_ *testing.T, q string, _ map[string]any, _ string, w http.ResponseWriter) {
+				switch {
+				case strings.Contains(q, "me { id }"):
+					_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"me": map[string]any{"id": "gid://1"}}})
+				case strings.HasPrefix(q, "query ResearcherVerification"):
+					_ = json.NewEncoder(w).Encode(map[string]any{
+						"errors": []map[string]any{{"message": "Field 'cleared' doesn't exist"}},
+					})
+				case strings.HasPrefix(q, "query ResearcherIdentityVerified"):
+					_ = json.NewEncoder(w).Encode(map[string]any{
+						"data": map[string]any{
+							"me": map[string]any{
+								"id":                "gid://1",
+								"identity_verified": true,
+							},
+						},
+					})
+				default:
+					_ = json.NewEncoder(w).Encode(map[string]any{
+						"data": map[string]any{
+							"me": map[string]any{
+								"id":       "gid://1",
+								"username": "alice_example",
+							},
+						},
+					})
+				}
+			},
+			wantUsername: "alice_example",
+			check: func(t *testing.T, rs platform.ResearcherStats) {
+				t.Helper()
+				if rs.Verified == nil || !*rs.Verified {
+					t.Errorf("Verified = %v, want true", rs.Verified)
+				}
+				if rs.SanctionCleared != nil {
+					t.Errorf("SanctionCleared = %v, want nil", rs.SanctionCleared)
+				}
+			},
+		},
 	}
 
 	for _, tc := range tests {

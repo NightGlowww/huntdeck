@@ -64,4 +64,66 @@ func TestFetchResearcherStats(t *testing.T) {
 			t.Errorf("verified = %v, want true", rs.Verified)
 		}
 	})
+
+	t.Run("parses KYC status codes V, U, and nested kyc.status", func(t *testing.T) {
+		cases := []struct {
+			name     string
+			payload  string
+			wantBool bool
+		}{
+			{
+				name:     "kyc_status V overrides verified=false",
+				payload:  `{"username":"sample_hunter","kyc_status":"V","verified":false}`,
+				wantBool: true,
+			},
+			{
+				name:     "kyc_status V without verified field",
+				payload:  `{"username":"sample_hunter","kyc_status":"V"}`,
+				wantBool: true,
+			},
+			{
+				name:     "kyc_status U yields unverified",
+				payload:  `{"username":"sample_hunter","kyc_status":"U"}`,
+				wantBool: false,
+			},
+			{
+				name:     "nested kyc.status V yields verified",
+				payload:  `{"username":"sample_hunter","kyc":{"status":"V"}}`,
+				wantBool: true,
+			},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					w.Header().Set("Content-Type", "application/json")
+					switch r.URL.Path {
+					case "/user":
+						_, _ = w.Write([]byte(tc.payload))
+					case "/hunters/sample_hunter":
+						_, _ = w.Write([]byte(`{"username":"sample_hunter","points":10,"rank":50}`))
+					default:
+						http.NotFound(w, r)
+					}
+				}))
+				defer srv.Close()
+
+				c, err := New(Options{
+					HTTP:    httpclient.New(httpclient.Options{Timeout: 5 * time.Second}),
+					BaseURL: srv.URL,
+					Now:     func() time.Time { return t0 },
+					Token:   jwt(t0.Add(time.Hour)),
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+				rs, err := c.FetchResearcherStats(context.Background())
+				if err != nil {
+					t.Fatalf("FetchResearcherStats: %v", err)
+				}
+				if rs.Verified == nil || *rs.Verified != tc.wantBool {
+					t.Errorf("Verified = %v, want %v", rs.Verified, tc.wantBool)
+				}
+			})
+		}
+	})
 }
