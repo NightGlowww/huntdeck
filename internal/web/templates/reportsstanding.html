@@ -26,7 +26,7 @@
         <tr>
           <th class="st-col-platform">{{T "Platform"}}</th>
           <th class="st-col-verify">{{T "Verification"}}</th>
-          <th class="st-col-standing">{{T "Standing"}}</th>
+          <th class="st-col-standing">{{T "Reputation & points"}}</th>
           <th class="st-col-quota">{{T "Quota & rate"}}</th>
           <th class="st-col-reports num">{{T "Reports"}}</th>
           <th class="st-col-synced">{{T "Synced"}}</th>
@@ -54,7 +54,7 @@
               <span class="zero">—</span>
             {{end}}
           </td>
-          <td class="st-col-standing" data-label="{{T "Standing"}}">
+          <td class="st-col-standing" data-label="{{T "Reputation & points"}}">
             {{if not .HasData}}
               <span class="muted small st-empty-hint">{{T .EmptyHintKey}}</span>
             {{else if .H1}}
