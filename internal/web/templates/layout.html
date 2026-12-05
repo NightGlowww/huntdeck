@@ -149,7 +149,8 @@
       <a class="sub" href="/paid"{{if eq .Nav "paid"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-coin"/></svg><span class="label">{{T "Paid"}}</span></a>
       <a href="/stats"{{if eq .Nav "stats"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-chart"/></svg><span class="label">{{T "Stats"}}</span></a>
       <div class="group">{{T "Workspace"}}</div>
-      <a href="/reports"{{if or (eq .Nav "reports") (eq .Nav "analytics") (eq .Nav "standing")}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-flag"/></svg><span class="label">{{T "Reports"}}</span></a>
+      <a href="/reports"{{if or (eq .Nav "reports") (eq .Nav "analytics")}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-flag"/></svg><span class="label">{{T "Reports"}}</span></a>
+      <a href="/standing"{{if eq .Nav "standing"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-gauge"/></svg><span class="label">{{T "Standing"}}</span></a>
       <a href="/email"{{if or (eq .Nav "email") (eq .Nav "emailstats")}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-inbox"/></svg><span class="label">{{T "Email"}}</span></a>
       {{- $sysOpen := or (eq .Nav "system") (eq .Nav "settings") (eq .Nav "notifications") (eq .Nav "methodology") (eq .Nav "logs")}}
       <div class="nav-group-head">
