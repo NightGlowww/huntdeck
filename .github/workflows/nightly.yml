@@ -1,12 +1,10 @@
 name: nightly
 
-# Deep audit off the push-to-deploy critical path: runs on pull requests,
-# overnight on a daily schedule (03:00 CST), or on manual dispatch.
+# Deep audit off the push-to-deploy critical path: runs on pull requests or
+# manual dispatch so a delayed cron never blocks the lone CI runner.
 on:
   pull_request:
     branches: [main]
-  schedule:
-    - cron: '0 19 * * *'
   workflow_dispatch:
 
 permissions:

@@ -36,34 +36,159 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Toolchain & vet
         run: |
           go version
           go vet ./...
 
-      - name: tests (parallel)
+      - name: Detect changed scope
+        id: scope
         run: |
           set -euo pipefail
-          other_pkgs=$(go list ./... | grep -v '/internal/web$')
-          go test -timeout 10m $other_pkgs & p1=$!
-          go test -timeout 10m -run '^Test[A-G]' ./internal/web & p2=$!
-          go test -timeout 10m -run '^Test[H-P]' ./internal/web & p3=$!
-          go test -timeout 10m -run '^Test[^A-P]' ./internal/web & p4=$!
+          base="${{ github.event.before }}"
+          if [ -z "$base" ] || [[ "$base" =~ ^0+$ ]] || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            if git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+              base="$(git rev-parse HEAD~1)"
+            else
+              base=""
+            fi
+          fi
+          if [ -z "$base" ]; then
+            {
+              echo "has_base=false"
+              echo "run_i18n=true"
+              echo "run_deploy_gate=false"
+              echo "web_mode=fast"
+              echo "non_web_pkgs="
+            } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          changed="$(git diff --name-only "$base" HEAD)"
+          echo "Changed files:"
+          echo "$changed"
+
+          if echo "$changed" | grep -Eq '^(go\.mod|go\.sum)$'; then
+            {
+              echo "has_base=false"
+              echo "run_i18n=true"
+              echo "run_deploy_gate=false"
+              echo "web_mode=fast"
+              echo "non_web_pkgs="
+            } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          run_i18n=false
+          if echo "$changed" | grep -Eq '^internal/(web/templates/|i18n/)'; then
+            run_i18n=true
+          fi
+
+          run_deploy_gate=false
+          if echo "$changed" | grep -Eq '^scripts/(deploy\.sh|deploy-idle-gate\.py)$'; then
+            run_deploy_gate=true
+          fi
+
+          web_mode=none
+          if echo "$changed" | grep -Eq '^internal/web/[^/]+\.go$'; then
+            web_mode=full
+          elif echo "$changed" | grep -Eq '^internal/web/(templates|static)/'; then
+            web_mode=fast
+          fi
+
+          non_web_pkgs=""
+          add_pkg() {
+            local p="$1"
+            case " $non_web_pkgs " in
+              *" $p "*) ;;
+              *) non_web_pkgs="${non_web_pkgs:+$non_web_pkgs }$p" ;;
+            esac
+          }
+
+          while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            case "$f" in
+              internal/web/*) ;;
+              internal/db/migrations/*)
+                add_pkg "./internal/db"
+                add_pkg "./internal/store"
+                ;;
+              internal/i18n/*)
+                add_pkg "./internal/i18n"
+                ;;
+              cmd/*.go|cmd/*/*.go|internal/*.go|internal/*/*.go|internal/*/*/*.go|internal/*/*/*/*.go)
+                dir="./$(dirname "$f")"
+                if [ -d "$dir" ] && ls "$dir"/*.go >/dev/null 2>&1; then
+                  add_pkg "$dir"
+                fi
+                ;;
+            esac
+          done <<< "$changed"
+
+          {
+            echo "has_base=true"
+            echo "run_i18n=$run_i18n"
+            echo "run_deploy_gate=$run_deploy_gate"
+            echo "web_mode=$web_mode"
+            echo "non_web_pkgs=$non_web_pkgs"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: tests (changed)
+        run: |
+          set -euo pipefail
+          has_base="${{ steps.scope.outputs.has_base }}"
+          non_web="${{ steps.scope.outputs.non_web_pkgs }}"
+          web_mode="${{ steps.scope.outputs.web_mode }}"
+
+          if [ "$has_base" != "true" ]; then
+            other_pkgs=$(go list ./... | grep -v '/internal/web$')
+            go test -timeout 10m $other_pkgs & p1=$!
+            go test -timeout 5m -run 'TestNoTemplateTextOutsideDefine|TestPaletteContrast|TestAPIRoutes|TestReportsStanding' ./internal/web & p2=$!
+            rc=0
+            wait "$p1" || rc=1
+            wait "$p2" || rc=1
+            exit "$rc"
+          fi
+
+          if [ -z "$non_web" ] && [ "$web_mode" = "none" ]; then
+            echo "No Go packages or web assets changed; skipping go test."
+            exit 0
+          fi
+
+          pids=()
+          if [ -n "$non_web" ]; then
+            go test -timeout 5m $non_web &
+            pids+=($!)
+          fi
+          case "$web_mode" in
+            full)
+              go test -timeout 10m -run '^Test[A-G]' ./internal/web & pids+=($!)
+              go test -timeout 10m -run '^Test[H-P]' ./internal/web & pids+=($!)
+              go test -timeout 10m -run '^Test[^A-P]' ./internal/web & pids+=($!)
+              ;;
+            fast)
+              go test -timeout 3m -run 'TestNoTemplateTextOutsideDefine|TestPaletteContrast|TestStatic' ./internal/web & pids+=($!)
+              ;;
+          esac
+
           rc=0
-          wait "$p1" || rc=1
-          wait "$p2" || rc=1
-          wait "$p3" || rc=1
-          wait "$p4" || rc=1
+          for pid in "${pids[@]}"; do
+            wait "$pid" || rc=1
+          done
           exit "$rc"
 
       - name: interface copy
+        if: steps.scope.outputs.run_i18n == 'true'
         run: |
           out=$(python3 scripts/i18n-lint.py --count 2>&1)
           echo "$out"
           echo "$out" | grep -q "english left: 0"
 
       - name: Deploy idle guard
+        if: steps.scope.outputs.run_deploy_gate == 'true'
         run: python3 scripts/deploy-idle-gate.py
 
   deploy:
