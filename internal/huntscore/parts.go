@@ -65,7 +65,7 @@ func competition(p store.ScoreProgram, r ranks, now time.Time) store.HuntPart {
 	} else {
 		part.Reasons = append(part.Reasons, platformLabel(p.Platform)+" doesn't share report volume")
 	}
-	if p.Private && !(p.ScopeUnavailable && p.InScope == 0) {
+	if p.Private && (!p.ScopeUnavailable || p.InScope > 0) {
 		part.Score += 30
 		part.Reasons = append(part.Reasons, "Private: invite-only, far fewer hunters")
 	}
