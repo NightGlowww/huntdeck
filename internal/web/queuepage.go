@@ -62,6 +62,10 @@ type queueData struct {
 	ScanNo  int
 }
 
+type queueTag struct {
+	Class, Text, Title string
+}
+
 type queueRowView struct {
 	Platform                      string
 	Handle                        string
@@ -72,6 +76,7 @@ type queueRowView struct {
 	Value                         string
 	Score                         float64
 	Reasons                       []string
+	Tags                          []queueTag
 	// Factors is the score breakdown: what each input did to it. LossName and
 	// LossPct name the factor that cost the most, for one line above the list.
 	Factors  []huntqueue.Factor
@@ -203,11 +208,88 @@ func (s *server) queueViews(r *http.Request, rows []store.HuntQueueRow) []queueR
 			ProgramURL: decisionURL("/programs/"+url.PathEscape(row.Platform)+"/"+url.PathEscape(row.Handle), url.Values{}, r.URL.RequestURI()),
 			ScopeURL:   decisionURL("/programs/"+url.PathEscape(row.Platform)+"/"+url.PathEscape(row.Handle), url.Values{"tab": {"scope"}, "target": {row.Value}, "target_kind": {row.Kind}}, r.URL.RequestURI()) + "#scope",
 			ScanURL:    decisionURL("/scan", url.Values{"program": {row.Platform + "/" + row.Handle}, "target": {row.Value}}, r.URL.RequestURI()),
-			Score:      row.Score, Reasons: huntqueue.Render(kept, t), Factors: row.Factors, LossName: loss.Name, LossPct: loss.Pct,
+			Score:      row.Score, Reasons: huntqueue.Render(kept, t), Tags: queueTags(row.Reasons, t), Factors: row.Factors, LossName: loss.Name, LossPct: loss.Pct,
 			ManualOnly: manualOnly, CanHandoff: !manualOnly && slices.Contains([]string{"wildcard", "domain", "url", "ip", "cidr"}, row.Kind),
 		})
 	}
 	return out
+}
+
+// queueTags maps huntqueue reason keys to compact semantic pills for Dashboard
+// and Queue rows, omitting verbose defaults and repeated coverage boilerplate.
+func queueTags(reasons []huntqueue.Reason, t func(string, ...string) string) []queueTag {
+	tags := make([]queueTag, 0, len(reasons))
+	for _, r := range reasons {
+		switch r.Key {
+		case "already scanned: the scanner finished it":
+			tags = append(tags, queueTag{Class: "tag-scan", Text: t("Scanned"), Title: t(r.Key, r.Args...)})
+		case "the scanner is on it now":
+			tags = append(tags, queueTag{Class: "tag-scan", Text: t("Scanning"), Title: t(r.Key, r.Args...)})
+		case "the scanner failed on it: hand it over again":
+			tags = append(tags, queueTag{Class: "tag-warn", Text: t("Scan failed"), Title: t(r.Key, r.Args...)})
+		case "the scanner no longer has it: hand it over again":
+			tags = append(tags, queueTag{Class: "tag-warn", Text: t("Scan missing"), Title: t(r.Key, r.Args...)})
+		case "already handed to the scanner":
+			tags = append(tags, queueTag{Class: "tag-scan", Text: t("Handed off"), Title: t(r.Key, r.Args...)})
+
+		case "pays up to $%s":
+			tags = append(tags, queueTag{Class: "tag-money", Text: t("Up to $%s", r.Args...), Title: t(r.Key, r.Args...)})
+		case "program-wide ceiling $%s: target reward unconfirmed":
+			tags = append(tags, queueTag{Class: "tag-money-est", Text: t("Program max $%s", r.Args...), Title: t("Program-wide ceiling; target-specific tier unconfirmed")})
+		case "this target is not bounty-eligible":
+			tags = append(tags, queueTag{Class: "tag-note", Text: t("No bounty"), Title: t(r.Key, r.Args...)})
+		case "no monetary reward is documented for this target":
+			tags = append(tags, queueTag{Class: "tag-note", Text: t("No cash reward"), Title: t(r.Key, r.Args...)})
+		case "reward currency is unsupported: no USD estimate":
+			tags = append(tags, queueTag{Class: "tag-note", Text: t("Non-USD"), Title: t(r.Key, r.Args...)})
+		case "target reward is unknown":
+			tags = append(tags, queueTag{Class: "tag-note", Text: t("Reward unknown"), Title: t(r.Key, r.Args...)})
+
+		case "target added %s days ago":
+			if len(r.Args) > 0 && r.Args[0] == "0" {
+				tags = append(tags, queueTag{Class: "tag-fresh", Text: t("Added today"), Title: t(r.Key, r.Args...)})
+			} else {
+				tags = append(tags, queueTag{Class: "tag-fresh", Text: t("%sd ago", r.Args...), Title: t(r.Key, r.Args...)})
+			}
+		case "target date is in the future: freshness is unknown":
+			tags = append(tags, queueTag{Class: "tag-note", Text: t("Date unknown"), Title: t(r.Key, r.Args...)})
+
+		case "accepted in a median of %s days":
+			tags = append(tags, queueTag{Class: "tag-speed", Text: t("~%sd triage", r.Args...), Title: t(r.Key, r.Args...)})
+		case "acceptance speed not published: platform median used":
+			continue
+
+		case "%s disclosures over %s assets: expect duplicates":
+			tags = append(tags, queueTag{Class: "tag-crowd", Text: t("%s / %s disclosed", r.Args...), Title: t(r.Key, r.Args...)})
+		case "disclosure coverage is incomplete: absence is not low competition":
+			continue
+
+		case "automation banned: hand testing only":
+			tags = append(tags, queueTag{Class: "tag-warn", Text: t("Manual only"), Title: t(r.Key, r.Args...)})
+		case "credentials have to be requested":
+			tags = append(tags, queueTag{Class: "tag-warn", Text: t("Needs creds"), Title: t(r.Key, r.Args...)})
+		case "identity verification required":
+			tags = append(tags, queueTag{Class: "tag-warn", Text: t("ID verified"), Title: t(r.Key, r.Args...)})
+		case "application required before testing":
+			tags = append(tags, queueTag{Class: "tag-warn", Text: t("Apply first"), Title: t(r.Key, r.Args...)})
+		case "EEA residency required":
+			tags = append(tags, queueTag{Class: "tag-warn", Text: t("EEA only"), Title: t(r.Key, r.Args...)})
+		case "background check required":
+			tags = append(tags, queueTag{Class: "tag-warn", Text: t("Cleared only"), Title: t(r.Key, r.Args...)})
+		case "minimum signal %s required":
+			tags = append(tags, queueTag{Class: "tag-warn", Text: t("Signal ≥ %s", r.Args...), Title: t(r.Key, r.Args...)})
+		case "check the program's access requirements before testing":
+			tags = append(tags, queueTag{Class: "tag-warn", Text: t("Check access"), Title: t(r.Key, r.Args...)})
+		case "access requirements are unknown: check the program first":
+			tags = append(tags, queueTag{Class: "tag-note", Text: t("Check rules"), Title: t("Access or testing rules were not published; review the program page before testing")})
+		case "no additional access requirements are recorded", "nothing to arrange: start now":
+			continue
+
+		default:
+			tags = append(tags, queueTag{Class: "tag-note", Text: t(r.Key, r.Args...)})
+		}
+	}
+	return tags
 }
 
 // queueChip is one filter chip: its label, the address that toggles it, and
