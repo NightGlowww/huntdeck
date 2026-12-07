@@ -15,6 +15,35 @@ start) stay compatible within a major version.
 - HuntDeck Public has a shorter banner with a single self-hosting link.
   Feedback and the optional X account link are in the sidebar.
 
+## [2.7.0] - 2026-12-07
+
+### Added
+
+- **Per-Platform Auto-Accept Rules Toggle (`Settings › Polling`, `cmd/huntdeck/poller.go`, `store/requirements.go`)**:
+  - Added a per-platform `Auto-accept rules` (`自动接受测试规则`) toggle in Settings › Polling (default off, live without restart) that wakes the background auto-accept loop immediately when enabled and accepts pending accessible programs' rules of engagement on platforms implementing `platform.TermsAccepter`.
+- **GObugfree Rules of Engagement Tracking & One-Click Acceptance (`gobugfree/rules.go`, `web/acceptterms.go`)**:
+  - Tracked per-program `terms_accepted` state (`migration 0090`, omitted from public seeds) across JSON (`rulesAccepted`) and SSR HTML detection.
+  - Added `POST /programs/{platform}/{handle}/accept-terms` and `POST /api/v1/programs/{platform}/{handle}/accept-terms`, surfacing a `Rules accepted` badge or an `Accept rules of engagement` action button in the program readiness bar, plus automatic program scope/requirements refresh on confirmation.
+- **Cross-Platform Target Tier Rewards (`migration 0088`, `bugcrowd`, `intigriti`, `yeswehack`, `store/queue_rewards.go`)**:
+  - Persisted per-entry `reward_tier` (registered in `seedspec.go`) without generating fake `scope_updated` diffs, wired into `queueReward` alongside Intigriti legacy `max_severity` tier names (`Tier 1`–`Tier 3`) and uniform single-row tables.
+- **Concrete Requirement Signals & Attack-Surface Prioritization (`huntqueue-v3`)**:
+  - Propagated `req_id_verified`, `req_application`, `req_eea`, `req_cleared`, and `req_min_signal` into `QueueInput` and `huntqueue.Score` reasons, added the `surface` factor (`wildcard > cidr > android/ios > domain > ip > url`) and `KindPriority` SQL/Go tie-breaking.
+
+### Changed
+
+- **HuntScore (`huntscore-v3`) & HuntQueue (`huntqueue-v3`) Calibration (`internal/huntscore`, `internal/huntqueue`)**:
+  - Kept short tracking histories honest (`Fresh = 0, Known: false` with tracked-day reason instead of indexing inflation), added 31–90d freshness summaries, gated the young-program competition bonus on crowded programs, gated synced-empty scopes (`scope_unavailable`), and prevented locked/inaccessible private teasers (`ScopeUnavailable && InScope == 0`) from receiving invite freshness or private competition bonuses.
+- **Dashboard & HuntQueue UI/UX Overhaul (`/`, `/queue`, `queuepage.go`, `zh.json`)**:
+  - Replaced long repeated boilerplate sentences on queue rows with color-coded structured signal pills (`.qtags`, `.qkind`), platform labels, and explicit requirement tags while preserving incomplete-disclosure honesty at the page level and in per-row breakdowns.
+  - Redesigned `/queue` top `Ranking overview` (`<details class="ranking-evidence">`) into a readable summary bar with structured `Shortlist coverage` and `Outcome validation` cards in both English and Chinese.
+
+### Fixed
+
+- **Initial Scope Baselines & Historical Rekey Repair (`syncer/scope.go`, `syncer/programs.go`, `migrations 0087, 0089`)**:
+  - Preserved silent baselines after empty first polls or unauthenticated-to-authenticated transitions, generalized rekey twin matching across key shapes, fixed first-login private baseline detection, and repaired contaminated initial/OOS-first/rekey scope timestamps without removing private visibility history.
+- **GObugfree Scope Classification (`gobugfree/scope.go`)**:
+  - Forced `"Not in Scope"` / `"Out of Scope"` headings out of in-scope targets and classified non-host web labels (such as `Abacus-ERP`) as `other` instead of `domain`.
+
 ## [2.6.5] - 2026-12-05
 
 ### Fixed
@@ -799,7 +828,8 @@ The first public release.
   it begins with months of history for the public programs
   (`HUNTDECK_SEED_URL=off` to start empty).
 
-[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.0.2...HEAD
+[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.7.0...HEAD
+[2.7.0]: https://github.com/NightGlowww/huntdeck/compare/v2.6.5...v2.7.0
 [1.10.7]: https://github.com/NightGlowww/huntdeck/compare/v1.10.6...v1.10.7
 
 [1.11.0]: https://github.com/NightGlowww/huntdeck/compare/v1.10.7...v1.11.0
