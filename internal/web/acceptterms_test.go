@@ -124,3 +124,64 @@ func TestAcceptTermsEndpoints(t *testing.T) {
 		t.Error("flash err=terms-failed missing")
 	}
 }
+
+func TestSettingsAutoAcceptRulesToggle(t *testing.T) {
+	e := newTestEnv(t)
+	c := e.client()
+	ctx := context.Background()
+	p, err := e.store.Program(ctx, "fake", "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	no := false
+	if err := e.store.Write(ctx, func(tx *store.Tx) error {
+		return tx.SetRequirements(ctx, p.ID, platform.Requirements{Terms: true, TermsAccepted: &no})
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	res, body := e.do(c, http.MethodGet, "/settings", nil, nil)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("GET /settings = %d", res.StatusCode)
+	}
+	for _, want := range []string{`name="terms" value="fake"`, `name="terms_enabled_fake" value="1" form="sched"`, "Auto-accept rules", "1 pending"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("GET /settings missing %q", want)
+		}
+	}
+
+	_, zhBody := e.do(c, http.MethodGet, "/settings", nil, http.Header{"Accept-Language": {"zh-CN"}})
+	for _, want := range []string{"自动接受测试规则", "1 个待接受"} {
+		if !strings.Contains(zhBody, want) {
+			t.Errorf("GET /settings (zh) missing %q", want)
+		}
+	}
+
+	form := url.Values{
+		"platform":           {"fake"},
+		"enabled_fake":       {"1"},
+		"quick_fake":         {"15m"},
+		"full_fake":          {"6h"},
+		"terms":              {"fake"},
+		"terms_enabled_fake": {"1"},
+	}
+	res, _ = e.do(c, http.MethodPost, "/settings/platform", form, nil)
+	if res.StatusCode != http.StatusSeeOther {
+		t.Fatalf("POST /settings/platform enable = %d", res.StatusCode)
+	}
+	if on, err := e.store.AutoAcceptTermsEnabled(ctx, "fake"); err != nil || !on {
+		t.Fatalf("AutoAcceptTermsEnabled after enable = %v, %v", on, err)
+	}
+	if e.poller.wakeCount == 0 {
+		t.Error("expected poller.WakeAutoAccept() when enabling Auto-accept rules")
+	}
+
+	form.Del("terms_enabled_fake")
+	res, _ = e.do(c, http.MethodPost, "/settings/platform", form, nil)
+	if res.StatusCode != http.StatusSeeOther {
+		t.Fatalf("POST /settings/platform disable = %d", res.StatusCode)
+	}
+	if on, err := e.store.AutoAcceptTermsEnabled(ctx, "fake"); err != nil || on {
+		t.Fatalf("AutoAcceptTermsEnabled after disable = %v, %v", on, err)
+	}
+}

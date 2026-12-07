@@ -42,6 +42,7 @@ type fakePoller struct {
 	// "platform/handle"; it returns acceptTermsErr.
 	acceptedTerms  []string
 	acceptTermsErr error
+	wakeCount      int
 }
 
 func (f *fakePoller) PollNow(p, mode string) error {
@@ -57,6 +58,10 @@ func (f *fakePoller) AcceptInvite(p, handle string) error {
 func (f *fakePoller) AcceptTerms(p, handle string) error {
 	f.acceptedTerms = append(f.acceptedTerms, p+"/"+handle)
 	return f.acceptTermsErr
+}
+
+func (f *fakePoller) WakeAutoAccept() {
+	f.wakeCount++
 }
 
 type testEnv struct {

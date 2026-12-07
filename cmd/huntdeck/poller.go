@@ -26,9 +26,23 @@ type backgroundPoller struct {
 	sched     *scheduler.Schedule
 	platforms []configured
 	wg        sync.WaitGroup
+	// termsWake wakes runAutoAccept immediately when Auto-accept rules is enabled.
+	termsWake chan struct{}
 	// creds asks for a joined program's test credentials; nil in a
 	// read-only copy. Set before the server starts.
 	creds *testcreds.Keeper
+}
+
+// WakeAutoAccept wakes the background auto-accept pass promptly after settings
+// change without waiting for the next polling interval.
+func (b *backgroundPoller) WakeAutoAccept() {
+	if b.termsWake == nil {
+		return
+	}
+	select {
+	case b.termsWake <- struct{}{}:
+	default:
+	}
 }
 
 func (b *backgroundPoller) find(platformName string) *configured {
@@ -258,31 +272,76 @@ const (
 	autoAcceptBackoff = 6 * time.Hour
 )
 
-// runAutoAccept accepts the pending invitations of the platforms set to
-// accept them as they come, until ctx ends: each is accepted, the programs
-// accepted are refreshed together, and each one's test credentials are
-// asked for. It reads only the store to find them: polls list invitations.
+// runAutoAccept accepts the pending invitations and (where enabled) rules of
+// engagement of the configured platforms until ctx ends.
 func (b *backgroundPoller) runAutoAccept() {
 	on := false
 	for _, t := range b.platforms {
-		on = on || (t.autoAccept && syncer.CanAcceptInvites(t.Platform))
+		on = on || (t.autoAccept && syncer.CanAcceptInvites(t.Platform)) || syncer.CanAcceptTerms(t.Platform)
 	}
 	if !on {
 		return
 	}
-	failed := map[string]time.Time{} // platform/handle: not before
+	failed := map[string]time.Time{}      // platform/handle: not before
+	termsFailed := map[string]time.Time{} // platform/handle: not before
 	wait := autoAcceptDelay
 	for {
 		select {
 		case <-b.ctx.Done():
 			return
 		case <-time.After(wait):
+		case <-b.termsWake:
 		}
 		wait = autoAcceptEvery
-		if !b.autoAcceptOnce(failed) {
+		if !b.autoAcceptOnce(failed) || !b.autoAcceptTermsOnce(termsFailed) {
 			return
 		}
 	}
+}
+
+// autoAcceptTermsOnce accepts pending rules of engagement for platforms where
+// Auto-accept rules is turned on; false when ctx ended.
+func (b *backgroundPoller) autoAcceptTermsOnce(failed map[string]time.Time) bool {
+	for i := range b.platforms {
+		target := &b.platforms[i]
+		name := target.Name()
+		if !syncer.CanAcceptTerms(target.Platform) || !b.sched.Enabled(name) {
+			continue
+		}
+		enabled, err := b.store.AutoAcceptTermsEnabled(b.ctx, name)
+		if err != nil {
+			b.log.Warn("auto-accept rules setting not read", "platform", name, "err", err)
+			continue
+		}
+		if !enabled {
+			continue
+		}
+		handles, err := b.store.PendingTerms(b.ctx, name)
+		if err != nil {
+			b.log.Warn("pending terms not read", "platform", name, "err", err)
+			continue
+		}
+		for _, h := range handles {
+			key := name + "/" + h
+			if until, ok := failed[key]; ok && time.Now().Before(until) {
+				continue
+			}
+			ctx, cancel := context.WithTimeout(b.ctx, acceptTimeout)
+			err := b.syncer.AcceptTerms(ctx, target.Platform, h)
+			cancel()
+			if b.ctx.Err() != nil {
+				return false
+			}
+			if err != nil {
+				failed[key] = time.Now().Add(autoAcceptBackoff)
+				b.log.Warn("rules of engagement not accepted automatically; trying again later", "platform", name, "program", h, "err", err)
+				continue
+			}
+			delete(failed, key)
+			b.log.Info("rules of engagement accepted automatically", "platform", name, "program", h)
+		}
+	}
+	return true
 }
 
 // autoAcceptOnce accepts the invitations pending now (see runAutoAccept);

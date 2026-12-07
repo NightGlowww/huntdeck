@@ -115,6 +115,7 @@ type platformRow struct {
 	// means there is nothing to show. The template composes the sentence, so the
 	// words stay translatable.
 	Reports *reportsRow // reading the user's own reports, if it can: a row under it
+	Terms   *termsRow   // auto-accepting rules of engagement, if supported
 }
 
 // reportsRow is a platform's switch for reading the user's own reports.
@@ -124,6 +125,13 @@ type reportsRow struct {
 	Configured bool // it has the login reading them needs
 	SyncedAt   *time.Time
 	Count      int
+}
+
+// termsRow is a platform's switch for automatically accepting rules of engagement.
+type termsRow struct {
+	Name    string
+	Enabled bool
+	Pending int
 }
 
 // platformSettings returns a platform's current settings; without a
@@ -203,6 +211,9 @@ func (s *server) renderSettings(w http.ResponseWriter, r *http.Request, status i
 		row.SignIn = s.signInsWithContext(r.Context(), p, d.LatestRuns, row.Web)
 		if p.Reports != nil && err == nil {
 			row.Reports, err = s.reportsRow(r.Context(), p)
+		}
+		if p.AcceptsTerms && !s.ReadOnly && err == nil {
+			row.Terms, err = s.termsRow(r.Context(), p)
 		}
 		d.Platforms = append(d.Platforms, row)
 	}
@@ -348,6 +359,30 @@ func (s *server) saveSchedule(w http.ResponseWriter, r *http.Request) {
 			if err := s.Store.SetReportsEnabled(r.Context(), name, on); err != nil {
 				s.serverError(w, r, err)
 				return
+			}
+		}
+	}
+	// And the switch for automatically accepting rules of engagement.
+	for _, raw := range r.PostForm["terms"] {
+		name := canonicalPlatform(raw)
+		i := slices.IndexFunc(s.Platforms, func(p PlatformInfo) bool { return p.Name == name })
+		if i < 0 || !s.Platforms[i].AcceptsTerms {
+			s.renderSettings(w, r, http.StatusNotFound, "HuntDeck can't accept rules of engagement there.")
+			return
+		}
+		on := isTrue(r.PostFormValue("terms_enabled_" + raw))
+		if was, err := s.Store.AutoAcceptTermsEnabled(r.Context(), name); err != nil {
+			s.serverError(w, r, err)
+			return
+		} else if was != on {
+			if err := s.Store.SetAutoAcceptTermsEnabled(r.Context(), name, on); err != nil {
+				s.serverError(w, r, err)
+				return
+			}
+		}
+		if on {
+			if waker, ok := s.Poller.(interface{ WakeAutoAccept() }); ok {
+				waker.WakeAutoAccept()
 			}
 		}
 	}
@@ -511,6 +546,18 @@ func (s *server) reportsRow(ctx context.Context, p PlatformInfo) (*reportsRow, e
 		return nil, err
 	}
 	return &reportsRow{Name: p.Name, Enabled: on, Configured: p.Reports(), SyncedAt: synced, Count: len(rs)}, nil
+}
+
+func (s *server) termsRow(ctx context.Context, p PlatformInfo) (*termsRow, error) {
+	on, err := s.Store.AutoAcceptTermsEnabled(ctx, p.Name)
+	if err != nil {
+		return nil, err
+	}
+	pending, err := s.Store.PendingTerms(ctx, p.Name)
+	if err != nil {
+		return nil, err
+	}
+	return &termsRow{Name: p.Name, Enabled: on, Pending: len(pending)}, nil
 }
 
 // saveReportSettings stores how many days without a word from the program

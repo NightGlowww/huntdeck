@@ -107,3 +107,86 @@ func TestAutoAcceptInvites(t *testing.T) {
 		t.Errorf("accepted on a platform turned off: %v", f.AcceptedInvites())
 	}
 }
+
+func TestAutoAcceptTerms(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	d, err := db.Open(ctx, filepath.Join(t.TempDir(), "t.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = d.Close() })
+	migs, _ := db.Migrations()
+	log := slog.New(slog.DiscardHandler)
+	if _, err := d.Migrate(ctx, migs, t.TempDir(), log); err != nil {
+		t.Fatal(err)
+	}
+	st := store.New(d, nil)
+	sync := syncer.New(st, log, 2)
+
+	f := fake.New()
+	no, yes := false, true
+	prog := func(h string, accepted *bool) platform.Program {
+		return platform.Program{
+			Handle: h, Name: h, URL: "https://example.com/" + h, State: "open",
+			Requirements: &platform.Requirements{Terms: true, TermsAccepted: accepted},
+		}
+	}
+	f.SetPrograms(prog("acme", &no), prog("globex", &no), prog("hooli", &no), prog("accepted", &yes))
+	for _, h := range []string{"acme", "globex", "hooli", "accepted"} {
+		f.SetScope(h, platform.ScopeEntry{PlatformID: h + "-1", Identifier: h + ".example.com", AssetType: "domain", InScope: true})
+	}
+	f.FailTerms("globex", context.DeadlineExceeded)
+	p := fake.Inviting{Platform: f}
+	if _, err := sync.Poll(ctx, p, syncer.Options{Mode: syncer.ModeFull, Trigger: "manual"}); err != nil {
+		t.Fatal(err)
+	}
+	hooli, err := st.Program(ctx, "fake", "hooli")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetIgnored(ctx, hooli.ID, true); err != nil {
+		t.Fatal(err)
+	}
+
+	sched, err := scheduler.NewSchedule(ctx, st, map[string]scheduler.Settings{"fake": {Enabled: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := &backgroundPoller{ctx: ctx, log: log, store: st, syncer: sync, sched: sched,
+		platforms: []configured{{Platform: p, concurrency: 1}}}
+	failed := map[string]time.Time{}
+
+	// Default off: nothing accepted.
+	if !b.autoAcceptTermsOnce(failed) || len(f.AcceptedTerms()) != 0 {
+		t.Fatalf("accepted with toggle off: %v", f.AcceptedTerms())
+	}
+
+	// Enabled: accepts acme only (hooli ignored, accepted done, globex failed -> backed off).
+	if err := st.SetAutoAcceptTermsEnabled(ctx, "fake", true); err != nil {
+		t.Fatal(err)
+	}
+	if !b.autoAcceptTermsOnce(failed) {
+		t.Fatal("pass stopped")
+	}
+	if got := f.AcceptedTerms(); !slices.Equal(got, []string{"acme"}) {
+		t.Errorf("accepted = %v, want [acme]", got)
+	}
+	if a, _ := st.Program(ctx, "fake", "acme"); a.Requirements.TermsAccepted == nil || !*a.Requirements.TermsAccepted {
+		t.Errorf("acme TermsAccepted not updated: %+v", a.Requirements)
+	}
+	if _, ok := failed["fake/globex"]; !ok || len(failed) != 1 {
+		t.Errorf("failed backoff map = %v", failed)
+	}
+
+	// Clearing failure backoff on a disabled platform must not accept anything.
+	failed = map[string]time.Time{}
+	f.FailTerms("globex", nil)
+	if err := sched.Set(ctx, "fake", scheduler.Settings{Enabled: false}); err != nil {
+		t.Fatal(err)
+	}
+	if !b.autoAcceptTermsOnce(failed) || len(f.AcceptedTerms()) != 1 {
+		t.Errorf("accepted while platform disabled: %v", f.AcceptedTerms())
+	}
+}

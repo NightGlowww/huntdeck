@@ -75,8 +75,16 @@ func (i Inviting) AcceptTerms(_ context.Context, handle string) error {
 		return err
 	}
 	f.acceptedTerms = append(f.acceptedTerms, handle)
+	yes := true
+	for idx := range f.programs {
+		if f.programs[idx].Handle == handle && f.programs[idx].Requirements != nil {
+			req := *f.programs[idx].Requirements
+			req.Terms = true
+			req.TermsAccepted = &yes
+			f.programs[idx].Requirements = &req
+		}
+	}
 	if d, ok := f.details[handle]; ok && d.Requirements != nil {
-		yes := true
 		req := *d.Requirements
 		req.Terms = true
 		req.TermsAccepted = &yes

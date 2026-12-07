@@ -12,7 +12,7 @@
 <section class="panel" id="platforms">
   <div class="panel-head"><h2>{{T "Platforms"}}<span class="count">{{len .Platforms}}</span></h2><span class="aside">{{if .CanSave}}<a class="link" href="/settings?tab=accounts">{{T "Manage platform connections"}}</a>{{else}}{{T "Connection settings are managed by the owner."}}{{end}}</span></div>
   {{if .Platforms}}
-  <form method="post" action="/settings/platform" id="sched">{{range .Platforms}}<input type="hidden" name="platform" value="{{.Name}}">{{with .Web}}<input type="hidden" name="web" value="{{.Name}}">{{end}}{{with .Reports}}<input type="hidden" name="reports" value="{{.Name}}">{{end}}{{end}}</form>
+  <form method="post" action="/settings/platform" id="sched">{{range .Platforms}}<input type="hidden" name="platform" value="{{.Name}}">{{with .Web}}<input type="hidden" name="web" value="{{.Name}}">{{end}}{{with .Reports}}<input type="hidden" name="reports" value="{{.Name}}">{{end}}{{with .Terms}}<input type="hidden" name="terms" value="{{.Name}}">{{end}}{{end}}</form>
   <div class="sched-head" aria-hidden="true"><span>{{T "Platform"}}</span><span>{{T "Sign-in"}}</span><span>{{T "Schedule"}}</span><span class="num">{{T "Poll now"}}</span></div>
   <div class="sched-list">
     {{range $p := .Platforms}}
@@ -46,13 +46,19 @@
           {{if $p.Enabled}}<form method="post" action="/settings/poll" class="inline sched-poll-group" data-busy="{{T "Polling…"}}"><input type="hidden" name="platform" value="{{$p.Name}}"><button name="mode" value="quick" type="submit" class="secondary small" title="{{T "Quick poll now"}}"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg><span class="bl">{{T "Quick"}}</span></button><button name="mode" value="full" type="submit" class="secondary small">{{T "Full"}}</button></form>{{else}}<span class="zero" title="{{T "Not configured"}}">—</span>{{end}}
         </div>
       </div>
-      {{if or $p.Reports $p.Web}}
+      {{if or $p.Reports $p.Web $p.Terms}}
       <div class="sched-extras">
         {{with $y := $p.Reports}}
         <div class="sched-extra{{if not (and $y.Enabled $y.Configured $p.Enabled)}} off{{end}}">
           <label class="toggle toggle-sm"><input type="checkbox" name="reports_enabled_{{$y.Name}}" value="1" form="sched" aria-label="{{TF "Read your %s reports" $y.Name}}"{{if $y.Enabled}} checked{{end}}><span class="sched-extra-name">{{T "Your reports"}}</span></label>
           {{if $y.Count}}<a class="sched-pill-link" href="/reports?platform={{$y.Name}}">{{num $y.Count}} {{plural $y.Count "report" "reports"}}</a>{{end}}
           {{if not $y.Configured}}<span class="muted small">{{T "Needs website login"}}</span>{{else if $y.SyncedAt}}<span class="muted small" title="{{datetime $y.SyncedAt}}">{{T "Last read"}} {{ago $y.SyncedAt}}</span>{{else}}<span class="muted small">{{T "Synced with polls"}}</span>{{end}}
+        </div>
+        {{end}}
+        {{with $t := $p.Terms}}
+        <div class="sched-extra{{if not (and $t.Enabled $p.Enabled)}} off{{end}}">
+          <label class="toggle toggle-sm"><input type="checkbox" name="terms_enabled_{{$t.Name}}" value="1" form="sched" aria-label="{{TF "Automatically accept %s rules of engagement" $t.Name}}"{{if $t.Enabled}} checked{{end}}><span class="sched-extra-name">{{T "Auto-accept rules"}}</span></label>
+          {{if $t.Pending}}<span class="muted small">{{TF "%d pending" $t.Pending}}</span>{{else}}<span class="muted small">{{T "All accepted"}}</span>{{end}}
         </div>
         {{end}}
         {{with $w := $p.Web}}

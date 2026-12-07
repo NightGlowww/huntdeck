@@ -2,9 +2,56 @@ package store
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/mdpsec/huntdeck/internal/platform"
 )
+
+const autoAcceptTermsPrefix = "auto_accept_terms."
+
+// AutoAcceptTermsEnabled reports whether automatic rules-of-engagement
+// acceptance is enabled for platformName (default false).
+func (s *Store) AutoAcceptTermsEnabled(ctx context.Context, platformName string) (bool, error) {
+	key := autoAcceptTermsPrefix + platformName
+	m, err := s.Settings(ctx, key)
+	if err != nil {
+		return false, err
+	}
+	return m[key] == "1", nil
+}
+
+// SetAutoAcceptTermsEnabled persists whether automatic rules-of-engagement
+// acceptance is enabled for platformName.
+func (s *Store) SetAutoAcceptTermsEnabled(ctx context.Context, platformName string, on bool) error {
+	val := "0"
+	if on {
+		val = "1"
+	}
+	return s.Write(ctx, func(tx *Tx) error { return tx.PutSetting(ctx, autoAcceptTermsPrefix+platformName, val) })
+}
+
+// PendingTerms lists handles of live, accessible, non-ignored programs on
+// platformName whose rules of engagement require acceptance and are not yet accepted.
+func (s *Store) PendingTerms(ctx context.Context, platformName string) ([]string, error) {
+	rows, err := s.db.R.QueryContext(ctx, `SELECT handle FROM programs
+		WHERE platform = ? AND req_terms = 1 AND terms_accepted = 0
+		  AND removed_at IS NULL AND ignored = 0 AND state <> 'closed'
+		  AND scope_unavailable_at IS NULL
+		ORDER BY handle`, platformName)
+	if err != nil {
+		return nil, fmt.Errorf("pending terms: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []string
+	for rows.Next() {
+		var h string
+		if err := rows.Scan(&h); err != nil {
+			return nil, err
+		}
+		out = append(out, h)
+	}
+	return out, rows.Err()
+}
 
 // SetRequirements records what a program requires of hackers.
 func (t *Tx) SetRequirements(ctx context.Context, programID int64, r platform.Requirements) error {

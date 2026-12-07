@@ -460,3 +460,79 @@ func TestSetRequirementsTermsAccepted(t *testing.T) {
 		t.Fatalf("Programs() Requirements.TermsAccepted = %+v, err=%v", list, err)
 	}
 }
+
+func TestAutoAcceptTermsSettingsAndPendingQuery(t *testing.T) {
+	ctx := context.Background()
+	s := newTestStore(t, nil)
+
+	if on, err := s.AutoAcceptTermsEnabled(ctx, "gobugfree"); err != nil || on {
+		t.Fatalf("initial AutoAcceptTermsEnabled = %v, %v; want false", on, err)
+	}
+	if err := s.SetAutoAcceptTermsEnabled(ctx, "gobugfree", true); err != nil {
+		t.Fatal(err)
+	}
+	if on, err := s.AutoAcceptTermsEnabled(ctx, "gobugfree"); err != nil || !on {
+		t.Fatalf("after enable = %v, %v; want true", on, err)
+	}
+	if err := s.SetAutoAcceptTermsEnabled(ctx, "gobugfree", false); err != nil {
+		t.Fatal(err)
+	}
+	if on, err := s.AutoAcceptTermsEnabled(ctx, "gobugfree"); err != nil || on {
+		t.Fatalf("after disable = %v, %v; want false", on, err)
+	}
+
+	no, yes := false, true
+	var ids []int64
+	if err := s.Write(ctx, func(tx *Tx) error {
+		cases := []struct {
+			handle   string
+			state    string
+			accepted *bool
+		}{
+			{"pending-open", "open", &no},
+			{"pending-paused", "paused", &no},
+			{"already-accepted", "open", &yes},
+			{"unknown-accepted", "open", nil},
+			{"pending-ignored", "open", &no},
+			{"pending-closed", "closed", &no},
+			{"pending-removed", "open", &no},
+			{"pending-locked", "open", &no},
+		}
+		for _, tc := range cases {
+			id, err := tx.UpsertProgram(ctx, "gobugfree", platform.Program{
+				Handle: tc.handle, Name: tc.handle, URL: "https://example.com/" + tc.handle, State: tc.state,
+			})
+			if err != nil {
+				return err
+			}
+			if err := tx.SetRequirements(ctx, id, platform.Requirements{Terms: true, TermsAccepted: tc.accepted}); err != nil {
+				return err
+			}
+			ids = append(ids, id)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// Mark ignored, removed, and scope_unavailable_at on the last three rows.
+	if err := s.SetIgnored(ctx, ids[4], true); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Write(ctx, func(tx *Tx) error {
+		if err := tx.MarkProgramRemoved(ctx, ids[6]); err != nil {
+			return err
+		}
+		return tx.MarkScopeUnavailable(ctx, ids[7])
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := s.PendingTerms(ctx, "gobugfree")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"pending-open", "pending-paused"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("PendingTerms = %v, want %v", got, want)
+	}
+}

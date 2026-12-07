@@ -274,7 +274,7 @@ func serveOnce(parent context.Context, stderr io.Writer) (code int, again bool) 
 		log.Error("cannot load polling settings", "err", err)
 		return 1, false
 	}
-	poller := &backgroundPoller{ctx: ctx, log: log, store: a.store, syncer: a.syncer, sched: sched, platforms: platforms}
+	poller := &backgroundPoller{ctx: ctx, log: log, store: a.store, syncer: a.syncer, sched: sched, platforms: platforms, termsWake: make(chan struct{}, 1)}
 	var infos []web.PlatformInfo
 	webSyncs := map[string]platform.WebSyncer{}
 	for _, p := range platforms {

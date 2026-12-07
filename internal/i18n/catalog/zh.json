@@ -3573,6 +3573,11 @@
   "Accepting rules of engagement: the platform is slow to answer (it may be signing in). Refresh in a minute.": "正在接受测试规则：平台响应较慢（可能正在登录）。一分钟后刷新即可。",
   "Rules of engagement can't be accepted from HuntDeck on this platform: accept them on the platform.": "该平台的测试规则暂不能在 HuntDeck 内接受：请在平台上接受。",
   "That platform is disabled in Settings: enable it to accept rules.": "该平台在设置中已停用：启用后才能接受测试规则。",
-  "The platform didn't accept the rules of engagement. The details are in the server log.": "平台未接受测试规则，详情见服务端日志。"
+  "The platform didn't accept the rules of engagement. The details are in the server log.": "平台未接受测试规则，详情见服务端日志。",
+  "Auto-accept rules": "自动接受测试规则",
+  "Automatically accept %s rules of engagement": "自动接受 %s 的测试规则",
+  "%d pending": "%d 个待接受",
+  "All accepted": "已全部接受",
+  "HuntDeck can't accept rules of engagement there.": "该平台不支持通过 HuntDeck 自动接受测试规则。"
  }
 }
