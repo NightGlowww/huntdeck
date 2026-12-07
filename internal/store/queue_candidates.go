@@ -76,6 +76,9 @@ func betterQueueInput(a, b scoredQueueInput) bool {
 	if a.Result.Score != b.Result.Score {
 		return a.Result.Score > b.Result.Score
 	}
+	if ap, bp := huntqueue.KindPriority(a.Input.Kind), huntqueue.KindPriority(b.Input.Kind); ap != bp {
+		return ap < bp
+	}
 	if a.Input.Kind != b.Input.Kind {
 		return a.Input.Kind < b.Input.Kind
 	}
@@ -189,14 +192,14 @@ func (s *Store) eachQueueCandidate(ctx context.Context, now time.Time, visit fun
 		return nil, fmt.Errorf("queue programs: %w", err)
 	}
 	const query = `WITH live_entries AS (
- SELECT st.program_id,st.kind,st.value,e.identifier,e.max_severity,e.bounty_eligible
+ SELECT st.program_id,st.kind,st.value,e.identifier,e.max_severity,e.bounty_eligible,e.instruction
  FROM scope_targets st JOIN scope_entries e ON e.id=st.scope_entry_id
  WHERE e.in_scope=1 AND e.removed_at IS NULL
  UNION ALL
- SELECT program_id,asset_type,identifier,identifier,max_severity,bounty_eligible
+ SELECT program_id,asset_type,identifier,identifier,max_severity,bounty_eligible,instruction
  FROM scope_entries WHERE asset_type IN ('android','ios') AND in_scope=1 AND removed_at IS NULL)
  SELECT ts.program_id,ts.kind,ts.value,ts.apex,ts.score,ts.added_at,
- json_group_array(json_object('identifier',e.identifier,'severity',e.max_severity,'bounty',json(CASE WHEN e.bounty_eligible THEN 'true' ELSE 'false' END))),
+ json_group_array(json_object('identifier',e.identifier,'severity',e.max_severity,'bounty',json(CASE WHEN e.bounty_eligible THEN 'true' ELSE 'false' END),'instruction',e.instruction)),
  EXISTS(SELECT 1 FROM scan_handoffs h WHERE h.target=ts.value OR h.target=ts.apex),
  COALESCE((SELECT h.state FROM scan_handoffs h WHERE h.target=ts.value OR h.target=ts.apex
   ORDER BY (h.target=ts.value) DESC,h.created_at DESC,h.target LIMIT 1),'')

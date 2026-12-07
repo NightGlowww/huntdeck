@@ -100,6 +100,7 @@ const queueRankedColumnsSQL = `q.program_id, p.platform, p.handle, p.name, q.kin
 const queueRankedFromSQL = ` FROM hunt_queue q INDEXED BY hunt_queue_best JOIN programs p ON p.id=q.program_id
  JOIN target_scores ts ON ts.program_id=q.program_id AND ts.kind=q.kind AND ts.value=q.value`
 const queueRankedWhereSQL = ` WHERE q.gate='' AND ` + queueProgramLiveSQL + ` AND ` + queueTargetLiveSQL
+const queueKindPrioritySQL = `CASE q.kind WHEN 'wildcard' THEN 0 WHEN 'cidr' THEN 1 WHEN 'android' THEN 2 WHEN 'ios' THEN 3 WHEN 'domain' THEN 4 WHEN 'ip' THEN 5 WHEN 'url' THEN 6 ELSE 7 END`
 
 // HuntQueueTop chooses from the whole filtered relation, never an arbitrary
 // multiple of the page size. A program with thousands of targets cannot hide
@@ -133,7 +134,7 @@ func queueTopFrom(ctx context.Context, reader queueReader, f QueueFilter, limit,
 	offset = max(0, offset)
 	where, args := f.whereAt(now)
 	query := `SELECT ` + queueRankedColumnsSQL + queueRankedFromSQL + queueRankedWhereSQL + where
-	query += ` ORDER BY q.score DESC, q.kind, q.value, q.program_id`
+	query += ` ORDER BY q.score DESC, ` + queueKindPrioritySQL + `, q.kind, q.value, q.program_id`
 	var rows []HuntQueueRow
 	var err error
 	if f.OnePerProgram {
@@ -179,7 +180,7 @@ func queueGatedFrom(ctx context.Context, reader queueReader, f QueueFilter, limi
 	}
 	where, args := f.whereAt(now)
 	args = append(args, limit)
-	return readQueueRowsFrom(ctx, reader, `SELECT `+queueColumnsSQL+queueFromSQL+` WHERE (`+queueGateSQL+`) <> ''`+where+` ORDER BY gate, q.score DESC, q.kind, q.value, q.program_id LIMIT ?`, args, false, 0, 0)
+	return readQueueRowsFrom(ctx, reader, `SELECT `+queueColumnsSQL+queueFromSQL+` WHERE (`+queueGateSQL+`) <> ''`+where+` ORDER BY gate, q.score DESC, `+queueKindPrioritySQL+`, q.kind, q.value, q.program_id LIMIT ?`, args, false, 0, 0)
 }
 func (s *Store) HuntQueueGatedCount(ctx context.Context, f QueueFilter) (int, error) {
 	where, args := f.whereAt(s.Now())

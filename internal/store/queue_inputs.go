@@ -30,7 +30,7 @@ type QueueInput struct {
 
 func (in QueueInput) ScoringInputs(now time.Time) huntqueue.Inputs {
 	return huntqueue.Inputs{
-		ProgramValue: in.ProgramValue, PayoutUSD: in.PayoutUSD, MedianDays: in.SpeedDays,
+		Kind: in.Kind, ProgramValue: in.ProgramValue, PayoutUSD: in.PayoutUSD, MedianDays: in.SpeedDays,
 		Disclosed365: in.Disclosed365, InScope: in.InScope, AddedAt: in.AddedAt, Now: now,
 		Flips: in.Flips, NeedsCreds: in.NeedsCreds, NoAutomation: in.NoAutomation,
 		HandedOff: in.HandedOff, ScanState: in.ScanState, ProgramKnown: in.ProgramKnown,

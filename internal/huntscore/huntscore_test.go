@@ -263,3 +263,119 @@ func TestTargetScores(t *testing.T) {
 		t.Errorf("vdp target = %+v", ts)
 	}
 }
+
+func TestFreshLaunchPrecedenceQuarterSummaryAndShortTracking(t *testing.T) {
+	// StartedAt is preserved over NewAt for launch freshness.
+	knownOldLaunch := prog(1, "hackerone")
+	knownOldLaunch.StartedAt = ptr(days(400))
+	knownOldLaunch.NewAt = ptr(days(1))
+	discoveredNew := prog(2, "hackerone")
+	discoveredNew.NewAt = ptr(days(1))
+
+	// 31-90d additions emit the 90-day reason with wildcard/root details.
+	quarterRich := prog(3, "hackerone")
+	quarterPlain := prog(4, "hackerone")
+
+	// Short tracking with no history/platform dates keeps Fresh.Known=false and Score=0.
+	trackedHours := prog(5, "hackerone")
+	trackedHours.FirstSeenAt = ptr(now.Add(-6 * time.Hour))
+	trackedDays := prog(6, "hackerone")
+	trackedDays.FirstSeenAt = ptr(days(5))
+	trackedOneDay := prog(7, "hackerone")
+	trackedOneDay.FirstSeenAt = ptr(days(1))
+	trackedWithHistory := prog(8, "hackerone")
+	trackedWithHistory.FirstSeenAt = ptr(days(5))
+	trackedWithHistory.ScopeHistoryAt = ptr(days(1))
+	trackedWithPlatformDates := prog(9, "hackerone")
+	trackedWithPlatformDates.FirstSeenAt = ptr(days(5))
+	trackedWithPlatformDates.HasPlatformDates = true
+
+	d := store.ScoreData{
+		Programs: []store.ScoreProgram{knownOldLaunch, discoveredNew, quarterRich, quarterPlain, trackedHours, trackedDays, trackedOneDay, trackedWithHistory, trackedWithPlatformDates},
+		Recent: []store.ScoreEntry{
+			{ProgramID: 3, Identifier: "*.quarter.example.com", AssetType: scope.AssetWildcard, Bounty: true, AddedAt: days(45), NewRoot: true, NewRoots: []string{"example.com"}},
+			{ProgramID: 4, Identifier: "app.example.net", AssetType: scope.AssetDomain, Bounty: true, AddedAt: days(60)},
+		},
+	}
+	s := score(t, d)
+
+	if f := part(s[1], Fresh); f.Score != 0 || !f.Known || f.Reasons[0] != "No new scope in the last 90 days" {
+		t.Errorf("old StartedAt overridden by NewAt: %+v", f)
+	}
+	if f := part(s[2], Fresh); f.Score <= 0 || !strings.HasPrefix(f.Reasons[0], "New program, launched ") {
+		t.Errorf("NewAt fallback lost when StartedAt is nil: %+v", f)
+	}
+	if f := part(s[3], Fresh); f.Score <= 0 || len(f.Reasons) < 2 || f.Reasons[0] != "1 asset added in the last 90 days: 1 wildcard, 1 new root domain" {
+		t.Errorf("31-90d rich reasons = %q", f.Reasons)
+	}
+	if f := part(s[4], Fresh); f.Score <= 0 || len(f.Reasons) < 2 || f.Reasons[0] != "1 asset added in the last 90 days" {
+		t.Errorf("31-90d plain reasons = %q", f.Reasons)
+	}
+	if f := part(s[5], Fresh); f.Known || f.Score != 0 || len(f.Reasons) != 1 || f.Reasons[0] != "Tracked for less than a day; older scope changes unknown" {
+		t.Errorf("short tracking (<24h) = %+v", f)
+	}
+	if f := part(s[6], Fresh); f.Known || f.Score != 0 || len(f.Reasons) != 1 || f.Reasons[0] != "Tracked for 5 days; older scope changes unknown" {
+		t.Errorf("short tracking (5d) = %+v", f)
+	}
+	if f := part(s[7], Fresh); f.Known || f.Score != 0 || len(f.Reasons) != 1 || f.Reasons[0] != "Tracked for 1 day; older scope changes unknown" {
+		t.Errorf("short tracking (1d) = %+v", f)
+	}
+	for _, id := range []int64{8, 9} {
+		if f := part(s[id], Fresh); !f.Known || f.Score != 0 || f.Reasons[0] != "No new scope in the last 90 days" {
+			t.Errorf("program %d with known history/dates = %+v", id, f)
+		}
+	}
+}
+
+func TestCompetitionBusyRecentLaunchDoesNotGetQuietBoost(t *testing.T) {
+	quiet, busy, unknown := prog(1, "hackerone"), prog(2, "hackerone"), prog(3, "intigriti")
+	quiet.Reports90d, quiet.StartedAt = ptr(5), ptr(days(30))
+	busy.Reports90d, busy.StartedAt = ptr(500), ptr(days(30))
+	unknown.StartedAt = ptr(days(30))
+
+	s := score(t, store.ScoreData{Programs: []store.ScoreProgram{quiet, busy, unknown}})
+	qc, bc, uc := part(s[1], Competition), part(s[2], Competition), part(s[3], Competition)
+	if !strings.Contains(strings.Join(qc.Reasons, "|"), "not picked over yet") {
+		t.Errorf("quiet recent launch should keep boost: %+v", qc)
+	}
+	if strings.Contains(strings.Join(bc.Reasons, "|"), "not picked over yet") {
+		t.Errorf("busy recent launch contradicted high crowding: %+v", bc)
+	}
+	if bc.Score != 25 {
+		t.Errorf("busy recent launch score = %v, want 25 (no +10 boost)", bc.Score)
+	}
+	if !strings.Contains(strings.Join(uc.Reasons, "|"), "not picked over yet") || uc.Score != unknownScore+10 {
+		t.Errorf("unknown crowding recent launch should keep boost: %+v", uc)
+	}
+}
+
+func TestSyncedEmptyProgramIsGated(t *testing.T) {
+	syncedEmpty := prog(1, "hackerone")
+	syncedEmpty.InScope = 0
+	syncedEmpty.Domains = 0
+	syncedEmpty.ScopeSynced = true
+
+	unsyncedEmpty := prog(2, "hackerone")
+	unsyncedEmpty.InScope = 0
+	unsyncedEmpty.Domains = 0
+	unsyncedEmpty.ScopeSynced = false
+
+	d := store.ScoreData{
+		Programs: []store.ScoreProgram{syncedEmpty, unsyncedEmpty},
+		Recent: []store.ScoreEntry{
+			{ProgramID: 1, Identifier: "a.example.com", AssetType: scope.AssetDomain, AddedAt: days(1), Targets: []store.ScoreTarget{{Kind: scope.KindDomain, Value: "a.example.com"}}},
+			{ProgramID: 2, Identifier: "b.example.com", AssetType: scope.AssetDomain, AddedAt: days(1), Targets: []store.ScoreTarget{{Kind: scope.KindDomain, Value: "b.example.com"}}},
+		},
+	}
+	scores := Compute(d, now, Presets[0])
+	if scores[0].Detail.Gate != "scope_unavailable" {
+		t.Errorf("synced empty gate = %q, want scope_unavailable", scores[0].Detail.Gate)
+	}
+	if scores[1].Detail.Gate != "" {
+		t.Errorf("unsynced empty gate = %q, want empty", scores[1].Detail.Gate)
+	}
+	targets := ComputeTargets(d, scores, now)
+	if len(targets) != 1 || targets[0].ProgramID != 2 {
+		t.Errorf("synced empty program should not yield targets: %+v", targets)
+	}
+}

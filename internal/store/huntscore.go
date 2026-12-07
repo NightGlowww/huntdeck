@@ -68,6 +68,10 @@ type ScoreProgram struct {
 	StartedAt        *time.Time
 	JoinedAt         *time.Time // the user accepted its invitation
 	InvitedAt        *time.Time // the invitation was sent, where the platform says
+	FirstSeenAt      *time.Time
+	ScopeHistoryAt   *time.Time
+	ScopeSynced      bool
+	HasPlatformDates bool
 	// NewAt is when HuntDeck recorded the program as new (not part of the
 	// platform's first import), and NewPrivate whether it came as private.
 	NewAt      *time.Time
@@ -158,7 +162,9 @@ func (s *Store) ScoreData(ctx context.Context, since time.Time) (ScoreData, erro
 			ps.reports_90d, ps.reports_7d, ps.reports_month,
 			CASE WHEN p.accepted_since IS NOT NULL THEN (SELECT COUNT(*) FROM accepted_reports a WHERE a.before_window = 0 AND a.program_id = p.id AND a.accepted_at >= ?) END,
 			ps.bounties_paid_90d, ps.avg_bounty_high, p.bounty_max, ps.top_bounty_high, ps.response_efficiency, ps.first_response_hours, ps.validation_hours,
-			ps.rewarded_90d, ps.counted_days
+			ps.rewarded_90d, ps.counted_days,
+			p.first_seen_at, p.scope_history_at, p.scope_synced_at IS NOT NULL,
+			EXISTS (SELECT 1 FROM scope_entries e WHERE e.program_id = p.id AND e.platform_created_at IS NOT NULL)
 		FROM programs p
 		LEFT JOIN program_public_stats ps ON ps.program_id = p.id AND ps.captured_at = p.stats_at
 		WHERE p.removed_at IS NULL
@@ -169,16 +175,18 @@ func (s *Store) ScoreData(ctx context.Context, since time.Time) (ScoreData, erro
 	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var p ScoreProgram
-		var started, joined, invited, added, resumed, rewards, statsAt, sourceAt, acceptedAt sql.NullString
+		var started, joined, invited, added, resumed, rewards, statsAt, sourceAt, acceptedAt, firstSeen, scopeHistory sql.NullString
 		var r90, r7, rm, acc, counted sql.NullInt64
 		var paid, avg, top, statsTop, frh, val, rewarded90 sql.NullFloat64
 		var eff sql.NullInt64
 		if err := rows.Scan(&p.ID, &p.Platform, &p.Private, &p.State, &p.OffersBounty, &p.Ignored, &p.InvitePending, &p.ScopeUnavailable, &started, &joined, &invited,
 			&added, &resumed, &p.InScope, &p.Wildcards, &p.Domains, &p.URLs, &p.IPs, &p.CIDRs, &rewards,
-			&p.Currency, &p.StatsCurrency, &statsAt, &sourceAt, &acceptedAt, &r90, &r7, &rm, &acc, &paid, &avg, &top, &statsTop, &eff, &frh, &val, &rewarded90, &counted); err != nil {
+			&p.Currency, &p.StatsCurrency, &statsAt, &sourceAt, &acceptedAt, &r90, &r7, &rm, &acc, &paid, &avg, &top, &statsTop, &eff, &frh, &val, &rewarded90, &counted,
+			&firstSeen, &scopeHistory, &p.ScopeSynced, &p.HasPlatformDates); err != nil {
 			return d, err
 		}
 		p.StartedAt, p.JoinedAt, p.InvitedAt, p.ResumedAt = parseTSPtr(started), parseTSPtr(joined), parseTSPtr(invited), parseTSPtr(resumed)
+		p.FirstSeenAt, p.ScopeHistoryAt = parseTSPtr(firstSeen), parseTSPtr(scopeHistory)
 		if at, vis, ok := strings.Cut(added.String, " "); ok {
 			t := parseTS(at)
 			p.NewAt, p.NewPrivate = &t, vis == "private"

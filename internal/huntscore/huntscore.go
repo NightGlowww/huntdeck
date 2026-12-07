@@ -204,6 +204,8 @@ func Compute(d store.ScoreData, now time.Time, preset Preset) []store.HuntScore 
 			det.Gate = "invite_pending"
 		case p.ScopeUnavailable:
 			det.Gate = "scope_unavailable"
+		case p.ScopeSynced && p.InScope == 0:
+			det.Gate = "scope_unavailable"
 		}
 		out = append(out, store.HuntScore{ProgramID: p.ID, Detail: det})
 	}

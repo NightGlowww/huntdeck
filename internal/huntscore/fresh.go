@@ -12,8 +12,9 @@ import (
 func fresh(p store.ScoreProgram, entries []store.ScoreEntry, raisedAt time.Time, now time.Time) store.HuntPart {
 	part := store.HuntPart{Key: Fresh, Known: true}
 	var points float64
-	var week, month, wild int
+	var week, month, quarter, wild, wild90 int
 	roots := map[string]bool{}
+	roots90 := map[string]bool{}
 	var newest *store.ScoreEntry
 	for i, e := range entries {
 		age := now.Sub(e.AddedAt)
@@ -46,26 +47,29 @@ func fresh(p store.ScoreProgram, entries []store.ScoreEntry, raisedAt time.Time,
 				}
 			}
 		}
+		if age <= Window {
+			quarter++
+			if e.AssetType == scope.AssetWildcard {
+				wild90++
+			}
+			if e.NewRoot {
+				for _, apex := range novelRoots(e) {
+					roots90[apex] = true
+				}
+			}
+		}
 		if newest == nil && !scope.HiddenName(entries[i].Identifier) {
 			newest = &entries[i]
 		}
 	}
 	if month > 0 {
-		var extra []string
-		if wild > 0 {
-			extra = append(extra, plural(wild, "wildcard", "wildcards"))
-		}
-		if len(roots) > 0 {
-			extra = append(extra, plural(len(roots), "new root domain", "new root domains"))
-		}
-		r := plural(month, "asset", "assets") + " added in the last 30 days"
+		weekNote := ""
 		if week > 0 && week < month {
-			r += " (" + strconv.Itoa(week) + " this week)"
+			weekNote = " (" + strconv.Itoa(week) + " this week)"
 		}
-		if len(extra) > 0 {
-			r += ": " + strings.Join(extra, ", ")
-		}
-		part.Reasons = append(part.Reasons, r)
+		part.Reasons = append(part.Reasons, freshScopeReason(month, "30 days", weekNote, wild, roots))
+	} else if quarter > 0 {
+		part.Reasons = append(part.Reasons, freshScopeReason(quarter, "90 days", "", wild90, roots90))
 	}
 	if newest != nil {
 		part.Reasons = append(part.Reasons, "Newest: "+newest.Identifier+", "+ago(now.Sub(newest.AddedAt)))
@@ -88,7 +92,7 @@ func fresh(p store.ScoreProgram, entries []store.ScoreEntry, raisedAt time.Time,
 		event(invited, 30*24*time.Hour, 14, 8, "Invited")
 	}
 	launched := p.StartedAt
-	if p.NewAt != nil && !p.NewPrivate {
+	if (launched == nil || launched.IsZero()) && p.NewAt != nil && !p.NewPrivate {
 		launched = p.NewAt
 	}
 	event(launched, 30*24*time.Hour, 14, 6, "New program, launched")
@@ -98,9 +102,35 @@ func fresh(p store.ScoreProgram, entries []store.ScoreEntry, raisedAt time.Time,
 	}
 	part.Score = saturate(points, 8)
 	if len(part.Reasons) == 0 {
-		part.Reasons = []string{"No new scope in the last 90 days"}
+		if p.FirstSeenAt != nil && !p.FirstSeenAt.IsZero() && !p.FirstSeenAt.After(now) &&
+			(p.ScopeHistoryAt == nil || p.ScopeHistoryAt.IsZero()) && !p.HasPlatformDates &&
+			now.Sub(*p.FirstSeenAt) < Window {
+			part.Known = false
+			if age := now.Sub(*p.FirstSeenAt); age < 24*time.Hour {
+				part.Reasons = []string{"Tracked for less than a day; older scope changes unknown"}
+			} else {
+				part.Reasons = []string{"Tracked for " + plural(int(age.Hours()/24), "day", "days") + "; older scope changes unknown"}
+			}
+		} else {
+			part.Reasons = []string{"No new scope in the last 90 days"}
+		}
 	}
 	return part
+}
+
+func freshScopeReason(count int, windowLabel, weekNote string, wilds int, roots map[string]bool) string {
+	var extra []string
+	if wilds > 0 {
+		extra = append(extra, plural(wilds, "wildcard", "wildcards"))
+	}
+	if len(roots) > 0 {
+		extra = append(extra, plural(len(roots), "new root domain", "new root domains"))
+	}
+	r := plural(count, "asset", "assets") + " added in the last " + windowLabel + weekNote
+	if len(extra) > 0 {
+		r += ": " + strings.Join(extra, ", ")
+	}
+	return r
 }
 
 func assetWeight(assetType string) float64 {

@@ -98,3 +98,48 @@ func TestScoreRangeAndReasons(t *testing.T) {
 		}
 	}
 }
+
+func TestSurfaceOrderingAndKindPriority(t *testing.T) {
+	if ModelVersion != "huntqueue-v3" {
+		t.Fatalf("ModelVersion = %q, want huntqueue-v3", ModelVersion)
+	}
+	scoreFor := func(kind string) Result {
+		in := base()
+		in.Kind = kind
+		return Score(in)
+	}
+	w := scoreFor("wildcard")
+	c := scoreFor("cidr")
+	a := scoreFor("android")
+	i := scoreFor("ios")
+	d := scoreFor("domain")
+	ip := scoreFor("ip")
+	u := scoreFor("url")
+	unk := scoreFor("")
+
+	if !(w.Score > c.Score && c.Score > a.Score && a.Score == i.Score && i.Score > d.Score && d.Score > ip.Score && ip.Score > u.Score) {
+		t.Fatalf("surface ordering broken: wildcard=%.1f cidr=%.1f android=%.1f ios=%.1f domain=%.1f ip=%.1f url=%.1f",
+			w.Score, c.Score, a.Score, i.Score, d.Score, ip.Score, u.Score)
+	}
+	surfaceFactor := func(r Result) Factor {
+		for _, f := range r.Factors {
+			if f.Name == "surface" {
+				return f
+			}
+		}
+		t.Fatal("missing surface factor")
+		return Factor{}
+	}
+	if !surfaceFactor(w).Known || surfaceFactor(w).Value != 1.0 {
+		t.Errorf("wildcard surface factor = %+v", surfaceFactor(w))
+	}
+	if surfaceFactor(unk).Known || surfaceFactor(unk).Value != 0.65 {
+		t.Errorf("unknown surface factor = %+v", surfaceFactor(unk))
+	}
+	order := []string{"wildcard", "cidr", "android", "ios", "domain", "ip", "url", "other"}
+	for idx := 0; idx+1 < len(order); idx++ {
+		if KindPriority(order[idx]) >= KindPriority(order[idx+1]) {
+			t.Errorf("KindPriority(%q)=%d >= KindPriority(%q)=%d", order[idx], KindPriority(order[idx]), order[idx+1], KindPriority(order[idx+1]))
+		}
+	}
+}
