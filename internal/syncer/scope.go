@@ -180,12 +180,14 @@ func (s *Syncer) syncOneScope(ctx context.Context, p platform.Platform, runID, p
 			}
 			return tx.SetScopeSynced(ctx, programID, programHash) // unchanged: one tiny write
 		}
-		baseline := row.ScopeSyncedAt == nil // first sync: store silently, no change events
-
 		stored, err := tx.ScopeEntries(ctx, programID)
 		if err != nil {
 			return err
 		}
+		// A first sync, or the first populated fetch after earlier polls
+		// stored nothing (e.g. an initially empty scope), is a baseline:
+		// store silently with no fake scope_added events.
+		baseline := row.ScopeSyncedAt == nil || len(stored) == 0
 		if len(keyed) == 0 && !force {
 			if n := liveEntries(stored); n > 0 {
 				return fmt.Errorf("platform returned no scope entries; keeping the previous %d (a real emptied scope needs --force-removals)", n)
@@ -205,14 +207,15 @@ func (s *Syncer) syncOneScope(ctx context.Context, p platform.Platform, runID, p
 		}
 
 		present := map[string]bool{}
-		twins := slashTwins(stored, keyed)
+		twins := rekeyTwins(stored, keyed)
 		for _, k := range keyed {
 			present[k.key] = true
 			old, exists := byKey[k.key]
-			if twin, ok := twins[twinKey(k)]; !exists && ok {
-				// The same asset with a trailing slash added or taken off: an
-				// edit of the entry, not a removal and an addition.
-				delete(twins, twinKey(k))
+			if twin, ok := twins[twinKey(k.entry)]; !exists && ok {
+				// The same asset under a new key (e.g. trailing slash added or
+				// taken off, or platform IDs appearing/changing): rekey it in
+				// place rather than recording a removal and an addition.
+				delete(twins, twinKey(k.entry))
 				if err := tx.RekeyEntry(ctx, twin.ID, k.key); err != nil {
 					return err
 				}
@@ -286,30 +289,39 @@ func cvssOf(keyed []keyedEntry) map[string]platform.CVSSRequirements {
 	return out
 }
 
-// slashTwins are the live stored entries keyed by their identifier (no
-// platform ID) that the listing leaves out, by twinKey: one listed again
-// with only a trailing slash added or taken off is the same asset.
-func slashTwins(stored []store.EntryRow, keyed []keyedEntry) map[string]store.EntryRow {
+// rekeyTwins indexes live stored entries omitted from the incoming listing
+// by their normalized identity (in_scope, asset_type, identifier without
+// trailing slash), skipping any identity shared by multiple unmatched live
+// stored entries so ambiguous matches are never guessed.
+func rekeyTwins(stored []store.EntryRow, keyed []keyedEntry) map[string]store.EntryRow {
 	listed := make(map[string]bool, len(keyed))
 	for _, k := range keyed {
 		listed[k.key] = true
 	}
 	out := map[string]store.EntryRow{}
+	ambiguous := map[string]bool{}
 	for _, r := range stored {
-		if !r.Removed && !listed[r.Key] && strings.HasPrefix(r.Key, hashKeyPrefix) {
-			out[twinKey(keyedEntry{key: r.Key, entry: r.Entry})] = r
+		if r.Removed || listed[r.Key] {
+			continue
 		}
+		tk := twinKey(r.Entry)
+		if ambiguous[tk] {
+			continue
+		}
+		if _, dup := out[tk]; dup {
+			delete(out, tk)
+			ambiguous[tk] = true
+			continue
+		}
+		out[tk] = r
 	}
 	return out
 }
 
-// twinKey is what a keyless entry and its slash twin share; "" for an
-// entry with a platform ID.
-func twinKey(k keyedEntry) string {
-	if !strings.HasPrefix(k.key, hashKeyPrefix) {
-		return ""
-	}
-	return strconv.FormatBool(k.entry.InScope) + "\x00" + k.entry.AssetType + "\x00" + strings.TrimRight(k.entry.Identifier, "/")
+// twinKey is the normalized identity shared by an entry across key changes
+// (such as a trailing-slash edit on a keyless entry or platform ID changes).
+func twinKey(e platform.ScopeEntry) string {
+	return strconv.FormatBool(e.InScope) + "\x00" + e.AssetType + "\x00" + strings.TrimRight(e.Identifier, "/")
 }
 
 func liveEntries(rows []store.EntryRow) int {

@@ -71,16 +71,17 @@ func (s *Syncer) syncPrograms(ctx context.Context, platformName, account string,
 		// initial import. --limit runs don't count, or the rest would later
 		// show up as hundreds of "new" programs.
 		firstImport := !hadComplete
-		// A listing from another account than the last complete one brings
-		// that account's private programs: the user's already, like a first
-		// import's, not invitations just received. The account is settled
-		// by its first complete listing; listings before that count as
-		// another account's too.
+		// A listing from another account than the last complete one — including
+		// signing in for the first time after a public/unauthenticated complete
+		// listing (listed == "") — brings that account's pre-existing private
+		// programs: the user's already, like a first import's, not invitations
+		// just received. The account is settled by its first complete listing;
+		// partial listings before that suppress private additions too.
 		listed, err := tx.ListedAccount(ctx, platformName)
 		if err != nil {
 			return err
 		}
-		newAccount := account != "" && listed != "" && listed != account
+		newAccount := account != "" && listed != account
 		if account != "" && complete && listed != account {
 			if err := tx.SetListedAccount(ctx, platformName, account); err != nil {
 				return err
