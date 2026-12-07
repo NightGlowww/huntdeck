@@ -3,7 +3,9 @@ package platform
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // Normalised report states (Report.State). Each platform maps its own onto
@@ -31,7 +33,8 @@ const (
 )
 
 // Report is one of the account's own reports, as a platform shows it to its
-// author. Never the write-up and never comment text: comments are counted.
+// author. Replies/comments on the timeline are synced; write-ups, PoCs and
+// internal notes are never read or stored.
 type Report struct {
 	Key           string // the platform's ID for it
 	ProgramHandle string // as HuntDeck stores the program's handle, when it can be told
@@ -92,12 +95,17 @@ type ReportPayment struct {
 	Status    string
 }
 
-// ReportEvent is one step of a report's timeline. No text.
+// ReportEvent is one step of a report's timeline. For comment events, Body
+// holds the reply text (never internal notes or write-ups/PoCs).
 type ReportEvent struct {
-	At   time.Time
-	Kind string // state, severity, bounty, comment_program, comment_you
-	From string
-	To   string
+	At         time.Time
+	Kind       string // state, severity, bounty, comment_program, comment_you
+	From       string
+	To         string
+	Author     string // platform username/handle when available (never email/IP)
+	AuthorRole string // EventRole* or ""
+	Body       string // reply/comment text (Markdown/plain); never internal notes or write-ups
+	ExternalID string // platform event/comment ID when available
 }
 
 // Report event kinds.
@@ -108,6 +116,43 @@ const (
 	EventCommentProgram = "comment_program"
 	EventCommentYou     = "comment_you"
 )
+
+// Normalized author roles for ReportEvent.AuthorRole.
+const (
+	EventRoleYou     = "you"
+	EventRoleTriage  = "triage"
+	EventRoleProgram = "program"
+	EventRoleStaff   = "staff"
+	EventRoleBot     = "bot"
+)
+
+// MaxEventBodyBytes caps stored reply/comment text per event.
+const MaxEventBodyBytes = 64 * 1024
+
+// TrimEventBody normalizes line endings (\r\n and \r to \n), trims outer
+// whitespace, and safely truncates valid UTF-8 to MaxEventBodyBytes (appending
+// an ellipsis when truncated).
+func TrimEventBody(s string) string {
+	s = strings.ReplaceAll(s, "\r\n", "\n")
+	s = strings.ReplaceAll(s, "\r", "\n")
+	s = strings.TrimSpace(s)
+	if !utf8.ValidString(s) {
+		s = strings.ToValidUTF8(s, "\uFFFD")
+	}
+	if len(s) <= MaxEventBodyBytes {
+		return s
+	}
+	const ellipsis = "…"
+	limit := MaxEventBodyBytes - len(ellipsis)
+	cut := 0
+	for i := range s {
+		if i > limit {
+			break
+		}
+		cut = i
+	}
+	return s[:cut] + ellipsis
+}
 
 // ReportsSaver stores a batch of reports as they're read.
 type ReportsSaver func(ctx context.Context, reports []Report) error

@@ -112,6 +112,8 @@ type Deps struct {
 	// RefreshStanding refreshes researcher standing across configured
 	// platforms on demand, saving any updated rows into the store.
 	RefreshStanding func(ctx context.Context) (updated int, failed int)
+	// SyncPlatformReports triggers a report sync for the named platform.
+	SyncPlatformReports func(ctx context.Context, platformName string) error
 	// WebSyncs are the platforms with a browser sync set up, by name.
 	WebSyncs map[string]platform.WebSyncer
 	Schedule Schedule
@@ -246,7 +248,7 @@ type server struct {
 func NewHandler(d Deps) (http.Handler, error) {
 	if d.ReadOnly { // never anything of the account's, whatever the caller passed
 		d.Accounts, d.Restart, d.Browser, d.SignIn, d.VNC, d.DemoSeed, d.WebSyncs, d.MailBundle, d.Logs, d.RefreshStanding = nil, nil, nil, nil, nil, nil, nil, nil, nil, nil
-		d.TestCredentials = nil
+		d.TestCredentials, d.SyncPlatformReports = nil, nil
 	}
 	s := &server{Deps: d}
 	messages, err := i18n.Load()

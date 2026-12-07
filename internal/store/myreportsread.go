@@ -65,10 +65,14 @@ type MyPayment struct {
 
 // MyReportEvent is one step of a report's timeline.
 type MyReportEvent struct {
-	At   time.Time
-	Kind string
-	From string
-	To   string
+	At         time.Time
+	Kind       string
+	From       string
+	To         string
+	Author     string
+	AuthorRole string
+	Body       string
+	ExternalID string
 }
 
 // ReportFilter narrows MyReports. Zero values match everything.
@@ -199,7 +203,7 @@ func (s *Store) MyReportByID(ctx context.Context, id int64) (MyReport, error) {
 
 // MyReportEvents returns a report's timeline, oldest first.
 func (s *Store) MyReportEvents(ctx context.Context, id int64) ([]MyReportEvent, error) {
-	rows, err := s.db.R.QueryContext(ctx, `SELECT at, kind, from_value, to_value FROM my_report_events
+	rows, err := s.db.R.QueryContext(ctx, `SELECT at, kind, from_value, to_value, author, author_role, body, external_id FROM my_report_events
 		WHERE report_id = ? ORDER BY at, rowid`, id)
 	if err != nil {
 		return nil, err
@@ -209,7 +213,7 @@ func (s *Store) MyReportEvents(ctx context.Context, id int64) ([]MyReportEvent, 
 	for rows.Next() {
 		var e MyReportEvent
 		var at string
-		if err := rows.Scan(&at, &e.Kind, &e.From, &e.To); err != nil {
+		if err := rows.Scan(&at, &e.Kind, &e.From, &e.To, &e.Author, &e.AuthorRole, &e.Body, &e.ExternalID); err != nil {
 			return nil, err
 		}
 		e.At = parseTS(at)
@@ -366,6 +370,21 @@ func (s *Store) ResetReportEdits(ctx context.Context, id int64) error {
 	return s.Write(ctx, func(tx *Tx) error {
 		_, err := tx.tx.ExecContext(ctx, `UPDATE my_reports SET edits = '{}', marker = '' WHERE id = ? AND source = 'platform'`, id)
 		return err
+	})
+}
+
+// ClearReportMarker clears the cached sync marker on a platform report so the
+// next sync re-fetches its details, without clearing manual edits or detail_at.
+func (s *Store) ClearReportMarker(ctx context.Context, id int64) error {
+	return s.Write(ctx, func(tx *Tx) error {
+		res, err := tx.tx.ExecContext(ctx, `UPDATE my_reports SET marker = '' WHERE id = ? AND source = 'platform'`, id)
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return ErrNotFound
+		}
+		return nil
 	})
 }
 

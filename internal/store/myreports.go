@@ -204,8 +204,8 @@ func (t *Tx) saveReport(ctx context.Context, platformName string, r platform.Rep
 			return nil, err
 		}
 		for _, e := range r.Events {
-			if _, err := t.tx.ExecContext(ctx, `INSERT INTO my_report_events (report_id, at, kind, from_value, to_value)
-				VALUES (?, ?, ?, ?, ?)`, id, ts(e.At), e.Kind, e.From, e.To); err != nil {
+			if _, err := t.tx.ExecContext(ctx, `INSERT INTO my_report_events (report_id, at, kind, from_value, to_value, author, author_role, body, external_id)
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, ts(e.At), e.Kind, e.From, e.To, e.Author, e.AuthorRole, e.Body, e.ExternalID); err != nil {
 				return nil, err
 			}
 		}

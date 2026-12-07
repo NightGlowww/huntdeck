@@ -3,9 +3,14 @@ package store
 import (
 	"context"
 	"errors"
+	"log/slog"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
+	"github.com/mdpsec/huntdeck/internal/db"
 	"github.com/mdpsec/huntdeck/internal/platform"
 )
 
@@ -219,5 +224,242 @@ func TestReportNotices(t *testing.T) {
 	}
 	if ns, _ := st.ReportNotices(ctx); len(ns) != 0 {
 		t.Errorf("queued notices still waiting: %+v", ns)
+	}
+}
+
+func TestReportEventMetadataAndTrim(t *testing.T) {
+	ctx := context.Background()
+	st := newTestStore(t, nil)
+
+	longBody := strings.Repeat("€", platform.MaxEventBodyBytes/3+10)
+	trimmed := platform.TrimEventBody("\r\n  " + longBody + "\r\n  ")
+	if len(trimmed) > platform.MaxEventBodyBytes || !utf8.ValidString(trimmed) || !strings.HasSuffix(trimmed, "…") {
+		t.Fatalf("TrimEventBody long: len=%d valid=%v suffix=%v", len(trimmed), utf8.ValidString(trimmed), strings.HasSuffix(trimmed, "…"))
+	}
+	if got := platform.TrimEventBody("  hello\r\nworld\rline  "); got != "hello\nworld\nline" {
+		t.Fatalf("TrimEventBody newlines = %q", got)
+	}
+
+	r := platform.Report{
+		Key:         "r1",
+		ProgramName: "Acme",
+		Title:       "XSS",
+		State:       platform.ReportTriaged,
+		SubmittedAt: reportAt(1),
+		Detailed:    true,
+		Marker:      "m1",
+		Events: []platform.ReportEvent{
+			{
+				At:         reportAt(2),
+				Kind:       platform.EventCommentProgram,
+				Author:     "triager_bob",
+				AuthorRole: platform.EventRoleTriage,
+				Body:       platform.TrimEventBody("  Thanks for the report!\r\nWe reproduced it.  "),
+				ExternalID: "evt-101",
+			},
+			{
+				At:         reportAt(3),
+				Kind:       platform.EventCommentYou,
+				Author:     "hunter_alice",
+				AuthorRole: platform.EventRoleYou,
+				Body:       trimmed,
+				ExternalID: "evt-102",
+			},
+		},
+	}
+	if _, err := st.SaveReports(ctx, "hackerone", []platform.Report{r}); err != nil {
+		t.Fatal(err)
+	}
+	rs, err := st.MyReports(ctx, ReportFilter{})
+	if err != nil || len(rs) != 1 {
+		t.Fatalf("MyReports: %v %v", rs, err)
+	}
+	got, err := st.MyReportEvents(ctx, rs[0].ID)
+	if err != nil || len(got) != 2 {
+		t.Fatalf("MyReportEvents: %+v %v", got, err)
+	}
+	if got[0].Author != "triager_bob" || got[0].AuthorRole != platform.EventRoleTriage ||
+		got[0].Body != "Thanks for the report!\nWe reproduced it." || got[0].ExternalID != "evt-101" {
+		t.Errorf("event[0] = %+v", got[0])
+	}
+	if got[1].Author != "hunter_alice" || got[1].AuthorRole != platform.EventRoleYou ||
+		got[1].Body != trimmed || got[1].ExternalID != "evt-102" {
+		t.Errorf("event[1] mismatch: author=%q role=%q ext=%q len=%d", got[1].Author, got[1].AuthorRole, got[1].ExternalID, len(got[1].Body))
+	}
+}
+
+func TestClearReportMarker(t *testing.T) {
+	ctx := context.Background()
+	st := newTestStore(t, nil)
+
+	r := platform.Report{
+		Key:         "r1",
+		ProgramName: "Acme",
+		Title:       "Original Title",
+		State:       platform.ReportTriaged,
+		SubmittedAt: reportAt(1),
+		Detailed:    true,
+		Marker:      "m1",
+	}
+	if _, err := st.SaveReports(ctx, "hackerone", []platform.Report{r}); err != nil {
+		t.Fatal(err)
+	}
+	rs, err := st.MyReports(ctx, ReportFilter{})
+	if err != nil || len(rs) != 1 {
+		t.Fatalf("MyReports: %v %v", rs, err)
+	}
+	id := rs[0].ID
+	if err := st.UpdateReport(ctx, id, ReportInput{Title: "Edited Title", Set: []string{"title"}}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := st.ClearReportMarker(ctx, id); err != nil {
+		t.Fatalf("ClearReportMarker: %v", err)
+	}
+	// Calling again when marker is already empty still succeeds for an existing platform report.
+	if err := st.ClearReportMarker(ctx, id); err != nil {
+		t.Fatalf("ClearReportMarker idempotent: %v", err)
+	}
+
+	markers, err := st.ReportMarkers(ctx, "hackerone")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m, ok := markers["r1"]; !ok || m != "" {
+		t.Errorf("markers[r1] = (%q, %v), want (\"\", true) so detail_at stayed non-NULL", m, ok)
+	}
+	got, err := st.MyReportByID(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Title != "Edited Title" || !got.Edits["title"] {
+		t.Errorf("manual edit lost: %+v", got)
+	}
+
+	manualID, err := st.AddManualReport(ctx, ReportInput{
+		Platform:    "independent",
+		ProgramName: "Manual Corp",
+		Title:       "SSRF",
+		State:       platform.ReportNew,
+		SubmittedAt: reportAt(2),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.ClearReportMarker(ctx, manualID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("ClearReportMarker(manual) = %v, want ErrNotFound", err)
+	}
+	if err := st.ClearReportMarker(ctx, 999999); !errors.Is(err, ErrNotFound) {
+		t.Errorf("ClearReportMarker(missing) = %v, want ErrNotFound", err)
+	}
+}
+
+func TestMigration0091BackfillsWithoutDuplicateNotices(t *testing.T) {
+	ctx := context.Background()
+	d, err := db.Open(ctx, filepath.Join(t.TempDir(), "huntdeck.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = d.Close() }()
+
+	migrations, err := db.Migrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pre91 []db.Migration
+	for _, m := range migrations {
+		if m.Version < 91 {
+			pre91 = append(pre91, m)
+		}
+	}
+	if len(pre91) == len(migrations) {
+		t.Fatal("expected migration 0091 to exist")
+	}
+	if _, err := d.Migrate(ctx, pre91, t.TempDir(), slog.New(slog.DiscardHandler)); err != nil {
+		t.Fatal(err)
+	}
+
+	const ts0 = "2026-03-01T10:00:00.000Z"
+	if _, err := d.W.ExecContext(ctx, `INSERT INTO settings (key, value, updated_at) VALUES ('reports.hackerone.synced_at', ?, ?)`, ts0, ts0); err != nil {
+		t.Fatal(err)
+	}
+	var reportID int64
+	err = d.W.QueryRowContext(ctx, `INSERT INTO my_reports (
+		platform, report_key, program_name, title, state, severity, waiting_on, submitted_at, source, marker, detail_at, payments_at, first_seen_at, updated_at
+	) VALUES ('hackerone', 'r1', 'Acme', 'XSS', 'triaged', 'high', 'you', ?, 'platform', 'old-marker', ?, ?, ?, ?) RETURNING id`,
+		ts0, ts0, ts0, ts0, ts0).Scan(&reportID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.W.ExecContext(ctx, `INSERT INTO my_report_events (report_id, at, kind, from_value, to_value) VALUES (?, ?, 'comment_program', '', '')`, reportID, ts0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.W.ExecContext(ctx, `INSERT INTO my_report_payments (report_id, ref, kind, amount, currency, awarded_at) VALUES (?, 'p1', 'bounty', 500, 'USD', ?)`, reportID, ts0); err != nil {
+		t.Fatal(err)
+	}
+
+	n, err := d.Migrate(ctx, migrations, t.TempDir(), slog.New(slog.DiscardHandler))
+	if err != nil || n == 0 {
+		t.Fatalf("Migrate to latest: n=%d err=%v", n, err)
+	}
+
+	var marker string
+	var detailAt *string
+	if err := d.R.QueryRowContext(ctx, `SELECT marker, detail_at FROM my_reports WHERE id = ?`, reportID).Scan(&marker, &detailAt); err != nil {
+		t.Fatal(err)
+	}
+	if marker != "" {
+		t.Errorf("marker after migration = %q, want empty", marker)
+	}
+	if detailAt == nil {
+		t.Fatal("detail_at became NULL after migration; would cause duplicate notifications")
+	}
+
+	st := New(d, nil)
+	markers, err := st.ReportMarkers(ctx, "hackerone")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m, ok := markers["r1"]; !ok || m != "" {
+		t.Fatalf("ReportMarkers = %v, want r1:\"\"", markers)
+	}
+
+	// Re-syncing the unchanged report backfills body/author/role/external_id with zero notices.
+	ch, err := st.SaveReports(ctx, "hackerone", []platform.Report{{
+		Key:           "r1",
+		ProgramName:   "Acme",
+		Title:         "XSS",
+		State:         platform.ReportTriaged,
+		Severity:      platform.SeverityHigh,
+		WaitingOn:     "you",
+		SubmittedAt:   reportAt(1),
+		Marker:        "old-marker",
+		Detailed:      true,
+		PaymentsKnown: true,
+		Payments:      []platform.ReportPayment{{Ref: "p1", Kind: "bounty", Amount: 500, Currency: "USD", AwardedAt: reportAt(1)}},
+		Events: []platform.ReportEvent{{
+			At:         reportAt(1),
+			Kind:       platform.EventCommentProgram,
+			Author:     "triage_user",
+			AuthorRole: platform.EventRoleTriage,
+			Body:       "Backfilled comment body",
+			ExternalID: "c1",
+		}},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ch) != 0 {
+		t.Errorf("re-sync emitted changes: %+v", ch)
+	}
+	if ns, err := st.ReportNotices(ctx); err != nil || len(ns) != 0 {
+		t.Errorf("re-sync emitted notices: %+v %v", ns, err)
+	}
+	evs, err := st.MyReportEvents(ctx, reportID)
+	if err != nil || len(evs) != 1 {
+		t.Fatalf("MyReportEvents: %+v %v", evs, err)
+	}
+	if evs[0].Author != "triage_user" || evs[0].AuthorRole != platform.EventRoleTriage || evs[0].Body != "Backfilled comment body" || evs[0].ExternalID != "c1" {
+		t.Errorf("backfilled event = %+v", evs[0])
 	}
 }

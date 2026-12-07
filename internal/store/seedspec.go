@@ -172,7 +172,7 @@ var seedLeftOut = map[string]string{
 	"program_user_stats":    "the user's own numbers",
 	"my_reports":            "the user's own reports",
 	"my_report_payments":    "the user's own earnings",
-	"my_report_events":      "the user's own reports' timelines",
+	"my_report_events":      "the user's own reports' timelines and replies",
 	"my_report_changes":     "the user's own reports' news, for notifications",
 	"mail_prefixes":         "the user's own HuntMail addresses",
 	"mail_addresses":        "the user's own HuntMail addresses",
