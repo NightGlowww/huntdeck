@@ -21,7 +21,8 @@ func fetchReports(t *testing.T, c *Client, known map[string]string, maxDetails i
 
 // Reports come from the web app, newest first, deleted ones left out; the
 // codes mean what Intigriti's app says they do; payouts carry the date the
-// API says they were paid. No write-up, message or name is kept.
+// API says they were paid. Comment bodies and actor usernames/roles are synced;
+// write-ups, PoCs, internal notes and IPs are never kept.
 func TestFetchReports(t *testing.T) {
 	f := &fakeWeb{}
 	c := webClient(t, f, func(c *Client) error { return f.giveSSO(c) })
@@ -57,9 +58,43 @@ func TestFetchReports(t *testing.T) {
 	if dup.State != platform.ReportDuplicate || dup.RawState != "Closed: Duplicate" || dup.ProgramName != "Not in HuntDeck" {
 		t.Errorf("duplicate: %+v", dup)
 	}
+	// Verify comment bodies, authors, roles, and external IDs on acme1 (sorted by CreatedAt).
+	// Note: evt-4 (isInternal=true) and discriminator 10 (no body) are omitted; 2 payouts append EventBounty.
+	if len(ssrf.Events) != 8 {
+		t.Fatalf("ssrf events len = %d, want 8", len(ssrf.Events))
+	}
+	wantSSRF := []struct {
+		extID, kind, author, role, body string
+	}{
+		{"evt-1", platform.EventCommentYou, "researcher1", platform.EventRoleYou, "Found SSRF when fetching PDF template."},
+		{"evt-2", platform.EventSeverity, "inti-triage", platform.EventRoleTriage, ""},
+		{"evt-3", platform.EventState, "inti-triage", platform.EventRoleTriage, ""},
+		{"evt-5", platform.EventCommentProgram, "company", platform.EventRoleProgram, "Reproduced and patched on staging."},
+		{"evt-6", platform.EventState, "company", platform.EventRoleProgram, ""},
+		{"", platform.EventBounty, "", "", ""},
+		{"", platform.EventBounty, "", "", ""},
+		{"evt-8", platform.EventState, "intigriti-bot", platform.EventRoleBot, ""},
+	}
+	for i, w := range wantSSRF {
+		ev := ssrf.Events[i]
+		if ev.ExternalID != w.extID || ev.Kind != w.kind || ev.Author != w.author || ev.AuthorRole != w.role || ev.Body != w.body {
+			t.Errorf("ssrf.Events[%d] = %+v, want ext=%q kind=%q author=%q role=%q body=%q",
+				i, ev, w.extID, w.kind, w.author, w.role, w.body)
+		}
+	}
+	// Verify catch-all discriminator with body and BOT role on acme2.
+	if rate.Comments != 2 || len(rate.Events) != 3 {
+		t.Fatalf("rate comments=%d events=%d, want 2 and 3", rate.Comments, len(rate.Events))
+	}
+	if ev := rate.Events[1]; ev.ExternalID != "evt-202" || ev.Kind != platform.EventCommentProgram || ev.Author != "inti-triage" || ev.AuthorRole != platform.EventRoleTriage || ev.Body != "Please share reproduction headers." {
+		t.Errorf("rate.Events[1] = %+v", ev)
+	}
+	if ev := rate.Events[2]; ev.ExternalID != "evt-203" || ev.Kind != platform.EventCommentProgram || ev.Author != "inti-bot" || ev.AuthorRole != platform.EventRoleBot || ev.Body != "Automated reminder sent." {
+		t.Errorf("rate.Events[2] = %+v", ev)
+	}
 	for _, r := range got {
 		b, _ := json.Marshal(r)
-		if s := string(b); strings.Contains(s, "NEVER") || strings.Contains(s, "hunter") || strings.Contains(s, "triager") || strings.Contains(s, "192.0.2.1") {
+		if s := string(b); strings.Contains(s, "NEVER") || strings.Contains(s, "hunter") || strings.Contains(s, "triager") || strings.Contains(s, "192.0.2.1") || strings.Contains(s, "WRITE-UP THAT MUST NEVER BE STORED") {
 			t.Errorf("%s keeps text it mustn't: %s", r.Key, s)
 		}
 	}

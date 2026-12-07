@@ -234,8 +234,8 @@ func TestFetchReportsPaginationCollabDedupAndDetails(t *testing.T) {
 		"/reports/103/logs": func(w http.ResponseWriter, _ *http.Request) {
 			_, _ = w.Write([]byte(`{
 				"items":[
-					{"id":1,"created_at":"2026-10-15T12:00:00+00:00","type":"status-update","author":{"role":"yeswehack","username":"NEVER_NAME"},"old_status":{"workflow_state":"new"},"new_status":{"workflow_state":"under_review"}},
-					{"id":2,"created_at":"2026-10-16T10:00:00+00:00","type":"comment","message":"NEVER_BODY","author":{"role":"hunter","username":"NEVER_HUNTER"}}
+					{"id":1,"created_at":"2026-10-15T12:00:00+00:00","type":"status-update","author":{"role":"yeswehack","username":"ywh_triage"},"old_status":{"workflow_state":"new"},"new_status":{"workflow_state":"under_review"}},
+					{"id":2,"created_at":"2026-10-16T10:00:00+00:00","type":"comment","message":"Here are the extra logs.","author":{"role":"hunter","username":"researcher1","email":"NEVER@example.com"}}
 				]
 			}`))
 		},
@@ -245,21 +245,23 @@ func TestFetchReportsPaginationCollabDedupAndDetails(t *testing.T) {
 		"/reports/102/logs": func(w http.ResponseWriter, _ *http.Request) {
 			_, _ = w.Write([]byte(`{
 				"items":[
-					{"id":3,"created_at":"2026-10-11T09:00:00+00:00","type":"comment","message":"NEVER_BODY","author":{"role":"business_unit","username":"NEVER_STAFF"}}
+					{"id":3,"created_at":"2026-10-11T09:00:00+00:00","type":"comment","body":"Please verify the webhook host.","author":{"role":"business_unit","name":"Globex Security"}},
+					{"id":4,"created_at":"2026-10-11T10:00:00+00:00","type":"reminder","comment":"Automated follow-up.","user":{"role":"bot","username":"ywh-bot"}},
+					{"id":5,"created_at":"2026-10-11T11:00:00+00:00","type":"comment","private":true,"message":"NEVER private internal note","author":{"role":"triage","username":"NEVER_PRIVATE_USER"}}
 				]
 			}`))
 		},
 		"/reports/101": func(w http.ResponseWriter, _ *http.Request) {
-			_, _ = w.Write([]byte(`{"status":{"workflow_state":"resolved"},"cvss":{"criticity":"high","score":7.5},"reward":125050,"accepted_at":"2026-10-02T09:00:00+00:00","closed_at":"2026-10-05T15:00:00+00:00"}`))
+			_, _ = w.Write([]byte(`{"status":{"workflow_state":"resolved"},"cvss":{"criticity":"high","score":7.5},"reward":125050,"description":"NEVER","poc":"NEVER","accepted_at":"2026-10-02T09:00:00+00:00","closed_at":"2026-10-05T15:00:00+00:00"}`))
 		},
 		"/reports/101/logs": func(w http.ResponseWriter, _ *http.Request) {
 			_, _ = w.Write([]byte(`{
 				"items":[
-					{"id":10,"created_at":"2026-10-02T09:00:00+00:00","type":"status-update","author":{"role":"yeswehack"},"old_status":"new","new_status":"accepted"},
-					{"id":11,"created_at":"2026-10-03T10:00:00+00:00","type":"cvss-update","author":{"role":"yeswehack"},"old_cvss":{"criticity":"medium"},"new_cvss":{"criticity":"high"}},
-					{"id":12,"created_at":"2026-10-04T11:00:00+00:00","type":"reward","author":{"role":"business_unit"},"reward":125050,"currency":"EUR"},
-					{"id":13,"created_at":"2026-10-04T12:00:00+00:00","type":"comment","message":"NEVER_COMMENT","author":{"role":"business_unit","username":"NEVER_STAFF"}},
-					{"id":14,"created_at":"2026-10-04T13:00:00+00:00","type":"comment","message":"NEVER_COMMENT","author":{"role":"hunter","username":"NEVER_HUNTER"}}
+					{"id":10,"created_at":"2026-10-02T09:00:00+00:00","type":"status-update","author":{"role":"yeswehack","username":"ywh_triage"},"old_status":"new","new_status":"accepted"},
+					{"id":11,"created_at":"2026-10-03T10:00:00+00:00","type":"cvss-update","author":{"role":"triage","username":"ywh_triage"},"message":"Adjusted CVSS after review.","old_cvss":{"criticity":"medium"},"new_cvss":{"criticity":"high"}},
+					{"id":12,"created_at":"2026-10-04T11:00:00+00:00","type":"reward","author":{"role":"business_unit","username":"acme_owner"},"reward":125050,"currency":"EUR"},
+					{"id":13,"created_at":"2026-10-04T12:00:00+00:00","type":"comment","message":"Patched in release 2.4.","author":{"role":"business_unit","username":"acme_staff"}},
+					{"id":14,"created_at":"2026-10-04T13:00:00+00:00","type":"comment","message":"Confirmed fix on prod.","author":{"role":"hunter","username":"researcher1"}}
 				]
 			}`))
 		},
@@ -290,8 +292,17 @@ func TestFetchReportsPaginationCollabDedupAndDetails(t *testing.T) {
 	if r103.State != platform.ReportTriaged || !r103.Unread || r103.WaitingOn != "program" || r103.Comments != 1 {
 		t.Errorf("r103 = %+v", r103)
 	}
-	if r102.State != platform.ReportNew || r102.WaitingOn != "you" || !r102.Unread || r102.Comments != 1 {
+	if len(r103.Events) != 2 || r103.Events[0].Author != "ywh_triage" || r103.Events[0].AuthorRole != platform.EventRoleTriage ||
+		r103.Events[1].Author != "researcher1" || r103.Events[1].AuthorRole != platform.EventRoleYou || r103.Events[1].Body != "Here are the extra logs." || r103.Events[1].ExternalID != "2" {
+		t.Errorf("r103 events = %+v", r103.Events)
+	}
+	if r102.State != platform.ReportNew || r102.WaitingOn != "you" || !r102.Unread || r102.Comments != 2 {
 		t.Errorf("r102 = %+v", r102)
+	}
+	if len(r102.Events) != 2 ||
+		r102.Events[0].Author != "Globex Security" || r102.Events[0].AuthorRole != platform.EventRoleProgram || r102.Events[0].Body != "Please verify the webhook host." || r102.Events[0].ExternalID != "3" ||
+		r102.Events[1].Kind != platform.EventCommentProgram || r102.Events[1].Author != "ywh-bot" || r102.Events[1].AuthorRole != platform.EventRoleBot || r102.Events[1].Body != "Automated follow-up." || r102.Events[1].ExternalID != "4" {
+		t.Errorf("r102 events = %+v", r102.Events)
 	}
 	if r101.State != platform.ReportResolved || r101.ProgramHandle != "acme-bug-bounty" || r101.URL != "https://yeswehack.com/reports/101" {
 		t.Errorf("r101 = %+v", r101)
@@ -309,6 +320,25 @@ func TestFetchReportsPaginationCollabDedupAndDetails(t *testing.T) {
 		t.Errorf("r101 details: comments=%d detailed=%v paymentsKnown=%v firstResp=%v triaged=%v closed=%v",
 			r101.Comments, r101.Detailed, r101.PaymentsKnown, r101.FirstResponseAt, r101.TriagedAt, r101.ClosedAt)
 	}
+	want101 := []struct {
+		extID, kind, author, role, body string
+	}{
+		{"10", platform.EventState, "ywh_triage", platform.EventRoleTriage, ""},
+		{"11", platform.EventSeverity, "ywh_triage", platform.EventRoleTriage, "Adjusted CVSS after review."},
+		{"12", platform.EventBounty, "acme_owner", platform.EventRoleProgram, ""},
+		{"13", platform.EventCommentProgram, "acme_staff", platform.EventRoleProgram, "Patched in release 2.4."},
+		{"14", platform.EventCommentYou, "researcher1", platform.EventRoleYou, "Confirmed fix on prod."},
+	}
+	if len(r101.Events) != len(want101) {
+		t.Fatalf("r101 events len = %d, want %d", len(r101.Events), len(want101))
+	}
+	for i, w := range want101 {
+		ev := r101.Events[i]
+		if ev.ExternalID != w.extID || ev.Kind != w.kind || ev.Author != w.author || ev.AuthorRole != w.role || ev.Body != w.body {
+			t.Errorf("r101.Events[%d] = %+v, want ext=%q kind=%q author=%q role=%q body=%q",
+				i, ev, w.extID, w.kind, w.author, w.role, w.body)
+		}
+	}
 	if r100.State != platform.ReportDuplicate || r100.DuplicateOf != "YWH-2026-0088" {
 		t.Errorf("r100 state=%q dup=%q", r100.State, r100.DuplicateOf)
 	}
@@ -316,7 +346,7 @@ func TestFetchReportsPaginationCollabDedupAndDetails(t *testing.T) {
 		t.Errorf("r100 fallback payment = %+v", r100.Payments)
 	}
 
-	// Privacy check: never store description, PoC, message body, or usernames.
+	// Privacy check: never store description, PoC, private logs, or emails.
 	for _, r := range got {
 		b, _ := json.Marshal(r)
 		if strings.Contains(string(b), "NEVER") {

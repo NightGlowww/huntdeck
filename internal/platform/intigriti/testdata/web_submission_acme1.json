@@ -3,14 +3,14 @@
  "severity": 4, "createdAt": 1790000000, "lastUpdatedAt": 1791000000,
  "report": "WRITE-UP THAT MUST NEVER BE STORED", "pocDescription": "NEVER", "impact": "NEVER", "ipAddress": "192.0.2.1",
  "events": [
-   {"discriminator": 1, "createdAt": 1790000100, "isInternal": false, "message": "NEVER", "user": {"role": "RESEARCHER", "userName": "hunter"}},
-   {"discriminator": 3, "createdAt": 1790003600, "isInternal": false, "from": 3, "to": 4, "fromVector": null, "toVector": "x", "user": {"role": "TRIAGE", "userName": "triager"}},
-   {"discriminator": 2, "createdAt": 1790003700, "isInternal": false, "from": {"status": 1}, "to": {"status": 2}, "user": {"role": "TRIAGE"}},
-   {"discriminator": 12, "createdAt": 1790003800, "isInternal": true, "user": {"role": "TRIAGE"}},
-   {"discriminator": 1, "createdAt": 1790090000, "isInternal": false, "message": "NEVER", "user": {"role": "COMPANY", "userName": "company"}},
-   {"discriminator": 2, "createdAt": 1790100000, "isInternal": false, "from": {"status": 2}, "to": {"status": 3}, "user": {"role": "COMPANY"}},
-   {"discriminator": 10, "createdAt": 1790200000, "isInternal": false, "amount": {"value": 1500, "currency": "EUR"}, "user": {"role": "COMPANY"}},
-   {"discriminator": 2, "createdAt": 1791000000, "isInternal": false, "from": {"status": 3}, "to": {"status": 4, "closeReason": 1}, "user": {"role": "BOT"}}
+   {"id": "evt-1", "discriminator": 1, "createdAt": 1790000100, "isInternal": false, "message": "Found SSRF when fetching PDF template.", "user": {"role": "RESEARCHER", "userName": "researcher1"}},
+   {"id": "evt-2", "discriminator": 3, "createdAt": 1790003600, "isInternal": false, "from": 3, "to": 4, "fromVector": null, "toVector": "x", "user": {"role": "TRIAGE", "userName": "inti-triage"}},
+   {"id": "evt-3", "discriminator": 2, "createdAt": 1790003700, "isInternal": false, "from": {"status": 1}, "to": {"status": 2}, "user": {"role": "TRIAGE", "userName": "inti-triage"}},
+   {"id": "evt-4", "discriminator": 12, "createdAt": 1790003800, "isInternal": true, "message": "NEVER internal triage note", "user": {"role": "TRIAGE", "userName": "triager"}},
+   {"id": "evt-5", "discriminator": 1, "createdAt": 1790090000, "isInternal": false, "content": "Reproduced and patched on staging.", "user": {"role": "COMPANY", "userName": "company"}},
+   {"id": "evt-6", "discriminator": 2, "createdAt": 1790100000, "isInternal": false, "from": {"status": 2}, "to": {"status": 3}, "user": {"role": "COMPANY", "userName": "company"}},
+   {"id": "evt-7", "discriminator": 10, "createdAt": 1790200000, "isInternal": false, "amount": {"value": 1500, "currency": "EUR"}, "user": {"role": "COMPANY"}},
+   {"id": "evt-8", "discriminator": 2, "createdAt": 1791000000, "isInternal": false, "from": {"status": 3}, "to": {"status": 4, "closeReason": 1}, "user": {"role": "BOT", "userName": "intigriti-bot"}}
  ],
  "stateTimeline": [
    {"state": {"status": 1}, "timestamp": 1790000000},

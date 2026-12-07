@@ -5,8 +5,9 @@
     "relationships": {
       "reporter": {"data": {"id": "77", "type": "user"}},
       "activities": {"data": [
-        {"id": "20", "type": "activity-bug-needs-more-info", "attributes": {"created_at": "2026-03-05T10:00:00.000Z", "internal": null}, "relationships": {"actor": {"data": {"id": "88", "type": "user"}}}},
-        {"id": "21", "type": "activity-comment", "attributes": {"created_at": "2026-03-05T10:00:01.000Z", "internal": null}, "relationships": {"actor": {"data": {"id": "88", "type": "user"}}}}
+        {"id": "20", "type": "activity-bug-needs-more-info", "attributes": {"message": "Can you share the exact payload?", "created_at": "2026-03-05T10:00:00.000Z", "internal": null}, "relationships": {"actor": {"data": {"id": "88", "type": "user", "attributes": {"username": "acme_sec"}}}}},
+        {"id": "21", "type": "activity-comment", "attributes": {"message": "Please attach the redirect URL.", "created_at": "2026-03-05T10:00:01.000Z", "internal": null}, "relationships": {"actor": {"data": {"id": "88", "type": "user", "attributes": {"name": "Acme Sec"}}}}},
+        {"id": "22", "type": "activity-mediation-requested", "attributes": {"message": "Automated reminder: awaiting researcher response.", "created_at": "2026-03-06T10:00:00.000Z", "internal": null}, "relationships": {"actor": {"data": {"id": "101", "type": "hackerone-bot", "attributes": {"username": "hackerone-bot", "name": "HackerOne Bot"}}}}}
       ]}
     }
   }

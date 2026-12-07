@@ -38,7 +38,8 @@ func fetchAll(t *testing.T, c *Client, known map[string]string, maxDetails int) 
 
 // Every page is listed, newest first; details give the timeline, the
 // severity submitted, comments and who spoke last; earnings give money in
-// the currency awarded. Nothing of the write-up or comments is kept.
+// the currency awarded. Comment bodies, authors, roles and external IDs are
+// synced while write-ups, internal notes, emails and IPs are never kept.
 func TestFetchReports(t *testing.T) {
 	f := newFakeAPI(t)
 	f.reportRoutes()
@@ -78,9 +79,45 @@ func TestFetchReports(t *testing.T) {
 	if dup.State != platform.ReportDuplicate || dup.Severity != "" || len(dup.Payments) != 0 || !dup.PaymentsKnown {
 		t.Errorf("duplicate: %+v", dup)
 	}
+	// Verify comment bodies, authors, roles, and external IDs on 5001 (sorted by CreatedAt).
+	if len(xss.Events) != 8 {
+		t.Fatalf("xss events len = %d, want 8 (internal note excluded)", len(xss.Events))
+	}
+	wantXSS := []struct {
+		extID, kind, author, role, body string
+	}{
+		{"1", platform.EventState, "researcher1", platform.EventRoleYou, ""},
+		{"2", platform.EventCommentProgram, "h1_triage", platform.EventRoleTriage, "Reproduced on staging; escalating to program."},
+		{"3", platform.EventState, "h1_triage", platform.EventRoleTriage, "Sending to Acme team."},
+		{"4", platform.EventSeverity, "h1_triage", platform.EventRoleTriage, "Updated rating to high."},
+		{"6", platform.EventState, "Acme Security", platform.EventRoleProgram, ""},
+		{"5", platform.EventCommentYou, "researcher1", platform.EventRoleYou, "Thanks, here is a follow-up note."},
+		{"7", platform.EventBounty, "acme_sec", platform.EventRoleProgram, "Rewarding valid XSS."},
+		{"8", platform.EventState, "acme_sec", platform.EventRoleProgram, ""},
+	}
+	for i, w := range wantXSS {
+		ev := xss.Events[i]
+		if ev.ExternalID != w.extID || ev.Kind != w.kind || ev.Author != w.author || ev.AuthorRole != w.role || ev.Body != w.body {
+			t.Errorf("xss.Events[%d] = %+v, want ext=%q kind=%q author=%q role=%q body=%q",
+				i, ev, w.extID, w.kind, w.author, w.role, w.body)
+		}
+	}
+	// Verify catch-all activity and bot role on 5002.
+	if redirect.Comments != 2 || len(redirect.Events) != 3 {
+		t.Fatalf("redirect comments=%d events=%d, want 2 and 3", redirect.Comments, len(redirect.Events))
+	}
+	if ev := redirect.Events[0]; ev.ExternalID != "20" || ev.Author != "acme_sec" || ev.AuthorRole != platform.EventRoleProgram || ev.Body != "Can you share the exact payload?" {
+		t.Errorf("redirect.Events[0] = %+v", ev)
+	}
+	if ev := redirect.Events[1]; ev.ExternalID != "21" || ev.Author != "Acme Sec" || ev.AuthorRole != platform.EventRoleProgram || ev.Body != "Please attach the redirect URL." {
+		t.Errorf("redirect.Events[1] = %+v", ev)
+	}
+	if ev := redirect.Events[2]; ev.ExternalID != "22" || ev.Kind != platform.EventCommentProgram || ev.Author != "hackerone-bot" || ev.AuthorRole != platform.EventRoleBot || ev.Body != "Automated reminder: awaiting researcher response." {
+		t.Errorf("redirect.Events[2] = %+v", ev)
+	}
 	for _, r := range got {
 		b, _ := json.Marshal(r)
-		if strings.Contains(string(b), "NEVER") || strings.Contains(string(b), "hunter") {
+		if strings.Contains(string(b), "NEVER") || strings.Contains(string(b), "WRITE-UP THAT MUST NEVER BE STORED") {
 			t.Errorf("report %s keeps text it mustn't: %s", r.Key, b)
 		}
 	}

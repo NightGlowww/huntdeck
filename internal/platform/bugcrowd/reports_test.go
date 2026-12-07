@@ -3,6 +3,7 @@ package bugcrowd
 import (
 	"context"
 	"encoding/json"
+	"net/http"
 	"strings"
 	"testing"
 
@@ -21,7 +22,8 @@ func fetchReports(t *testing.T, c *Client, known map[string]string, maxDetails i
 
 // Every page is read with the array-style offset; details come from the
 // report's page and its activity feed; a feed on another host is refused.
-// Nothing of the description, bug URL, comments or names is kept.
+// Comment bodies and actor usernames/names are synced while descriptions,
+// bug URLs, and emails are never kept.
 func TestFetchReports(t *testing.T) {
 	f := newFake(t)
 	c := f.client(t, Options{Session: goodSession})
@@ -46,6 +48,25 @@ func TestFetchReports(t *testing.T) {
 	if len(ato.Payments) != 1 || ato.Payments[0].Amount != 2500 || ato.Payments[0].Currency != "USD" || ato.Payments[0].Ref != "act-5" {
 		t.Errorf("ato payments %+v", ato.Payments)
 	}
+	if len(ato.Events) != 5 {
+		t.Fatalf("ato events len = %d, want 5", len(ato.Events))
+	}
+	wantEvents := []struct {
+		extID, kind, author, role, body string
+	}{
+		{"act-1", platform.EventCommentYou, "researcher1", platform.EventRoleYou, "Attached steps to reproduce reset link bypass."},
+		{"act-2", platform.EventSeverity, "", platform.EventRoleTriage, ""},
+		{"act-3", platform.EventState, "acme-reviewer", platform.EventRoleProgram, ""},
+		{"act-4", platform.EventCommentProgram, "bc-triage", platform.EventRoleTriage, "Confirmed, forwarding to Acme team."},
+		{"act-5", platform.EventBounty, "Acme Security", platform.EventRoleProgram, "Valid account takeover"},
+	}
+	for i, w := range wantEvents {
+		ev := ato.Events[i]
+		if ev.ExternalID != w.extID || ev.Kind != w.kind || ev.Author != w.author || ev.AuthorRole != w.role || ev.Body != w.body {
+			t.Errorf("ato.Events[%d] = %+v, want ext=%q kind=%q author=%q role=%q body=%q",
+				i, ev, w.extID, w.kind, w.author, w.role, w.body)
+		}
+	}
 	if dup.ClosedAt == nil || dup.ClosedAt.Day() != 11 {
 		t.Errorf("dup closed %v, want the day it was marked a duplicate (no close date in the header)", dup.ClosedAt)
 	}
@@ -64,6 +85,98 @@ func TestFetchReports(t *testing.T) {
 	}
 	if f.hit("/submissions.json") != 2 {
 		t.Errorf("listing pages read %d, want 2", f.hit("/submissions.json"))
+	}
+}
+
+func TestFetchReportsActivityPaginationAndCatchAll(t *testing.T) {
+	f := newFake(t)
+	var pages []string
+	f.extra = func(w http.ResponseWriter, r *http.Request) bool {
+		switch r.URL.Path {
+		case "/submissions.json":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{
+				"submissions": [{
+					"submission_url": "/submissions/aaaaaaaa-0000-4000-8000-000000000099",
+					"reference_number": "r99",
+					"title": "Paginated activity test",
+					"program_name": "Acme",
+					"engagement_name": "Acme Bug Bounty",
+					"substate": "unresolved",
+					"submitted_at": "2026-03-10T10:00:00.000Z",
+					"last_activity_date": "2026-03-13T10:00:00.000Z"
+				}],
+				"meta": {"totalHits": 1}
+			}`))
+			return true
+		case "/submissions/aaaaaaaa-0000-4000-8000-000000000099":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{
+				"submissionHeader": {"closedAt": null},
+				"submissionData": {"activityFeedUrl": "/acme/submissions/r99/activities?filter=all"}
+			}`))
+			return true
+		case "/acme/submissions/r99/activities":
+			if r.URL.Query().Get("filter") != "all" {
+				t.Errorf("lost existing query param filter: %s", r.URL.RawQuery)
+			}
+			p := r.URL.Query().Get("page")
+			if p == "" {
+				p = "1"
+			}
+			pages = append(pages, p)
+			w.Header().Set("Content-Type", "application/json")
+			switch p {
+			case "1":
+				_, _ = w.Write([]byte(`{
+					"activities": [
+						{"key": "blocker.created", "uuid": "p-3", "created_at": "2026-03-13T10:00:00.000Z", "created_by_staff": true,
+						 "actor": {"name": "Triage", "email": "NEVER@example.com"}, "params": {"reason": "Need domain proof"}},
+						{"key": "comment.created", "uuid": "p-2", "created_at": "2026-03-12T10:00:00.000Z", "created_by_customer": true,
+						 "actor": {"username": "acme-owner"}, "params": {"comment": "Looking into this"}}
+					],
+					"paginationMeta": {"totalPages": 2, "currentPage": 1}
+				}`))
+			case "2":
+				_, _ = w.Write([]byte(`{
+					"activities": [
+						{"key": "comment.created", "uuid": "p-2", "created_at": "2026-03-12T10:00:00.000Z", "created_by_customer": true,
+						 "actor": {"username": "acme-owner"}, "params": {"comment": "Looking into this"}},
+						{"key": "comment.created", "uuid": "p-1", "created_at": "2026-03-11T10:00:00.000Z", "created_by_staff": false, "created_by_customer": false,
+						 "actor": {"username": "researcher1"}, "params": {"message": "Initial follow-up"}}
+					],
+					"paginationMeta": {"totalPages": 2, "currentPage": 2}
+				}`))
+			}
+			return true
+		}
+		return false
+	}
+
+	c := f.client(t, Options{Session: goodSession})
+	got, complete, err := fetchReports(t, c, nil, 10)
+	if err != nil || !complete || len(got) != 1 {
+		t.Fatalf("got=%d complete=%v err=%v", len(got), complete, err)
+	}
+	if strings.Join(pages, ",") != "1,2" {
+		t.Errorf("activity pages fetched = %v, want [1 2]", pages)
+	}
+	evs := got[0].Events
+	if len(evs) != 3 {
+		t.Fatalf("events len = %d (want 3 after deduplicating p-2): %+v", len(evs), evs)
+	}
+	if evs[0].ExternalID != "p-1" || evs[0].Kind != platform.EventCommentYou || evs[0].Body != "Initial follow-up" {
+		t.Errorf("evs[0] = %+v", evs[0])
+	}
+	if evs[1].ExternalID != "p-2" || evs[1].Kind != platform.EventCommentProgram || evs[1].Body != "Looking into this" {
+		t.Errorf("evs[1] = %+v", evs[1])
+	}
+	if evs[2].ExternalID != "p-3" || evs[2].Kind != platform.EventCommentProgram || evs[2].Author != "Triage" || evs[2].AuthorRole != platform.EventRoleTriage || evs[2].Body != "Need domain proof" {
+		t.Errorf("evs[2] = %+v", evs[2])
+	}
+	b, _ := json.Marshal(got[0])
+	if strings.Contains(string(b), "NEVER") {
+		t.Errorf("leaked private text: %s", b)
 	}
 }
 

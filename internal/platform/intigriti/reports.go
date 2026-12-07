@@ -17,8 +17,9 @@ package intigriti
 // 2 Low, 3 Medium, 4 High, 5 Critical, 6 Exceptional, 7 Undecided; payout
 // status 3 Paid; payout type 1 Bounty, 3 Company bonus.
 //
-// Never kept: the report, proof of concept, impact, solution, answers, IP
-// address, attachments, messages and anyone's name.
+// Comment bodies and actor usernames/roles are synced; the report, proof of
+// concept, impact, solution, answers, IP address, attachments, and internal
+// notes are never kept.
 
 import (
 	"cmp"
@@ -64,14 +65,19 @@ type submissionJSON struct {
 }
 
 type submissionEventJSON struct {
+	ID            string          `json:"id"`
 	Discriminator int             `json:"discriminator"`
 	CreatedAt     int64           `json:"createdAt"`
 	IsInternal    bool            `json:"isInternal"`
+	Message       string          `json:"message"`
+	Content       string          `json:"content"`
+	Body          string          `json:"body"`
 	From          json.RawMessage `json:"from"`
 	To            json.RawMessage `json:"to"`
 	Amount        *money          `json:"amount"`
 	User          *struct {
-		Role string `json:"role"`
+		Role     string `json:"role"`
+		UserName string `json:"userName"`
 	} `json:"user"`
 }
 
@@ -278,16 +284,29 @@ func addSubmissionDetail(r *platform.Report, d submissionDetailJSON, paid map[st
 		} else if e.User != nil && e.User.Role == "RESEARCHER" {
 			r.LastHunterActivityAt = at
 		}
+		author := ""
+		if e.User != nil {
+			author = strings.TrimSpace(e.User.UserName)
+		}
+		role := intigritiActorRole(e)
+		body := platform.TrimEventBody(firstNonEmpty(
+			strings.TrimSpace(e.Message),
+			strings.TrimSpace(e.Content),
+			strings.TrimSpace(e.Body),
+		))
 		switch e.Discriminator {
 		case eventMessage:
 			r.Comments++
-			kind := platform.EventCommentYou
-			if staff(e) {
-				kind, lastMessage = platform.EventCommentProgram, "program"
+			kind := platform.EventCommentProgram
+			if role == platform.EventRoleYou {
+				kind, lastMessage = platform.EventCommentYou, "you"
 			} else {
-				lastMessage = "you"
+				lastMessage = "program"
 			}
-			r.Events = append(r.Events, platform.ReportEvent{At: *at, Kind: kind})
+			r.Events = append(r.Events, platform.ReportEvent{
+				At: *at, Kind: kind,
+				Author: author, AuthorRole: role, Body: body, ExternalID: e.ID,
+			})
 		case eventState:
 			var from, to submissionState
 			_ = json.Unmarshal(e.From, &from)
@@ -297,7 +316,10 @@ func addSubmissionDetail(r *platform.Report, d submissionDetailJSON, paid map[st
 			if len(e.From) == 0 || string(e.From) == "null" {
 				fromRaw = ""
 			}
-			r.Events = append(r.Events, platform.ReportEvent{At: *at, Kind: platform.EventState, From: fromRaw, To: toRaw})
+			r.Events = append(r.Events, platform.ReportEvent{
+				At: *at, Kind: platform.EventState, From: fromRaw, To: toRaw,
+				Author: author, AuthorRole: role, Body: body, ExternalID: e.ID,
+			})
 		case eventSeverity:
 			var from, to int
 			_ = json.Unmarshal(e.From, &from)
@@ -311,7 +333,24 @@ func addSubmissionDetail(r *platform.Report, d submissionDetailJSON, paid map[st
 			if staff(e) {
 				r.SeverityChanged = true
 			}
-			r.Events = append(r.Events, platform.ReportEvent{At: *at, Kind: platform.EventSeverity, From: fromS, To: toS})
+			r.Events = append(r.Events, platform.ReportEvent{
+				At: *at, Kind: platform.EventSeverity, From: fromS, To: toS,
+				Author: author, AuthorRole: role, Body: body, ExternalID: e.ID,
+			})
+		default:
+			if body != "" {
+				r.Comments++
+				kind := platform.EventCommentProgram
+				if role == platform.EventRoleYou {
+					kind, lastMessage = platform.EventCommentYou, "you"
+				} else {
+					lastMessage = "program"
+				}
+				r.Events = append(r.Events, platform.ReportEvent{
+					At: *at, Kind: kind,
+					Author: author, AuthorRole: role, Body: body, ExternalID: e.ID,
+				})
+			}
 		}
 	}
 	if firstSeverity {
@@ -357,6 +396,32 @@ func addSubmissionDetail(r *platform.Report, d submissionDetailJSON, paid map[st
 		}
 	}
 	slices.SortStableFunc(r.Events, func(a, b platform.ReportEvent) int { return a.At.Compare(b.At) })
+}
+
+func intigritiActorRole(e submissionEventJSON) string {
+	if e.User == nil {
+		return ""
+	}
+	switch strings.ToUpper(strings.TrimSpace(e.User.Role)) {
+	case "RESEARCHER":
+		return platform.EventRoleYou
+	case "TRIAGE":
+		return platform.EventRoleTriage
+	case "COMPANY":
+		return platform.EventRoleProgram
+	case "BOT":
+		return platform.EventRoleBot
+	}
+	return ""
+}
+
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
 }
 
 // payoutDates reads when each payout was paid, by payout ID, from the

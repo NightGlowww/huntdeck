@@ -10,8 +10,8 @@ package hackerone
 //   - GET /hackers/payments/earnings, every page (usually one): bounties,
 //     bonuses and retests with their currency, by report.
 //
-// Never kept: vulnerability_information (the write-up), activity messages,
-// attachments and anyone's name. Verified against a real account
+// Never kept: vulnerability_information (the write-up), internal notes,
+// attachments, emails, and IP addresses. Verified against a real account
 // 2026-11-22.
 
 import (
@@ -86,17 +86,24 @@ type severityJSON struct {
 }
 
 type activityJSON struct {
+	ID         string `json:"id"`
 	Type       string `json:"type"`
 	Attributes struct {
 		CreatedAt    *string `json:"created_at"`
 		Internal     *bool   `json:"internal"`
+		Message      string  `json:"message"`
 		BountyAmount string  `json:"bounty_amount"`
 		BonusAmount  string  `json:"bonus_amount"`
 	} `json:"attributes"`
 	Relationships struct {
 		Actor struct {
 			Data struct {
-				ID string `json:"id"`
+				ID         string `json:"id"`
+				Type       string `json:"type"`
+				Attributes struct {
+					Username string `json:"username"`
+					Name     string `json:"name"`
+				} `json:"attributes"`
 			} `json:"data"`
 		} `json:"actor"`
 		OldSeverity struct {
@@ -285,7 +292,11 @@ func addReportDetail(r *platform.Report, d reportJSON) {
 		if at == nil || (a.Attributes.Internal != nil && *a.Attributes.Internal) {
 			continue
 		}
-		mine := reporter != "" && a.Relationships.Actor.Data.ID == reporter
+		actorData := a.Relationships.Actor.Data
+		mine := reporter != "" && actorData.ID == reporter
+		author := firstNonEmpty(strings.TrimSpace(actorData.Attributes.Username), strings.TrimSpace(actorData.Attributes.Name))
+		role := h1ActorRole(mine, actorData.Type, actorData.Attributes.Username)
+		body := platform.TrimEventBody(a.Attributes.Message)
 		switch a.Type {
 		case "activity-comment":
 			r.Comments++
@@ -295,7 +306,10 @@ func addReportDetail(r *platform.Report, d reportJSON) {
 			} else {
 				lastComment = "program"
 			}
-			r.Events = append(r.Events, platform.ReportEvent{At: *at, Kind: kind})
+			r.Events = append(r.Events, platform.ReportEvent{
+				At: *at, Kind: kind,
+				Author: author, AuthorRole: role, Body: body, ExternalID: a.ID,
+			})
 		case "activity-report-severity-updated":
 			oldR, newR := ratingOf(a.Relationships.OldSeverity.Data), ratingOf(a.Relationships.NewSeverity.Data)
 			if firstSeverity {
@@ -307,19 +321,40 @@ func addReportDetail(r *platform.Report, d reportJSON) {
 			if !mine {
 				r.SeverityChanged = true
 			}
-			r.Events = append(r.Events, platform.ReportEvent{At: *at, Kind: platform.EventSeverity, From: oldR, To: newR})
+			r.Events = append(r.Events, platform.ReportEvent{
+				At: *at, Kind: platform.EventSeverity, From: oldR, To: newR,
+				Author: author, AuthorRole: role, Body: body, ExternalID: a.ID,
+			})
 		case "activity-bounty-awarded":
-			r.Events = append(r.Events, platform.ReportEvent{At: *at, Kind: platform.EventBounty, To: a.Attributes.BountyAmount})
+			r.Events = append(r.Events, platform.ReportEvent{
+				At: *at, Kind: platform.EventBounty, To: a.Attributes.BountyAmount,
+				Author: author, AuthorRole: role, Body: body, ExternalID: a.ID,
+			})
 			if r.FirstBountyAt == nil || at.Before(*r.FirstBountyAt) {
 				r.FirstBountyAt = at
 			}
 		default:
 			if to, ok := hackerOneEvents[a.Type]; ok {
-				r.Events = append(r.Events, platform.ReportEvent{At: *at, Kind: platform.EventState, From: prevState, To: to})
+				r.Events = append(r.Events, platform.ReportEvent{
+					At: *at, Kind: platform.EventState, From: prevState, To: to,
+					Author: author, AuthorRole: role, Body: body, ExternalID: a.ID,
+				})
 				prevState = to
 				if (to == "pending-program-review" || to == "triaged") && (r.TriagedAt == nil || at.Before(*r.TriagedAt)) {
 					r.TriagedAt = at
 				}
+			} else if body != "" {
+				r.Comments++
+				kind := platform.EventCommentProgram
+				if mine {
+					kind, lastComment = platform.EventCommentYou, "you"
+				} else {
+					lastComment = "program"
+				}
+				r.Events = append(r.Events, platform.ReportEvent{
+					At: *at, Kind: kind,
+					Author: author, AuthorRole: role, Body: body, ExternalID: a.ID,
+				})
 			}
 		}
 	}
@@ -449,6 +484,40 @@ func (c *Client) reportEarnings(ctx context.Context) (map[string][]platform.Repo
 		}
 	}
 	return out, nil
+}
+
+func h1ActorRole(mine bool, actorType, username string) string {
+	if mine {
+		return platform.EventRoleYou
+	}
+	t := strings.ToLower(strings.TrimSpace(actorType))
+	u := strings.ToLower(strings.TrimSpace(username))
+	for _, s := range []string{t, u} {
+		if s == "" {
+			continue
+		}
+		if s == "bot" || s == "system" || strings.Contains(s, "bot") {
+			return platform.EventRoleBot
+		}
+	}
+	for _, s := range []string{t, u} {
+		if s == "" {
+			continue
+		}
+		if strings.Contains(s, "triage") || strings.Contains(s, "staff") || strings.Contains(s, "moderator") || strings.Contains(s, "hackerone") {
+			return platform.EventRoleTriage
+		}
+	}
+	return platform.EventRoleProgram
+}
+
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
 }
 
 // latest is the latest of the times given (nil ones skipped).

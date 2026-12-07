@@ -10,8 +10,8 @@ package yeswehack
 //     for each report whose change marker moved since the last read: close/triage
 //     dates, duplicate reference, state/severity/reward/comment events.
 //
-// Never kept: description, PoC, message bodies, attachments, IP addresses, or
-// personal names.
+// Comment bodies and actor usernames/roles are synced; description, PoC,
+// private logs, attachments, IP addresses, and emails are never kept.
 
 import (
 	"context"
@@ -88,8 +88,10 @@ type reportDetailJSON struct {
 }
 
 type logActorJSON struct {
-	Role string `json:"role"`
-	Type string `json:"type"`
+	Role     string `json:"role"`
+	Type     string `json:"type"`
+	Username string `json:"username"`
+	Name     string `json:"name"`
 }
 
 type reportLogJSON struct {
@@ -97,6 +99,9 @@ type reportLogJSON struct {
 	CreatedAt        *string         `json:"created_at"`
 	Type             string          `json:"type"`
 	Private          bool            `json:"private"`
+	Message          string          `json:"message"`
+	Body             string          `json:"body"`
+	Comment          string          `json:"comment"`
 	Author           *logActorJSON   `json:"author"`
 	User             *logActorJSON   `json:"user"`
 	AuthorType       string          `json:"author_type"`
@@ -446,7 +451,15 @@ func addReportDetail(r *platform.Report, d reportDetailJSON, logs []reportLogJSO
 	for _, item := range sorted {
 		l := item.log
 		at := item.at
-		actor := logActor(l)
+		role := logActorRole(l)
+		actor := logActor(role)
+		author := logActorName(l)
+		body := platform.TrimEventBody(firstNonEmpty(
+			strings.TrimSpace(l.Message),
+			strings.TrimSpace(l.Body),
+			strings.TrimSpace(l.Comment),
+		))
+		extID := strings.TrimSpace(l.ID.String())
 		switch actor {
 		case "program":
 			if r.FirstResponseAt == nil || at.Before(*r.FirstResponseAt) {
@@ -473,7 +486,10 @@ func addReportDetail(r *platform.Report, d reportDetailJSON, logs []reportLogJSO
 			} else {
 				lastComment = "program"
 			}
-			r.Events = append(r.Events, platform.ReportEvent{At: at, Kind: kind})
+			r.Events = append(r.Events, platform.ReportEvent{
+				At: at, Kind: kind,
+				Author: author, AuthorRole: role, Body: body, ExternalID: extID,
+			})
 
 		case "status-update", "status", "workflow-state-update", "close", "reopen", "ask-verif", "ask_verif":
 			from, to := logStates(l)
@@ -483,7 +499,10 @@ func addReportDetail(r *platform.Report, d reportDetailJSON, logs []reportLogJSO
 			if to == "" {
 				continue
 			}
-			r.Events = append(r.Events, platform.ReportEvent{At: at, Kind: platform.EventState, From: from, To: to})
+			r.Events = append(r.Events, platform.ReportEvent{
+				At: at, Kind: platform.EventState, From: from, To: to,
+				Author: author, AuthorRole: role, Body: body, ExternalID: extID,
+			})
 			prevState = to
 			if to == "under_review" || to == "accepted" || to == "ask_verif" {
 				if r.TriagedAt == nil || at.Before(*r.TriagedAt) {
@@ -510,7 +529,10 @@ func addReportDetail(r *platform.Report, d reportDetailJSON, logs []reportLogJSO
 			if actor != "hunter" {
 				r.SeverityChanged = true
 			}
-			r.Events = append(r.Events, platform.ReportEvent{At: at, Kind: platform.EventSeverity, From: fromSev, To: toSev})
+			r.Events = append(r.Events, platform.ReportEvent{
+				At: at, Kind: platform.EventSeverity, From: fromSev, To: toSev,
+				Author: author, AuthorRole: role, Body: body, ExternalID: extID,
+			})
 
 		case "reward", "bounty", "reward-update", "bounty-awarded", "payment", "bonus":
 			cents, cur, kind, ok := logReward(l, currency)
@@ -518,16 +540,34 @@ func addReportDetail(r *platform.Report, d reportDetailJSON, logs []reportLogJSO
 				continue
 			}
 			r.Payments = append(r.Payments, platform.ReportPayment{
-				Ref:       strings.TrimSpace(l.ID.String()),
+				Ref:       extID,
 				Kind:      kind,
 				Amount:    float64(cents) / 100.0,
 				Currency:  cur,
 				AwardedAt: at,
 			})
-			r.Events = append(r.Events, platform.ReportEvent{At: at, Kind: platform.EventBounty, To: kind})
+			r.Events = append(r.Events, platform.ReportEvent{
+				At: at, Kind: platform.EventBounty, To: kind,
+				Author: author, AuthorRole: role, Body: body, ExternalID: extID,
+			})
 			if r.FirstBountyAt == nil || at.Before(*r.FirstBountyAt) {
 				t := at
 				r.FirstBountyAt = &t
+			}
+
+		default:
+			if body != "" {
+				r.Comments++
+				kind := platform.EventCommentProgram
+				if actor == "hunter" {
+					kind, lastComment = platform.EventCommentYou, "you"
+				} else {
+					lastComment = "program"
+				}
+				r.Events = append(r.Events, platform.ReportEvent{
+					At: at, Kind: kind,
+					Author: author, AuthorRole: role, Body: body, ExternalID: extID,
+				})
 			}
 		}
 	}
@@ -568,7 +608,7 @@ func addReportDetail(r *platform.Report, d reportDetailJSON, logs []reportLogJSO
 	})
 }
 
-func logActor(l reportLogJSON) string {
+func logActorRole(l reportLogJSON) string {
 	candidates := []string{l.AuthorType, l.UserType}
 	for _, a := range []*logActorJSON{l.Author, l.User} {
 		if a != nil {
@@ -578,16 +618,41 @@ func logActor(l reportLogJSON) string {
 	for _, c := range candidates {
 		switch strings.ToLower(strings.TrimSpace(c)) {
 		case "hunter", "reporter", "researcher":
-			return "hunter"
-		case "program", "business_unit", "company", "client", "yeswehack", "triage", "triager", "admin", "staff", "moderator", "owner", "manager":
-			return "program"
+			return platform.EventRoleYou
+		case "yeswehack", "triage", "triager", "staff", "moderator", "admin":
+			return platform.EventRoleTriage
+		case "program", "business_unit", "company", "client", "owner", "manager":
+			return platform.EventRoleProgram
+		case "bot", "system":
+			return platform.EventRoleBot
 		}
 	}
 	if l.IsHunter != nil {
 		if *l.IsHunter {
-			return "hunter"
+			return platform.EventRoleYou
 		}
+		return platform.EventRoleProgram
+	}
+	return ""
+}
+
+func logActor(role string) string {
+	switch role {
+	case platform.EventRoleYou:
+		return "hunter"
+	case platform.EventRoleTriage, platform.EventRoleProgram:
 		return "program"
+	}
+	return ""
+}
+
+func logActorName(l reportLogJSON) string {
+	for _, a := range []*logActorJSON{l.Author, l.User} {
+		if a != nil {
+			if name := firstNonEmpty(strings.TrimSpace(a.Username), strings.TrimSpace(a.Name)); name != "" {
+				return name
+			}
+		}
 	}
 	return ""
 }

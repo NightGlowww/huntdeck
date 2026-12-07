@@ -17,8 +17,8 @@ package bugcrowd
 //
 // Bugcrowd's feed gives the new priority when triage changes it, never the
 // old one: a report whose priority was changed has no known submitted
-// severity unless the user enters it. Never kept: the description, the
-// bug URL, comment text, and anyone's name or email.
+// severity unless the user enters it. Comment bodies and actor usernames/names
+// are synced; the description, bug URL, and emails are never kept.
 
 import (
 	"context"
@@ -70,16 +70,26 @@ type bcDetailJSON struct {
 	} `json:"submissionData"`
 }
 
+const maxActivityPages = 10
+
 type bcActivityJSON struct {
 	Key               string  `json:"key"`
 	UUID              string  `json:"uuid"`
 	CreatedAt         *string `json:"created_at"`
 	CreatedByStaff    bool    `json:"created_by_staff"`
 	CreatedByCustomer bool    `json:"created_by_customer"`
-	Params            struct {
+	Actor             *struct {
+		Username string `json:"username"`
+		Name     string `json:"name"`
+	} `json:"actor"`
+	Params struct {
 		Substate *string `json:"substate"`
 		Priority *int    `json:"priority"`
 		Amount   any     `json:"amount"`
+		Message  *string `json:"message"`
+		Body     *string `json:"body"`
+		Comment  *string `json:"comment"`
+		Reason   *string `json:"reason"`
 	} `json:"params"`
 }
 
@@ -244,19 +254,12 @@ func (c *Client) addBCDetail(ctx context.Context, r *platform.Report) error {
 	if err := c.getJSON(ctx, c.base.String()+"/submissions/"+url.PathEscape(r.Key), &d); err != nil {
 		return err
 	}
-	feed, err := c.sameSite(d.SubmissionData.ActivityFeedURL)
+	acts, err := c.fetchBCActivities(ctx, d.SubmissionData.ActivityFeedURL)
 	if err != nil {
 		return err
 	}
-	var f struct {
-		Activities []bcActivityJSON `json:"activities"`
-	}
-	if err := c.getJSON(ctx, feed, &f); err != nil {
-		return fmt.Errorf("activities: %w", err)
-	}
 	r.Detailed, r.PaymentsKnown = true, true
 	r.ClosedAt = bcTime(d.SubmissionHeader.ClosedAt)
-	acts := slices.Clone(f.Activities)
 	slices.SortStableFunc(acts, func(a, b bcActivityJSON) int { return strings.Compare(str(a.CreatedAt), str(b.CreatedAt)) })
 	changed := false
 	var lastMove *time.Time // the last change of state
@@ -274,6 +277,22 @@ func (c *Client) addBCDetail(ctx context.Context, r *platform.Report) error {
 			}
 			r.LastProgramActivityAt = at
 		}
+		role := platform.EventRoleYou
+		if a.CreatedByStaff {
+			role = platform.EventRoleTriage
+		} else if a.CreatedByCustomer {
+			role = platform.EventRoleProgram
+		}
+		author := ""
+		if a.Actor != nil {
+			author = firstNonEmpty(strings.TrimSpace(a.Actor.Username), strings.TrimSpace(a.Actor.Name))
+		}
+		body := platform.TrimEventBody(firstNonEmpty(
+			strings.TrimSpace(str(a.Params.Message)),
+			strings.TrimSpace(str(a.Params.Body)),
+			strings.TrimSpace(str(a.Params.Comment)),
+			strings.TrimSpace(str(a.Params.Reason)),
+		))
 		switch a.Key {
 		case "comment.created":
 			kind := platform.EventCommentYou
@@ -283,16 +302,25 @@ func (c *Client) addBCDetail(ctx context.Context, r *platform.Report) error {
 				lastComment = "you"
 				r.LastHunterActivityAt = at
 			}
-			r.Events = append(r.Events, platform.ReportEvent{At: *at, Kind: kind})
+			r.Events = append(r.Events, platform.ReportEvent{
+				At: *at, Kind: kind,
+				Author: author, AuthorRole: role, Body: body, ExternalID: a.UUID,
+			})
 		case "submission.transitioned":
 			to := str(a.Params.Substate)
-			r.Events = append(r.Events, platform.ReportEvent{At: *at, Kind: platform.EventState, From: prevState, To: to})
+			r.Events = append(r.Events, platform.ReportEvent{
+				At: *at, Kind: platform.EventState, From: prevState, To: to,
+				Author: author, AuthorRole: role, Body: body, ExternalID: a.UUID,
+			})
 			prevState, lastMove = to, at
 			if (to == "triaged" || to == "unresolved") && r.TriagedAt == nil {
 				r.TriagedAt = at
 			}
 		case "submission.duplicated":
-			r.Events = append(r.Events, platform.ReportEvent{At: *at, Kind: platform.EventState, From: prevState, To: "duplicate"})
+			r.Events = append(r.Events, platform.ReportEvent{
+				At: *at, Kind: platform.EventState, From: prevState, To: "duplicate",
+				Author: author, AuthorRole: role, Body: body, ExternalID: a.UUID,
+			})
 			lastMove = at
 		case "submission.priority_set", "submission.vrt_updated":
 			if a.Params.Priority == nil {
@@ -300,16 +328,36 @@ func (c *Client) addBCDetail(ctx context.Context, r *platform.Report) error {
 			}
 			changed = true
 			sev, _ := bcPriority(a.Params.Priority)
-			r.Events = append(r.Events, platform.ReportEvent{At: *at, Kind: platform.EventSeverity, To: sev})
+			r.Events = append(r.Events, platform.ReportEvent{
+				At: *at, Kind: platform.EventSeverity, To: sev,
+				Author: author, AuthorRole: role, Body: body, ExternalID: a.UUID,
+			})
 		case "submission.reward_created":
 			amount, cur, ok := bcMoney(a.Params.Amount)
 			if !ok {
 				continue
 			}
 			r.Payments = append(r.Payments, platform.ReportPayment{Ref: a.UUID, Kind: "bounty", Amount: amount, Currency: cur, AwardedAt: *at})
-			r.Events = append(r.Events, platform.ReportEvent{At: *at, Kind: platform.EventBounty, To: "bounty"})
+			r.Events = append(r.Events, platform.ReportEvent{
+				At: *at, Kind: platform.EventBounty, To: "bounty",
+				Author: author, AuthorRole: role, Body: body, ExternalID: a.UUID,
+			})
 			if r.FirstBountyAt == nil {
 				r.FirstBountyAt = at
+			}
+		default:
+			if body != "" {
+				kind := platform.EventCommentYou
+				if program {
+					kind, lastComment = platform.EventCommentProgram, "program"
+				} else {
+					lastComment = "you"
+					r.LastHunterActivityAt = at
+				}
+				r.Events = append(r.Events, platform.ReportEvent{
+					At: *at, Kind: kind,
+					Author: author, AuthorRole: role, Body: body, ExternalID: a.UUID,
+				})
 			}
 		}
 	}
@@ -341,6 +389,59 @@ func (c *Client) addBCDetail(ctx context.Context, r *platform.Report) error {
 	}
 	slices.SortStableFunc(r.Events, func(a, b platform.ReportEvent) int { return a.At.Compare(b.At) })
 	return nil
+}
+
+func (c *Client) fetchBCActivities(ctx context.Context, feedURL string) ([]bcActivityJSON, error) {
+	feed, err := c.sameSite(feedURL)
+	if err != nil {
+		return nil, err
+	}
+	baseFeed, err := url.Parse(feed)
+	if err != nil {
+		return nil, fmt.Errorf("activity feed address: %w", err)
+	}
+	var acts []bcActivityJSON
+	seen := map[string]bool{}
+	totalPages := 1
+	for page := 1; page <= totalPages && page <= maxActivityPages; page++ {
+		reqURL := feed
+		if page > 1 {
+			u := *baseFeed
+			q := u.Query()
+			q.Set("page", strconv.Itoa(page))
+			u.RawQuery = q.Encode()
+			reqURL, err = c.sameSite(u.String())
+			if err != nil {
+				return nil, fmt.Errorf("activities page %d: %w", page, err)
+			}
+		}
+		var f struct {
+			Activities     []bcActivityJSON `json:"activities"`
+			PaginationMeta struct {
+				TotalPages  int `json:"totalPages"`
+				CurrentPage int `json:"currentPage"`
+			} `json:"paginationMeta"`
+		}
+		if err := c.getJSON(ctx, reqURL, &f); err != nil {
+			return nil, fmt.Errorf("activities: %w", err)
+		}
+		for _, a := range f.Activities {
+			if a.UUID != "" {
+				if seen[a.UUID] {
+					continue
+				}
+				seen[a.UUID] = true
+			}
+			acts = append(acts, a)
+		}
+		if f.PaginationMeta.TotalPages > totalPages {
+			totalPages = min(f.PaginationMeta.TotalPages, maxActivityPages)
+		}
+		if len(f.Activities) == 0 || (f.PaginationMeta.CurrentPage > 0 && f.PaginationMeta.CurrentPage < page) {
+			break
+		}
+	}
+	return acts, nil
 }
 
 // sameSite checks an address Bugcrowd gave before the session goes to it.
