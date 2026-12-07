@@ -135,7 +135,7 @@
   {{if .Payments}}
   {{with .Earned}}<div class="rearned-hero">{{range $i, $a := .}}{{if $i}}<span class="rearned-sep">+</span>{{end}}<span class="rearned-amt" title="{{moneyFull $a.Value $a.Currency}}">{{money $a.Value $a.Currency}}</span>{{end}}</div>{{end}}
   <table class="kv">
-    {{range .Payments}}<tr><th>{{T .Kind}}</th><td class="num"><span title="{{moneyFull .Amount .Currency}}">{{money .Amount .Currency}}</span></td><td class="muted">{{date .AwardedAt}}{{with .PaidAt}} · {{TF "paid %s" (datePtr .)}}{{end}}</td></tr>{{end}}
+    {{range .Payments}}<tr><th>{{T .Kind}}</th><td class="num"><span title="{{moneyFull .Amount .Currency}}">{{money .Amount .Currency}}</span></td><td class="muted"><span class="nowrap">{{date .AwardedAt}}</span>{{with .PaidAt}} · <span class="nowrap">{{TF "paid %s" (datePtr .)}}</span>{{end}}</td></tr>{{end}}
   </table>{{else}}<div class="empty-state small">{{T "Nothing awarded."}}</div>{{end}}
 </section>
 <section class="panel">

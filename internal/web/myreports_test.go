@@ -600,7 +600,7 @@ func TestReportDetailThreadAndSecurity(t *testing.T) {
 
 	// Chinese rendering of the rich report detail page.
 	_, zhBody := e.do(c, "GET", "/reports/"+richID, nil, http.Header{"Accept-Language": {"zh-CN"}})
-	for _, want := range []string{"动态与回复", "同步回复", "关键节点", "仅回复", "状态与赏金", "最早在前", "展开全文", "回复正文尚未同步", "项目方：3 · 你：1"} {
+	for _, want := range []string{"动态与回复", "同步回复", "关键节点", `data-thread-filter="replies" aria-pressed="false">回复 <em>`, "<th>回复</th>", "状态与赏金", "最早在前", "展开全文", "回复正文尚未同步", "项目方：3 · 你：1"} {
 		if !strings.Contains(zhBody, want) {
 			t.Errorf("zh report detail missing %q", want)
 		}
