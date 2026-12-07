@@ -52,6 +52,10 @@ func TestFetchReportsWithTransactionsEnrichment(t *testing.T) {
 					{"uuid":"txn-pending","program":{"uuid":"prog-a","title":"Acme App"},"title":"Unique SSRF","amount":1200,"status":"pending","status_display":"Pending","date_created":"2026-11-15T08:00:00Z"}
 				]
 			}`))
+		case "/submissions/sub-direct/":
+			_, _ = w.Write([]byte(`{"thread":"thr-direct","description":"WRITE-UP THAT MUST NEVER BE STORED"}`))
+		case "/threads/thr-direct/":
+			_, _ = w.Write([]byte(`[{"uuid":"m1","message":"Paid via txn-1","date_created":"2026-11-05T15:30:00Z","author":{"username":"acme_owner","role":"program"}}]`))
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
@@ -59,21 +63,26 @@ func TestFetchReportsWithTransactionsEnrichment(t *testing.T) {
 	defer srv.Close()
 
 	c := newTestClient(t, Options{BaseURL: srv.URL, Token: "0123456789abcdef0123456789abcdef01234567"})
+
+	// maxDetails=0 enriches transactions without making any detail/thread calls.
 	var got []platform.Report
-	complete, err := c.FetchReports(context.Background(), nil, 10, func(_ context.Context, batch []platform.Report) error {
+	complete, err := c.FetchReports(context.Background(), nil, 0, func(_ context.Context, batch []platform.Report) error {
 		got = append(got, batch...)
 		return nil
 	})
 	if err != nil || !complete {
-		t.Fatalf("FetchReports = (complete=%v, err=%v)", complete, err)
+		t.Fatalf("FetchReports(maxDetails=0) = (complete=%v, err=%v)", complete, err)
 	}
 	if detailCalls.Load() != 0 {
-		t.Fatalf("detailCalls = %d, want 0", detailCalls.Load())
+		t.Fatalf("detailCalls with maxDetails=0 = %d, want 0", detailCalls.Load())
 	}
 
 	byKey := map[string]platform.Report{}
 	for _, r := range got {
 		byKey[r.Key] = r
+		if r.Detailed {
+			t.Fatalf("expected Detailed=false when maxDetails=0 for %s", r.Key)
+		}
 	}
 
 	direct := byKey["sub-direct"]
@@ -92,6 +101,23 @@ func TestFetchReportsWithTransactionsEnrichment(t *testing.T) {
 	// Ambiguous duplicate titles must not be attributed to txn-ambig.
 	if len(byKey["sub-dup-1"].Payments) != 1 || byKey["sub-dup-1"].Payments[0].Ref == "txn-ambig" {
 		t.Fatalf("ambiguous title was misattributed: %+v", byKey["sub-dup-1"].Payments)
+	}
+
+	// Now run with maxDetails=10: sub-direct fetches thread comment while preserving transaction enrichment.
+	got = nil
+	complete, err = c.FetchReports(context.Background(), nil, 10, func(_ context.Context, batch []platform.Report) error {
+		got = append(got, batch...)
+		return nil
+	})
+	if err != nil || !complete {
+		t.Fatalf("FetchReports(maxDetails=10) = (complete=%v, err=%v)", complete, err)
+	}
+	for _, r := range got {
+		if r.Key == "sub-direct" {
+			if !r.Detailed || len(r.Events) != 1 || r.Events[0].Body != "Paid via txn-1" || r.Events[0].Author != "acme_owner" {
+				t.Fatalf("sub-direct with comments = %+v", r)
+			}
+		}
 	}
 }
 

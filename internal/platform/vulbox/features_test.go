@@ -299,9 +299,10 @@ func TestInvitesListAndAccept(t *testing.T) {
 
 func TestFetchReportsAll5TabsTitleResolutionAndUTC8(t *testing.T) {
 	seenTabs := map[string]bool{}
+	commentCalls := map[string]int{}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.Contains(r.URL.Path, "/bugs/detail") || strings.Contains(r.URL.Path, "/bugs/comments") {
-			t.Fatalf("PRIVACY VIOLATION: fetched write-up/comment endpoint %s", r.URL.Path)
+		if strings.Contains(r.URL.Path, "/bugs/detail") {
+			t.Fatalf("PRIVACY VIOLATION: fetched write-up endpoint %s", r.URL.Path)
 		}
 		switch r.URL.Path {
 		case "/web/account/basic-info":
@@ -328,6 +329,27 @@ func TestFetchReportsAll5TabsTitleResolutionAndUTC8(t *testing.T) {
 				return
 			}
 			_, _ = w.Write([]byte(`{"code":200,"data":{"current_page":1,"last_page":1,"data":[]},"msg":"success"}`))
+		case "/hacker/bugs/comments":
+			bugID := r.URL.Query().Get("bug_id")
+			commentCalls[bugID]++
+			switch bugID {
+			case "900001":
+				_, _ = w.Write([]byte(`{"code":200,"data":{"list":[
+					{"id":102,"content":"Confirmed by vendor.","created_at":"2026-08-29 12:00:00","role":"firm","username":"acme_sec"},
+					{"id":103,"internal":true,"content":"INTERNAL NOTE THAT MUST NEVER BE STORED","created_at":"2026-08-29 13:00:00","role":"staff","username":"vb_staff"},
+					{"id":101,"content":"  Added extra PoC logs.\r\n ","created_at":1787900000,"is_self":true,"username":"sample_hacker"}
+				]},"msg":"success"}`))
+			case "900002":
+				_, _ = w.Write([]byte(`{"code":404,"msg":"comments unavailable"}`))
+			case "900003":
+				w.WriteHeader(http.StatusForbidden)
+			case "900004":
+				_, _ = w.Write([]byte(`{"code":200,"data":[
+					{"uuid":"vb-c-4","message":"Out of scope per rules.","create_time":"2026/08/28 08:00:00","role":"triage","username":"vb_triage"}
+				],"msg":"success"}`))
+			default:
+				w.WriteHeader(http.StatusNotFound)
+			}
 		default:
 			t.Errorf("unexpected path: %s", r.URL.Path)
 			w.WriteHeader(http.StatusNotFound)
@@ -374,8 +396,8 @@ func TestFetchReportsAll5TabsTitleResolutionAndUTC8(t *testing.T) {
 	if r2.ProgramName != "Acme Security Response Center" {
 		t.Errorf("expected resolved Enterprise SRC title for 900002, got %q", r2.ProgramName)
 	}
-	if r2.State != platform.ReportDuplicate || r2.Severity != platform.SeverityMedium {
-		t.Errorf("unexpected 900002 state/sev: %q / %q", r2.State, r2.Severity)
+	if r2.State != platform.ReportDuplicate || r2.Severity != platform.SeverityMedium || !r2.Detailed {
+		t.Errorf("unexpected 900002 state/sev/detailed: %q / %q / %v", r2.State, r2.Severity, r2.Detailed)
 	}
 
 	// Check UTC+8 -> UTC conversion: 2026/08/29 08:00:00 CST == 2026-08-29T00:00:00Z UTC.
@@ -385,25 +407,68 @@ func TestFetchReportsAll5TabsTitleResolutionAndUTC8(t *testing.T) {
 	}
 
 	r3 := byKey["900003"]
-	if r3.WaitingOn != "you" || r3.Severity != platform.SeverityLow {
-		t.Errorf("unexpected 900003 waiting/sev: %q / %q", r3.WaitingOn, r3.Severity)
+	if r3.WaitingOn != "you" || r3.Severity != platform.SeverityLow || !r3.Detailed {
+		t.Errorf("unexpected 900003 waiting/sev/detailed: %q / %q / %v", r3.WaitingOn, r3.Severity, r3.Detailed)
 	}
 
 	r4 := byKey["900004"]
-	if r4.State != platform.ReportOutOfScope || r4.Severity != platform.SeverityCritical {
-		t.Errorf("unexpected 900004 state/sev: %q / %q", r4.State, r4.Severity)
+	if r4.State != platform.ReportOutOfScope || r4.Severity != platform.SeverityCritical || !r4.Detailed {
+		t.Errorf("unexpected 900004 state/sev/detailed: %q / %q / %v", r4.State, r4.Severity, r4.Detailed)
 	}
 	// 2026-08-27 16:00:00 CST == 2026-08-27T08:00:00Z UTC.
 	if want := time.Date(2026, 8, 27, 8, 0, 0, 0, time.UTC); !r4.SubmittedAt.Equal(want) {
 		t.Errorf("900004 SubmittedAt = %v, want %v", r4.SubmittedAt, want)
 	}
+	if len(r4.Events) != 1 || r4.Events[0].Author != "vb_triage" || r4.Events[0].AuthorRole != platform.EventRoleTriage || r4.Events[0].ExternalID != "vb-c-4" {
+		t.Errorf("unexpected 900004 events: %+v", r4.Events)
+	}
+	// 2026/08/28 08:00:00 CST == 2026-08-28T00:00:00Z UTC.
+	if wantEvAt := time.Date(2026, 8, 28, 0, 0, 0, 0, time.UTC); !r4.Events[0].At.Equal(wantEvAt) {
+		t.Errorf("900004 event At = %v, want %v", r4.Events[0].At, wantEvAt)
+	}
 
 	r1 := byKey["900001"]
-	if r1.State != platform.ReportResolved || r1.Severity != platform.SeverityHigh {
-		t.Errorf("unexpected 900001 state/sev: %q / %q", r1.State, r1.Severity)
+	if r1.State != platform.ReportResolved || r1.Severity != platform.SeverityHigh || !r1.Detailed {
+		t.Errorf("unexpected 900001 state/sev/detailed: %q / %q / %v", r1.State, r1.Severity, r1.Detailed)
 	}
 	if len(r1.Payments) == 0 || r1.Payments[0].Currency != "CNY" || r1.Payments[0].Amount != 3000 {
 		t.Errorf("unexpected 900001 payments: %+v", r1.Payments)
+	}
+	if r1.Comments != 2 || len(r1.Events) != 2 {
+		t.Fatalf("unexpected 900001 events (internal must be excluded): %+v", r1.Events)
+	}
+	if r1.Events[0].Kind != platform.EventCommentYou || r1.Events[0].Author != "sample_hacker" || r1.Events[0].AuthorRole != platform.EventRoleYou || r1.Events[0].Body != "Added extra PoC logs." || r1.Events[0].ExternalID != "101" {
+		t.Errorf("unexpected 900001 event[0]: %+v", r1.Events[0])
+	}
+	if !r1.Events[0].At.Equal(time.Unix(1787900000, 0).UTC()) {
+		t.Errorf("unexpected 900001 event[0].At: %v", r1.Events[0].At)
+	}
+	if r1.Events[1].Kind != platform.EventCommentProgram || r1.Events[1].Author != "acme_sec" || r1.Events[1].AuthorRole != platform.EventRoleProgram || r1.Events[1].Body != "Confirmed by vendor." || r1.Events[1].ExternalID != "102" {
+		t.Errorf("unexpected 900001 event[1]: %+v", r1.Events[1])
+	}
+	if wantC2 := time.Date(2026, 8, 29, 4, 0, 0, 0, time.UTC); !r1.Events[1].At.Equal(wantC2) {
+		t.Errorf("unexpected 900001 event[1].At: %v, want %v", r1.Events[1].At, wantC2)
+	}
+
+	// Re-run with known marker for 900001 and maxDetails=1: 900001 skipped, only 900004 fetched, 900002/900003 gated (Detailed=false).
+	var second []platform.Report
+	complete, err = c.FetchReports(context.Background(), map[string]string{r1.Key: r1.Marker}, 1, func(_ context.Context, batch []platform.Report) error {
+		second = append(second, batch...)
+		return nil
+	})
+	if err != nil || !complete {
+		t.Fatalf("FetchReports(known, maxDetails=1): complete=%v err=%v", complete, err)
+	}
+	if commentCalls["900001"] != 1 || commentCalls["900004"] != 2 || commentCalls["900002"] != 1 || commentCalls["900003"] != 1 {
+		t.Fatalf("unexpected commentCalls after known/maxDetails run: %+v", commentCalls)
+	}
+	byKey2 := map[string]platform.Report{}
+	for _, r := range second {
+		byKey2[r.Key] = r
+	}
+	if byKey2["900001"].Detailed || !byKey2["900004"].Detailed || byKey2["900002"].Detailed || byKey2["900003"].Detailed {
+		t.Fatalf("unexpected Detailed flags on second run: 900001=%v 900004=%v 900002=%v 900003=%v",
+			byKey2["900001"].Detailed, byKey2["900004"].Detailed, byKey2["900002"].Detailed, byKey2["900003"].Detailed)
 	}
 }
 

@@ -3,8 +3,10 @@ package issuehunt
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -14,6 +16,8 @@ import (
 const (
 	reportsPageSize    = 200
 	activitiesPageSize = 100
+	messagesPageSize   = 100
+	maxMessagePages    = 5
 )
 
 type pagedReports struct {
@@ -95,9 +99,10 @@ func (c *Client) ReportsConfigured() bool {
 
 // FetchReports implements platform.ReportFetcher.
 // It fetches GET /reports?perPage=200&page=1..N and GET /users/{userID}/activities
-// to populate Paid bounties from "report.rewarded" events (info.system != "point").
-// It NEVER calls /messages.
-func (c *Client) FetchReports(ctx context.Context, _ map[string]string, _ int, save platform.ReportsSaver) (bool, error) {
+// to populate Paid bounties from "report.rewarded" events (info.system != "point"),
+// and fetches GET /reports/{id}/messages (best-effort) for reports whose marker
+// changed up to maxDetails. It never fetches or stores write-ups or internal notes.
+func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxDetails int, save platform.ReportsSaver) (bool, error) {
 	if !c.authenticated() {
 		return false, ErrAuth
 	}
@@ -123,6 +128,7 @@ func (c *Client) FetchReports(ctx context.Context, _ map[string]string, _ int, s
 		return nil
 	}
 
+	details := 0
 	for pageNo := 1; ; pageNo++ {
 		if pageNo > maxPages {
 			_ = flush()
@@ -153,6 +159,22 @@ func (c *Client) FetchReports(ctx context.Context, _ map[string]string, _ int, s
 				}
 			}
 			r := c.convertReport(item, payments, actAt, itemPaymentsKnown)
+			if known[r.Key] != r.Marker {
+				if item.Messages != nil && item.Messages.Count == 0 {
+					r.Detailed = true
+				} else if details < maxDetails {
+					details++
+					msgs, ok, merr := c.fetchReportMessages(ctx, item.ID)
+					if merr != nil {
+						_ = flush()
+						return false, merr
+					}
+					if ok {
+						applyReportMessages(&r, msgs, userID)
+						r.Detailed = true
+					}
+				}
+			}
 			batch = append(batch, r)
 			if len(batch) >= 50 {
 				if err := flush(); err != nil {
@@ -409,7 +431,7 @@ func (c *Client) convertReport(item reportJSON, payments []platform.ReportPaymen
 		LastActivityAt:    lastActivity,
 		Comments:          comments,
 		Unread:            !item.Seen,
-		Detailed:          true,
+		Detailed:          false,
 		PaymentsKnown:     paymentsKnown,
 		Payments:          filteredPayments,
 		Marker:            fmt.Sprintf("%s|%s|%d|%.2f|%d|%v", rawState, sev, comments, totalPaid, len(filteredPayments), item.Seen),
@@ -418,7 +440,7 @@ func (c *Client) convertReport(item reportJSON, payments []platform.ReportPaymen
 		r.SubmittedAt = *submittedAt
 	}
 
-	// Allow-list metadata only (never write-up text or messages).
+	// Allow-list metadata only (never write-up text).
 	r.Raw, _ = json.Marshal(map[string]any{
 		"id":             item.ID,
 		"number":         item.Metadata.Number,
@@ -430,6 +452,186 @@ func (c *Client) convertReport(item reportJSON, payments []platform.ReportPaymen
 		"orgAssessment":  item.OrgAssessment,
 	})
 	return r
+}
+
+type messageActorJSON struct {
+	ID          string `json:"id"`
+	UniqueName  string `json:"uniqueName"`
+	DisplayName string `json:"displayName"`
+	Username    string `json:"username"`
+	Name        string `json:"name"`
+	Role        string `json:"role"`
+	Type        string `json:"type"`
+}
+
+type reportMessageJSON struct {
+	ID         string            `json:"id"`
+	Body       string            `json:"body"`
+	Message    string            `json:"message"`
+	Content    string            `json:"content"`
+	Text       string            `json:"text"`
+	Internal   bool              `json:"internal"`
+	IsInternal bool              `json:"isInternal"`
+	CreatedAt  string            `json:"createdAt"`
+	SentAt     string            `json:"sentAt"`
+	UpdatedAt  string            `json:"updatedAt"`
+	SenderID   string            `json:"senderId"`
+	SenderRole string            `json:"senderRole"`
+	UserRole   string            `json:"userRole"`
+	Role       string            `json:"role"`
+	Type       string            `json:"type"`
+	Sender     *messageActorJSON `json:"sender"`
+	User       *messageActorJSON `json:"user"`
+	Author     *messageActorJSON `json:"author"`
+}
+
+func (c *Client) fetchReportMessages(ctx context.Context, reportID string) ([]reportMessageJSON, bool, error) {
+	var all []reportMessageJSON
+	for pageNo := 1; pageNo <= maxMessagePages; pageNo++ {
+		path := fmt.Sprintf("/reports/%s/messages?page=%d&perPage=%d", url.PathEscape(reportID), pageNo, messagesPageSize)
+		var raw json.RawMessage
+		if err := c.getJSON(ctx, path, &raw); err != nil {
+			if errors.Is(err, ErrAuth) || ctx.Err() != nil {
+				return nil, false, err
+			}
+			if isHTTPStatus(err, 404, 403, 405) {
+				if pageNo == 1 {
+					return nil, true, nil
+				}
+				return all, true, nil
+			}
+			c.log.Debug("issuehunt: messages fetch unavailable", "report", reportID, "page", pageNo, "err", err)
+			return nil, false, nil
+		}
+
+		items, total, perPage, ok := decodeMessagesPage(raw)
+		if !ok {
+			c.log.Debug("issuehunt: unexpected messages payload", "report", reportID, "page", pageNo)
+			return nil, false, nil
+		}
+		all = append(all, items...)
+		if len(items) == 0 {
+			break
+		}
+		if perPage <= 0 {
+			perPage = messagesPageSize
+		}
+		if total > 0 {
+			if (pageNo-1)*perPage+len(items) >= total {
+				break
+			}
+		} else if len(items) < perPage {
+			break
+		}
+	}
+	return all, true, nil
+}
+
+func decodeMessagesPage(raw json.RawMessage) (items []reportMessageJSON, total, perPage int, ok bool) {
+	trimmed := strings.TrimSpace(string(raw))
+	if trimmed == "" || trimmed == "null" {
+		return nil, 0, 0, true
+	}
+	var direct []reportMessageJSON
+	if json.Unmarshal(raw, &direct) == nil {
+		return direct, 0, 0, true
+	}
+	var paged struct {
+		Data    []reportMessageJSON `json:"data"`
+		Total   int                 `json:"total"`
+		Count   int                 `json:"count"`
+		PerPage int                 `json:"perPage"`
+	}
+	if json.Unmarshal(raw, &paged) == nil {
+		tot := paged.Total
+		if tot == 0 {
+			tot = paged.Count
+		}
+		return paged.Data, tot, paged.PerPage, true
+	}
+	return nil, 0, 0, false
+}
+
+func applyReportMessages(r *platform.Report, msgs []reportMessageJSON, userID string) {
+	if len(msgs) == 0 {
+		return
+	}
+	var events []platform.ReportEvent
+	for _, m := range msgs {
+		if m.Internal || m.IsInternal {
+			continue
+		}
+		at := parseTime(firstNonEmpty(m.CreatedAt, m.SentAt, m.UpdatedAt))
+		if at == nil {
+			continue
+		}
+		actor := messageActorJSON{}
+		switch {
+		case m.Sender != nil:
+			actor = *m.Sender
+		case m.User != nil:
+			actor = *m.User
+		case m.Author != nil:
+			actor = *m.Author
+		}
+		senderID := firstNonEmpty(actor.ID, m.SenderID)
+		roleStr := strings.ToLower(firstNonEmpty(actor.Role, actor.Type, m.SenderRole, m.UserRole, m.Role, m.Type))
+		author := firstNonEmpty(actor.UniqueName, actor.Username, actor.DisplayName, actor.Name)
+		kind, role := classifyIssueHuntMessage(senderID, userID, roleStr)
+		body := platform.TrimEventBody(firstNonEmpty(m.Body, m.Message, m.Content, m.Text))
+		events = append(events, platform.ReportEvent{
+			At:         *at,
+			Kind:       kind,
+			Author:     author,
+			AuthorRole: role,
+			Body:       body,
+			ExternalID: strings.TrimSpace(m.ID),
+		})
+	}
+	if len(events) == 0 {
+		return
+	}
+	slices.SortStableFunc(events, func(a, b platform.ReportEvent) int {
+		return a.At.Compare(b.At)
+	})
+	r.Events = append(r.Events, events...)
+	if len(events) > r.Comments {
+		r.Comments = len(events)
+	}
+	for i := range events {
+		at := events[i].At
+		if events[i].Kind == platform.EventCommentYou {
+			if r.LastHunterActivityAt == nil || at.After(*r.LastHunterActivityAt) {
+				t := at
+				r.LastHunterActivityAt = &t
+			}
+		} else {
+			if r.LastProgramActivityAt == nil || at.After(*r.LastProgramActivityAt) {
+				t := at
+				r.LastProgramActivityAt = &t
+			}
+		}
+		if r.LastActivityAt == nil || at.After(*r.LastActivityAt) {
+			t := at
+			r.LastActivityAt = &t
+		}
+	}
+}
+
+func classifyIssueHuntMessage(senderID, userID, roleStr string) (kind, role string) {
+	if (userID != "" && senderID == userID) ||
+		roleStr == "researcher" || roleStr == "hunter" || roleStr == "reporter" || roleStr == "user" || roleStr == "you" {
+		return platform.EventCommentYou, platform.EventRoleYou
+	}
+	if strings.Contains(roleStr, "bot") || strings.Contains(roleStr, "system") {
+		return platform.EventCommentProgram, platform.EventRoleBot
+	}
+	if strings.Contains(roleStr, "triage") || strings.Contains(roleStr, "staff") ||
+		strings.Contains(roleStr, "admin") || strings.Contains(roleStr, "moderator") ||
+		strings.Contains(roleStr, "issuehunt") {
+		return platform.EventCommentProgram, platform.EventRoleTriage
+	}
+	return platform.EventCommentProgram, platform.EventRoleProgram
 }
 
 func effectiveAssessment(item reportJSON, fallbackSev string) (sev string, cvss *float64) {

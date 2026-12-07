@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -17,7 +18,7 @@ type reportListJSON struct {
 }
 
 // reportItemJSON captures metadata-only fields from GET /reports.
-// HuntDeck NEVER fetches report write-ups or comment bodies.
+// HuntDeck NEVER fetches report write-ups (/writeup).
 type reportItemJSON struct {
 	ID                string   `json:"id"`
 	Title             string   `json:"title"`
@@ -70,9 +71,11 @@ func (c *Client) ReportsConfigured() bool {
 }
 
 // FetchReports implements platform.ReportFetcher.
-// It fetches report metadata from GET /reports?size=100&page=1..N and payout
-// metadata from GET /payouts (if exposed), never fetching write-ups or comments.
-func (c *Client) FetchReports(ctx context.Context, _ map[string]string, _ int, save platform.ReportsSaver) (bool, error) {
+// It fetches report metadata from GET /reports?size=100&page=1..N, payout
+// metadata from GET /payouts (if exposed), and best-effort comments from
+// GET /reports/{id}/comments up to maxDetails when markers change. It NEVER
+// fetches write-ups (/writeup) or internal notes.
+func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxDetails int, save platform.ReportsSaver) (bool, error) {
 	if !c.authenticated() {
 		return false, platform.ErrNoWebLogin
 	}
@@ -91,13 +94,13 @@ func (c *Client) FetchReports(ctx context.Context, _ map[string]string, _ int, s
 
 	for pageNo := 1; ; pageNo++ {
 		if pageNo > maxPages {
-			_ = c.saveReportItems(ctx, allItems, payouts, payoutsKnown, save)
+			_ = c.saveReportItems(ctx, allItems, payouts, payoutsKnown, known, maxDetails, save)
 			return false, fmt.Errorf("gobugfree: reports exceeded %d pages", maxPages)
 		}
 		var page reportListJSON
 		u := fmt.Sprintf("/reports?size=%d&page=%d", reportPageSize, pageNo)
 		if err := c.getJSON(ctx, u, &page); err != nil {
-			_ = c.saveReportItems(ctx, allItems, payouts, payoutsKnown, save)
+			_ = c.saveReportItems(ctx, allItems, payouts, payoutsKnown, known, maxDetails, save)
 			return false, fmt.Errorf("gobugfree: reports page %d: %w", pageNo, err)
 		}
 		if len(page.Items) == 0 {
@@ -124,17 +127,32 @@ func (c *Client) FetchReports(ctx context.Context, _ map[string]string, _ int, s
 		}
 	}
 
-	if err := c.saveReportItems(ctx, allItems, payouts, payoutsKnown, save); err != nil {
+	if err := c.saveReportItems(ctx, allItems, payouts, payoutsKnown, known, maxDetails, save); err != nil {
 		return false, err
 	}
 	return true, nil
 }
 
-func (c *Client) saveReportItems(ctx context.Context, items []reportItemJSON, payouts []payoutEntry, payoutsKnown bool, save platform.ReportsSaver) error {
+func (c *Client) saveReportItems(ctx context.Context, items []reportItemJSON, payouts []payoutEntry, payoutsKnown bool, known map[string]string, maxDetails int, save platform.ReportsSaver) error {
 	if len(items) == 0 {
 		return nil
 	}
 	matched := matchPayouts(items, payouts)
+	ordered := slices.Clone(items)
+	slices.SortStableFunc(ordered, func(a, b reportItemJSON) int {
+		ta, tb := parseTime(a.SubmittedAt), parseTime(b.SubmittedAt)
+		switch {
+		case ta == nil && tb == nil:
+			return 0
+		case ta == nil:
+			return 1
+		case tb == nil:
+			return -1
+		default:
+			return tb.Compare(*ta)
+		}
+	})
+
 	var batch []platform.Report
 	flush := func() error {
 		if len(batch) == 0 {
@@ -146,11 +164,24 @@ func (c *Client) saveReportItems(ctx context.Context, items []reportItemJSON, pa
 		batch = nil
 		return nil
 	}
-	for _, item := range items {
+	details := 0
+	for _, item := range ordered {
 		id := strings.TrimSpace(item.ID)
 		r := c.convertReport(item, matched[id], payoutsKnown)
 		if r.SubmittedAt.IsZero() {
 			continue
+		}
+		if known[r.Key] != r.Marker && details < maxDetails {
+			details++
+			comments, ok, err := c.fetchReportComments(ctx, id)
+			if err != nil {
+				_ = flush()
+				return err
+			}
+			if ok {
+				applyReportComments(&r, comments)
+				r.Detailed = true
+			}
 		}
 		batch = append(batch, r)
 		if len(batch) >= 25 {
@@ -364,7 +395,7 @@ func (c *Client) convertReport(item reportItemJSON, payments []platform.ReportPa
 		ClosedAt:          closedAt,
 		LastActivityAt:    updatedAt,
 		WaitingOn:         waitingOn,
-		Detailed:          true,
+		Detailed:          false,
 		PaymentsKnown:     paymentsKnown,
 		Payments:          payments,
 		Marker:            fmt.Sprintf("%s|%s|%.2f|%s", item.Status, sev, totalPaid, item.UpdatedAt),
@@ -373,7 +404,7 @@ func (c *Client) convertReport(item reportItemJSON, payments []platform.ReportPa
 		r.SubmittedAt = *submittedAt
 	}
 
-	// Allow-list metadata fields only (never write-ups or comments).
+	// Allow-list metadata fields only (never write-ups).
 	r.Raw, _ = json.Marshal(map[string]any{
 		"id":                id,
 		"orgSlug":           orgSlug,
@@ -386,6 +417,183 @@ func (c *Client) convertReport(item reportItemJSON, payments []platform.ReportPa
 		"updatedAt":         item.UpdatedAt,
 	})
 	return r
+}
+
+type commentActorJSON struct {
+	Username     string `json:"username"`
+	Handle       string `json:"handle"`
+	DisplayName  string `json:"displayName"`
+	Name         string `json:"name"`
+	Role         string `json:"role"`
+	Type         string `json:"type"`
+	IsStaff      *bool  `json:"isStaff"`
+	IsResearcher *bool  `json:"isResearcher"`
+}
+
+type reportCommentJSON struct {
+	ID         json.RawMessage   `json:"id"`
+	Body       string            `json:"body"`
+	Comment    string            `json:"comment"`
+	Message    string            `json:"message"`
+	Content    string            `json:"content"`
+	Text       string            `json:"text"`
+	Internal   bool              `json:"internal"`
+	IsInternal bool              `json:"isInternal"`
+	Private    bool              `json:"private"`
+	Visibility string            `json:"visibility"`
+	Role       string            `json:"role"`
+	AuthorRole string            `json:"authorRole"`
+	UserRole   string            `json:"userRole"`
+	Type       string            `json:"type"`
+	CreatedAt  string            `json:"createdAt"`
+	Created    string            `json:"created_at"`
+	UpdatedAt  string            `json:"updatedAt"`
+	Author     *commentActorJSON `json:"author"`
+	User       *commentActorJSON `json:"user"`
+	CreatedBy  *commentActorJSON `json:"createdBy"`
+}
+
+func (c *Client) fetchReportComments(ctx context.Context, reportID string) ([]reportCommentJSON, bool, error) {
+	path := fmt.Sprintf("/reports/%s/comments", url.PathEscape(reportID))
+	var raw json.RawMessage
+	if err := c.getJSON(ctx, path, &raw); err != nil {
+		if errors.Is(err, ErrSessionExpired) || ctx.Err() != nil {
+			return nil, false, err
+		}
+		if errors.Is(err, errNotFound) {
+			return nil, true, nil
+		}
+		var ae *apiError
+		if errors.As(err, &ae) && (ae.Status == 403 || ae.Status == 404 || ae.Status == 405) {
+			return nil, true, nil
+		}
+		c.log.Debug("gobugfree: comments fetch unavailable", "report", reportID, "err", err)
+		return nil, false, nil
+	}
+	items, ok := decodeCommentItems(raw)
+	if !ok {
+		c.log.Debug("gobugfree: unexpected comments payload", "report", reportID)
+		return nil, false, nil
+	}
+	return items, true, nil
+}
+
+func decodeCommentItems(raw json.RawMessage) ([]reportCommentJSON, bool) {
+	trimmed := strings.TrimSpace(string(raw))
+	if trimmed == "" || trimmed == "null" {
+		return nil, true
+	}
+	var direct []reportCommentJSON
+	if json.Unmarshal(raw, &direct) == nil {
+		return direct, true
+	}
+	var wrapped struct {
+		Items    []reportCommentJSON `json:"items"`
+		Data     []reportCommentJSON `json:"data"`
+		Comments []reportCommentJSON `json:"comments"`
+	}
+	if json.Unmarshal(raw, &wrapped) == nil {
+		switch {
+		case wrapped.Items != nil:
+			return wrapped.Items, true
+		case wrapped.Data != nil:
+			return wrapped.Data, true
+		case wrapped.Comments != nil:
+			return wrapped.Comments, true
+		default:
+			return nil, true
+		}
+	}
+	return nil, false
+}
+
+func applyReportComments(r *platform.Report, comments []reportCommentJSON) {
+	if len(comments) == 0 {
+		return
+	}
+	var events []platform.ReportEvent
+	for _, cm := range comments {
+		if cm.Internal || cm.IsInternal || cm.Private ||
+			strings.EqualFold(strings.TrimSpace(cm.Visibility), "internal") ||
+			strings.EqualFold(strings.TrimSpace(cm.Visibility), "private") {
+			continue
+		}
+		at := parseTime(firstNonEmpty(cm.CreatedAt, cm.Created, cm.UpdatedAt))
+		if at == nil {
+			continue
+		}
+		actor := commentActorJSON{}
+		switch {
+		case cm.Author != nil:
+			actor = *cm.Author
+		case cm.User != nil:
+			actor = *cm.User
+		case cm.CreatedBy != nil:
+			actor = *cm.CreatedBy
+		}
+		author := firstNonEmpty(actor.Username, actor.Handle, actor.DisplayName, actor.Name)
+		roleStr := strings.ToLower(firstNonEmpty(cm.AuthorRole, cm.UserRole, cm.Role, actor.Role, actor.Type, cm.Type))
+		kind, role := classifyCommentRole(actor, roleStr)
+		body := platform.TrimEventBody(firstNonEmpty(cm.Body, cm.Comment, cm.Message, cm.Content, cm.Text))
+		extID := strings.Trim(strings.TrimSpace(string(cm.ID)), `"`)
+		if extID == "null" {
+			extID = ""
+		}
+		events = append(events, platform.ReportEvent{
+			At:         *at,
+			Kind:       kind,
+			Author:     author,
+			AuthorRole: role,
+			Body:       body,
+			ExternalID: extID,
+		})
+	}
+	if len(events) == 0 {
+		return
+	}
+	slices.SortStableFunc(events, func(a, b platform.ReportEvent) int {
+		return a.At.Compare(b.At)
+	})
+	r.Events = append(r.Events, events...)
+	r.Comments = len(events)
+	for i := range events {
+		at := events[i].At
+		if events[i].Kind == platform.EventCommentYou {
+			if r.LastHunterActivityAt == nil || at.After(*r.LastHunterActivityAt) {
+				t := at
+				r.LastHunterActivityAt = &t
+			}
+		} else {
+			if r.LastProgramActivityAt == nil || at.After(*r.LastProgramActivityAt) {
+				t := at
+				r.LastProgramActivityAt = &t
+			}
+		}
+		if r.LastActivityAt == nil || at.After(*r.LastActivityAt) {
+			t := at
+			r.LastActivityAt = &t
+		}
+	}
+}
+
+func classifyCommentRole(actor commentActorJSON, roleStr string) (kind, role string) {
+	if (actor.IsResearcher != nil && *actor.IsResearcher) ||
+		roleStr == "researcher" || roleStr == "hunter" || roleStr == "reporter" ||
+		roleStr == "author" || roleStr == "submitter" || roleStr == "you" {
+		return platform.EventCommentYou, platform.EventRoleYou
+	}
+	if strings.Contains(roleStr, "bot") || strings.Contains(roleStr, "system") {
+		return platform.EventCommentProgram, platform.EventRoleBot
+	}
+	if strings.Contains(roleStr, "triage") {
+		return platform.EventCommentProgram, platform.EventRoleTriage
+	}
+	if (actor.IsStaff != nil && *actor.IsStaff) ||
+		strings.Contains(roleStr, "staff") || strings.Contains(roleStr, "admin") ||
+		strings.Contains(roleStr, "moderator") || strings.Contains(roleStr, "gobugfree") {
+		return platform.EventCommentProgram, platform.EventRoleStaff
+	}
+	return platform.EventCommentProgram, platform.EventRoleProgram
 }
 
 func mapReportState(status string) (state, waitingOn string) {

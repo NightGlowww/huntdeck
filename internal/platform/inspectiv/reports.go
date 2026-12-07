@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -54,7 +55,8 @@ type transactionsPageJSON struct {
 }
 
 // submissionItemJSON captures metadata-only fields from /submissions/list/.
-// HuntDeck NEVER calls /submissions/{uuid}/ or /threads/{uuid}/.
+// Per-submission detail fetches allow-list ONLY thread/comment fields and NEVER
+// read or store descriptions, PoCs, or write-ups.
 type submissionItemJSON struct {
 	UUID              string                   `json:"uuid"`
 	Title             string                   `json:"title"`
@@ -78,8 +80,10 @@ func (c *Client) ReportsConfigured() bool { return c.authenticated() }
 // FetchReports implements platform.ReportFetcher.
 // It paginates GET /submissions/list/?page=1..N (omitting start_date and
 // end_date) plus /transactions/list/ and /transactions/researcher-pending/ for
-// payout dates/statuses, and NEVER fetches /submissions/{uuid}/ or /threads/{uuid}/.
-func (c *Client) FetchReports(ctx context.Context, _ map[string]string, _ int, save platform.ReportsSaver) (bool, error) {
+// payout dates/statuses, and fetches allow-listed thread/comment fields from
+// /submissions/{uuid}/ and /threads/{thread_uuid}/ for reports whose marker
+// changed (up to maxDetails). It NEVER fetches or stores write-ups/PoCs/internal notes.
+func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxDetails int, save platform.ReportsSaver) (bool, error) {
 	if !c.authenticated() {
 		return false, platform.ErrNoWebLogin
 	}
@@ -95,15 +99,33 @@ func (c *Client) FetchReports(ctx context.Context, _ map[string]string, _ int, s
 
 	seen := map[string]bool{}
 	var all []platform.Report
-	flushAll := func() error {
+	flushAll := func(fetchComments bool) error {
 		titleCounts := map[string]int{}
 		for _, r := range all {
 			if tk := txnTitleKey(r.ProgramHandle, r.Title); tk != "" {
 				titleCounts[tk]++
 			}
 		}
+		slices.SortStableFunc(all, func(a, b platform.Report) int {
+			return b.SubmittedAt.Compare(a.SubmittedAt)
+		})
+		details := 0
+		c.stateMu.RLock()
+		myUser := strings.TrimSpace(c.username)
+		c.stateMu.RUnlock()
 		for i := range all {
 			enrichSubmissionPayments(&all[i], txnIndex, titleCounts)
+			if fetchComments && known[all[i].Key] != all[i].Marker && details < maxDetails {
+				details++
+				msgs, ok, cerr := c.fetchSubmissionComments(ctx, all[i].Key)
+				if cerr != nil {
+					return cerr
+				}
+				if ok {
+					applyThreadMessages(&all[i], msgs, myUser)
+					all[i].Detailed = true
+				}
+			}
 		}
 		for i := 0; i < len(all); i += 25 {
 			end := min(i+25, len(all))
@@ -116,13 +138,13 @@ func (c *Client) FetchReports(ctx context.Context, _ map[string]string, _ int, s
 
 	for pageNo := 1; ; pageNo++ {
 		if pageNo > maxPages {
-			_ = flushAll()
+			_ = flushAll(false)
 			return false, fmt.Errorf("inspectiv: reports exceeded %d pages", maxPages)
 		}
 		var page submissionsPageJSON
 		u := fmt.Sprintf("/submissions/list/?page=%d", pageNo)
 		if err := c.getJSON(ctx, u, &page); err != nil {
-			_ = flushAll()
+			_ = flushAll(false)
 			return false, fmt.Errorf("inspectiv: reports page %d: %w", pageNo, err)
 		}
 
@@ -150,7 +172,7 @@ func (c *Client) FetchReports(ctx context.Context, _ map[string]string, _ int, s
 		}
 	}
 
-	if err := flushAll(); err != nil {
+	if err := flushAll(true); err != nil {
 		return false, err
 	}
 	return true, nil
@@ -370,7 +392,7 @@ func (c *Client) convertSubmission(item submissionItemJSON) platform.Report {
 		Severity:      sev,
 		SeverityLabel: sevLabel,
 		WaitingOn:     waitingOn,
-		Detailed:      true,
+		Detailed:      false,
 		PaymentsKnown: true,
 		Payments:      payments,
 		Marker:        fmt.Sprintf("%d|%d|%d|%.2f|%s", item.Status, item.Resolution, item.Priority, item.Payout, strings.TrimSpace(item.BountyStatus)),
@@ -392,6 +414,289 @@ func (c *Client) convertSubmission(item submissionItemJSON) platform.Report {
 		"program_uuid":       item.Program.UUID,
 	})
 	return r
+}
+
+// submissionDetailJSON allow-lists ONLY thread references and comments/messages,
+// never description, PoC, impact, or write-up fields.
+type submissionDetailJSON struct {
+	Thread     json.RawMessage `json:"thread"`
+	ThreadUUID string          `json:"thread_uuid"`
+	Comments   []threadMsgJSON `json:"comments"`
+	Messages   []threadMsgJSON `json:"messages"`
+}
+
+type threadActorJSON struct {
+	UUID         string `json:"uuid"`
+	Username     string `json:"username"`
+	Handle       string `json:"handle"`
+	DisplayName  string `json:"display_name"`
+	FullName     string `json:"full_name"`
+	Name         string `json:"name"`
+	Role         string `json:"role"`
+	RoleDisplay  string `json:"role_display"`
+	UserType     string `json:"user_type"`
+	Type         string `json:"type"`
+	IsResearcher *bool  `json:"is_researcher"`
+	IsStaff      *bool  `json:"is_staff"`
+	IsTriage     *bool  `json:"is_triage"`
+}
+
+type threadMsgJSON struct {
+	UUID        string           `json:"uuid"`
+	ID          json.RawMessage  `json:"id"`
+	Message     string           `json:"message"`
+	Body        string           `json:"body"`
+	Comment     string           `json:"comment"`
+	Content     string           `json:"content"`
+	Text        string           `json:"text"`
+	Internal    bool             `json:"internal"`
+	IsInternal  bool             `json:"is_internal"`
+	IsPrivate   bool             `json:"is_private"`
+	Private     bool             `json:"private"`
+	DateCreated string           `json:"date_created"`
+	CreatedAt   string           `json:"created_at"`
+	Timestamp   string           `json:"timestamp"`
+	AuthorRole  string           `json:"author_role"`
+	Role        string           `json:"role"`
+	UserType    string           `json:"user_type"`
+	Type        string           `json:"type"`
+	Author      *threadActorJSON `json:"author"`
+	User        *threadActorJSON `json:"user"`
+	Sender      *threadActorJSON `json:"sender"`
+	CreatedBy   *threadActorJSON `json:"created_by"`
+}
+
+func (c *Client) fetchSubmissionComments(ctx context.Context, subUUID string) ([]threadMsgJSON, bool, error) {
+	var detail submissionDetailJSON
+	path := fmt.Sprintf("/submissions/%s/", url.PathEscape(subUUID))
+	if err := c.getJSON(ctx, path, &detail); err != nil {
+		if errors.Is(err, ErrSessionExpired) || ctx.Err() != nil {
+			return nil, false, err
+		}
+		if isUnavailableStatus(err) {
+			return nil, true, nil
+		}
+		c.log.Debug("inspectiv: submission detail unavailable", "submission", subUUID, "err", err)
+		return nil, false, nil
+	}
+
+	var msgs []threadMsgJSON
+	msgs = append(msgs, detail.Comments...)
+	msgs = append(msgs, detail.Messages...)
+
+	threadUUID, embedded := parseThreadRef(detail.Thread)
+	if threadUUID == "" {
+		threadUUID = strings.TrimSpace(detail.ThreadUUID)
+	} else if strings.TrimSpace(detail.ThreadUUID) != "" {
+		threadUUID = strings.TrimSpace(detail.ThreadUUID)
+	}
+	msgs = append(msgs, embedded...)
+
+	if threadUUID != "" {
+		var raw json.RawMessage
+		tpath := fmt.Sprintf("/threads/%s/", url.PathEscape(threadUUID))
+		if err := c.getJSON(ctx, tpath, &raw); err != nil {
+			if errors.Is(err, ErrSessionExpired) || ctx.Err() != nil {
+				return nil, false, err
+			}
+			if isUnavailableStatus(err) {
+				return dedupThreadMessages(msgs), true, nil
+			}
+			c.log.Debug("inspectiv: thread fetch unavailable", "thread", threadUUID, "err", err)
+			return nil, false, nil
+		}
+		tmsgs, ok := decodeThreadMessages(raw)
+		if !ok {
+			c.log.Debug("inspectiv: unexpected thread payload", "thread", threadUUID)
+			return nil, false, nil
+		}
+		msgs = append(msgs, tmsgs...)
+	}
+
+	return dedupThreadMessages(msgs), true, nil
+}
+
+func isUnavailableStatus(err error) bool {
+	var ae *apiError
+	return errors.As(err, &ae) && (ae.StatusCode == http.StatusNotFound || ae.StatusCode == http.StatusForbidden || ae.StatusCode == http.StatusMethodNotAllowed)
+}
+
+func parseThreadRef(raw json.RawMessage) (string, []threadMsgJSON) {
+	trimmed := strings.TrimSpace(string(raw))
+	if trimmed == "" || trimmed == "null" {
+		return "", nil
+	}
+	var s string
+	if json.Unmarshal(raw, &s) == nil {
+		return strings.TrimSpace(s), nil
+	}
+	var obj struct {
+		UUID     string          `json:"uuid"`
+		ID       string          `json:"id"`
+		Messages []threadMsgJSON `json:"messages"`
+		Comments []threadMsgJSON `json:"comments"`
+		Results  []threadMsgJSON `json:"results"`
+	}
+	if json.Unmarshal(raw, &obj) == nil {
+		var embedded []threadMsgJSON
+		embedded = append(embedded, obj.Messages...)
+		embedded = append(embedded, obj.Comments...)
+		embedded = append(embedded, obj.Results...)
+		return firstNonEmpty(strings.TrimSpace(obj.UUID), strings.TrimSpace(obj.ID)), embedded
+	}
+	return "", nil
+}
+
+func decodeThreadMessages(raw json.RawMessage) ([]threadMsgJSON, bool) {
+	trimmed := strings.TrimSpace(string(raw))
+	if trimmed == "" || trimmed == "null" {
+		return nil, true
+	}
+	var direct []threadMsgJSON
+	if json.Unmarshal(raw, &direct) == nil {
+		return direct, true
+	}
+	var wrapped struct {
+		Results  []threadMsgJSON `json:"results"`
+		Messages []threadMsgJSON `json:"messages"`
+		Comments []threadMsgJSON `json:"comments"`
+		Posts    []threadMsgJSON `json:"posts"`
+	}
+	if json.Unmarshal(raw, &wrapped) == nil {
+		var out []threadMsgJSON
+		out = append(out, wrapped.Results...)
+		out = append(out, wrapped.Messages...)
+		out = append(out, wrapped.Comments...)
+		out = append(out, wrapped.Posts...)
+		return out, true
+	}
+	return nil, false
+}
+
+func dedupThreadMessages(msgs []threadMsgJSON) []threadMsgJSON {
+	if len(msgs) <= 1 {
+		return msgs
+	}
+	seen := map[string]bool{}
+	out := make([]threadMsgJSON, 0, len(msgs))
+	for _, m := range msgs {
+		extID := threadMsgExtID(m)
+		if extID != "" {
+			if seen[extID] {
+				continue
+			}
+			seen[extID] = true
+		}
+		out = append(out, m)
+	}
+	return out
+}
+
+func threadMsgExtID(m threadMsgJSON) string {
+	if u := strings.TrimSpace(m.UUID); u != "" {
+		return u
+	}
+	s := strings.Trim(strings.TrimSpace(string(m.ID)), `"`)
+	if s == "null" {
+		return ""
+	}
+	return s
+}
+
+func applyThreadMessages(r *platform.Report, msgs []threadMsgJSON, myUser string) {
+	if len(msgs) == 0 {
+		return
+	}
+	var events []platform.ReportEvent
+	for _, m := range msgs {
+		if m.Internal || m.IsInternal || m.IsPrivate || m.Private ||
+			strings.Contains(strings.ToLower(m.Type), "internal") {
+			continue
+		}
+		at := parseTime(firstNonEmpty(m.DateCreated, m.CreatedAt, m.Timestamp))
+		if at == nil {
+			continue
+		}
+		actor := threadActorJSON{}
+		switch {
+		case m.Author != nil:
+			actor = *m.Author
+		case m.User != nil:
+			actor = *m.User
+		case m.Sender != nil:
+			actor = *m.Sender
+		case m.CreatedBy != nil:
+			actor = *m.CreatedBy
+		}
+		author := firstNonEmpty(
+			strings.TrimSpace(actor.Username),
+			strings.TrimSpace(actor.Handle),
+			strings.TrimSpace(actor.DisplayName),
+			strings.TrimSpace(actor.Name),
+			strings.TrimSpace(actor.FullName),
+		)
+		roleStr := strings.ToLower(firstNonEmpty(
+			m.AuthorRole, m.Role, m.UserType,
+			actor.Role, actor.RoleDisplay, actor.UserType, actor.Type, m.Type,
+		))
+		kind, role := classifyThreadActor(actor, author, myUser, roleStr)
+		body := platform.TrimEventBody(firstNonEmpty(m.Message, m.Body, m.Comment, m.Content, m.Text))
+		events = append(events, platform.ReportEvent{
+			At:         *at,
+			Kind:       kind,
+			Author:     author,
+			AuthorRole: role,
+			Body:       body,
+			ExternalID: threadMsgExtID(m),
+		})
+	}
+	if len(events) == 0 {
+		return
+	}
+	slices.SortStableFunc(events, func(a, b platform.ReportEvent) int {
+		return a.At.Compare(b.At)
+	})
+	r.Events = append(r.Events, events...)
+	r.Comments = len(events)
+	for i := range events {
+		at := events[i].At
+		if events[i].Kind == platform.EventCommentYou {
+			if r.LastHunterActivityAt == nil || at.After(*r.LastHunterActivityAt) {
+				t := at
+				r.LastHunterActivityAt = &t
+			}
+		} else {
+			if r.LastProgramActivityAt == nil || at.After(*r.LastProgramActivityAt) {
+				t := at
+				r.LastProgramActivityAt = &t
+			}
+		}
+		if r.LastActivityAt == nil || at.After(*r.LastActivityAt) {
+			t := at
+			r.LastActivityAt = &t
+		}
+	}
+}
+
+func classifyThreadActor(actor threadActorJSON, author, myUser, roleStr string) (kind, role string) {
+	if (actor.IsResearcher != nil && *actor.IsResearcher) ||
+		(myUser != "" && author != "" && strings.EqualFold(author, myUser)) ||
+		strings.Contains(roleStr, "researcher") || strings.Contains(roleStr, "hunter") ||
+		strings.Contains(roleStr, "reporter") || roleStr == "you" {
+		return platform.EventCommentYou, platform.EventRoleYou
+	}
+	if strings.Contains(roleStr, "bot") || strings.Contains(roleStr, "system") {
+		return platform.EventCommentProgram, platform.EventRoleBot
+	}
+	if (actor.IsTriage != nil && *actor.IsTriage) || strings.Contains(roleStr, "triage") {
+		return platform.EventCommentProgram, platform.EventRoleTriage
+	}
+	if (actor.IsStaff != nil && *actor.IsStaff) ||
+		strings.Contains(roleStr, "staff") || strings.Contains(roleStr, "admin") ||
+		strings.Contains(roleStr, "moderator") || strings.Contains(roleStr, "inspectiv") {
+		return platform.EventCommentProgram, platform.EventRoleStaff
+	}
+	return platform.EventCommentProgram, platform.EventRoleProgram
 }
 
 func mapSubmissionState(status, resolution int) (state, waitingOn string) {

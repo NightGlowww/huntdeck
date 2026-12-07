@@ -3,7 +3,9 @@ package vulbox
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -29,7 +31,7 @@ type pagedReports struct {
 }
 
 // reportItemJSON captures metadata-only fields from /hacker/vulnerability/list.
-// HuntDeck NEVER fetches write-up bodies (/hacker/bugs/detail/base) or comments.
+// HuntDeck NEVER fetches write-up bodies (/hacker/bugs/detail/base).
 type reportItemJSON struct {
 	ID                flexInt64  `json:"id"`
 	BugLongID         string     `json:"bug_long_id"`
@@ -99,9 +101,11 @@ func (c *Client) ReportsConfigured() bool { return c.authenticated() }
 // FetchReports implements platform.ReportFetcher.
 // It iterates all 5 report type tabs, deduplicates by report ID, resolves
 // missing Enterprise SRC program titles via /hacker/vulnerability/projects/submitted,
-// converts UTC+8 timestamps to UTC, and emits CNY payments. It NEVER fetches
-// write-up bodies or comments.
-func (c *Client) FetchReports(ctx context.Context, _ map[string]string, _ int, save platform.ReportsSaver) (bool, error) {
+// converts UTC+8 timestamps to UTC, emits CNY payments, and fetches
+// /hacker/bugs/comments?bug_id={id} (best-effort) for reports whose marker
+// changed up to maxDetails. It NEVER fetches write-up bodies (/hacker/bugs/detail/base)
+// or internal notes.
+func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxDetails int, save platform.ReportsSaver) (bool, error) {
 	if !c.authenticated() {
 		return false, platform.ErrNoWebLogin
 	}
@@ -125,6 +129,7 @@ func (c *Client) FetchReports(ctx context.Context, _ map[string]string, _ int, s
 		return nil
 	}
 
+	details := 0
 	for _, tab := range reportTabs {
 		for pageNo := 1; ; pageNo++ {
 			if pageNo > maxPages {
@@ -154,6 +159,18 @@ func (c *Client) FetchReports(ctx context.Context, _ map[string]string, _ int, s
 				r := c.convertReport(item, titles)
 				if r.Key == "" || r.SubmittedAt.IsZero() {
 					continue
+				}
+				if known[r.Key] != r.Marker && details < maxDetails {
+					details++
+					comments, ok, cerr := c.fetchReportComments(ctx, id)
+					if cerr != nil {
+						_ = flush()
+						return false, cerr
+					}
+					if ok {
+						applyBugComments(&r, comments)
+						r.Detailed = true
+					}
 				}
 				batch = append(batch, r)
 				if len(batch) >= 25 {
@@ -328,7 +345,7 @@ func (c *Client) convertReport(item reportItemJSON, titles map[int64]string) pla
 		ClosedAt:       closedAt,
 		LastActivityAt: updatedAt,
 		WaitingOn:      waitingOn,
-		Detailed:       true,
+		Detailed:       false,
 		PaymentsKnown:  true,
 		Payments:       payments,
 		Marker:         fmt.Sprintf("%d|%d|%s|%.2f|%.2f|%s", status, item.BugValid, sev, bounty, bonus, item.UpdateAt.String()),
@@ -337,7 +354,7 @@ func (c *Client) convertReport(item reportItemJSON, titles map[int64]string) pla
 		r.SubmittedAt = *submittedAt
 	}
 
-	// Allow-list metadata only (never write-ups or comments).
+	// Allow-list metadata only (never write-ups).
 	r.Raw, _ = json.Marshal(map[string]any{
 		"id":                 id,
 		"bug_long_id":        item.BugLongID,
@@ -352,6 +369,221 @@ func (c *Client) convertReport(item reportItemJSON, titles map[int64]string) pla
 		"bug_total_score":    item.BugTotalScore.Int64(),
 	})
 	return r
+}
+
+type bugCommentActorJSON struct {
+	Username string     `json:"username"`
+	UserName string     `json:"user_name"`
+	Nickname string     `json:"nickname"`
+	Name     string     `json:"name"`
+	Role     flexString `json:"role"`
+	Type     flexString `json:"type"`
+}
+
+type bugCommentJSON struct {
+	ID         flexInt64            `json:"id"`
+	CommentID  flexInt64            `json:"comment_id"`
+	UUID       flexString           `json:"uuid"`
+	Content    string               `json:"content"`
+	Comment    string               `json:"comment"`
+	Body       string               `json:"body"`
+	Message    string               `json:"message"`
+	Text       string               `json:"text"`
+	CreatedAt  flexString           `json:"created_at"`
+	CreateTime flexString           `json:"create_time"`
+	AddTime    flexString           `json:"add_time"`
+	Time       flexString           `json:"time"`
+	Internal   flexBool             `json:"internal"`
+	IsInternal flexBool             `json:"is_internal"`
+	Private    flexBool             `json:"private"`
+	IsPrivate  flexBool             `json:"is_private"`
+	Role       flexString           `json:"role"`
+	UserType   flexString           `json:"user_type"`
+	AuthorType flexString           `json:"author_type"`
+	Identity   flexString           `json:"identity"`
+	Type       flexString           `json:"type"`
+	IsSelf     *flexBool            `json:"is_self"`
+	IsHacker   *flexBool            `json:"is_hacker"`
+	IsAuthor   *flexBool            `json:"is_author"`
+	Username   string               `json:"username"`
+	UserName   string               `json:"user_name"`
+	Nickname   string               `json:"nickname"`
+	Author     json.RawMessage      `json:"author"`
+	User       *bugCommentActorJSON `json:"user"`
+}
+
+func (c *Client) fetchReportComments(ctx context.Context, bugID int64) ([]bugCommentJSON, bool, error) {
+	path := fmt.Sprintf("/hacker/bugs/comments?bug_id=%d", bugID)
+	var raw json.RawMessage
+	if err := c.getJSON(ctx, path, nil, &raw); err != nil {
+		if errors.Is(err, ErrSessionExpired) || errors.Is(err, ErrMFARequired) || errors.Is(err, ErrInitPassword) || ctx.Err() != nil {
+			return nil, false, err
+		}
+		var ae *apiError
+		if errors.As(err, &ae) {
+			return nil, true, nil
+		}
+		msg := err.Error()
+		if strings.Contains(msg, "HTTP 404") || strings.Contains(msg, "HTTP 403") || strings.Contains(msg, "HTTP 405") {
+			return nil, true, nil
+		}
+		c.log.Debug("vulbox: comments fetch unavailable", "bug_id", bugID, "err", err)
+		return nil, false, nil
+	}
+	items, ok := decodeBugComments(raw)
+	if !ok {
+		c.log.Debug("vulbox: unexpected comments payload", "bug_id", bugID)
+		return nil, false, nil
+	}
+	return items, true, nil
+}
+
+func decodeBugComments(raw json.RawMessage) ([]bugCommentJSON, bool) {
+	trimmed := strings.TrimSpace(string(raw))
+	if trimmed == "" || trimmed == "null" || trimmed == "{}" {
+		return nil, true
+	}
+	var direct []bugCommentJSON
+	if json.Unmarshal(raw, &direct) == nil {
+		return direct, true
+	}
+	var wrapped struct {
+		Data     []bugCommentJSON `json:"data"`
+		List     []bugCommentJSON `json:"list"`
+		Comments []bugCommentJSON `json:"comments"`
+		Items    []bugCommentJSON `json:"items"`
+	}
+	if json.Unmarshal(raw, &wrapped) == nil {
+		switch {
+		case wrapped.Data != nil:
+			return wrapped.Data, true
+		case wrapped.List != nil:
+			return wrapped.List, true
+		case wrapped.Comments != nil:
+			return wrapped.Comments, true
+		case wrapped.Items != nil:
+			return wrapped.Items, true
+		default:
+			return nil, true
+		}
+	}
+	return nil, false
+}
+
+func applyBugComments(r *platform.Report, comments []bugCommentJSON) {
+	if len(comments) == 0 {
+		return
+	}
+	var events []platform.ReportEvent
+	for _, cm := range comments {
+		if cm.Internal.Bool() || cm.IsInternal.Bool() || cm.Private.Bool() || cm.IsPrivate.Bool() {
+			continue
+		}
+		typeLower := strings.ToLower(strings.TrimSpace(cm.Type.String()))
+		if typeLower == "internal" || typeLower == "private" {
+			continue
+		}
+		at := parseCSTString(firstNonEmpty(cm.CreatedAt.String(), cm.CreateTime.String(), cm.AddTime.String(), cm.Time.String()))
+		if at == nil {
+			continue
+		}
+		authorName, authorRoleHint := parseBugCommentAuthor(cm.Author)
+		var userName, userRoleHint string
+		if cm.User != nil {
+			userName = firstNonEmpty(cm.User.Username, cm.User.UserName, cm.User.Nickname, cm.User.Name)
+			userRoleHint = firstNonEmpty(cm.User.Role.String(), cm.User.Type.String())
+		}
+		author := firstNonEmpty(cm.Username, cm.UserName, cm.Nickname, authorName, userName)
+		roleStr := strings.ToLower(firstNonEmpty(
+			cm.Role.String(), cm.UserType.String(), cm.AuthorType.String(), cm.Identity.String(),
+			cm.Type.String(), authorRoleHint, userRoleHint,
+		))
+		kind, role := classifyBugCommentRole(cm, roleStr)
+		body := platform.TrimEventBody(firstNonEmpty(cm.Content, cm.Comment, cm.Body, cm.Message, cm.Text))
+		extID := strings.TrimSpace(cm.UUID.String())
+		if extID == "" {
+			if id := cm.ID.Int64(); id > 0 {
+				extID = strconv.FormatInt(id, 10)
+			} else if cid := cm.CommentID.Int64(); cid > 0 {
+				extID = strconv.FormatInt(cid, 10)
+			}
+		}
+		events = append(events, platform.ReportEvent{
+			At:         *at,
+			Kind:       kind,
+			Author:     author,
+			AuthorRole: role,
+			Body:       body,
+			ExternalID: extID,
+		})
+	}
+	if len(events) == 0 {
+		return
+	}
+	slices.SortStableFunc(events, func(a, b platform.ReportEvent) int {
+		return a.At.Compare(b.At)
+	})
+	r.Events = append(r.Events, events...)
+	r.Comments = len(events)
+	for i := range events {
+		at := events[i].At
+		if events[i].Kind == platform.EventCommentYou {
+			if r.LastHunterActivityAt == nil || at.After(*r.LastHunterActivityAt) {
+				t := at
+				r.LastHunterActivityAt = &t
+			}
+		} else {
+			if r.LastProgramActivityAt == nil || at.After(*r.LastProgramActivityAt) {
+				t := at
+				r.LastProgramActivityAt = &t
+			}
+		}
+		if r.LastActivityAt == nil || at.After(*r.LastActivityAt) {
+			t := at
+			r.LastActivityAt = &t
+		}
+	}
+}
+
+func parseBugCommentAuthor(raw json.RawMessage) (name, role string) {
+	trimmed := strings.TrimSpace(string(raw))
+	if trimmed == "" || trimmed == "null" {
+		return "", ""
+	}
+	var s string
+	if json.Unmarshal(raw, &s) == nil {
+		return strings.TrimSpace(s), ""
+	}
+	var obj bugCommentActorJSON
+	if json.Unmarshal(raw, &obj) == nil {
+		return firstNonEmpty(obj.Username, obj.UserName, obj.Nickname, obj.Name), firstNonEmpty(obj.Role.String(), obj.Type.String())
+	}
+	return "", ""
+}
+
+func classifyBugCommentRole(cm bugCommentJSON, roleStr string) (kind, role string) {
+	if (cm.IsSelf != nil && cm.IsSelf.Bool()) ||
+		(cm.IsHacker != nil && cm.IsHacker.Bool()) ||
+		(cm.IsAuthor != nil && cm.IsAuthor.Bool()) ||
+		roleStr == "hacker" || roleStr == "whitehat" || roleStr == "researcher" ||
+		roleStr == "reporter" || roleStr == "author" || roleStr == "self" || roleStr == "you" ||
+		roleStr == "白帽子" || roleStr == "提交者" {
+		return platform.EventCommentYou, platform.EventRoleYou
+	}
+	if strings.Contains(roleStr, "bot") || strings.Contains(roleStr, "system") ||
+		strings.Contains(roleStr, "auto") || strings.Contains(roleStr, "系统") {
+		return platform.EventCommentProgram, platform.EventRoleBot
+	}
+	if strings.Contains(roleStr, "triage") || strings.Contains(roleStr, "audit") ||
+		strings.Contains(roleStr, "review") || strings.Contains(roleStr, "审核") {
+		return platform.EventCommentProgram, platform.EventRoleTriage
+	}
+	if strings.Contains(roleStr, "staff") || strings.Contains(roleStr, "admin") ||
+		strings.Contains(roleStr, "vulbox") || strings.Contains(roleStr, "客服") ||
+		strings.Contains(roleStr, "运营") {
+		return platform.EventCommentProgram, platform.EventRoleStaff
+	}
+	return platform.EventCommentProgram, platform.EventRoleProgram
 }
 
 func mapReportState(status, valid int) (state, waitingOn string) {

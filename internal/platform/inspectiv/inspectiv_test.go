@@ -480,11 +480,8 @@ func TestListProgramsAndMetaCacheAndMarkdownParsing(t *testing.T) {
 }
 
 func TestFetchReportsPaginationAndMapping(t *testing.T) {
-	var detailOrThreadCalls atomic.Int32
+	var subDetailCalls, threadCalls atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.Contains(r.URL.Path, "/threads/") || (strings.HasPrefix(r.URL.Path, "/submissions/") && r.URL.Path != "/submissions/list/") {
-			detailOrThreadCalls.Add(1)
-		}
 		if r.URL.Query().Get("start_date") != "" || r.URL.Query().Get("end_date") != "" {
 			t.Errorf("start_date/end_date must be omitted, got %s", r.URL.RawQuery)
 		}
@@ -499,6 +496,64 @@ func TestFetchReportsPaginationAndMapping(t *testing.T) {
 			} else {
 				_, _ = w.Write(readFixture(t, "submissions_p1.json"))
 			}
+		case "/submissions/s1A2b3C4d5E6f7G8h9I0j1/":
+			subDetailCalls.Add(1)
+			_, _ = w.Write([]byte(`{
+				"uuid": "s1A2b3C4d5E6f7G8h9I0j1",
+				"description": "WRITE-UP THAT MUST NEVER BE STORED",
+				"poc": "POC THAT MUST NEVER BE STORED",
+				"thread_uuid": "t111111111111111111111",
+				"comments": [
+					{
+						"uuid": "cm-embedded",
+						"message": "Initial triage started.",
+						"date_created": "2026-05-10T15:00:00Z",
+						"author": {"username": "ins_triager", "role": "triage", "is_triage": true}
+					}
+				]
+			}`))
+		case "/threads/t111111111111111111111/":
+			threadCalls.Add(1)
+			_, _ = w.Write([]byte(`{
+				"results": [
+					{
+						"uuid": "cm-embedded",
+						"message": "Initial triage started.",
+						"date_created": "2026-05-10T15:00:00Z",
+						"author": {"username": "ins_triager", "role": "triage", "is_triage": true}
+					},
+					{
+						"uuid": "cm-internal",
+						"is_internal": true,
+						"message": "INTERNAL NOTE THAT MUST NEVER BE STORED",
+						"date_created": "2026-05-10T15:30:00Z",
+						"author": {"username": "ins_staff", "role": "staff", "is_staff": true}
+					},
+					{
+						"uuid": "cm-researcher",
+						"body": "  Confirmed fixed on prod.\r\n ",
+						"created_at": "2026-05-11T08:00:00Z",
+						"author": {"username": "sample_user"}
+					},
+					{
+						"uuid": "cm-program",
+						"message": "Bounty approved, thanks!",
+						"created_at": "2026-05-12T10:00:00Z",
+						"author": {"username": "acme_sec", "role": "program"}
+					}
+				]
+			}`))
+		case "/submissions/s2B3c4D5e6F7g8H9i0J1k2/":
+			subDetailCalls.Add(1)
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"detail":"Not found."}`))
+		case "/submissions/s3C4d5E6f7G8h9I0j1K2l3/":
+			subDetailCalls.Add(1)
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = w.Write([]byte(`{"detail":"Forbidden."}`))
+		case "/submissions/s4D5e6F7g8H9i0J1k2L3m4/":
+			subDetailCalls.Add(1)
+			w.WriteHeader(http.StatusMethodNotAllowed)
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
@@ -526,8 +581,8 @@ func TestFetchReportsPaginationAndMapping(t *testing.T) {
 	if !complete {
 		t.Fatal("expected complete=true")
 	}
-	if detailOrThreadCalls.Load() != 0 {
-		t.Fatalf("must NEVER call submission/thread detail endpoints, got %d", detailOrThreadCalls.Load())
+	if subDetailCalls.Load() != 4 || threadCalls.Load() != 1 {
+		t.Fatalf("expected 4 submission detail calls and 1 thread call, got sub=%d thread=%d", subDetailCalls.Load(), threadCalls.Load())
 	}
 	if len(got) != 4 {
 		t.Fatalf("got %d reports, want 4", len(got))
@@ -539,26 +594,73 @@ func TestFetchReportsPaginationAndMapping(t *testing.T) {
 	}
 
 	r1 := byKey["s1A2b3C4d5E6f7G8h9I0j1"]
-	if r1.State != platform.ReportResolved || r1.Severity != platform.SeverityHigh || r1.ProgramHandle != "p1A2b3C4d5E6f7G8h9I0j1" {
+	if r1.State != platform.ReportResolved || r1.Severity != platform.SeverityHigh || r1.ProgramHandle != "p1A2b3C4d5E6f7G8h9I0j1" || !r1.Detailed {
 		t.Errorf("r1 = %+v", r1)
 	}
 	if !r1.PaymentsKnown || len(r1.Payments) != 1 || r1.Payments[0].Amount != 500 || r1.Payments[0].Currency != "USD" {
 		t.Errorf("r1 payments = %+v", r1.Payments)
 	}
+	if r1.Comments != 3 || len(r1.Events) != 3 {
+		t.Fatalf("r1 events = %d (%+v), want 3 (deduped + internal excluded)", len(r1.Events), r1.Events)
+	}
+	if r1.Events[0].Author != "ins_triager" || r1.Events[0].AuthorRole != platform.EventRoleTriage || r1.Events[0].ExternalID != "cm-embedded" || r1.Events[0].Body != "Initial triage started." {
+		t.Errorf("r1.Events[0] = %+v", r1.Events[0])
+	}
+	if r1.Events[1].Kind != platform.EventCommentYou || r1.Events[1].Author != "sample_user" || r1.Events[1].AuthorRole != platform.EventRoleYou || r1.Events[1].Body != "Confirmed fixed on prod." || r1.Events[1].ExternalID != "cm-researcher" {
+		t.Errorf("r1.Events[1] = %+v", r1.Events[1])
+	}
+	if r1.Events[2].Kind != platform.EventCommentProgram || r1.Events[2].Author != "acme_sec" || r1.Events[2].AuthorRole != platform.EventRoleProgram || r1.Events[2].ExternalID != "cm-program" {
+		t.Errorf("r1.Events[2] = %+v", r1.Events[2])
+	}
+	if strings.Contains(string(r1.Raw), "WRITE-UP") || strings.Contains(string(r1.Raw), "POC THAT") {
+		t.Fatalf("PRIVACY VIOLATION: r1.Raw leaked write-up/PoC: %s", string(r1.Raw))
+	}
+	if r1.LastHunterActivityAt == nil || !r1.LastHunterActivityAt.Equal(time.Date(2026, 5, 11, 8, 0, 0, 0, time.UTC)) {
+		t.Errorf("r1 LastHunterActivityAt = %v", r1.LastHunterActivityAt)
+	}
+	if r1.LastProgramActivityAt == nil || !r1.LastProgramActivityAt.Equal(time.Date(2026, 5, 12, 10, 0, 0, 0, time.UTC)) {
+		t.Errorf("r1 LastProgramActivityAt = %v", r1.LastProgramActivityAt)
+	}
 
 	r2 := byKey["s2B3c4D5e6F7g8H9i0J1k2"]
-	if r2.State != platform.ReportTriaged || r2.WaitingOn != "program" || r2.Severity != platform.SeverityCritical {
+	if r2.State != platform.ReportTriaged || r2.WaitingOn != "program" || r2.Severity != platform.SeverityCritical || !r2.Detailed {
 		t.Errorf("r2 = %+v", r2)
 	}
 
 	r3 := byKey["s3C4d5E6f7G8h9I0j1K2l3"]
-	if r3.State != platform.ReportDuplicate || r3.Severity != platform.SeverityLow {
+	if r3.State != platform.ReportDuplicate || r3.Severity != platform.SeverityLow || !r3.Detailed {
 		t.Errorf("r3 = %+v", r3)
 	}
 
 	r4 := byKey["s4D5e6F7g8H9i0J1k2L3m4"]
-	if r4.State != platform.ReportNotApplicable || r4.Severity != platform.SeverityNone {
+	if r4.State != platform.ReportNotApplicable || r4.Severity != platform.SeverityNone || !r4.Detailed {
 		t.Errorf("r4 = %+v", r4)
+	}
+
+	// Re-run with known marker for r1 and maxDetails=1: r1 skipped (known), newest remaining fetched, others capped (Detailed=false).
+	prevSubCalls := subDetailCalls.Load()
+	var second []platform.Report
+	complete, err = c.FetchReports(context.Background(), map[string]string{r1.Key: r1.Marker}, 1, func(_ context.Context, batch []platform.Report) error {
+		second = append(second, batch...)
+		return nil
+	})
+	if err != nil || !complete {
+		t.Fatalf("FetchReports(known, maxDetails=1): complete=%v err=%v", complete, err)
+	}
+	if subDetailCalls.Load() != prevSubCalls+1 {
+		t.Fatalf("expected exactly 1 detail call on second run, got %d", subDetailCalls.Load()-prevSubCalls)
+	}
+	detailedCount := 0
+	for _, r := range second {
+		if r.Key == r1.Key && r.Detailed {
+			t.Errorf("expected known report r1 Detailed=false")
+		}
+		if r.Detailed {
+			detailedCount++
+		}
+	}
+	if detailedCount != 1 {
+		t.Fatalf("expected exactly 1 Detailed report with maxDetails=1, got %d", detailedCount)
 	}
 
 	// Partial page 2 failure returns complete=false alongside error.
@@ -575,6 +677,8 @@ func TestFetchReportsPaginationAndMapping(t *testing.T) {
 				return
 			}
 			_, _ = w.Write(readFixture(t, "submissions_p1.json"))
+		default:
+			w.WriteHeader(http.StatusNotFound)
 		}
 	}))
 	defer srvFail.Close()
