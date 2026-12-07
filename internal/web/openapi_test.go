@@ -3,16 +3,20 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"reflect"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/mdpsec/huntdeck/internal/platform"
 	"github.com/mdpsec/huntdeck/internal/reports"
 	"github.com/mdpsec/huntdeck/internal/store"
 )
@@ -114,6 +118,9 @@ func TestAPIResponsesFitSchemas(t *testing.T) {
 		{"GET", "/api/v1/reports", "", 200, "MyReportList"},
 		{"GET", "/api/v1/reports?status=paid&sort=bounty&limit=1", "", 200, "MyReportList"},
 		{"GET", "/api/v1/reports?status=nonsense", "", 400, "Error"},
+		{"GET", "/api/v1/reports/1", "", 200, "MyReportDetail"},
+		{"GET", "/api/v1/reports/999999", "", 404, "Error"},
+		{"GET", "/api/v1/reports/abc", "", 400, "Error"},
 		{"GET", "/api/v1/reports/analytics", "", 200, "ReportsAnalytics"},
 		{"GET", "/api/v1/reports/analytics?from=2020-01&to=2020-02", "", 200, "ReportsAnalytics"},
 		{"GET", "/api/v1/programs?state=all", "", 200, "ProgramList"},
@@ -377,4 +384,194 @@ func keysOf(s any) []string {
 		out[i] = v.Index(i).FieldByName("Key").String()
 	}
 	return out
+}
+
+func TestReportDetailAPI(t *testing.T) {
+	e := newTestEnv(t)
+	ctx := context.Background()
+	now := e.store.Now()
+	_, err := e.store.SaveReports(ctx, "fake", []platform.Report{
+		{
+			Key:           "rep-detail",
+			ProgramHandle: "acme",
+			Title:         "IDOR in billing",
+			URL:           "https://example.com/reports/42",
+			State:         platform.ReportTriaged,
+			RawState:      "triaged",
+			Severity:      platform.SeverityHigh,
+			SubmittedAt:   now.Add(-5 * 24 * time.Hour),
+			Detailed:      true,
+			Marker:        "m1",
+			Events: []platform.ReportEvent{
+				{
+					At:         now.Add(-4 * 24 * time.Hour),
+					Kind:       platform.EventCommentProgram,
+					Author:     "triager1",
+					AuthorRole: platform.EventRoleTriage,
+					Body:       "Thanks, reproducing now.",
+					ExternalID: "ev-1",
+				},
+				{
+					At:         now.Add(-3 * 24 * time.Hour),
+					Kind:       platform.EventCommentYou,
+					Author:     "hunter",
+					AuthorRole: platform.EventRoleYou,
+					Body:       "Attached curl steps.",
+					ExternalID: "ev-2",
+				},
+			},
+		},
+		{
+			Key:         "rep-empty",
+			ProgramName: "Other",
+			Title:       "No events report",
+			State:       platform.ReportNew,
+			SubmittedAt: now.Add(-2 * 24 * time.Hour),
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rs, err := e.store.MyReports(ctx, store.ReportFilter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var withEvents, emptyEvents int64
+	for _, r := range rs {
+		switch r.Key {
+		case "rep-detail":
+			withEvents = r.ID
+		case "rep-empty":
+			emptyEvents = r.ID
+		}
+	}
+
+	c := e.client()
+	res, body := e.do(c, "GET", "/api/v1/reports/"+strconv.FormatInt(withEvents, 10), nil, nil)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("GET detail = %d: %s", res.StatusCode, body)
+	}
+	var detail apiMyReportDetailJSON
+	if err := json.Unmarshal([]byte(body), &detail); err != nil {
+		t.Fatal(err)
+	}
+	if detail.Key != "rep-detail" || len(detail.Events) != 2 ||
+		detail.Events[0].Author != "triager1" || detail.Events[0].AuthorRole != platform.EventRoleTriage ||
+		detail.Events[0].Body != "Thanks, reproducing now." || detail.Events[0].ExternalID != "ev-1" ||
+		detail.Events[1].AuthorRole != platform.EventRoleYou {
+		t.Fatalf("unexpected detail: %+v", detail)
+	}
+
+	// Report with no events must serialize events as [] rather than null.
+	res, body = e.do(c, "GET", "/api/v1/reports/"+strconv.FormatInt(emptyEvents, 10), nil, nil)
+	if res.StatusCode != http.StatusOK || !strings.Contains(body, `"events": []`) {
+		t.Errorf("empty events report = %d: %s", res.StatusCode, body)
+	}
+
+	// Invalid IDs -> 400; missing ID -> 404.
+	for _, bad := range []string{"abc", "0", "-5"} {
+		if res, _ := e.do(c, "GET", "/api/v1/reports/"+bad, nil, nil); res.StatusCode != http.StatusBadRequest {
+			t.Errorf("GET /api/v1/reports/%s = %d, want 400", bad, res.StatusCode)
+		}
+	}
+	if res, _ := e.do(c, "GET", "/api/v1/reports/999999", nil, nil); res.StatusCode != http.StatusNotFound {
+		t.Errorf("GET /api/v1/reports/999999 = %d, want 404", res.StatusCode)
+	}
+
+	// ReadOnly copy hides /api/v1/reports/{id}.
+	ro := newTestEnv(t, func(d *Deps) { d.ReadOnly = true })
+	if res, _ := ro.do(ro.client(), "GET", "/api/v1/reports/1", nil, nil); res.StatusCode != http.StatusNotFound {
+		t.Errorf("ReadOnly GET /api/v1/reports/1 = %d, want 404", res.StatusCode)
+	}
+}
+
+func TestSyncReport(t *testing.T) {
+	ctx := context.Background()
+	now := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
+
+	var synced []string
+	var syncErr error
+	e := newTestEnv(t, func(d *Deps) {
+		d.SyncPlatformReports = func(_ context.Context, platformName string) error {
+			synced = append(synced, platformName)
+			return syncErr
+		}
+	})
+	if _, err := e.store.SaveReports(ctx, "fake", []platform.Report{{
+		Key: "sync-1", ProgramHandle: "acme", Title: "Synced report", State: platform.ReportNew,
+		SubmittedAt: now, Marker: "cached-marker", Detailed: true,
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	manualID, err := e.store.AddManualReport(ctx, store.ReportInput{
+		Platform: "independent", Title: "Manual report", State: platform.ReportNew, SubmittedAt: now,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rs, err := e.store.MyReports(ctx, store.ReportFilter{Platform: "fake"})
+	if err != nil || len(rs) == 0 {
+		t.Fatalf("MyReports: %v", err)
+	}
+	platID := rs[0].ID
+
+	c := e.client()
+	h := http.Header{"Origin": {e.srv.URL}}
+
+	// Invalid / missing IDs -> 404.
+	if res, _ := e.do(c, "POST", "/reports/abc/sync", url.Values{}, h); res.StatusCode != http.StatusNotFound {
+		t.Errorf("POST /reports/abc/sync = %d, want 404", res.StatusCode)
+	}
+	if res, _ := e.do(c, "POST", "/reports/999999/sync", url.Values{}, h); res.StatusCode != http.StatusNotFound {
+		t.Errorf("POST /reports/999999/sync = %d, want 404", res.StatusCode)
+	}
+
+	// Manual report -> report-sync-unavailable.
+	manualPath := "/reports/" + strconv.FormatInt(manualID, 10)
+	res, _ := e.do(c, "POST", manualPath+"/sync", url.Values{}, h)
+	if res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != manualPath+"?err=report-sync-unavailable" {
+		t.Errorf("manual sync = %d -> %q", res.StatusCode, res.Header.Get("Location"))
+	}
+
+	// Sync error -> marker cleared, report-sync-failed.
+	platPath := "/reports/" + strconv.FormatInt(platID, 10)
+	syncErr = errors.New("platform down")
+	res, _ = e.do(c, "POST", platPath+"/sync", url.Values{}, h)
+	if res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != platPath+"?err=report-sync-failed" {
+		t.Errorf("failed sync = %d -> %q", res.StatusCode, res.Header.Get("Location"))
+	}
+	var marker string
+	if err := e.db.R.QueryRowContext(ctx, `SELECT marker FROM my_reports WHERE id = ?`, platID).Scan(&marker); err != nil || marker != "" {
+		t.Errorf("marker after ClearReportMarker = %q (err=%v), want empty", marker, err)
+	}
+
+	// Sync success -> report-synced.
+	syncErr = nil
+	res, _ = e.do(c, "POST", platPath+"/sync", url.Values{}, h)
+	if res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != platPath+"?msg=report-synced" {
+		t.Errorf("ok sync = %d -> %q", res.StatusCode, res.Header.Get("Location"))
+	}
+	if len(synced) != 2 || synced[0] != "fake" || synced[1] != "fake" {
+		t.Errorf("synced platforms = %v", synced)
+	}
+
+	// nil SyncPlatformReports -> report-sync-unavailable.
+	noSync := newTestEnv(t)
+	if _, err := noSync.store.SaveReports(ctx, "fake", []platform.Report{{
+		Key: "sync-2", ProgramHandle: "acme", Title: "No syncer", State: platform.ReportNew, SubmittedAt: now,
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	noRs, _ := noSync.store.MyReports(ctx, store.ReportFilter{Platform: "fake"})
+	noPath := "/reports/" + strconv.FormatInt(noRs[0].ID, 10)
+	res, _ = noSync.do(noSync.client(), "POST", noPath+"/sync", url.Values{}, http.Header{"Origin": {noSync.srv.URL}})
+	if res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != noPath+"?err=report-sync-unavailable" {
+		t.Errorf("nil SyncPlatformReports = %d -> %q", res.StatusCode, res.Header.Get("Location"))
+	}
+
+	// ReadOnly -> 404.
+	ro := newTestEnv(t, func(d *Deps) { d.ReadOnly = true })
+	if res, _ := ro.do(ro.client(), "POST", "/reports/1/sync", url.Values{}, nil); res.StatusCode != http.StatusNotFound {
+		t.Errorf("ReadOnly POST /reports/1/sync = %d, want 404", res.StatusCode)
+	}
 }

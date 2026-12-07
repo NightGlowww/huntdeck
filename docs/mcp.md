@@ -67,6 +67,7 @@ A stdio-capable client can instead launch `huntdeck-mcp` with the arguments abov
 | `huntdeck_disclosed` | Disclosed reports (`q`, `platform`, `severity`, `cve`, `sort`, `limit`) |
 | `huntdeck_paid` | Paid reports feed across platforms (`q`, `platform`, `visibility`, `min`, `disclosed`, `since`, `sort`, `limit`, `offset`) |
 | `huntdeck_reports` | Your own submitted reports, titles and bounties only (`q`, `platform`, `status`, `state`, `severity`, `year`, `since`, `sort`, `limit`, `offset`) |
+| `huntdeck_report` | One of your own reports in full detail (`id`): timeline events and synced replies (author, role, body), excluding write-ups, PoCs and internal notes |
 | `huntdeck_reports_analytics` | Analytics across your own reports: acceptance/duplicate rates, monthly earnings and triage times (`range`, `from`, `to`) |
 | `huntdeck_scope_text` | A program's scope entries as plain text, one per line |
 | `huntdeck_export` | The scope as a Burp, ZAP or Caido import file (the body to save) |

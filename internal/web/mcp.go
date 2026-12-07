@@ -180,7 +180,7 @@ var mcpCategories = []mcpCategorySpec{
 		id:          "changes-actions",
 		name:        "Changes & Actions",
 		description: "Inspect scope churn, disclosed reports, trigger polls and triage findings.",
-		tools:       []string{"huntdeck_changes", "huntdeck_changes_text", "huntdeck_disclosed", "huntdeck_paid", "huntdeck_reports", "huntdeck_reports_analytics", "huntdeck_poll", "huntdeck_triage"},
+		tools:       []string{"huntdeck_changes", "huntdeck_changes_text", "huntdeck_disclosed", "huntdeck_paid", "huntdeck_reports", "huntdeck_report", "huntdeck_reports_analytics", "huntdeck_poll", "huntdeck_triage"},
 	},
 }
 

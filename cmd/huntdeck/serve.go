@@ -371,6 +371,18 @@ func serveOnce(parent context.Context, stderr io.Writer) (code int, again bool) 
 		deps.RefreshStanding = func(rctx context.Context) (int, int) {
 			return refreshPlatformStanding(rctx, platforms, sched, a.store, log)
 		}
+		deps.SyncPlatformReports = func(rctx context.Context, platformName string) error {
+			c := poller.find(platformName)
+			if c == nil {
+				return fmt.Errorf("%s: %w", platformName, web.ErrUnknownPlatform)
+			}
+			rf, ok := c.Platform.(platform.ReportFetcher)
+			if !ok || !rf.ReportsConfigured() {
+				return fmt.Errorf("%s: reports need a login HuntDeck doesn't have", platformName)
+			}
+			_, err := a.syncer.SyncReports(rctx, c.Platform)
+			return err
+		}
 	}
 	if !a.cfg.ReadOnly { // a read-only copy never holds test credentials
 		keeper := testcreds.New(a.store, log, testcreds.Options{

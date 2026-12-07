@@ -42,6 +42,7 @@ curl -s "http://127.0.0.1:8080/api/v1/match?host=app.example.com"
 curl -s "http://127.0.0.1:8080/api/v1/targets?kind=wildcards&sort=best"   # newest, most promising first
 subfinder -d example.com -silent | curl -s --data-binary @- "http://127.0.0.1:8080/api/v1/match?format=txt"   # keep the in-scope hosts
 curl -s "http://127.0.0.1:8080/api/v1/reports?status=you"     # your reports waiting on your reply
+curl -s "http://127.0.0.1:8080/api/v1/reports/1"              # one report with its timeline events and replies
 curl -s "http://127.0.0.1:8080/api/v1/reports/analytics?range=year"   # your numbers this year
 curl -s "http://127.0.0.1:8080/api/v1/status"
 curl -s -X POST "http://127.0.0.1:8080/api/v1/poll/hackerone?mode=quick"
@@ -118,9 +119,11 @@ with its filters (`status=open|you|stale|unpaid|valid|closed|paid`,
 otherwise), paged with `limit` (default 100, max 1000) and `offset`, each with its program,
 state (normalised, and the platform's own as `platform_state`), severities,
 dates, who it waits on, its payments and earnings per currency.
+`/api/v1/reports/{id}` returns one report with its `events` timeline,
+including synced replies (`author`, `author_role`, `body`, `external_id`).
 `/api/v1/reports/analytics` is the Analytics page as numbers (`range`, or
-`from` and `to` months). They hold titles and states only, never write-ups
-or comments.
+`from` and `to` months). They hold titles, states, timeline events and
+report replies/comments only — never write-ups, PoCs or internal notes.
 
 Target filters: `kind` (wildcards, domains, urls, ips, cidrs, `roots` for
 root domains, `all`, or an asset type such as apps, android, ios or hardware), `scope=out`,

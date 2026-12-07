@@ -43,6 +43,8 @@ func argsFor(name string) map[string]any {
 	case "huntdeck_programs":
 		// The fake checks this one's search term.
 		return map[string]any{"q": "acme", "limit": 1}
+	case "huntdeck_report":
+		return map[string]any{"id": 1}
 	}
 	return map[string]any{"limit": 1}
 }
