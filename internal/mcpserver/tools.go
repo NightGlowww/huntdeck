@@ -434,6 +434,20 @@ var tools = []tool{
 		},
 	},
 	{
+		Name:        "huntdeck_report",
+		Description: "One of your own reports in full detail: timeline events and synced replies (author, role, body), excluding write-ups, PoCs and internal notes.",
+		Schema: object(map[string]any{
+			"id": prop("integer", "HuntDeck report ID (positive integer, from huntdeck_reports)"),
+		}, "id"),
+		Call: func(ctx context.Context, s *Server, args map[string]any) (string, error) {
+			id := numberArg(args, "id", 0)
+			if id <= 0 {
+				return "", fmt.Errorf("id must be a positive integer")
+			}
+			return s.get(ctx, "/api/v1/reports/"+strconv.Itoa(id), nil)
+		},
+	},
+	{
 		Name:        "huntdeck_reports_analytics",
 		Description: "Analytics across your own reports: acceptance and duplicate rates, monthly earnings, triage and bounty times.",
 		Schema: object(map[string]any{

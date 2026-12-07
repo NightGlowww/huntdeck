@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -85,6 +86,15 @@ func instance(t *testing.T, password string) *httptest.Server {
 	}))
 	mux.HandleFunc("/api/v1/reports", auth(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = fmt.Fprintf(w, `{"total":0,"query":%q,"reports":[]}`, r.URL.RawQuery)
+	}))
+	mux.HandleFunc("/api/v1/reports/", auth(func(w http.ResponseWriter, r *http.Request) {
+		rawID := strings.TrimPrefix(r.URL.Path, "/api/v1/reports/")
+		n, err := strconv.Atoi(rawID)
+		if err != nil || n <= 0 {
+			http.Error(w, `{"error":"invalid id"}`, http.StatusBadRequest)
+			return
+		}
+		_, _ = fmt.Fprintf(w, `{"id":%d,"key":"r1","title":"Test","events":[{"at":"2026-11-19T00:00:00Z","kind":"comment_program","author":"triager","author_role":"triage","body":"Reproduced"}]}`, n)
 	}))
 	mux.HandleFunc("/api/v1/reports/analytics", auth(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = fmt.Fprintf(w, `{"range":{"key":%q},"query":%q,"reports":0}`, r.URL.Query().Get("range"), r.URL.RawQuery)
@@ -386,6 +396,17 @@ func TestAlignedAndAddedMCPTools(t *testing.T) {
 	out, err = s.callTool(ctx, "huntdeck_reports", map[string]any{"status": "open", "severity": "high", "limit": 10, "offset": 5})
 	if err != nil || !strings.Contains(out, `status=open`) || !strings.Contains(out, `severity=high`) || !strings.Contains(out, `offset=5`) {
 		t.Fatalf("huntdeck_reports: err=%v out=%s", err, out)
+	}
+
+	out, err = s.callTool(ctx, "huntdeck_report", map[string]any{"id": 42})
+	if err != nil || !strings.Contains(out, `"id":42`) || !strings.Contains(out, `"author":"triager"`) || !strings.Contains(out, `"body":"Reproduced"`) {
+		t.Fatalf("huntdeck_report: err=%v out=%s", err, out)
+	}
+	if _, err := s.callTool(ctx, "huntdeck_report", map[string]any{}); err == nil {
+		t.Error("huntdeck_report without id succeeded, want error")
+	}
+	if _, err := s.callTool(ctx, "huntdeck_report", map[string]any{"id": 0}); err == nil {
+		t.Error("huntdeck_report with id=0 succeeded, want error")
 	}
 
 	out, err = s.callTool(ctx, "huntdeck_reports_analytics", map[string]any{"range": "12m", "from": "2026-01", "to": "2026-12"})

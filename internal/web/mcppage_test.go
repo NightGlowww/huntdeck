@@ -91,8 +91,8 @@ func TestMCPPageListsEveryTool(t *testing.T) {
 			t.Errorf("the page does not carry %s description", tool.Name)
 		}
 	}
-	if len(catalog) != 23 {
-		t.Errorf("catalog has %d tools, want 23", len(catalog))
+	if len(catalog) != 24 {
+		t.Errorf("catalog has %d tools, want 24", len(catalog))
 	}
 	if strings.Contains(plain, `id="other"`) {
 		t.Error("one or more MCP tools fell into the uncategorized Other group")

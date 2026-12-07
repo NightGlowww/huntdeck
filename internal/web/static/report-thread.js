@@ -1,0 +1,143 @@
+// Progressive enhancements for /reports/{id}: filter activity stream,
+// flip chronological order, copy raw Markdown replies, and expand/collapse
+// long replies. Cleanly re-binds across PJAX transitions via HuntDeck.onMount.
+(() => {
+  const init = (root, signal) => {
+    const scope = root || document;
+    const thread = scope.querySelector("[data-rthread]");
+    if (!thread) return;
+
+    const list = thread.querySelector("[data-thread-list]");
+    const empty = thread.querySelector("[data-thread-empty]");
+    const emptyReplies = thread.querySelector("[data-thread-empty-replies]");
+    const emptyStatus = thread.querySelector("[data-thread-empty-status]");
+    const filterButtons = [...thread.querySelectorAll("[data-thread-filter]")];
+    const orderBtn = thread.querySelector("[data-thread-order]");
+    const orderLabel = thread.querySelector("[data-thread-order-label]");
+
+    const items = () => (list ? [...list.querySelectorAll("[data-thread-item]")] : []);
+
+    const applyFilter = (kind) => {
+      for (const btn of filterButtons) {
+        btn.setAttribute("aria-pressed", String(btn.dataset.threadFilter === kind));
+      }
+      if (!list) return;
+      let shown = 0;
+      for (const item of items()) {
+        const match =
+          kind === "all" ||
+          (kind === "replies" && item.dataset.reply === "1") ||
+          (kind === "status" && item.dataset.status === "1");
+        item.hidden = !match;
+        if (match) shown++;
+      }
+      if (empty) {
+        const isEmpty = shown === 0;
+        empty.hidden = !isEmpty;
+        list.hidden = isEmpty;
+        if (emptyReplies) emptyReplies.hidden = !(isEmpty && kind === "replies");
+        if (emptyStatus) emptyStatus.hidden = !(isEmpty && kind === "status");
+      }
+    };
+
+    for (const btn of filterButtons) {
+      btn.addEventListener("click", () => {
+        applyFilter(btn.dataset.threadFilter || "all");
+      }, { signal });
+    }
+
+    if (orderBtn && list) {
+      orderBtn.addEventListener("click", () => {
+        const current = orderBtn.dataset.threadOrder === "desc" ? "desc" : "asc";
+        const next = current === "desc" ? "asc" : "desc";
+        orderBtn.dataset.threadOrder = next;
+        orderBtn.setAttribute("aria-pressed", String(next === "desc"));
+        if (orderLabel) {
+          orderLabel.textContent = next === "desc" ? t("Newest first") : t("Oldest first");
+        }
+        const sorted = items().sort((a, b) => {
+          const ia = Number(a.dataset.idx || 0);
+          const ib = Number(b.dataset.idx || 0);
+          return next === "desc" ? ib - ia : ia - ib;
+        });
+        list.append(...sorted);
+      }, { signal });
+    }
+
+    const copyTimers = new WeakMap();
+    const copyText = async (text) => {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        await navigator.clipboard.writeText(text);
+        return;
+      }
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.append(ta);
+      ta.select();
+      const ok = document.execCommand("copy");
+      ta.remove();
+      if (!ok) throw new Error("copy failed");
+    };
+
+    thread.addEventListener("click", (e) => {
+      const expandBtn = e.target.closest("[data-thread-expand]");
+      if (expandBtn) {
+        const card = expandBtn.closest(".rcomment");
+        const wrap = card?.querySelector("[data-collapsible]");
+        if (!wrap) return;
+        const expanded = wrap.dataset.collapsed !== "false";
+        wrap.dataset.collapsed = expanded ? "false" : "true";
+        expandBtn.setAttribute("aria-expanded", String(expanded));
+        const label = expandBtn.querySelector("span");
+        if (label) {
+          label.textContent = expanded ? t("Collapse reply") : t("Show full reply");
+        }
+        return;
+      }
+
+      const copyBtn = e.target.closest("[data-thread-copy]");
+      if (!copyBtn) return;
+      const sel = copyBtn.dataset.threadCopy;
+      const src = sel ? thread.querySelector(sel) || document.querySelector(sel) : null;
+      if (!src) return;
+      const raw = src.tagName === "TEMPLATE" ? src.content.textContent : src.textContent;
+      const prevTitle = copyBtn.dataset.origTitle ?? copyBtn.getAttribute("title") ?? "";
+      const prevLabel = copyBtn.dataset.origLabel ?? copyBtn.getAttribute("aria-label") ?? "";
+      copyBtn.dataset.origTitle = prevTitle;
+      copyBtn.dataset.origLabel = prevLabel;
+
+      const finish = (ok) => {
+        const msg = ok ? t("Copied") : t("Couldn't copy");
+        copyBtn.classList.toggle("copied", ok);
+        copyBtn.setAttribute("title", msg);
+        copyBtn.setAttribute("aria-label", msg);
+        window.hdToast?.(msg);
+        clearTimeout(copyTimers.get(copyBtn));
+        const timer = setTimeout(() => {
+          copyTimers.delete(copyBtn);
+          if (!copyBtn.isConnected) return;
+          copyBtn.classList.remove("copied");
+          if (prevTitle) copyBtn.setAttribute("title", prevTitle);
+          else copyBtn.removeAttribute("title");
+          if (prevLabel) copyBtn.setAttribute("aria-label", prevLabel);
+          else copyBtn.removeAttribute("aria-label");
+        }, 1500);
+        copyTimers.set(copyBtn, timer);
+      };
+
+      copyText(raw).then(() => finish(true), () => finish(false));
+    }, { signal });
+
+    signal?.addEventListener("abort", () => {
+      for (const btn of thread.querySelectorAll("[data-thread-copy]")) {
+        clearTimeout(copyTimers.get(btn));
+      }
+    }, { once: true });
+  };
+
+  if (window.HuntDeck) window.HuntDeck.onMount(init);
+  else init(document, new AbortController().signal);
+})();

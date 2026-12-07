@@ -1,8 +1,10 @@
 package web
 
 import (
+	"errors"
 	"math"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/mdpsec/huntdeck/internal/reports"
@@ -10,10 +12,11 @@ import (
 )
 
 // The user's own reports in the API: /api/v1/reports (the Reports page's
-// list) and /api/v1/reports/analytics (the Analytics page's numbers).
+// list), /api/v1/reports/{id} (one report with its timeline and replies),
+// and /api/v1/reports/analytics (the Analytics page's numbers).
 // Private like the pages: a read-only copy doesn't serve them
-// (readOnlyHidden). Titles and states only: HuntDeck keeps no write-ups
-// or comment text.
+// (readOnlyHidden). Titles, states, timeline events and synced replies only:
+// HuntDeck keeps no write-ups, PoCs or internal notes.
 
 type apiMyReportListJSON struct {
 	Total   int              `json:"total"`
@@ -103,6 +106,63 @@ func myReportJSON(r store.MyReport, now time.Time, quiet time.Duration) apiMyRep
 		row.Payments = append(row.Payments, apiReportPayment{p.Kind, p.Amount, p.Currency, p.AwardedAt, p.PaidAt})
 	}
 	return row
+}
+
+type apiMyReportDetailJSON struct {
+	apiMyReportRow
+	Events []apiReportEvent `json:"events"`
+}
+
+type apiReportEvent struct {
+	At         time.Time `json:"at"`
+	Kind       string    `json:"kind"`
+	From       string    `json:"from,omitempty"`
+	To         string    `json:"to,omitempty"`
+	Author     string    `json:"author,omitempty"`
+	AuthorRole string    `json:"author_role,omitempty"`
+	Body       string    `json:"body,omitempty"`
+	ExternalID string    `json:"external_id,omitempty"`
+}
+
+func (s *server) apiMyReport(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		writeJSONError(w, http.StatusBadRequest, "report id must be a positive integer")
+		return
+	}
+	rep, err := s.Store.MyReportByID(r.Context(), id)
+	if errors.Is(err, store.ErrNotFound) {
+		writeJSONError(w, http.StatusNotFound, "report not found")
+		return
+	}
+	if err != nil {
+		s.apiServerError(w, r, err)
+		return
+	}
+	events, err := s.Store.MyReportEvents(r.Context(), id)
+	if err != nil {
+		s.apiServerError(w, r, err)
+		return
+	}
+	now := s.Store.Now()
+	_, quiet := s.quietAfter(r.Context())
+	out := apiMyReportDetailJSON{
+		apiMyReportRow: myReportJSON(rep, now, quiet),
+		Events:         []apiReportEvent{},
+	}
+	for _, ev := range events {
+		out.Events = append(out.Events, apiReportEvent{
+			At:         ev.At,
+			Kind:       ev.Kind,
+			From:       ev.From,
+			To:         ev.To,
+			Author:     ev.Author,
+			AuthorRole: ev.AuthorRole,
+			Body:       ev.Body,
+			ExternalID: ev.ExternalID,
+		})
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (s *server) apiMyReports(w http.ResponseWriter, r *http.Request) {

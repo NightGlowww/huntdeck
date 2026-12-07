@@ -360,6 +360,7 @@ func NewHandler(d Deps) (http.Handler, error) {
 	mux.HandleFunc("POST /reports/{id}/snooze", s.snoozeReport)
 	mux.HandleFunc("POST /reports/{id}/mute", s.muteReport)
 	mux.HandleFunc("POST /reports/{id}/reset", s.resetReport)
+	mux.HandleFunc("POST /reports/{id}/sync", s.syncReport)
 	mux.HandleFunc("POST /reports/{id}/delete", s.deleteReport)
 	mux.HandleFunc("GET /email", s.mailInbox)
 	mux.HandleFunc("GET /email/stats", s.mailStats)
@@ -487,6 +488,7 @@ func (s *server) apiRoutes() []apiRoute {
 		{"GET /api/v1/disclosed", s.apiDisclosed},
 		{"GET /api/v1/paid", s.apiPaid},
 		{"GET /api/v1/reports", s.apiMyReports},
+		{"GET /api/v1/reports/{id}", s.apiMyReport},
 		{"GET /api/v1/reports/analytics", s.apiReportsAnalytics},
 		{"GET /api/v1/stats", s.apiStats},
 		{"GET /api/v1/stats/platforms", s.apiStatsPlatforms},
@@ -777,6 +779,7 @@ var flashMessages = map[string]string{
 	"accounts-disconnected":      "Connection details removed. Synchronization stops after the change takes effect; stored program history is kept.",
 	"report-saved":               "Report saved.",
 	"report-reset":               "The platform's values come back with the next sync.",
+	"report-synced":              "Report timeline and replies synced from the platform.",
 	"report-deleted":             "Report deleted.",
 	"invite-accepting":           "Accepting: the platform is slow to answer (it may be signing in). Refresh in a minute; the program refreshes once it's accepted.",
 	"browser-signin-started":     "Sign-in started. Watch the screen or refresh in a moment.",
@@ -809,4 +812,6 @@ var flashErrors = map[string]string{ //nolint:gosec // flash message keys, not c
 	"browser-signin-busy":        "A sign-in for this platform is already running.",
 	"standing-unavailable":       "Refreshing standing isn't available in this process.",
 	"standing-failed":            "Could not refresh standing from any configured platform; see the server log.",
+	"report-sync-unavailable":    "This platform isn't set up to sync reports.",
+	"report-sync-failed":         "Couldn't sync from the platform right now. Check Settings › Accounts.",
 }

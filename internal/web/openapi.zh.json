@@ -28,6 +28,10 @@
     "HuntDeck": {
       "name": "HuntDeck",
       "description": "HuntDeck 本身：存量、轮询与健康检查。"
+    },
+    "Your reports": {
+      "name": "我的报告",
+      "description": "你在各平台上提交的报告：标题、状态、危害等级、时间节点、赏金，以及已同步的时间线事件与回复（不含漏洞详情、PoC 与内部备注）。"
     }
   },
   "ops": {
@@ -142,6 +146,10 @@
     "health": {
       "summary": "健康检查",
       "description": "数据库可用时返回 ok，用于容器健康检查；失败时不说明原因。"
+    },
+    "getMyReport": {
+      "summary": "获取单份报告",
+      "description": "单份报告的完整详情，包含时间线事件与已同步的回复正文、作者及角色（不含漏洞详情、PoC 与内部备注）。"
     }
   },
   "params": {
@@ -158,6 +166,7 @@
     "format": "纯文本（每行一个）或 JSON。",
     "handle": "项目在平台上的 handle，与 /api/v1/invites 给出的一致。",
     "host": "主机、IP 或 URL，也可以是主机名的一部分。",
+    "id": "报告 ID（正整数）。",
     "ignored": "已忽略的项目默认排除，除非 include（与其余一起）或 only。",
     "include_ignored": "1：也包含已忽略项目的目标。",
     "include_paused": "1：也包含已暂停项目的目标。",

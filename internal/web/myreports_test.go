@@ -483,3 +483,138 @@ func TestReportsTableAlignmentAndEllipsis(t *testing.T) {
 		}
 	}
 }
+
+func TestReportDetailThreadAndSecurity(t *testing.T) {
+	e := newTestEnv(t, func(d *Deps) {
+		d.SyncPlatformReports = func(context.Context, string) error { return nil }
+	})
+	ctx := context.Background()
+	now := e.store.Now()
+	longBody := strings.Repeat("Line of reproduction detail.\n", 30)
+	_, err := e.store.SaveReports(ctx, "fake", []platform.Report{
+		{
+			Key: "rich-1", ProgramHandle: "acme", Title: "Auth bypass", URL: "https://example.com/reports/rich-1",
+			State: platform.ReportTriaged, RawState: "triaged", Severity: platform.SeverityHigh,
+			SubmittedAt:     now.Add(-10 * 24 * time.Hour),
+			FirstResponseAt: func() *time.Time { t := now.Add(-9 * 24 * time.Hour); return &t }(),
+			TriagedAt:       func() *time.Time { t := now.Add(-8 * 24 * time.Hour); return &t }(),
+			Comments:        4, Unread: true, Detailed: true, PaymentsKnown: true, Marker: "m1",
+			Payments: []platform.ReportPayment{
+				{Kind: "bounty", Amount: 2500, Currency: "USD", AwardedAt: now.Add(-2 * 24 * time.Hour)},
+			},
+			Events: []platform.ReportEvent{
+				{
+					At: now.Add(-9 * 24 * time.Hour), Kind: platform.EventState, From: "new", To: "needs-more-info",
+					Author: "triager_1", AuthorRole: platform.EventRoleTriage,
+					Body: "Can you share a PoC?\n\n> Quote from report",
+				},
+				{
+					At: now.Add(-8 * 24 * time.Hour), Kind: platform.EventCommentYou,
+					Author: "hunter", AuthorRole: platform.EventRoleYou,
+					Body: "# Repro\n\n```http\nGET /admin HTTP/1.1\n```\n\n| key | val |\n|---|---|\n| a | b |\n\n" +
+						"See [safe](https://example.com/poc) and [bad](javascript:alert(1)).\n\n" +
+						"<script>alert('xss')</script><img src=x onerror=alert(1)>",
+				},
+				{
+					At: now.Add(-7 * 24 * time.Hour), Kind: platform.EventCommentProgram,
+					Author: "sec_bot", AuthorRole: platform.EventRoleBot,
+					Body: longBody,
+				},
+				{
+					At: now.Add(-6 * 24 * time.Hour), Kind: platform.EventCommentProgram,
+					Author: "legacy_staff", AuthorRole: platform.EventRoleStaff,
+					Body: "",
+				},
+			},
+		},
+		{
+			Key: "empty-synced", ProgramHandle: "acme", Title: "Unsynced details",
+			State: platform.ReportNew, SubmittedAt: now.Add(-3 * 24 * time.Hour),
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.store.AddManualReport(ctx, store.ReportInput{
+		Platform: "independent", Title: "Manual report", State: platform.ReportNew, SubmittedAt: now.Add(-time.Hour),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	rs, err := e.store.MyReports(ctx, store.ReportFilter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	byTitle := map[string]store.MyReport{}
+	for _, r := range rs {
+		byTitle[r.Title] = r
+	}
+
+	c := e.client()
+	richID := strconv.FormatInt(byTitle["Auth bypass"].ID, 10)
+	res, body := e.do(c, "GET", "/reports/"+richID, nil, nil)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("status %d", res.StatusCode)
+	}
+	for _, want := range []string{
+		`action="/reports/` + richID + `/sync"`,
+		`Sync replies`,
+		`class="panel rmilestones"`,
+		`class="panel rthread"`,
+		`Activity &amp; Replies`,
+		`data-thread-filter="all"`,
+		`data-thread-filter="replies"`,
+		`data-thread-filter="status"`,
+		`data-thread-order="asc"`,
+		`role-triage`, `@triager_1`, `State: new → needs-more-info`, `<blockquote>`,
+		`role-you`, `@hunter`, `<h3>Repro</h3>`, `<pre><code class="language-http">`, `<table>`, `href="https://example.com/poc"`,
+		`role-bot`, `@sec_bot`, `data-collapsible`, `Show full reply`,
+		`is-legacy`, `role-staff`, `@legacy_staff`, `Reply text not synced yet`,
+		`class="rearned-hero"`, `$2.5k`,
+		`Program: 3 · You: 1`, `unread`,
+		`report-thread.js`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("rich report page missing %q", want)
+		}
+	}
+	for _, bad := range []string{"<script>alert", "<img src=x", `href="javascript:`, "{{.", "{{$"} {
+		if strings.Contains(body, bad) {
+			t.Errorf("rich report page leaked unsafe or template content %q", bad)
+		}
+	}
+
+	// Synced empty report shows sync CTA when SyncPlatformReports is wired.
+	emptyID := strconv.FormatInt(byTitle["Unsynced details"].ID, 10)
+	_, emptyBody := e.do(c, "GET", "/reports/"+emptyID, nil, nil)
+	if !strings.Contains(emptyBody, "Not read yet: the next sync reads it.") || !strings.Contains(emptyBody, `action="/reports/`+emptyID+`/sync"`) {
+		t.Errorf("empty synced report missing sync prompt or CTA")
+	}
+
+	// Manual report shows manual empty state and no sync button.
+	manualID := strconv.FormatInt(byTitle["Manual report"].ID, 10)
+	_, manualBody := e.do(c, "GET", "/reports/"+manualID, nil, nil)
+	if !strings.Contains(manualBody, "Reports added by hand have no timeline.") || strings.Contains(manualBody, "/sync") {
+		t.Errorf("manual report page unexpected empty/sync markup")
+	}
+
+	// Chinese rendering of the rich report detail page.
+	_, zhBody := e.do(c, "GET", "/reports/"+richID, nil, http.Header{"Accept-Language": {"zh-CN"}})
+	for _, want := range []string{"动态与回复", "同步回复", "关键节点", "仅回复", "状态与赏金", "最早在前", "展开全文", "回复正文尚未同步", "项目方：3 · 你：1"} {
+		if !strings.Contains(zhBody, want) {
+			t.Errorf("zh report detail missing %q", want)
+		}
+	}
+	if strings.Contains(zhBody, "{{") || strings.Contains(zhBody, "}}") {
+		t.Error("zh report detail leaked raw template braces")
+	}
+
+	// Read-only / nil SyncPlatformReports hides Sync replies button.
+	eNoSync := newTestEnv(t)
+	eNoSync.addReports(t)
+	rs2, _ := eNoSync.store.MyReports(ctx, store.ReportFilter{})
+	_, noSyncBody := eNoSync.do(eNoSync.client(), "GET", "/reports/"+strconv.FormatInt(rs2[0].ID, 10), nil, nil)
+	if strings.Contains(noSyncBody, "/sync") {
+		t.Error("sync button rendered when SyncPlatformReports is nil")
+	}
+}

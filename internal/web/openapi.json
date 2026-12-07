@@ -40,7 +40,7 @@
     },
     {
       "name": "Your reports",
-      "description": "Your own reports on the platforms, as the Reports and Analytics pages show them: titles, states, severities, times and earnings, never write-ups or comments."
+      "description": "Your own reports on the platforms, as the Reports and Analytics pages show them: titles, states, severities, times, earnings, timeline events and synced replies (never write-ups, PoCs or internal notes)."
     }
   ],
   "paths": {
@@ -4124,6 +4124,64 @@
           },
           "400": {
             "description": "A parameter isn't valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/v1/reports/{id}": {
+      "get": {
+        "tags": [
+          "Your reports"
+        ],
+        "operationId": "getMyReport",
+        "summary": "Get one report",
+        "description": "One of your reports with its timeline events and synced replies (author, role, body, external ID), excluding write-ups, PoCs and internal notes.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "HuntDeck report ID (positive integer).",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "example": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyReportDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid report ID.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Report not found.",
             "content": {
               "application/json": {
                 "schema": {

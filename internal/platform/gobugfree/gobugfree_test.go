@@ -625,10 +625,11 @@ func TestInvitesReportsAndStats(t *testing.T) {
 		}
 	})
 
-	t.Run("invites list+accept, reports+payouts metadata-only, and stats", func(t *testing.T) {
+	t.Run("invites list+accept, reports+payouts+comments metadata-only, and stats", func(t *testing.T) {
 		var accepted atomic.Bool
+		var commentsCalls101, commentsCalls102, commentsCalls103 atomic.Int32
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if strings.Contains(r.URL.Path, "/comments") || strings.Contains(r.URL.Path, "/writeup") {
+			if strings.Contains(r.URL.Path, "/writeup") {
 				t.Fatalf("PRIVACY VIOLATION: fetched %s", r.URL.Path)
 			}
 			switch {
@@ -641,6 +642,45 @@ func TestInvitesReportsAndStats(t *testing.T) {
 				_, _ = w.Write(readFixture(t, "payouts.json"))
 			case r.URL.Path == "/reports":
 				_, _ = w.Write(readFixture(t, "reports_p1.json"))
+			case r.URL.Path == "/reports/00000000-0000-4000-8000-000000000101/comments":
+				commentsCalls101.Add(1)
+				_, _ = w.Write([]byte(`{
+					"items": [
+						{
+							"id": "c-2",
+							"body": "Confirmed by triage.",
+							"createdAt": "2026-10-16T09:00:00Z",
+							"author": {"username": "gbf_staff", "role": "staff", "isStaff": true}
+						},
+						{
+							"id": "c-internal",
+							"internal": true,
+							"body": "INTERNAL NOTE THAT MUST NEVER BE STORED",
+							"createdAt": "2026-10-16T09:30:00Z",
+							"author": {"username": "gbf_staff", "role": "staff"}
+						},
+						{
+							"id": "c-private",
+							"private": true,
+							"body": "PRIVATE NOTE THAT MUST NEVER BE STORED",
+							"createdAt": "2026-10-16T09:45:00Z",
+							"author": {"username": "gbf_staff", "role": "staff"}
+						},
+						{
+							"id": "c-1",
+							"body": "  Attached PoC verification steps.\r\n ",
+							"createdAt": "2026-10-15T15:00:00Z",
+							"author": {"username": "sample_hunter", "role": "researcher", "isResearcher": true}
+						}
+					]
+				}`))
+			case r.URL.Path == "/reports/00000000-0000-4000-8000-000000000102/comments":
+				commentsCalls102.Add(1)
+				w.WriteHeader(http.StatusNotFound)
+			case r.URL.Path == "/reports/00000000-0000-4000-8000-000000000103/comments":
+				commentsCalls103.Add(1)
+				w.WriteHeader(http.StatusForbidden)
+				_, _ = w.Write([]byte(`{"status":403,"message":"forbidden"}`))
 			case r.URL.Path == "/engagements/acme/acme-bounty":
 				_, _ = w.Write(readFixture(t, "engagement_detail_acme.json"))
 			case r.URL.Path == "/engagements/gone/missing":
@@ -689,17 +729,65 @@ func TestInvitesReportsAndStats(t *testing.T) {
 		r1 := byKey["00000000-0000-4000-8000-000000000101"]
 		if r1.ProgramHandle != "acme--acme-bounty" || r1.State != platform.ReportAccepted ||
 			r1.Severity != platform.SeverityMedium || r1.SubmittedSeverity != platform.SeverityHigh || !r1.SeverityChanged ||
-			r1.CVSS == nil || *r1.CVSS != 6.1 {
+			r1.CVSS == nil || *r1.CVSS != 6.1 || !r1.Detailed {
 			t.Errorf("unexpected report 101: %+v", r1)
 		}
 		if !r1.PaymentsKnown || len(r1.Payments) != 1 || r1.Payments[0].Amount != 1000 || r1.Payments[0].Currency != "CHF" {
 			t.Errorf("unexpected report 101 payments: %+v", r1.Payments)
 		}
-		if byKey["00000000-0000-4000-8000-000000000102"].State != platform.ReportDuplicate {
-			t.Errorf("expected duplicate state for 102, got %q", byKey["00000000-0000-4000-8000-000000000102"].State)
+		if r1.Comments != 2 || len(r1.Events) != 2 {
+			t.Fatalf("unexpected report 101 events: comments=%d events=%+v", r1.Comments, r1.Events)
 		}
-		if byKey["00000000-0000-4000-8000-000000000103"].State != platform.ReportNotApplicable {
-			t.Errorf("expected not_applicable state for 103, got %q", byKey["00000000-0000-4000-8000-000000000103"].State)
+		if r1.Events[0].Kind != platform.EventCommentYou || r1.Events[0].Author != "sample_hunter" || r1.Events[0].AuthorRole != platform.EventRoleYou || r1.Events[0].Body != "Attached PoC verification steps." || r1.Events[0].ExternalID != "c-1" {
+			t.Errorf("unexpected r1.Events[0]: %+v", r1.Events[0])
+		}
+		if r1.Events[1].Kind != platform.EventCommentProgram || r1.Events[1].Author != "gbf_staff" || r1.Events[1].AuthorRole != platform.EventRoleStaff || r1.Events[1].Body != "Confirmed by triage." || r1.Events[1].ExternalID != "c-2" {
+			t.Errorf("unexpected r1.Events[1]: %+v", r1.Events[1])
+		}
+		if r1.LastHunterActivityAt == nil || !r1.LastHunterActivityAt.Equal(time.Date(2026, 10, 15, 15, 0, 0, 0, time.UTC)) {
+			t.Errorf("unexpected r1 LastHunterActivityAt: %v", r1.LastHunterActivityAt)
+		}
+		if r1.LastProgramActivityAt == nil || !r1.LastProgramActivityAt.Equal(time.Date(2026, 10, 16, 9, 0, 0, 0, time.UTC)) {
+			t.Errorf("unexpected r1 LastProgramActivityAt: %v", r1.LastProgramActivityAt)
+		}
+
+		// 102 (404) and 103 (403) fall back gracefully with Detailed=true and 0 events.
+		r2 := byKey["00000000-0000-4000-8000-000000000102"]
+		if r2.State != platform.ReportDuplicate || !r2.Detailed || len(r2.Events) != 0 {
+			t.Errorf("unexpected report 102: %+v", r2)
+		}
+		r3 := byKey["00000000-0000-4000-8000-000000000103"]
+		if r3.State != platform.ReportNotApplicable || !r3.Detailed || len(r3.Events) != 0 {
+			t.Errorf("unexpected report 103: %+v", r3)
+		}
+		if commentsCalls101.Load() != 1 || commentsCalls102.Load() != 1 || commentsCalls103.Load() != 1 {
+			t.Fatalf("unexpected comment call counts: 101=%d 102=%d 103=%d", commentsCalls101.Load(), commentsCalls102.Load(), commentsCalls103.Load())
+		}
+
+		// Re-run with known marker for 101 and maxDetails=1: 101 skipped (known), 102 fetched (newest remaining), 103 capped (maxDetails=1).
+		var second []platform.Report
+		complete, err = c.FetchReports(context.Background(), map[string]string{r1.Key: r1.Marker}, 1, func(_ context.Context, batch []platform.Report) error {
+			second = append(second, batch...)
+			return nil
+		})
+		if err != nil || !complete {
+			t.Fatalf("FetchReports(known, maxDetails=1): complete=%v err=%v", complete, err)
+		}
+		byKey2 := map[string]platform.Report{}
+		for _, r := range second {
+			byKey2[r.Key] = r
+		}
+		if byKey2[r1.Key].Detailed {
+			t.Errorf("expected known report 101 Detailed=false")
+		}
+		if !byKey2[r2.Key].Detailed {
+			t.Errorf("expected report 102 Detailed=true")
+		}
+		if byKey2[r3.Key].Detailed {
+			t.Errorf("expected maxDetails-gated report 103 Detailed=false")
+		}
+		if commentsCalls101.Load() != 1 || commentsCalls102.Load() != 2 || commentsCalls103.Load() != 1 {
+			t.Fatalf("unexpected second-run comment calls: 101=%d 102=%d 103=%d", commentsCalls101.Load(), commentsCalls102.Load(), commentsCalls103.Load())
 		}
 
 		// StatsFetcher

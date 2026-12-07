@@ -493,11 +493,9 @@ func TestListProgramsPublicOnlyAndPartialFailure(t *testing.T) {
 	})
 }
 
-func TestFetchReportsAndActivitiesNeverCallsMessages(t *testing.T) {
+func TestFetchReportsAndActivitiesWithMessages(t *testing.T) {
+	var msgCalls901, msgCalls902, msgCalls903 atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.Contains(r.URL.Path, "messages") {
-			t.Fatalf("FORBIDDEN: FetchReports called %s", r.URL.Path)
-		}
 		switch r.URL.Path {
 		case "/users/authenticated":
 			_, _ = w.Write(readFixture(t, "user_authenticated.json"))
@@ -508,6 +506,50 @@ func TestFetchReportsAndActivitiesNeverCallsMessages(t *testing.T) {
 				t.Errorf("expected perPage=200, got %q", r.URL.Query().Get("perPage"))
 			}
 			_, _ = w.Write(readFixture(t, "reports_p1.json"))
+		case "/reports/00000000-0000-0000-0000-000000000901/messages":
+			msgCalls901.Add(1)
+			if r.URL.Query().Get("page") == "2" {
+				_, _ = w.Write([]byte(`{"data":[],"page":2,"perPage":100,"total":3}`))
+				return
+			}
+			_, _ = w.Write([]byte(`{
+				"data": [
+					{
+						"id": "msg-2",
+						"body": "  Thanks for the report!\r\nPlease confirm the fix.  ",
+						"createdAt": "2025-05-02T10:00:00Z",
+						"sender": {"id": "00000000-0000-0000-0000-000000000777", "uniqueName": "triage_alice", "role": "triage"}
+					},
+					{
+						"id": "msg-internal",
+						"internal": true,
+						"body": "INTERNAL NOTE THAT MUST NEVER BE STORED",
+						"createdAt": "2025-05-02T11:00:00Z",
+						"sender": {"id": "00000000-0000-0000-0000-000000000777", "uniqueName": "triage_alice", "role": "staff"}
+					},
+					{
+						"id": "msg-1",
+						"body": "Reproduced on staging.",
+						"createdAt": "2025-05-01T15:00:00Z",
+						"sender": {"id": "00000000-0000-0000-0000-000000000001", "uniqueName": "sample_user"}
+					},
+					{
+						"id": "msg-3",
+						"body": "Reward processed by program.",
+						"createdAt": "2025-05-03T09:00:00Z",
+						"sender": {"id": "00000000-0000-0000-0000-000000000888", "displayName": "Acme Sec", "role": "organization"}
+					}
+				],
+				"page": 1,
+				"perPage": 100,
+				"total": 4
+			}`))
+		case "/reports/00000000-0000-0000-0000-000000000902/messages":
+			msgCalls902.Add(1)
+			w.WriteHeader(http.StatusNotFound)
+		case "/reports/00000000-0000-0000-0000-000000000903/messages":
+			msgCalls903.Add(1)
+			t.Fatalf("report 903 has messages.count=0 and must not request /messages")
 		default:
 			t.Errorf("unexpected request %s", r.URL.String())
 			w.WriteHeader(http.StatusNotFound)
@@ -530,10 +572,13 @@ func TestFetchReportsAndActivitiesNeverCallsMessages(t *testing.T) {
 	if len(got) != 3 {
 		t.Fatalf("got %d reports, want 3", len(got))
 	}
+	if msgCalls901.Load() != 1 || msgCalls902.Load() != 1 || msgCalls903.Load() != 0 {
+		t.Fatalf("unexpected message call counts: 901=%d 902=%d 903=%d", msgCalls901.Load(), msgCalls902.Load(), msgCalls903.Load())
+	}
 
 	// Report 901: resolved, 2 rewarded money events (100000 + 50000), severity changed medium -> high
 	r1 := got[0]
-	if r1.State != platform.ReportResolved || r1.Severity != platform.SeverityHigh || !r1.SeverityChanged {
+	if r1.State != platform.ReportResolved || r1.Severity != platform.SeverityHigh || !r1.SeverityChanged || !r1.Detailed {
 		t.Errorf("r1 = %+v", r1)
 	}
 	if !r1.PaymentsKnown || len(r1.Payments) != 2 {
@@ -552,23 +597,127 @@ func TestFetchReportsAndActivitiesNeverCallsMessages(t *testing.T) {
 	if r1.Comments != 3 || r1.Unread {
 		t.Errorf("r1 comments=%d unread=%v", r1.Comments, r1.Unread)
 	}
+	if len(r1.Events) != 3 {
+		t.Fatalf("r1 events = %d, want 3 (internal excluded)", len(r1.Events))
+	}
+	if r1.Events[0].Kind != platform.EventCommentYou || r1.Events[0].Author != "sample_user" || r1.Events[0].AuthorRole != platform.EventRoleYou || r1.Events[0].ExternalID != "msg-1" || r1.Events[0].Body != "Reproduced on staging." {
+		t.Errorf("r1.Events[0] = %+v", r1.Events[0])
+	}
+	if r1.Events[1].Kind != platform.EventCommentProgram || r1.Events[1].Author != "triage_alice" || r1.Events[1].AuthorRole != platform.EventRoleTriage || r1.Events[1].ExternalID != "msg-2" || r1.Events[1].Body != "Thanks for the report!\nPlease confirm the fix." {
+		t.Errorf("r1.Events[1] = %+v", r1.Events[1])
+	}
+	if r1.Events[2].Kind != platform.EventCommentProgram || r1.Events[2].Author != "Acme Sec" || r1.Events[2].AuthorRole != platform.EventRoleProgram || r1.Events[2].ExternalID != "msg-3" {
+		t.Errorf("r1.Events[2] = %+v", r1.Events[2])
+	}
+	if r1.LastHunterActivityAt == nil || !r1.LastHunterActivityAt.Equal(time.Date(2025, 5, 1, 15, 0, 0, 0, time.UTC)) {
+		t.Errorf("r1 LastHunterActivityAt = %v", r1.LastHunterActivityAt)
+	}
+	if r1.LastProgramActivityAt == nil || !r1.LastProgramActivityAt.Equal(time.Date(2025, 5, 3, 9, 0, 0, 0, time.UTC)) {
+		t.Errorf("r1 LastProgramActivityAt = %v", r1.LastProgramActivityAt)
+	}
 
-	// Report 902: upstream typo status + JS Date.toString() sentAt + unread=true
+	// Report 902: 404 on /messages treated gracefully; Detailed=true, upstream typo status + JS Date.toString() sentAt + unread=true
 	r2 := got[1]
-	if r2.State != platform.ReportNotApplicable || !r2.Unread {
-		t.Errorf("r2 state=%q unread=%v", r2.State, r2.Unread)
+	if r2.State != platform.ReportNotApplicable || !r2.Unread || !r2.Detailed {
+		t.Errorf("r2 state=%q unread=%v detailed=%v", r2.State, r2.Unread, r2.Detailed)
 	}
 	if r2.SubmittedAt.UTC().Format(time.RFC3339) != "2026-11-27T10:40:36Z" {
 		t.Errorf("r2 SubmittedAt = %v", r2.SubmittedAt)
 	}
 
-	// Report 903: "not_reproducible" + point system reward ignored + CVSS score
+	// Report 903: "not_reproducible" + point system reward ignored + CVSS score + messages.count=0 -> Detailed=true
 	r3 := got[2]
-	if r3.State != platform.ReportNotApplicable || len(r3.Payments) != 0 {
-		t.Errorf("r3 state=%q payments=%+v", r3.State, r3.Payments)
+	if r3.State != platform.ReportNotApplicable || len(r3.Payments) != 0 || !r3.Detailed {
+		t.Errorf("r3 state=%q detailed=%v payments=%+v", r3.State, r3.Detailed, r3.Payments)
 	}
 	if r3.CVSS == nil || *r3.CVSS != 3.5 {
 		t.Errorf("r3 CVSS = %v, want 3.5", r3.CVSS)
+	}
+
+	// Re-run with known marker for 901 and maxDetails=0: 901 must stay Detailed=false and not refetch /messages;
+	// 902 is capped by maxDetails=0 -> Detailed=false and not fetched.
+	known := map[string]string{
+		r1.Key: r1.Marker,
+	}
+	var second []platform.Report
+	complete, err = c.FetchReports(context.Background(), known, 0, func(_ context.Context, rs []platform.Report) error {
+		second = append(second, rs...)
+		return nil
+	})
+	if err != nil || !complete {
+		t.Fatalf("FetchReports(known, maxDetails=0): complete=%v err=%v", complete, err)
+	}
+	if msgCalls901.Load() != 1 || msgCalls902.Load() != 1 {
+		t.Fatalf("expected no additional message calls, got 901=%d 902=%d", msgCalls901.Load(), msgCalls902.Load())
+	}
+	if second[0].Detailed || second[1].Detailed {
+		t.Fatalf("expected skipped reports Detailed=false, got r1=%v r2=%v", second[0].Detailed, second[1].Detailed)
+	}
+}
+
+func TestFetchReportsMessagesArrayAnd403Fallback(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/users/authenticated":
+			_, _ = w.Write(readFixture(t, "user_authenticated.json"))
+		case "/users/00000000-0000-0000-0000-000000000001/activities":
+			_, _ = w.Write([]byte(`{"data":[],"page":1,"perPage":100,"total":0}`))
+		case "/reports":
+			_, _ = w.Write([]byte(`{
+				"data": [
+					{"id":"rep-arr","metadata":{"title":"R1","state":"triaged","sentAt":"2026-06-01T10:00:00Z"},"messages":{"count":1}},
+					{"id":"rep-403","metadata":{"title":"R2","state":"new","sentAt":"2026-06-02T10:00:00Z"},"messages":{"count":1}}
+				],
+				"page":1,"perPage":200,"total":2
+			}`))
+		case "/reports/rep-arr/messages":
+			_, _ = w.Write([]byte(`[
+				{"id":"m1","message":"Bot ping","createdAt":"2026-06-01T10:05:00Z","sender":{"id":"bot-1","username":"issuehunt-bot","role":"bot"}}
+			]`))
+		case "/reports/rep-403/messages":
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = w.Write([]byte(`forbidden`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	c := newTestClient(t, Options{BaseURL: srv.URL, APIKey: "ihk_sample_key"})
+	var got []platform.Report
+	complete, err := c.FetchReports(context.Background(), nil, 1, func(_ context.Context, rs []platform.Report) error {
+		got = append(got, rs...)
+		return nil
+	})
+	if err != nil || !complete {
+		t.Fatalf("FetchReports: complete=%v err=%v", complete, err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("got %d reports, want 2", len(got))
+	}
+	if !got[0].Detailed || len(got[0].Events) != 1 || got[0].Events[0].AuthorRole != platform.EventRoleBot {
+		t.Fatalf("rep-arr = %+v", got[0])
+	}
+	// rep-403 was gated by maxDetails=1 -> Detailed=false
+	if got[1].Detailed {
+		t.Fatalf("expected rep-403 gated by maxDetails=1, got Detailed=true")
+	}
+
+	// Now allow maxDetails=10 with rep-arr known: rep-arr is skipped (Detailed=false), rep-403 hits 403 -> graceful fallback Detailed=true, 0 events.
+	repArrMarker := got[0].Marker
+	got = nil
+	complete, err = c.FetchReports(context.Background(), map[string]string{"rep-arr": repArrMarker}, 10, func(_ context.Context, rs []platform.Report) error {
+		got = append(got, rs...)
+		return nil
+	})
+	if err != nil || !complete {
+		t.Fatalf("FetchReports 403 fallback: complete=%v err=%v", complete, err)
+	}
+	if got[0].Detailed {
+		t.Fatalf("expected rep-arr skipped by known marker (Detailed=false), got true")
+	}
+	if !got[1].Detailed || len(got[1].Events) != 0 {
+		t.Fatalf("expected rep-403 403 fallback Detailed=true, got %+v", got[1])
 	}
 }
 
