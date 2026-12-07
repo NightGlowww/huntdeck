@@ -38,7 +38,7 @@ func (c *Client) FetchProgramStats(ctx context.Context, handles []string, save p
 				}
 				continue
 			}
-			if s, ok := convertProgramStats(d); ok {
+			if s, ok := convertProgramStats(d, c.authenticated()); ok {
 				out[h] = s
 			}
 		}
@@ -49,7 +49,7 @@ func (c *Client) FetchProgramStats(ctx context.Context, handles []string, save p
 	return nil
 }
 
-func convertProgramStats(d engagementDetailJSON) (platform.ProgramStats, bool) {
+func convertProgramStats(d engagementDetailJSON, auth bool) (platform.ProgramStats, bool) {
 	rewards := buildRewardRows(d.Bounty)
 	cur := ""
 	for _, b := range d.Bounty {
@@ -62,7 +62,7 @@ func convertProgramStats(d engagementDetailJSON) (platform.ProgramStats, bool) {
 	s := platform.ProgramStats{
 		Currency:     cur,
 		Rewards:      rewards,
-		Requirements: buildRequirements(d),
+		Requirements: buildRequirements(d, auth),
 		Facts:        buildFacts(d, rewards),
 		Profile:      buildProfile(d),
 	}

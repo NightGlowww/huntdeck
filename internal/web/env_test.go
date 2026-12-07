@@ -38,6 +38,10 @@ type fakePoller struct {
 	// "platform/handle"; it returns acceptErr.
 	accepted  []string
 	acceptErr error
+	// acceptedTerms are the programs AcceptTerms was asked to accept, as
+	// "platform/handle"; it returns acceptTermsErr.
+	acceptedTerms  []string
+	acceptTermsErr error
 }
 
 func (f *fakePoller) PollNow(p, mode string) error {
@@ -48,6 +52,11 @@ func (f *fakePoller) PollNow(p, mode string) error {
 func (f *fakePoller) AcceptInvite(p, handle string) error {
 	f.accepted = append(f.accepted, p+"/"+handle)
 	return f.acceptErr
+}
+
+func (f *fakePoller) AcceptTerms(p, handle string) error {
+	f.acceptedTerms = append(f.acceptedTerms, p+"/"+handle)
+	return f.acceptTermsErr
 }
 
 type testEnv struct {
@@ -215,7 +224,7 @@ func newTestEnvOn(t *testing.T, st *store.Store, f *fake.Platform, sy *syncer.Sy
 		t.Fatal(err)
 	}
 	deps := Deps{Log: log, DB: pinger{}, Store: st, Poller: p, Version: "test", Schedule: sched, Notify: notify.New(st, log, ""),
-		Platforms: []PlatformInfo{{Name: "fake", AcceptsInvites: true, Discloses: true, Credentials: func() []platform.Credential {
+		Platforms: []PlatformInfo{{Name: "fake", AcceptsInvites: true, AcceptsTerms: true, Discloses: true, Credentials: func() []platform.Credential {
 			return []platform.Credential{{Name: "API token"}} // not used since the start: the last poll vouches for it
 		}}},
 		WebSyncs:     map[string]platform.WebSyncer{"fake": fake.Web{Platform: f}},

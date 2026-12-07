@@ -246,7 +246,7 @@ func decodeStatusError(res *httpclient.Response) error {
 		}
 		return &ae
 	}
-	return fmt.Errorf("gobugfree: HTTP %d", res.StatusCode)
+	return &apiError{Status: res.StatusCode}
 }
 
 // refreshAccessTokenLocked exchanges refresh_token for a new access_token via

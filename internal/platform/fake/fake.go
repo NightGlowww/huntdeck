@@ -49,6 +49,8 @@ type Platform struct {
 	invites         []platform.Invite
 	invitesErr      error
 	acceptedInvites []string
+	acceptedTerms   []string
+	termsErr        map[string]error
 	account         string
 }
 

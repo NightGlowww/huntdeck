@@ -1051,3 +1051,212 @@ func fastTestHTTPClient(baseRaw string, jar http.CookieJar) *httpclient.Client {
 		Sleep:         func(context.Context, time.Duration) error { return nil },
 	})
 }
+
+func TestAcceptTerms(t *testing.T) {
+	t.Run("unauthenticated returns ErrNoWebLogin", func(t *testing.T) {
+		c := newTestClient(t, Options{PublicOnly: true})
+		if err := c.AcceptTerms(context.Background(), "acme--acme-bounty"); !errors.Is(err, platform.ErrNoWebLogin) {
+			t.Fatalf("AcceptTerms: got %v, want ErrNoWebLogin", err)
+		}
+	})
+
+	t.Run("Bearer token JSON POST succeeds", func(t *testing.T) {
+		var jsonPosts atomic.Int32
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodPost && r.URL.Path == "/engagements/acme/acme-bounty/rules/accept" {
+				if r.Header.Get("Authorization") != "Bearer sample-access" {
+					t.Errorf("unexpected auth header %q", r.Header.Get("Authorization"))
+				}
+				jsonPosts.Add(1)
+				_, _ = w.Write([]byte(`{"rulesAccepted":true}`))
+				return
+			}
+			w.WriteHeader(http.StatusNotFound)
+		}))
+		defer srv.Close()
+
+		c := newTestClient(t, Options{BaseURL: srv.URL, Token: "sample-access"})
+		if err := c.AcceptTerms(context.Background(), "acme--acme-bounty"); err != nil {
+			t.Fatalf("AcceptTerms: %v", err)
+		}
+		if jsonPosts.Load() != 1 {
+			t.Fatalf("expected 1 JSON POST, got %d", jsonPosts.Load())
+		}
+	})
+
+	t.Run("Bearer JSON 405/415/403/400/422 falls back to HTML CSRF form and accepts 302/303", func(t *testing.T) {
+		for _, tc := range []struct {
+			name     string
+			jsonCode int
+			postCode int
+		}{
+			{"405 to 303", http.StatusMethodNotAllowed, http.StatusSeeOther},
+			{"415 to 302", http.StatusUnsupportedMediaType, http.StatusFound},
+			{"403 to 200", http.StatusForbidden, http.StatusOK},
+			{"400 to 200", http.StatusBadRequest, http.StatusOK},
+			{"422 to 303", http.StatusUnprocessableEntity, http.StatusSeeOther},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				var gotToken string
+				var gotContentType string
+				srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					switch {
+					case r.Method == http.MethodPost && r.URL.Path == "/engagements/acme/acme-bounty/rules/accept":
+						ct := r.Header.Get("Content-Type")
+						if strings.Contains(ct, "application/json") || ct == "" && strings.Contains(r.Header.Get("Accept"), "application/json") && r.Header.Get("Accept") == "application/json" {
+							w.WriteHeader(tc.jsonCode)
+							return
+						}
+						gotContentType = ct
+						if err := r.ParseForm(); err != nil {
+							t.Fatal(err)
+						}
+						gotToken = r.PostForm.Get("csrf_token")
+						if tc.postCode == http.StatusFound || tc.postCode == http.StatusSeeOther {
+							w.Header().Set("Location", "/engagements/acme/acme-bounty")
+						}
+						w.WriteHeader(tc.postCode)
+					case r.Method == http.MethodGet && r.URL.Path == "/engagements/acme/acme-bounty":
+						w.Header().Set("Content-Type", "text/html")
+						_, _ = w.Write([]byte(`<!doctype html><html><body>
+							<form action="/logout" method="post"><input type="hidden" name="csrf_token" value="wrong-token"></form>
+							<form action="/engagements/acme/acme-bounty/rules/accept" method="post">
+								<input type="hidden" name="csrf_token" value="rules-csrf-secret">
+								<button type="submit">Accept</button>
+							</form>
+						</body></html>`))
+					default:
+						w.WriteHeader(http.StatusNotFound)
+					}
+				}))
+				defer srv.Close()
+
+				c := newTestClient(t, Options{BaseURL: srv.URL, Token: "sample-access"})
+				if err := c.AcceptTerms(context.Background(), "acme--acme-bounty"); err != nil {
+					t.Fatalf("AcceptTerms: %v", err)
+				}
+				if gotToken != "rules-csrf-secret" {
+					t.Errorf("csrf_token = %q, want rules-csrf-secret", gotToken)
+				}
+				if !strings.HasPrefix(gotContentType, "application/x-www-form-urlencoded") {
+					t.Errorf("Content-Type = %q", gotContentType)
+				}
+			})
+		}
+	})
+
+	t.Run("cookie-only session skips JSON and submits CSRF form", func(t *testing.T) {
+		var posts atomic.Int32
+		var gotCookie string
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if c, err := r.Cookie("session"); err == nil {
+				gotCookie = c.Value
+			}
+			switch {
+			case r.Method == http.MethodGet && r.URL.Path == "/engagements/acme/acme-bounty":
+				w.Header().Set("Content-Type", "text/html")
+				_, _ = w.Write([]byte(`<!doctype html><html><body>
+					<form action="/engagements/acme/acme-bounty/rules/accept" method="post">
+						<input type="hidden" name="csrf_token" value="cookie-csrf">
+					</form>
+				</body></html>`))
+			case r.Method == http.MethodPost && r.URL.Path == "/engagements/acme/acme-bounty/rules/accept":
+				posts.Add(1)
+				if err := r.ParseForm(); err != nil {
+					t.Fatal(err)
+				}
+				if r.PostForm.Get("csrf_token") != "cookie-csrf" {
+					t.Errorf("csrf_token = %q, want cookie-csrf", r.PostForm.Get("csrf_token"))
+				}
+				w.WriteHeader(http.StatusSeeOther)
+			default:
+				w.WriteHeader(http.StatusNotFound)
+			}
+		}))
+		defer srv.Close()
+
+		c := newTestClient(t, Options{BaseURL: srv.URL, Token: "session=abc123"})
+		if err := c.AcceptTerms(context.Background(), "acme--acme-bounty"); err != nil {
+			t.Fatalf("AcceptTerms: %v", err)
+		}
+		if posts.Load() != 1 || gotCookie != "abc123" {
+			t.Fatalf("posts=%d cookie=%q", posts.Load(), gotCookie)
+		}
+	})
+
+	t.Run("already accepted HTML without form returns nil without POST", func(t *testing.T) {
+		var posts atomic.Int32
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodPost {
+				posts.Add(1)
+			}
+			if r.Method == http.MethodGet && r.URL.Path == "/engagements/acme/acme-bounty" {
+				w.Header().Set("Content-Type", "text/html")
+				_, _ = w.Write([]byte(`<!doctype html><html><body><p>You have accepted the rules of engagement for this program.</p></body></html>`))
+				return
+			}
+			w.WriteHeader(http.StatusNotFound)
+		}))
+		defer srv.Close()
+
+		c := newTestClient(t, Options{BaseURL: srv.URL, Token: "session=abc123"})
+		if err := c.AcceptTerms(context.Background(), "acme--acme-bounty"); err != nil {
+			t.Fatalf("AcceptTerms: %v", err)
+		}
+		if posts.Load() != 0 {
+			t.Fatalf("expected 0 POSTs when already accepted, got %d", posts.Load())
+		}
+	})
+}
+
+func TestBuildRequirementsAndScopeFixes(t *testing.T) {
+	// buildRequirements behavior across auth, accessible, and locked states.
+	reqAuthPending := buildRequirements(engagementDetailJSON{Locked: false, RulesAccepted: false}, true)
+	if !reqAuthPending.Terms || reqAuthPending.TermsAccepted == nil || *reqAuthPending.TermsAccepted {
+		t.Errorf("auth pending: %+v", reqAuthPending)
+	}
+	reqAuthAccepted := buildRequirements(engagementDetailJSON{Locked: false, RulesAccepted: true}, true)
+	if !reqAuthAccepted.Terms || reqAuthAccepted.TermsAccepted == nil || !*reqAuthAccepted.TermsAccepted {
+		t.Errorf("auth accepted: %+v", reqAuthAccepted)
+	}
+	reqPublic := buildRequirements(engagementDetailJSON{Locked: false, RulesAccepted: false}, false)
+	if !reqPublic.Terms || reqPublic.TermsAccepted != nil {
+		t.Errorf("public without HTML rules state: %+v", reqPublic)
+	}
+	reqLockedNDA := buildRequirements(engagementDetailJSON{Locked: true, BriefingAccessible: false, NDARequired: true}, true)
+	if !reqLockedNDA.Terms || reqLockedNDA.TermsAccepted == nil || *reqLockedNDA.TermsAccepted {
+		t.Errorf("locked with NDA: %+v", reqLockedNDA)
+	}
+	reqLocked := buildRequirements(engagementDetailJSON{Locked: true, BriefingAccessible: false, NDARequired: false}, true)
+	if reqLocked.Terms || reqLocked.TermsAccepted != nil {
+		t.Errorf("locked without NDA: %+v", reqLocked)
+	}
+
+	// Scope parsing fixes: "Not in Scope" / "Out of Scope" and "Abacus-ERP".
+	entries := convertScopeEntries([]scopeEntryJSON{
+		{ScopeEntryID: "1", Pattern: "Not in Scope", Kind: "web", InScope: true},
+		{ScopeEntryID: "2", Pattern: "Out of Scope", Kind: "", InScope: true},
+		{ScopeEntryID: "3", Pattern: "Abacus-ERP", Kind: "web", InScope: true},
+		{ScopeEntryID: "4", Pattern: "CustomPortal", Kind: "website", InScope: true},
+		{ScopeEntryID: "5", Pattern: "app.example.com", Kind: "web", InScope: true},
+	}, true)
+	byIdent := map[string]platform.ScopeEntry{}
+	for _, e := range entries {
+		byIdent[e.Identifier] = e
+	}
+	if e, ok := byIdent["Not in Scope"]; !ok || e.InScope || e.BountyEligible {
+		t.Errorf("Not in Scope = %+v ok=%v, want InScope=false", e, ok)
+	}
+	if e, ok := byIdent["Out of Scope"]; !ok || e.InScope || e.BountyEligible {
+		t.Errorf("Out of Scope = %+v ok=%v, want InScope=false", e, ok)
+	}
+	if e, ok := byIdent["Abacus-ERP"]; !ok || !e.InScope || e.AssetType != scope.AssetOther {
+		t.Errorf("Abacus-ERP = %+v ok=%v, want AssetOther", e, ok)
+	}
+	if e, ok := byIdent["CustomPortal"]; !ok || !e.InScope || e.AssetType != scope.AssetOther {
+		t.Errorf("CustomPortal = %+v ok=%v, want AssetOther", e, ok)
+	}
+	if e, ok := byIdent["app.example.com"]; !ok || e.AssetType != scope.AssetDomain {
+		t.Errorf("app.example.com = %+v ok=%v, want AssetDomain", e, ok)
+	}
+}

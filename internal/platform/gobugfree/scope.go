@@ -30,6 +30,7 @@ type engagementDetailJSON struct {
 	NDARequired               bool              `json:"ndaRequired"`
 	NDAAccepted               bool              `json:"ndaAccepted"`
 	RulesAccepted             bool              `json:"rulesAccepted"`
+	rulesStateKnown           bool              `json:"-"`
 	StartsOn                  string            `json:"startsOn"`
 	EndsOn                    string            `json:"endsOn"`
 	UpdatedAt                 string            `json:"updatedAt"`
@@ -114,7 +115,7 @@ func (c *Client) FetchScopeDetail(ctx context.Context, p platform.Program) ([]pl
 		return nil, platform.ScopeDetail{}, err
 	}
 
-	detail := buildScopeDetail(d)
+	detail := buildScopeDetail(d, c.authenticated())
 	if d.Locked && !d.BriefingAccessible {
 		return nil, detail, fmt.Errorf("gobugfree: engagement %s is locked: %w", p.Handle, platform.ErrScopeUnavailable)
 	}
@@ -216,6 +217,9 @@ func mergeEngagementDetail(dst *engagementDetailJSON, src engagementDetailJSON) 
 	dst.Summary = firstNonEmpty(dst.Summary, src.Summary)
 	dst.RequiredVerificationLevel = firstNonEmpty(dst.RequiredVerificationLevel, src.RequiredVerificationLevel)
 	dst.NDARequired = dst.NDARequired || src.NDARequired
+	dst.BriefingAccessible = dst.BriefingAccessible || src.BriefingAccessible
+	dst.RulesAccepted = dst.RulesAccepted || src.RulesAccepted
+	dst.rulesStateKnown = dst.rulesStateKnown || src.rulesStateKnown
 
 	if len(dst.Scope) == 0 && len(src.Scope) > 0 {
 		dst.Scope = src.Scope
@@ -336,9 +340,13 @@ func convertScopeEntries(items []scopeEntryJSON, offersBounty bool) []platform.S
 		if cleaned == "" {
 			continue
 		}
+		inScope := item.InScope
+		if strings.EqualFold(cleaned, "not in scope") || strings.EqualFold(cleaned, "out of scope") {
+			inScope = false
+		}
 		instr := joinNotes(prefixNote, parenNote, item.Description, item.Instructions)
 		assetType := normalizeAssetType(item.Kind, cleaned)
-		eligible := item.InScope && offersBounty
+		eligible := inScope && offersBounty
 
 		targets := scope.Targets(assetType, cleaned)
 		if len(targets) > 0 {
@@ -353,7 +361,7 @@ func convertScopeEntries(items []scopeEntryJSON, offersBounty bool) []platform.S
 				}
 				add(platform.ScopeEntry{
 					PlatformID:        pid,
-					InScope:           item.InScope,
+					InScope:           inScope,
 					AssetType:         entryType,
 					PlatformAssetType: strings.TrimSpace(item.Kind),
 					Identifier:        t.Value,
@@ -366,7 +374,7 @@ func convertScopeEntries(items []scopeEntryJSON, offersBounty bool) []platform.S
 
 		add(platform.ScopeEntry{
 			PlatformID:        item.ScopeEntryID,
-			InScope:           item.InScope,
+			InScope:           inScope,
 			AssetType:         assetType,
 			PlatformAssetType: strings.TrimSpace(item.Kind),
 			Identifier:        cleaned,
@@ -435,6 +443,10 @@ func normalizeAssetType(kind, ident string) string {
 		if _, err := netip.ParseAddr(ident); err == nil {
 			return scope.AssetIP
 		}
+		if (low == "web" || low == "website" || low == "") &&
+			!strings.Contains(ident, "://") && !strings.Contains(ident, ".") && !strings.Contains(ident, "*") {
+			return scope.AssetOther
+		}
 		return scope.WebType(ident)
 	default:
 		if _, err := netip.ParsePrefix(ident); err == nil {
@@ -447,7 +459,7 @@ func normalizeAssetType(kind, ident string) string {
 	}
 }
 
-func buildScopeDetail(d engagementDetailJSON) platform.ScopeDetail {
+func buildScopeDetail(d engagementDetailJSON, auth bool) platform.ScopeDetail {
 	rewards := buildRewardRows(d.Bounty)
 	state := ""
 	if strings.TrimSpace(d.Status) != "" {
@@ -456,7 +468,7 @@ func buildScopeDetail(d engagementDetailJSON) platform.ScopeDetail {
 	return platform.ScopeDetail{
 		Policy:       buildPolicy(d),
 		Rewards:      rewards,
-		Requirements: buildRequirements(d),
+		Requirements: buildRequirements(d, auth),
 		Facts:        buildFacts(d, rewards),
 		State:        state,
 	}
@@ -556,9 +568,14 @@ func makeRewardRange(lo, hi float64) platform.RewardRange {
 	return platform.RewardRange{Max: hi}
 }
 
-func buildRequirements(d engagementDetailJSON) *platform.Requirements {
+func buildRequirements(d engagementDetailJSON, auth bool) *platform.Requirements {
+	accessible := !d.Locked || d.BriefingAccessible
 	req := &platform.Requirements{
-		Terms: d.NDARequired,
+		Terms: d.NDARequired || accessible,
+	}
+	if req.Terms && (auth || d.rulesStateKnown) {
+		v := d.RulesAccepted
+		req.TermsAccepted = &v
 	}
 	switch strings.ToLower(strings.TrimSpace(d.RequiredVerificationLevel)) {
 	case "identity":

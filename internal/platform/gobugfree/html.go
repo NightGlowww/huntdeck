@@ -20,6 +20,7 @@ func parseEngagementHTML(body []byte) (engagementDetailJSON, error) {
 
 	var d engagementDetailJSON
 	var extraSummary string
+	var sawRulesAcceptForm bool
 
 	var walk func(*html.Node)
 	walk = func(n *html.Node) {
@@ -27,6 +28,10 @@ func parseEngagementHTML(body []byte) (engagementDetailJSON, error) {
 			switch n.Data {
 			case "script", "style", "noscript", "svg", "template":
 				return
+			case "form":
+				if action, ok := attrValue(n, "action"); ok && isRulesAcceptAction(action) {
+					sawRulesAcceptForm = true
+				}
 			case "body":
 				if pe, ok := attrValue(n, "data-public-engagement"); ok {
 					if org, slug, ok2 := strings.Cut(strings.TrimSpace(pe), "/"); ok2 {
@@ -165,7 +170,84 @@ func parseEngagementHTML(body []byte) (engagementDetailJSON, error) {
 	if d.Summary == "" && d.OrgAbout != "" {
 		d.Summary = d.OrgAbout
 	}
+	switch {
+	case sawRulesAcceptForm:
+		d.RulesAccepted = false
+		d.rulesStateKnown = true
+	case htmlSaysRulesAccepted(doc):
+		d.RulesAccepted = true
+		d.rulesStateKnown = true
+	}
 	return d, nil
+}
+
+func isRulesAcceptAction(action string) bool {
+	return strings.Contains(strings.ToLower(strings.TrimSpace(action)), "/rules/accept")
+}
+
+func htmlSaysRulesAccepted(doc *html.Node) bool {
+	return strings.Contains(strings.ToLower(collapseSpaces(inlineText(doc))), "accepted the rules of engagement")
+}
+
+func parseRulesAcceptForm(body []byte) (action, csrfToken string, hasForm, alreadyAccepted bool, err error) {
+	doc, err := html.Parse(bytes.NewReader(body))
+	if err != nil {
+		return "", "", false, false, fmt.Errorf("parse HTML: %w", err)
+	}
+	alreadyAccepted = htmlSaysRulesAccepted(doc)
+
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if hasForm {
+			return
+		}
+		if n.Type == html.ElementNode {
+			switch n.Data {
+			case "script", "style", "noscript", "svg", "template":
+				return
+			case "form":
+				if act, ok := attrValue(n, "action"); ok && isRulesAcceptAction(act) {
+					hasForm = true
+					action = strings.TrimSpace(act)
+					csrfToken = findCSRFTokenInput(n)
+					return
+				}
+			}
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(doc)
+	return action, csrfToken, hasForm, alreadyAccepted, nil
+}
+
+func findCSRFTokenInput(form *html.Node) string {
+	var tok string
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if tok != "" {
+			return
+		}
+		if n.Type == html.ElementNode {
+			switch n.Data {
+			case "script", "style", "noscript", "svg", "template":
+				return
+			case "input":
+				if name, ok := attrValue(n, "name"); ok && strings.EqualFold(strings.TrimSpace(name), "csrf_token") {
+					if val, ok := attrValue(n, "value"); ok {
+						tok = strings.TrimSpace(val)
+						return
+					}
+				}
+			}
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(form)
+	return tok
 }
 
 func parseHTMLStatusBadge(text string) string {

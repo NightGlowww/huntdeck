@@ -126,3 +126,63 @@ func TestRefreshFetchesNewProgramsReportHistory(t *testing.T) {
 		t.Errorf("globex's resolutions %+v, %v; want the one, history fetched", sum, err)
 	}
 }
+
+func TestAcceptTermsThenRefreshOneProgram(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	e.seed()
+	p := fake.Inviting{Platform: e.fake}
+	no := false
+	e.fake.SetScopeDetail("acme", platform.ScopeDetail{
+		Requirements: &platform.Requirements{Terms: true, TermsAccepted: &no},
+	})
+	if _, err := e.sync.Poll(ctx, p, Options{Mode: ModeFull, Trigger: "manual"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.store.Write(ctx, func(tx *store.Tx) error {
+		prog, err := tx.Program(ctx, "fake", "acme")
+		if err != nil || prog == nil {
+			return err
+		}
+		return tx.SetRequirements(ctx, prog.ID, platform.Requirements{Terms: true, TermsAccepted: &no})
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if !CanAcceptTerms(p) || CanAcceptTerms(e.fake) {
+		t.Error("only a TermsAccepter platform can accept terms")
+	}
+	if err := e.sync.AcceptTerms(ctx, e.fake, "acme"); !errors.Is(err, ErrCannotAcceptTerms) {
+		t.Errorf("accepting without TermsAccepter: %v", err)
+	}
+	if err := e.sync.AcceptTerms(ctx, p, "nope"); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("accepting unknown program: %v", err)
+	}
+
+	e.fake.FailTerms("acme", errors.New("boom"))
+	if err := e.sync.AcceptTerms(ctx, p, "acme"); err == nil {
+		t.Fatal("expected AcceptTerms failure")
+	}
+	e.fake.FailTerms("acme", nil)
+
+	// New scope revealed after accepting terms.
+	e.fake.SetScope("acme", entry("1", "*.acme.example", true), entry("2", "rules-gated.acme.example", true))
+	acmeHits := e.fake.ScopeHits("acme")
+	e.clock = e.clock.Add(time.Minute)
+	if err := e.sync.AcceptTerms(ctx, p, "acme"); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.fake.AcceptedTerms(); !slices.Equal(got, []string{"acme"}) {
+		t.Errorf("AcceptedTerms = %v", got)
+	}
+	if e.fake.ScopeHits("acme") != acmeHits+1 {
+		t.Errorf("expected immediate scope refresh after AcceptTerms; hits=%d want=%d", e.fake.ScopeHits("acme"), acmeHits+1)
+	}
+	prog, err := e.store.Program(ctx, "fake", "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !prog.Requirements.Terms || prog.Requirements.TermsAccepted == nil || !*prog.Requirements.TermsAccepted {
+		t.Errorf("Requirements after AcceptTerms = %+v", prog.Requirements)
+	}
+}

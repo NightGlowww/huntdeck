@@ -5,6 +5,10 @@
   <div class="readiness-items">
     {{range .ReadinessItems}}<span class="readiness-item{{if .Alert}} alert{{end}}"><span>{{T .Key}}</span>{{with .Value}}<code>{{.}}</code>{{end}}</span>{{end}}
     {{if not .P.Requirements.Known}}<span class="muted small">{{T "Entry requirements not confirmed"}}</span>{{else if not .Before}}<span class="muted small">{{T "No additional rules recorded; check the current policy."}}</span>{{end}}
+    {{if .P.Requirements.Terms}}
+      {{if and .P.Requirements.TermsAccepted (boolv .P.Requirements.TermsAccepted)}}<span class="chip ok">{{T "Rules accepted"}}</span>
+      {{else if .AcceptsTerms}}<form class="accept-form" method="post" action="/programs/{{.P.Platform}}/{{.P.Handle}}/accept-terms" data-busy="{{T "Accepting…"}}" data-stay-busy><input type="hidden" name="back" value="{{.TermsReturn}}"><button type="submit" class="small">{{T "Accept rules of engagement"}}</button></form>{{end}}
+    {{end}}
   </div>
 </div>
 {{end}}

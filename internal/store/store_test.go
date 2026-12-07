@@ -399,3 +399,64 @@ func TestBountyUnknownKeepsStoredAnswer(t *testing.T) {
 		t.Error("a listing that says it doesn't pay didn't count")
 	}
 }
+
+func TestSetRequirementsTermsAccepted(t *testing.T) {
+	ctx := context.Background()
+	s := newTestStore(t, nil)
+	var id int64
+	if err := s.Write(ctx, func(tx *Tx) (err error) {
+		id, err = tx.UpsertProgram(ctx, "gobugfree", platform.Program{
+			Handle: "acme--prog", Name: "Acme", URL: "https://example.com/acme/prog", State: "open",
+		})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	readReqs := func() ProgramRequirements {
+		t.Helper()
+		d, err := s.Program(ctx, "gobugfree", "acme--prog")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return d.Requirements
+	}
+	if r := readReqs(); r.TermsAccepted != nil {
+		t.Fatalf("initial TermsAccepted = %v, want nil", *r.TermsAccepted)
+	}
+
+	no, yes := false, true
+	if err := s.Write(ctx, func(tx *Tx) error {
+		return tx.SetRequirements(ctx, id, platform.Requirements{Terms: true, TermsAccepted: &no})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if r := readReqs(); !r.Terms || r.TermsAccepted == nil || *r.TermsAccepted {
+		t.Fatalf("after false: got Terms=%v TermsAccepted=%v", r.Terms, r.TermsAccepted)
+	}
+
+	// nil TermsAccepted preserves the previously recorded value via COALESCE.
+	if err := s.Write(ctx, func(tx *Tx) error {
+		return tx.SetRequirements(ctx, id, platform.Requirements{Terms: true, TermsAccepted: nil})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if r := readReqs(); r.TermsAccepted == nil || *r.TermsAccepted {
+		t.Fatalf("nil overwrote false: %v", r.TermsAccepted)
+	}
+
+	if err := s.Write(ctx, func(tx *Tx) error {
+		return tx.SetRequirements(ctx, id, platform.Requirements{Terms: true, TermsAccepted: &yes})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if r := readReqs(); r.TermsAccepted == nil || !*r.TermsAccepted {
+		t.Fatalf("after true: got %v", r.TermsAccepted)
+	}
+
+	// Verify ProgramListItem scans TermsAccepted too.
+	list, _, err := s.Programs(ctx, ProgramFilter{Platforms: []string{"gobugfree"}})
+	if err != nil || len(list) != 1 || list[0].Requirements.TermsAccepted == nil || !*list[0].Requirements.TermsAccepted {
+		t.Fatalf("Programs() Requirements.TermsAccepted = %+v, err=%v", list, err)
+	}
+}

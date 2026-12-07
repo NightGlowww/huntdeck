@@ -1416,6 +1416,103 @@
         }
       }
     },
+    "/api/v1/programs/{platform}/{handle}/accept-terms": {
+      "post": {
+        "tags": [
+          "Programs"
+        ],
+        "operationId": "acceptTerms",
+        "summary": "Accept rules of engagement",
+        "description": "Accepts the program's rules of engagement or terms on its platform (GObugfree), signing in first if it has to, then refreshes that program's scope and requirements. Answers once accepted, or with 202 if it's slow to.",
+        "parameters": [
+          {
+            "name": "platform",
+            "in": "path",
+            "required": true,
+            "description": "The platform.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "gobugfree"
+              ]
+            },
+            "example": "gobugfree"
+          },
+          {
+            "name": "handle",
+            "in": "path",
+            "required": true,
+            "description": "The program's handle on it.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "acme--acme-bounty"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Accepted; the program was refreshed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OK"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Still accepting: the platform is slow to answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OK"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such program, or the platform's rules of engagement can't be accepted from HuntDeck.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The platform is turned off in Settings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The platform didn't accept the rules of engagement.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Accepting rules of engagement is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/programs/{platform}/{handle}": {
       "get": {
         "tags": [

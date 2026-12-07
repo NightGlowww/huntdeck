@@ -289,6 +289,8 @@ var reqTitleShapes = []struct {
 	{regexp.MustCompile(`^Background-cleared hackers only$`), "仅限通过背景审查的研究者"},
 	{regexp.MustCompile(`^Residents of the European Economic Area only$`), "仅限欧洲经济区居民"},
 	{regexp.MustCompile(`^Researchers apply and must be accepted before testing$`), "研究者需申请并通过后才能测试"},
+	{regexp.MustCompile(`^You accepted the program's rules of engagement on (.+)$`), "你已在 %s 接受该项目的测试规则"},
+	{regexp.MustCompile(`^You must accept the program's rules of engagement on (.+) first$`), "需先在 %s 接受该项目的测试规则"},
 	{regexp.MustCompile(`^You must accept the program's own terms and conditions on (.+) first$`), "需先在 %s 接受该项目自己的条款"},
 	{regexp.MustCompile(`^Your (.+) account must have two-factor authentication on$`), "你的 %s 账户必须开启两步验证"},
 	{regexp.MustCompile(`^Test credentials available from the platform$`), "平台提供测试账号与凭据"},

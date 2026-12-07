@@ -149,6 +149,13 @@ type InviteAccepter interface {
 	AcceptInvite(ctx context.Context, handle string) error
 }
 
+// TermsAccepter is implemented by platforms that can accept a program's
+// rules of engagement or terms for the user (GObugfree).
+type TermsAccepter interface {
+	// AcceptTerms accepts the rules of engagement / terms for the program with this handle.
+	AcceptTerms(ctx context.Context, handle string) error
+}
+
 // Invite is an invitation to a private program, not yet accepted.
 type Invite struct {
 	Handle    string    // the program's, as in its listing
@@ -502,13 +509,14 @@ type ArchivedScope struct {
 // Requirements are what a hacker needs before a program accepts their
 // reports. The zero value means anyone can submit.
 type Requirements struct {
-	MinSignal   *float64 // minimum HackerOne Signal (hackers below may get trial reports)
-	IDVerified  bool     // identity-verified hackers only
-	Cleared     bool     // background-cleared hackers only
-	Application bool     // hackers must apply and be accepted first
-	EEA         bool     // residents of the European Economic Area only
-	TwoFactor   bool     // the hacker's account must have two-factor auth on
-	Terms       bool     // the program's own terms must be accepted first
+	MinSignal     *float64 // minimum HackerOne Signal (hackers below may get trial reports)
+	IDVerified    bool     // identity-verified hackers only
+	Cleared       bool     // background-cleared hackers only
+	Application   bool     // hackers must apply and be accepted first
+	EEA           bool     // residents of the European Economic Area only
+	TwoFactor     bool     // the hacker's account must have two-factor auth on
+	Terms         bool     // the program's own terms must be accepted first
+	TermsAccepted *bool    // nil when unknown; true/false when platform reports rules acceptance
 }
 
 // SeverityStats holds one SeverityStat per severity.
@@ -682,8 +690,8 @@ type ScopeEntry struct {
 	// tracked without generating scope_updated noise.
 	RewardTier  string
 	Instruction string
-	CreatedAt         *time.Time
-	UpdatedAt         *time.Time
+	CreatedAt   *time.Time
+	UpdatedAt   *time.Time
 	// CVSS is how much the asset's confidentiality, integrity and
 	// availability matter to the program (HackerOne); empty when not given.
 	// Changes to it aren't tracked as scope changes.

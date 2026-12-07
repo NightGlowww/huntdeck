@@ -10,8 +10,8 @@ import (
 func (t *Tx) SetRequirements(ctx context.Context, programID int64, r platform.Requirements) error {
 	_, err := t.tx.ExecContext(ctx, `
 		UPDATE programs SET req_known = 1, req_min_signal = ?, req_id_verified = ?, req_cleared = ?, req_application = ?,
-			req_eea = ?, req_two_factor = ?, req_terms = ?
-		WHERE id = ?`, r.MinSignal, b2i(r.IDVerified), b2i(r.Cleared), b2i(r.Application), b2i(r.EEA), b2i(r.TwoFactor), b2i(r.Terms), programID)
+			req_eea = ?, req_two_factor = ?, req_terms = ?, terms_accepted = COALESCE(?, terms_accepted)
+		WHERE id = ?`, r.MinSignal, b2i(r.IDVerified), b2i(r.Cleared), b2i(r.Application), b2i(r.EEA), b2i(r.TwoFactor), b2i(r.Terms), boolPtr(r.TermsAccepted), programID)
 	return err
 }
 
@@ -27,8 +27,8 @@ func (r ProgramRequirements) None() bool {
 	return r.Known && r.MinSignal == nil && !r.IDVerified && !r.Cleared && !r.Application && !r.EEA
 }
 
-const requirementColumns = `p.req_known, p.req_min_signal, p.req_id_verified, p.req_cleared, p.req_application, p.req_eea, p.req_two_factor, p.req_terms`
+const requirementColumns = `p.req_known, p.req_min_signal, p.req_id_verified, p.req_cleared, p.req_application, p.req_eea, p.req_two_factor, p.req_terms, p.terms_accepted`
 
 func (r *ProgramRequirements) scanTargets() []any {
-	return []any{&r.Known, &r.MinSignal, &r.IDVerified, &r.Cleared, &r.Application, &r.EEA, &r.TwoFactor, &r.Terms}
+	return []any{&r.Known, &r.MinSignal, &r.IDVerified, &r.Cleared, &r.Application, &r.EEA, &r.TwoFactor, &r.Terms, &r.TermsAccepted}
 }

@@ -37,7 +37,14 @@ func requires(platformName string, r store.ProgramRequirements) []reqChip {
 		out = append(out, reqChip{Label: "Apply", Title: "Researchers apply and must be accepted before testing"})
 	}
 	if r.Terms {
-		out = append(out, reqChip{Label: "Terms", Title: "You must accept the program's own terms and conditions on " + platformLabel(platformName) + " first"})
+		switch {
+		case r.TermsAccepted != nil && *r.TermsAccepted:
+			out = append(out, reqChip{Label: "Rules accepted", Title: fmt.Sprintf("You accepted the program's rules of engagement on %s", platformLabel(platformName))})
+		case r.TermsAccepted != nil && !*r.TermsAccepted:
+			out = append(out, reqChip{Label: "Rules pending", Title: fmt.Sprintf("You must accept the program's rules of engagement on %s first", platformLabel(platformName))})
+		default:
+			out = append(out, reqChip{Label: "Terms", Title: fmt.Sprintf("You must accept the program's own terms and conditions on %s first", platformLabel(platformName))})
+		}
 	}
 	if r.TwoFactor {
 		out = append(out, reqChip{Label: "2FA", Title: "Your " + platformLabel(platformName) + " account must have two-factor authentication on"})

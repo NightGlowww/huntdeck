@@ -23,6 +23,7 @@ curl -s "http://127.0.0.1:8080/api/v1/programs?visibility=private"
 curl -s "http://127.0.0.1:8080/api/v1/programs?sort=huntscore&limit=20"   # best to hunt, with hunt_score parts and reasons
 curl -s "http://127.0.0.1:8080/api/v1/invites?invite=pending"          # invitations you haven't accepted yet
 curl -s -X POST http://127.0.0.1:8080/api/v1/invites/intigriti/<handle>/accept  # accept one, then refresh that program
+curl -s -X POST http://127.0.0.1:8080/api/v1/programs/gobugfree/<handle>/accept-terms  # accept rules of engagement, then refresh that program
 curl -s "http://127.0.0.1:8080/api/v1/programs/hackerone/security"     # everything its page shows
 curl -s "http://127.0.0.1:8080/api/v1/board"     # the hunt board's summary
 curl -s "http://127.0.0.1:8080/api/v1/changes?since=30d&program=hackerone/security"

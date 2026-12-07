@@ -279,7 +279,7 @@ func serveOnce(parent context.Context, stderr io.Writer) (code int, again bool) 
 	webSyncs := map[string]platform.WebSyncer{}
 	for _, p := range platforms {
 		_, discloses := p.Platform.(platform.DisclosureFetcher)
-		info := web.PlatformInfo{Name: p.Name(), AcceptsInvites: syncer.CanAcceptInvites(p.Platform), Discloses: discloses}
+		info := web.PlatformInfo{Name: p.Name(), AcceptsInvites: syncer.CanAcceptInvites(p.Platform), AcceptsTerms: syncer.CanAcceptTerms(p.Platform), Discloses: discloses}
 		if cr, ok := p.Platform.(platform.CredentialReporter); ok {
 			info.Credentials = cr.Credentials
 		}

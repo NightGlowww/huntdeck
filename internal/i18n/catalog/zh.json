@@ -3514,6 +3514,17 @@
   "Reputation & points": "声望与积分",
   "Verification": "认证状态",
   "Quota & rate": "配额与有效率",
-  "Synced": "同步"
+  "Synced": "同步",
+  "Rules accepted": "已接受规则",
+  "Rules pending": "待接受规则",
+  "Accept rules of engagement": "接受测试规则",
+  "You accepted the program's rules of engagement on %s": "你已在 %s 接受该项目的测试规则",
+  "You must accept the program's rules of engagement on %s first": "需先在 %s 接受该项目的测试规则",
+  "Rules of engagement accepted. HuntDeck refreshed the program.": "已接受测试规则，HuntDeck 已刷新该项目。",
+  "Accepting rules of engagement: the platform is slow to answer (it may be signing in). Refresh in a minute.": "正在接受测试规则：平台响应较慢（可能正在登录）。一分钟后刷新即可。",
+  "No such program.": "没有这个项目。",
+  "Rules of engagement can't be accepted from HuntDeck on this platform: accept them on the platform.": "该平台的测试规则暂不能在 HuntDeck 内接受：请在平台上接受。",
+  "That platform is disabled in Settings: enable it to accept rules.": "该平台在设置中已停用：启用后才能接受测试规则。",
+  "The platform didn't accept the rules of engagement. The details are in the server log.": "平台未接受测试规则，详情见服务端日志。"
  }
 }

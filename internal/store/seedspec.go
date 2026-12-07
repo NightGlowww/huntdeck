@@ -82,10 +82,10 @@ var seedTables = []seedTable{
 			// Only shared programs added by hand are copied, so this is 1 on
 			// every one there is: imports filter by it too.
 			"in_seeds"},
-		// joined_at, the invitation and ignored are the user's; the HuntScore is worked
+		// joined_at, the invitation, terms_accepted and ignored are the user's; the HuntScore is worked
 		// out again from the user's preset; the thanks list isn't kept,
 		// so its read time goes too and the next poll reads it afresh.
-		Omit: []string{"joined_at", "invited_at", "invite_pending", "hunt_score", "hunt_detail", "ignored", "thanks_read_at"},
+		Omit: []string{"joined_at", "invited_at", "invite_pending", "hunt_score", "hunt_detail", "ignored", "thanks_read_at", "terms_accepted"},
 	},
 	{
 		Name: "scope_entries", Where: seedOfPublic,

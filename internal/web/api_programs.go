@@ -127,13 +127,14 @@ func (s *server) apiStats(w http.ResponseWriter, r *http.Request) {
 
 // apiRequirements is what a program requires of hackers; null when not known yet.
 type apiRequirements struct {
-	MinSignal   *float64 `json:"min_signal"`
-	IDVerified  bool     `json:"id_verified"`
-	Cleared     bool     `json:"cleared"`
-	Application bool     `json:"application"`
-	EEA         bool     `json:"eea"`        // residents of the European Economic Area only
-	TwoFactor   bool     `json:"two_factor"` // the account must have 2FA on
-	Terms       bool     `json:"terms"`      // the program's own terms must be accepted first
+	MinSignal     *float64 `json:"min_signal"`
+	IDVerified    bool     `json:"id_verified"`
+	Cleared       bool     `json:"cleared"`
+	Application   bool     `json:"application"`
+	EEA           bool     `json:"eea"`        // residents of the European Economic Area only
+	TwoFactor     bool     `json:"two_factor"` // the account must have 2FA on
+	Terms         bool     `json:"terms"`      // the program's own terms must be accepted first
+	TermsAccepted *bool    `json:"terms_accepted,omitempty"`
 }
 
 func reqsJSON(r store.ProgramRequirements) *apiRequirements {
@@ -141,7 +142,7 @@ func reqsJSON(r store.ProgramRequirements) *apiRequirements {
 		return nil
 	}
 	return &apiRequirements{MinSignal: r.MinSignal, IDVerified: r.IDVerified, Cleared: r.Cleared, Application: r.Application,
-		EEA: r.EEA, TwoFactor: r.TwoFactor, Terms: r.Terms}
+		EEA: r.EEA, TwoFactor: r.TwoFactor, Terms: r.Terms, TermsAccepted: r.TermsAccepted}
 }
 
 func statsJSON(s *store.UserStatsSnapshot) *apiYourStats {
