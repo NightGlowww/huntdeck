@@ -165,14 +165,14 @@ func TestFetchScope(t *testing.T) {
 	}
 	var got []string
 	for _, e := range es {
-		got = append(got, fmt.Sprintf("%s|%v|%s|%s|%s|%v|%s|%s", e.PlatformID, e.InScope, e.AssetType, e.PlatformAssetType, e.Identifier, e.BountyEligible, e.MaxSeverity, e.Instruction))
+		got = append(got, fmt.Sprintf("%s|%v|%s|%s|%s|%v|%s|%s|%s", e.PlatformID, e.InScope, e.AssetType, e.PlatformAssetType, e.Identifier, e.BountyEligible, e.MaxSeverity, e.RewardTier, e.Instruction))
 	}
 	want := []string{
-		"d1|true|wildcard|Wildcard|*.acme.example.com|true|Tier 1|Everything under acme",
-		"d2|true|url|Url|https://shop.acme.example.com|true|Tier 3|",
-		"d3|true|cidr|IpRange|198.51.100.0/24|false|No Bounty|",
-		"d4|true|android|Android|com.example.acme|true|Tier 2|",
-		"d5|false|domain|Url|blog.acme.example.com|false||Hosted by a third party",
+		"d1|true|wildcard|Wildcard|*.acme.example.com|true|Tier 1|Tier 1|Everything under acme",
+		"d2|true|url|Url|https://shop.acme.example.com|true|Tier 3|Tier 3|",
+		"d3|true|cidr|IpRange|198.51.100.0/24|false|No Bounty|No Bounty|",
+		"d4|true|android|Android|com.example.acme|true|Tier 2|Tier 2|",
+		"d5|false|domain|Url|blog.acme.example.com|false|||Hosted by a third party",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("entries:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))

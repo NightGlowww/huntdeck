@@ -81,11 +81,12 @@ func fresh(p store.ScoreProgram, entries []store.ScoreEntry, raisedAt time.Time,
 		points += weight * decay(now.Sub(*at), halfLife)
 		part.Reasons = append(part.Reasons, what+" "+ago(now.Sub(*at)))
 	}
+	lockedTeaser := p.ScopeUnavailable && p.InScope == 0
 	invited := p.InvitedAt
 	if invited == nil {
 		invited = p.JoinedAt
 	}
-	if invited == nil && p.NewPrivate {
+	if invited == nil && p.NewPrivate && !lockedTeaser {
 		invited = p.NewAt
 	}
 	if p.Private {

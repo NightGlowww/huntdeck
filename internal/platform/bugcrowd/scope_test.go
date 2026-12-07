@@ -20,25 +20,25 @@ func TestFetchScopeFromChangelog(t *testing.T) {
 		t.Fatal(err)
 	}
 	type want struct {
-		id, ident, asset string
-		in, bounty       bool
-		instruction      string
+		id, ident, asset, tier string
+		in, bounty             bool
+		instruction            string
 	}
 	wants := []want{
-		{"gt-1", "https://www.acme.example.com", scope.AssetURL, true, true, "www.acme.example.com"},
-		{"gt-2", "*.acme.example.com", scope.AssetWildcard, true, true, "All subdomains, except those below."},
-		{"gt-3", "https://api.acme.example.com/v2/*", scope.AssetAPI, true, true, "Acme API"},
-		{"gt-4", "https://play.google.com/store/apps/details?id=com.example.acme", scope.AssetAndroid, true, true, "Acme Android App"},
-		{"gt-5", "192.0.2.0/24", scope.AssetCIDR, true, true, "Acme office range"},
-		{"g-tier2:t-www", "https://www.acme.example.com", scope.AssetURL, true, false, "www.acme.example.com"},
-		{"gt-7", "blog.acme.example.com", scope.AssetDomain, false, false, "Third-party hosted."},
+		{"gt-1", "https://www.acme.example.com", scope.AssetURL, "Tier 1", true, true, "www.acme.example.com"},
+		{"gt-2", "*.acme.example.com", scope.AssetWildcard, "Tier 1", true, true, "All subdomains, except those below."},
+		{"gt-3", "https://api.acme.example.com/v2/*", scope.AssetAPI, "Tier 1", true, true, "Acme API"},
+		{"gt-4", "https://play.google.com/store/apps/details?id=com.example.acme", scope.AssetAndroid, "Tier 1", true, true, "Acme Android App"},
+		{"gt-5", "192.0.2.0/24", scope.AssetCIDR, "Tier 1", true, true, "Acme office range"},
+		{"g-tier2:t-www", "https://www.acme.example.com", scope.AssetURL, "Tier 2 (points)", true, false, "www.acme.example.com"},
+		{"gt-7", "blog.acme.example.com", scope.AssetDomain, "Out of scope", false, false, "Third-party hosted."},
 	}
 	if len(es) != len(wants) {
 		t.Fatalf("got %d entries, want %d: %+v", len(es), len(wants), es)
 	}
 	for i, w := range wants {
 		e := es[i]
-		if e.PlatformID != w.id || e.Identifier != w.ident || e.AssetType != w.asset || e.InScope != w.in ||
+		if e.PlatformID != w.id || e.Identifier != w.ident || e.AssetType != w.asset || e.RewardTier != w.tier || e.InScope != w.in ||
 			e.BountyEligible != w.bounty || e.Instruction != w.instruction {
 			t.Errorf("entry %d:\n got %+v\nwant %+v", i, e, w)
 		}

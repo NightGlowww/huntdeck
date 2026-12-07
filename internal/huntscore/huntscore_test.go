@@ -379,3 +379,52 @@ func TestSyncedEmptyProgramIsGated(t *testing.T) {
 		t.Errorf("synced empty program should not yield targets: %+v", targets)
 	}
 }
+
+func TestLockedPrivateTeaserIsNotInflated(t *testing.T) {
+	locked := prog(1, "hackerone")
+	locked.Private = true
+	locked.ScopeUnavailable = true
+	locked.InScope = 0
+	locked.Domains = 0
+	locked.NewPrivate = true
+	locked.NewAt = ptr(days(1))
+	locked.FirstSeenAt = ptr(days(1))
+
+	accessible := prog(2, "hackerone")
+	accessible.InScope = 10
+	accessible.Reports90d = ptr(20)
+	accessible.TopBounty = ptr(2000.0)
+	accessible.FirstResponseHours = ptr(24.0)
+
+	d := store.ScoreData{
+		Programs: []store.ScoreProgram{locked, accessible},
+		Recent: []store.ScoreEntry{
+			{ProgramID: 2, Identifier: "app.example.com", AssetType: scope.AssetDomain, Bounty: true, AddedAt: days(3)},
+		},
+	}
+	scores := Compute(d, now, Presets[0])
+	var lockedScore, accessibleScore store.HuntDetail
+	for _, sc := range scores {
+		switch sc.ProgramID {
+		case 1:
+			lockedScore = sc.Detail
+		case 2:
+			accessibleScore = sc.Detail
+		}
+	}
+
+	if lockedScore.Gate != "scope_unavailable" {
+		t.Fatalf("locked gate = %q, want scope_unavailable", lockedScore.Gate)
+	}
+	f := part(lockedScore, Fresh)
+	if f.Score != 0 || strings.Contains(strings.Join(f.Reasons, "|"), "Invited") {
+		t.Errorf("locked teaser awarded fake invite freshness: %+v", f)
+	}
+	c := part(lockedScore, Competition)
+	if c.Score != unknownScore || strings.Contains(strings.Join(c.Reasons, "|"), "Private: invite-only") {
+		t.Errorf("locked teaser awarded private competition bonus: %+v", c)
+	}
+	if lockedScore.Score >= accessibleScore.Score {
+		t.Errorf("locked teaser score %.1f inflated above accessible program %.1f", lockedScore.Score, accessibleScore.Score)
+	}
+}

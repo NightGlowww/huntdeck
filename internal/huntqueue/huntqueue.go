@@ -11,6 +11,7 @@ package huntqueue
 import (
 	"fmt"
 	"math"
+	"strconv"
 	"strings"
 	"time"
 
@@ -63,6 +64,11 @@ type Inputs struct {
 	PersonalKnown     bool
 	AccessKnown       bool
 	NeedsAccessReview bool
+	ReqMinSignal      float64
+	ReqIDVerified     bool
+	ReqCleared        bool
+	ReqApplication    bool
+	ReqEEA            bool
 	MedianDays        float64 // median days to accept; 0 when unknown
 	Disclosed365      int     // disclosed reports in the last year
 	InScope           int     // assets in scope in this program
@@ -224,12 +230,18 @@ func KindPriority(kind string) int {
 	}
 }
 
-// readiness: 1.0 open, 0.7 credentials to request, 0.5 hand testing only, and
-// a further 0.8 when the program keeps flipping between paused and open: a
-// target that may be gone tomorrow is not ready to start today.
+func hasSpecificAccessReqs(in Inputs) bool {
+	return in.ReqIDVerified || in.ReqCleared || in.ReqApplication || in.ReqEEA ||
+		(in.ReqMinSignal > 0 && !math.IsInf(in.ReqMinSignal, 0))
+}
+
+// readiness: 1.0 open, 0.7 credentials or access requirements to satisfy,
+// 0.5 hand testing only, and a further 0.8 when the program keeps flipping
+// between paused and open: a target that may be gone tomorrow is not ready to
+// start today.
 func readiness(in Inputs) float64 {
 	r := 1.0
-	if !in.AccessKnown || in.NeedsAccessReview {
+	if !in.AccessKnown || in.NeedsAccessReview || hasSpecificAccessReqs(in) {
 		r = 0.7
 	}
 	if in.NeedsCreds {
@@ -278,14 +290,35 @@ func reasons(in Inputs) []Reason {
 	// scanner state remains first, so neither fact disappears in a two-line view.
 	if in.NoAutomation {
 		out = append(out, Reason{Key: "automation banned: hand testing only"})
-	} else if in.NeedsCreds {
+	}
+	if in.NeedsCreds {
 		out = append(out, Reason{Key: "credentials have to be requested"})
-	} else if in.NeedsAccessReview {
-		out = append(out, Reason{Key: "check the program's access requirements before testing"})
-	} else if !in.AccessKnown {
-		out = append(out, Reason{Key: "access requirements are unknown: check the program first"})
-	} else {
-		out = append(out, Reason{Key: "no additional access requirements are recorded"})
+	}
+	hasReq := hasSpecificAccessReqs(in)
+	if in.ReqIDVerified {
+		out = append(out, Reason{Key: "identity verification required"})
+	}
+	if in.ReqApplication {
+		out = append(out, Reason{Key: "application required before testing"})
+	}
+	if in.ReqEEA {
+		out = append(out, Reason{Key: "EEA residency required"})
+	}
+	if in.ReqCleared {
+		out = append(out, Reason{Key: "background check required"})
+	}
+	if in.ReqMinSignal > 0 && !math.IsInf(in.ReqMinSignal, 0) {
+		out = append(out, Reason{Key: "minimum signal %s required", Args: []string{strconv.FormatFloat(in.ReqMinSignal, 'f', -1, 64)}})
+	}
+	if !in.NoAutomation && !in.NeedsCreds && !hasReq {
+		switch {
+		case in.NeedsAccessReview:
+			out = append(out, Reason{Key: "check the program's access requirements before testing"})
+		case !in.AccessKnown:
+			out = append(out, Reason{Key: "access requirements are unknown: check the program first"})
+		default:
+			out = append(out, Reason{Key: "no additional access requirements are recorded"})
+		}
 	}
 	switch {
 	case in.BountyKnown && !in.BountyEligible:
@@ -414,7 +447,7 @@ func evaluate(in Inputs) (float64, []Factor) {
 		{Name: "duplicates", Value: duplicates(in), Weight: wDup, Known: in.DisclosuresKnown, Samples: in.DupSamples},
 		{Name: "freshness", Value: freshness(in), Weight: wFresh, Known: !in.AddedAt.IsZero() && !in.Now.IsZero() && !in.AddedAt.After(in.Now)},
 		{Name: "surface", Value: surf, Weight: wSurface, Known: surfKnown},
-		{Name: "readiness", Value: readiness(in), Weight: wReadiness, Known: in.AccessKnown || in.NoAutomation || in.NeedsCreds},
+		{Name: "readiness", Value: readiness(in), Weight: wReadiness, Known: in.AccessKnown || in.NoAutomation || in.NeedsCreds || hasSpecificAccessReqs(in)},
 		{Name: "personal", Value: personal(in), Weight: 1, Known: in.PersonalKnown || in.SubmittedTotal > 0, Samples: max(0, in.SubmittedTotal)},
 	}
 	score := 100.0

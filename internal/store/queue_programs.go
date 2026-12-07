@@ -41,6 +41,7 @@ func (s *Store) queuePrograms(ctx context.Context, now time.Time, reader queueRe
  hs.score,hs.fresh_weighted,hs.fresh,sp.days,COALESCE(sp.n,0),COALESCE(d.n,0),p.disclosures_synced_at,
  COALESCE(sc.n,0),COALESCE(f.n,0),p.test_no_automation,(p.req_known AND p.testing_known),
  (COALESCE(p.req_min_signal,0)>0 OR p.req_id_verified OR p.req_cleared OR p.req_application OR p.req_eea),
+ COALESCE(p.req_min_signal,0),p.req_id_verified,p.req_cleared,p.req_application,p.req_eea,
  us.reports,us.valid_reports
  FROM programs p
  LEFT JOIN hunt_scores hs ON hs.program_id=p.id AND hs.day=(SELECT MAX(day) FROM hunt_scores WHERE program_id=p.id AND day<=?5)
@@ -62,7 +63,8 @@ func (s *Store) queuePrograms(ctx context.Context, now time.Time, reader queueRe
 		var total, valid sql.NullInt64
 		var speedCount int
 		if err := rows.Scan(&p.ProgramID, &p.Platform, &p.Handle, &p.Name, &p.OffersBounty, &p.Currency, &p.Ceiling, &rewards, &detail,
-			&score, &freshWeighted, &fresh, &speed, &speedCount, &p.Disclosed365, &disclosedAt, &p.InScope, &p.Flips, &p.NoAutomation, &p.AccessKnown, &p.NeedsAccessReview, &total, &valid); err != nil {
+			&score, &freshWeighted, &fresh, &speed, &speedCount, &p.Disclosed365, &disclosedAt, &p.InScope, &p.Flips, &p.NoAutomation, &p.AccessKnown, &p.NeedsAccessReview,
+			&p.ReqMinSignal, &p.ReqIDVerified, &p.ReqCleared, &p.ReqApplication, &p.ReqEEA, &total, &valid); err != nil {
 			return nil, err
 		}
 		p.ProgramPays = p.OffersBounty

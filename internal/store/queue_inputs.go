@@ -23,6 +23,8 @@ type QueueInput struct {
 	PayoutBasis                                            string
 	SpeedKnown, DisclosuresKnown, PersonalKnown            bool
 	AccessKnown, NeedsAccessReview                         bool
+	ReqMinSignal                                           float64
+	ReqIDVerified, ReqCleared, ReqApplication, ReqEEA      bool
 	DupRank, SpeedRank                                     float64
 	DupRankKnown, SpeedRankKnown                           bool
 	DupSamples, SpeedSamples, ValidReports, SubmittedTotal int
@@ -37,6 +39,8 @@ func (in QueueInput) ScoringInputs(now time.Time) huntqueue.Inputs {
 		PayoutKnown: in.PayoutKnown, BountyKnown: in.BountyKnown, BountyEligible: in.BountyEligible,
 		PayoutBasis: in.PayoutBasis, SpeedKnown: in.SpeedKnown, DisclosuresKnown: in.DisclosuresKnown,
 		PersonalKnown: in.PersonalKnown, AccessKnown: in.AccessKnown, NeedsAccessReview: in.NeedsAccessReview,
+		ReqMinSignal: in.ReqMinSignal, ReqIDVerified: in.ReqIDVerified, ReqCleared: in.ReqCleared,
+		ReqApplication: in.ReqApplication, ReqEEA: in.ReqEEA,
 		DupRank: in.DupRank, SpeedRank: in.SpeedRank, DupRankKnown: in.DupRankKnown, SpeedRankKnown: in.SpeedRankKnown,
 		DupSamples: in.DupSamples, SpeedSamples: in.SpeedSamples, ValidReports: in.ValidReports, SubmittedTotal: in.SubmittedTotal,
 	}

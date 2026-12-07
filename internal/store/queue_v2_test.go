@@ -621,3 +621,122 @@ func TestQueueV3RewardResolutionUniformInstructionMultiTierAndSeverity(t *testin
 		t.Errorf("none severity was not skipped: %+v", ns)
 	}
 }
+
+func TestQueueV3RewardTiersAndSpecificRequirements(t *testing.T) {
+	q := newQueueTest(t)
+	now := q.s.Now()
+	// Add an Intigriti program and a YesWeHack program alongside Bugcrowd ("initech").
+	if err := q.s.Write(q.ctx, func(tx *Tx) error {
+		for _, p := range []struct{ platformName, handle string }{
+			{"intigriti", "inti-legacy"},
+			{"yeswehack", "ywh-tier"},
+		} {
+			id, err := tx.UpsertProgram(q.ctx, p.platformName, platform.Program{
+				Handle: p.handle, Name: p.handle, URL: "https://example.com/" + p.handle,
+				State: "open", OffersBounty: true,
+			})
+			if err != nil {
+				return err
+			}
+			q.ids[p.handle] = id
+			q.pays[p.handle] = true
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	q.seed(t, []queueSeed{
+		{"inti-legacy", "domain", "inti-tier2.example.com", 80, "", now},
+		{"initech", "domain", "bc-tier1.example.com", 80, "", now},
+		{"ywh-tier", "domain", "ywh-high.example.com", 80, "", now},
+	})
+	queueV2Programs(t, q)
+	if _, err := q.s.db.W.ExecContext(q.ctx, `UPDATE scope_entries SET max_severity='', reward_tier=''`); err != nil {
+		t.Fatal(err)
+	}
+
+	// Intigriti legacy row: max_severity='Tier 2', reward_tier=''
+	if _, err := q.s.db.W.ExecContext(q.ctx, `UPDATE programs SET currency='USD', bounty_max=5000, rewards='[{"scope":"Tier 1","critical":{"max":5000}},{"scope":"Tier 2","critical":{"max":1500}}]' WHERE id=?`, q.ids["inti-legacy"]); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := q.s.db.W.ExecContext(q.ctx, `UPDATE scope_entries SET max_severity='Tier 2', reward_tier='' WHERE identifier='inti-tier2.example.com'`); err != nil {
+		t.Fatal(err)
+	}
+
+	// Bugcrowd reward_tier='Tier 1'
+	if _, err := q.s.db.W.ExecContext(q.ctx, `UPDATE programs SET currency='USD', bounty_max=4000, rewards='[{"scope":"Tier 1","critical":{"max":4000}},{"scope":"Tier 2","critical":{"max":1000}}]' WHERE id=?`, q.ids["initech"]); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := q.s.db.W.ExecContext(q.ctx, `UPDATE scope_entries SET reward_tier='Tier 1' WHERE identifier='bc-tier1.example.com'`); err != nil {
+		t.Fatal(err)
+	}
+
+	// YesWeHack reward_tier='Asset value: high'
+	if _, err := q.s.db.W.ExecContext(q.ctx, `UPDATE programs SET currency='USD', bounty_max=3000, rewards='[{"scope":"Asset value: high","critical":{"max":3000}},{"scope":"Asset value: low","critical":{"max":500}}]' WHERE id=?`, q.ids["ywh-tier"]); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := q.s.db.W.ExecContext(q.ctx, `UPDATE scope_entries SET reward_tier='Asset value: high' WHERE identifier='ywh-high.example.com'`); err != nil {
+		t.Fatal(err)
+	}
+
+	// Propagate specific requirements on initech into QueueInput and huntqueue.Score.
+	if _, err := q.s.db.W.ExecContext(q.ctx, `UPDATE programs SET req_known=1, testing_known=1, req_min_signal=7.5, req_id_verified=1, req_cleared=1, req_application=1, req_eea=1 WHERE id=?`, q.ids["initech"]); err != nil {
+		t.Fatal(err)
+	}
+
+	cands, err := q.s.QueueCandidates(q.ctx, 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byVal := map[string]QueueInput{}
+	for _, c := range cands {
+		byVal[c.Value] = c
+	}
+
+	if got := byVal["inti-tier2.example.com"]; !got.PayoutKnown || got.PayoutBasis != "target" || got.PayoutUSD != 1500 {
+		t.Errorf("Intigriti legacy tier row = %+v, want PayoutUSD=1500 basis=target", got)
+	}
+	bc := byVal["bc-tier1.example.com"]
+	if !bc.PayoutKnown || bc.PayoutBasis != "target" || bc.PayoutUSD != 4000 {
+		t.Errorf("Bugcrowd reward_tier row = %+v, want PayoutUSD=4000 basis=target", bc)
+	}
+	if got := byVal["ywh-high.example.com"]; !got.PayoutKnown || got.PayoutBasis != "target" || got.PayoutUSD != 3000 {
+		t.Errorf("YesWeHack reward_tier row = %+v, want PayoutUSD=3000 basis=target", got)
+	}
+
+	if bc.ReqMinSignal != 7.5 || !bc.ReqIDVerified || !bc.ReqCleared || !bc.ReqApplication || !bc.ReqEEA || !bc.AccessKnown || !bc.NeedsAccessReview {
+		t.Fatalf("specific requirements not propagated into QueueInput: %+v", bc)
+	}
+	res := huntqueue.Score(bc.ScoringInputs(now))
+	reasonText := strings.Join(huntqueue.English(res.Reasons), "|")
+	for _, want := range []string{
+		"identity verification required",
+		"application required before testing",
+		"EEA residency required",
+		"background check required",
+		"minimum signal 7.5 required",
+	} {
+		if !strings.Contains(reasonText, want) {
+			t.Errorf("Score reasons %q missing %q", reasonText, want)
+		}
+	}
+	if strings.Contains(reasonText, "check the program's access requirements before testing") {
+		t.Errorf("generic review reason should be replaced by specific requirements: %q", reasonText)
+	}
+
+	if err := q.s.RefreshHuntQueue(q.ctx, now); err != nil {
+		t.Fatal(err)
+	}
+	saved, _, err := q.s.HuntQueueTop(q.ctx, QueueFilter{Program: "bugcrowd/initech"}, 10, 0)
+	if err != nil || len(saved) != 1 {
+		t.Fatalf("HuntQueueTop = %+v, %v", saved, err)
+	}
+	if saved[0].Score != res.Score {
+		t.Errorf("materialized score %.1f != Score %.1f", saved[0].Score, res.Score)
+	}
+	savedReasons := strings.Join(huntqueue.English(saved[0].Reasons), "|")
+	if !strings.Contains(savedReasons, "minimum signal 7.5 required") || !strings.Contains(savedReasons, "identity verification required") {
+		t.Errorf("materialized reasons = %q", savedReasons)
+	}
+}
