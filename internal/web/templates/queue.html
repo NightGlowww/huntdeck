@@ -1,7 +1,7 @@
 {{define "content"}}{{with .Data}}
 <h1 class="m-heading">{{T "Hunt queue"}}</h1>
 <div class="queue-lead">
-  <p class="lead">{{T "Action priority for recorded targets, with the evidence behind each recommendation."}}</p>
+  <p class="lead">{{T "Prioritized targets based on program quality, bounty, response speed, competition, freshness and attack surface."}}</p>
   <details class="lead-more score-guide">
     <summary>{{T "What do these scores mean?"}}<svg class="i chev-d" aria-hidden="true"><use href="#i-chev"/></svg></summary>
     <dl class="score-meaning">
@@ -14,15 +14,35 @@
   </details>
 </div>
 <details class="ranking-evidence">
-  <summary><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg><strong>{{T "Ranking evidence"}}</strong><span class="chip">{{if .EvidenceUnavailable}}{{T "Evidence unavailable"}}{{else}}{{T "Not validated against outcomes"}}{{end}}</span>{{if not .EvidenceUnavailable}}<span class="muted small">{{TF "%d completed comparison windows" .Evidence.MatureCuts}}</span>{{end}}</summary>
-  {{if .EvidenceUnavailable}}
-    <p>{{T "Ranking history could not be read; the available evidence is unknown."}}</p>
-  {{else}}
-    <p>{{TF "Recorded snapshots: HuntScore %d days, HuntQueue %d days; %d paired days." .Evidence.ScoreDays .Evidence.QueueDays .Evidence.PairedDays}}</p>
-    <p>{{TF "%d windows are still maturing; %d legacy days and %d incompatible days cannot validate the current models." .Evidence.ImmatureDays .Evidence.LegacyDays .Evidence.IncompatibleDays}}</p>
-    <p class="muted small">{{T "A comparison uses the same completed 90-day outcome windows and model versions. Snapshot counts alone do not demonstrate better returns."}} <a class="link" href="/methodology#huntqueue">{{T "How the evidence is evaluated"}} →</a></p>
-  {{end}}
-  {{if .Coverage.Known}}<p>{{TF "At the last build, %d ranking candidates from %d programs were evaluated; %d targets from %d programs were retained." .Coverage.Candidates .Coverage.CandidatePrograms .Coverage.Retained .Coverage.RetainedPrograms}}</p>{{if .Coverage.Truncated}}<p class="muted small">{{TF "%d additional targets were outside the retained shortlist. Every candidate was scored before selection." .Coverage.Truncated}}</p>{{end}}{{else}}<p class="muted small">{{T "Candidate coverage is not available for this build."}}</p>{{end}}
+  <summary><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg><strong>{{T "Ranking overview"}}</strong><span class="chip">{{if .EvidenceUnavailable}}{{T "Evidence unavailable"}}{{else}}{{T "Not validated against outcomes"}}{{end}}</span>{{if .Coverage.Known}}<span class="muted small">{{TF "%s retained of %s evaluated (%d programs)" (num .Coverage.Retained) (num .Coverage.Candidates) .Coverage.RetainedPrograms}}</span>{{else if not .EvidenceUnavailable}}<span class="muted small">{{TF "%d completed comparison windows" .Evidence.MatureCuts}}</span>{{end}}</summary>
+  <div class="evidence-sections">
+    <section class="evidence-block">
+      <h3>{{T "Shortlist coverage"}}</h3>
+      {{if .Coverage.Known}}
+      <dl class="evidence-grid">
+        <div><dt>{{T "Evaluated"}}</dt><dd>{{TF "%s targets (%d programs)" (num .Coverage.Candidates) .Coverage.CandidatePrograms}}</dd></div>
+        <div><dt>{{T "Retained"}}</dt><dd>{{TF "%s targets (%d programs)" (num .Coverage.Retained) .Coverage.RetainedPrograms}}</dd></div>
+        <div><dt>{{T "Outside cap"}}</dt><dd>{{num .Coverage.Truncated}}</dd></div>
+        <div><dt>{{T "Below score floor"}}</dt><dd>{{if .BelowFloorUnknown}}{{T "Unavailable"}}{{else}}{{num .Coverage.BelowFloor}}{{end}}</dd></div>
+      </dl>
+      {{else}}
+      <p class="muted small">{{T "Candidate coverage is not available for this build."}}</p>
+      {{end}}
+    </section>
+    <section class="evidence-block">
+      <h3>{{T "Outcome validation"}}</h3>
+      {{if .EvidenceUnavailable}}
+      <p>{{T "Ranking history could not be read; the available evidence is unknown."}}</p>
+      {{else}}
+      <dl class="evidence-grid">
+        <div><dt>{{T "Completed windows"}}</dt><dd>{{.Evidence.MatureCuts}}</dd></div>
+        <div><dt>{{T "Recorded snapshots"}}</dt><dd>{{TF "Program score %d d · Queue %d d · Paired %d d" .Evidence.ScoreDays .Evidence.QueueDays .Evidence.PairedDays}}</dd></div>
+        <div><dt>{{T "Maturing / excluded"}}</dt><dd>{{TF "%d maturing · %d legacy · %d incompatible" .Evidence.ImmatureDays .Evidence.LegacyDays .Evidence.IncompatibleDays}}</dd></div>
+      </dl>
+      <p class="muted small">{{T "A comparison uses the same completed 90-day outcome windows and model versions. Snapshot counts alone do not demonstrate better returns."}} <a class="link" href="/methodology#huntqueue">{{T "How the evidence is evaluated"}} →</a></p>
+      {{end}}
+    </section>
+  </div>
 </details>
 
 {{if .ComputedAt.IsZero}}
@@ -40,7 +60,7 @@
 {{else}}
 {{if .IgnoredWindow}}<p class="board-status warn">{{TF "The window %s was ignored: say a number of days, like 7d." .IgnoredWindow}}</p>{{end}}
 {{if .BelowFloorUnknown}}<p class="board-status muted">{{T "How many targets the floor left out could not be read."}}</p>{{else if .BelowFloor}}<p class="board-status muted">{{TF "Another %s target(s) scored under the floor and are not listed." (num .BelowFloor)}}</p>{{end}}
-<p class="board-status">{{T "Built"}} <span data-ago data-at="{{iso .ComputedAt}}">{{ago .ComputedAt}}</span> · {{T "Known currencies use a fixed approximate conversion for ranking. Unknown currencies and missing payout evidence are not treated as dollars."}}{{if .Stale}} · <span class="warn">{{T "older than expected: is HuntDeck still running?"}}</span>{{end}}</p>
+<p class="board-status">{{T "Built"}} <span data-ago data-at="{{iso .ComputedAt}}">{{ago .ComputedAt}}</span> · {{T "Known currencies use a fixed approximate conversion for ranking. Unknown currencies and missing payout evidence are not treated as dollars."}} · {{T "Missing disclosure counts do not imply low competition; check each program's disclosure history."}}{{if .Stale}} · <span class="warn">{{T "older than expected: is HuntDeck still running?"}}</span>{{end}}</p>
 
 {{with .Filter.Program}}<div class="note-bar decision-selection queue-selection"><span>{{T "Selected program"}}: <code>{{.}}</code></span><a class="link" href="{{$.Data.ProgramClearURL}}">{{T "Clear program selection"}}</a></div>{{end}}
 {{if .Chips}}
@@ -62,10 +82,10 @@
     {{range .Rows}}
       <tr data-href="{{.ScopeURL}}">
         <td class="c-prog"><a class="link" href="{{.ProgramURL}}">{{or .Name .Handle}}</a><span class="muted small prog-platform">{{platformLabel .Platform}}</span></td>
-        <td class="c-target"><div class="qtarget"><a class="qtarget-link" href="{{.ScopeURL}}" title="{{T "View this target in its current scope"}}"><code class="mono small">{{.Kind}} {{.Value}}</code></a><button type="button" class="icon-btn qcopy" data-copy-text="{{.Value}}" title="{{T "Copy"}}: {{.Value}}" aria-label="{{T "Copy"}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg></button></div>{{if .ManualOnly}}<span class="small muted q-prepare">{{T "Manual testing only"}}</span>{{else if .CanHandoff}}<a class="link small q-prepare" href="{{.ScanURL}}">{{T "Prepare handoff"}}<svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>{{end}}</td>
+        <td class="c-target"><div class="qtarget"><a class="qtarget-link" href="{{.ScopeURL}}" title="{{T "View this target in its current scope"}}"><span class="qkind">{{template "kind-name" .Kind}}</span><code class="mono small">{{.Value}}</code></a><button type="button" class="icon-btn qcopy" data-copy-text="{{.Value}}" title="{{T "Copy"}}: {{.Value}}" aria-label="{{T "Copy"}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg></button></div>{{if .ManualOnly}}<span class="small muted q-prepare">{{T "Manual testing only"}}</span>{{else if .CanHandoff}}<a class="link small q-prepare" href="{{.ScanURL}}">{{T "Prepare handoff"}}<svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>{{end}}</td>
         <td class="c-open c-qscore" data-label="{{T "Score"}}"><span class="qscore-wrap"><span class="qscore">{{printf "%.1f" .Score}}</span><svg class="qmeter" viewBox="0 0 100 5" preserveAspectRatio="none" aria-hidden="true"><rect class="qmeter-bg" width="100%" height="5" rx="2.5"/><rect class="qmeter-fill" width="{{printf "%.1f" .Score}}%" height="5" rx="2.5"/></svg></span></td>
         <td class="c-wide small muted" data-label="{{T "Why"}}">
-          <p class="queue-reasons">{{range $i, $r := .Reasons}}{{if $i}} · {{end}}{{$r}}{{end}}</p>
+          {{template "qtags" .Tags}}
           {{if .Factors}}<details class="why-score"><summary>{{T "Scoring breakdown"}}<svg class="i chev-d" aria-hidden="true"><use href="#i-chev"/></svg></summary>
             <ul class="factors">
               {{$pct := .LossPct}}{{with .LossName}}<li class="loss"><span class="fname">{{T "Biggest loss"}}</span><span class="muted">{{T .}} −{{$pct}}%</span></li>{{end}}

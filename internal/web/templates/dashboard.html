@@ -22,14 +22,14 @@
 {{if .QueueErr}}<section class="panel queue-strip"><div class="panel-head"><h2>{{T "Hunt queue"}}</h2></div><p class="empty-state">{{T "The queue could not be read just now; it is rebuilt every half hour."}}</p></section>{{end}}
 {{if .Queue}}
 <section class="panel queue-strip">
-  <div class="panel-head"><h2>{{T "Hunt queue"}}</h2><span class="sub">{{T "Action priority"}} · <a class="link" href="/queue?one=1">{{T "Compare programs"}}</a></span></div>
+  <div class="panel-head"><h2>{{T "Hunt queue"}}</h2><span class="sub">{{T "Top targets to start today, one per program"}} · <a class="link" href="/queue?one=1">{{T "Open full queue"}} →</a></span></div>
   <ol class="qstrip">
   {{range .Queue}}
     <li>
       <span class="qs-score">{{printf "%.1f" .Score}}</span>
-      <a class="link" href="{{.ProgramURL}}">{{or .Name .Handle}}</a>
-      <span class="qtarget"><a class="qtarget-link" href="{{.ScopeURL}}" title="{{T "View this target in its current scope"}}"><code class="mono small">{{.Kind}} {{.Value}}</code></a><button type="button" class="icon-btn qcopy" data-copy-text="{{.Value}}" title="{{T "Copy"}}: {{.Value}}" aria-label="{{T "Copy"}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg></button></span>
-      <span class="small muted">{{range $i, $r := .Reasons}}{{if $i}} · {{end}}{{$r}}{{end}}</span>
+      <div class="qs-prog"><a class="link" href="{{.ProgramURL}}">{{or .Name .Handle}}</a><span class="muted small prog-platform">{{platformLabel .Platform}}</span></div>
+      <span class="qtarget"><a class="qtarget-link" href="{{.ScopeURL}}" title="{{T "View this target in its current scope"}}"><span class="qkind">{{template "kind-name" .Kind}}</span><code class="mono small">{{.Value}}</code></a><button type="button" class="icon-btn qcopy" data-copy-text="{{.Value}}" title="{{T "Copy"}}: {{.Value}}" aria-label="{{T "Copy"}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg></button></span>
+      {{template "qtags" .Tags}}
     </li>
   {{end}}
   </ol>
@@ -175,7 +175,6 @@
 
 {{define "board-order"}}{{if eq .Sort "score"}}{{if .Reverse}}{{T "lowest score first"}}{{else}}{{T "best score first"}}{{end}}{{else if eq .Sort "bounty"}}{{if .Reverse}}{{T "lowest bounty first"}}{{else}}{{T "highest bounty first"}}{{end}}{{else}}{{if .Reverse}}{{T "oldest first"}}{{else}}{{T "newest first"}}{{end}}{{end}}{{end}}
 
-{{define "kind-name"}}{{if eq . "ios"}}iOS{{else}}{{T .}}{{end}}{{end}}
 {{define "inv-score"}}{{with .Hunt}}<span class="pick-score" title="{{huntTitle .}}">{{printf "%.0f" .Score}}</span>{{else}}<span class="pick-score" title="{{T "Scored after the next poll"}}">–</span>{{end}}{{end}}
 {{define "inv-meta"}}{{with amountRange .BountyMin .BountyMax .Currency}}<span class="amt">{{.}}</span> · {{else}}{{if not .OffersBounty}}{{T "no bounties"}} · {{end}}{{end}}{{num .Wildcards}} {{plural .Wildcards "wildcard" "wildcards"}} · {{num .InScope}} {{T "in scope"}}{{end}}
 {{define "wk"}}<b class="{{if .}}up{{else}}none{{end}}">+{{num .}}</b>{{end}}

@@ -1,0 +1,3 @@
+{{/* Shared target-kind label and compact semantic pills for Hunt queue rows. */}}
+{{define "kind-name"}}{{if eq . "ios"}}iOS{{else}}{{T .}}{{end}}{{end}}
+{{define "qtags"}}<div class="qtags">{{range .}}<span class="qtag {{.Class}}"{{with .Title}} title="{{.}}"{{end}}>{{.Text}}</span>{{end}}</div>{{end}}
