@@ -127,6 +127,20 @@ func (t *Tx) SetEntryCVSS(ctx context.Context, programID int64, byKey map[string
 	return nil
 }
 
+// SetEntryRewardTiers records the reward tier label of the program's scope
+// entries by entry key, writing only rows that differ without triggering diffs.
+func (t *Tx) SetEntryRewardTiers(ctx context.Context, programID int64, byKey map[string]string) error {
+	for key, tier := range byKey {
+		if _, err := t.tx.ExecContext(ctx, `
+			UPDATE scope_entries SET reward_tier = ?1
+			WHERE program_id = ?2 AND entry_key = ?3 AND reward_tier IS NOT ?1`,
+			tier, programID, key); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // LivePrograms returns handle → ID for programs of platform not marked removed.
 func (t *Tx) LivePrograms(ctx context.Context, platformName string) (map[string]int64, error) {
 	rows, err := t.tx.QueryContext(ctx, `SELECT handle, id FROM programs WHERE platform = ? AND removed_at IS NULL`, platformName)

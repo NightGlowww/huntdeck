@@ -677,7 +677,11 @@ type ScopeEntry struct {
 	Identifier        string
 	BountyEligible    bool
 	MaxSeverity       string
-	Instruction       string
+	// RewardTier names the program's reward tier or asset group that applies to
+	// this entry (matching RewardRow.Scope), kept separate from Instruction and
+	// tracked without generating scope_updated noise.
+	RewardTier  string
+	Instruction string
 	CreatedAt         *time.Time
 	UpdatedAt         *time.Time
 	// CVSS is how much the asset's confidentiality, integrity and

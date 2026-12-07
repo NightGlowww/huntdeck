@@ -90,7 +90,7 @@ var seedTables = []seedTable{
 	{
 		Name: "scope_entries", Where: seedOfPublic,
 		Cols: []string{"id", "program_id", "entry_key", "in_scope", "asset_type", "platform_asset_type", "identifier",
-			"bounty_eligible", "max_severity", "instruction", "platform_created_at", "platform_updated_at", "content_hash",
+			"bounty_eligible", "max_severity", "reward_tier", "instruction", "platform_created_at", "platform_updated_at", "content_hash",
 			"first_seen_at", "updated_at", "removed_at", "added_at", "added_bound", "cvss_confidentiality", "cvss_integrity",
 			"cvss_availability"},
 	},

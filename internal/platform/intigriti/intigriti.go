@@ -426,6 +426,7 @@ func domainEntries(content []domainJSON) []platform.ScopeEntry {
 		}
 		if in && dom.Tier.Value != "" {
 			e.MaxSeverity = dom.Tier.Value // "Tier 1" .. "Tier 3" or "No Bounty"
+			e.RewardTier = dom.Tier.Value
 		}
 		out = append(out, e)
 	}

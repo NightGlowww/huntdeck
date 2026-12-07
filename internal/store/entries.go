@@ -25,7 +25,7 @@ type EntryRow struct {
 func (t *Tx) ScopeEntries(ctx context.Context, programID int64) ([]EntryRow, error) {
 	rows, err := t.tx.QueryContext(ctx, `
 		SELECT id, entry_key, content_hash, removed_at IS NOT NULL, in_scope, asset_type, platform_asset_type, identifier,
-			bounty_eligible, max_severity, instruction
+			bounty_eligible, max_severity, reward_tier, instruction
 		FROM scope_entries WHERE program_id = ?`, programID)
 	if err != nil {
 		return nil, err
@@ -36,7 +36,7 @@ func (t *Tx) ScopeEntries(ctx context.Context, programID int64) ([]EntryRow, err
 		var r EntryRow
 		e := &r.Entry
 		if err := rows.Scan(&r.ID, &r.Key, &r.ContentHash, &r.Removed, &e.InScope, &e.AssetType, &e.PlatformAssetType,
-			&e.Identifier, &e.BountyEligible, &e.MaxSeverity, &e.Instruction); err != nil {
+			&e.Identifier, &e.BountyEligible, &e.MaxSeverity, &e.RewardTier, &e.Instruction); err != nil {
 			return nil, err
 		}
 		out = append(out, r)
@@ -55,11 +55,11 @@ func (t *Tx) InsertEntry(ctx context.Context, programID int64, key, hash string,
 	var id int64
 	err := t.tx.QueryRowContext(ctx, `
 		INSERT INTO scope_entries (program_id, entry_key, in_scope, asset_type, platform_asset_type, identifier,
-			bounty_eligible, max_severity, instruction, platform_created_at, platform_updated_at, content_hash,
+			bounty_eligible, max_severity, reward_tier, instruction, platform_created_at, platform_updated_at, content_hash,
 			first_seen_at, updated_at, added_at)
-		VALUES (`+placeholders(15)+`) RETURNING id`,
+		VALUES (`+placeholders(16)+`) RETURNING id`,
 		programID, key, b2i(e.InScope), e.AssetType, e.PlatformAssetType, e.Identifier, b2i(e.BountyEligible),
-		e.MaxSeverity, e.Instruction, tsPtr(e.CreatedAt), tsPtr(e.UpdatedAt), hash, t.now, t.now, added).Scan(&id)
+		e.MaxSeverity, e.RewardTier, e.Instruction, tsPtr(e.CreatedAt), tsPtr(e.UpdatedAt), hash, t.now, t.now, added).Scan(&id)
 	return id, err
 }
 
@@ -73,12 +73,12 @@ func (t *Tx) UpdateEntry(ctx context.Context, id int64, hash string, e platform.
 	}
 	_, err := t.tx.ExecContext(ctx, `
 		UPDATE scope_entries SET in_scope = ?, asset_type = ?, platform_asset_type = ?, identifier = ?,
-			bounty_eligible = ?, max_severity = ?, instruction = ?, platform_created_at = ?, platform_updated_at = ?,
+			bounty_eligible = ?, max_severity = ?, reward_tier = ?, instruction = ?, platform_created_at = ?, platform_updated_at = ?,
 			content_hash = ?, updated_at = ?, removed_at = NULL, added_at = COALESCE(?, added_at),
 			added_bound = CASE WHEN ? IS NULL THEN added_bound ELSE 0 END
 		WHERE id = ?`,
 		b2i(e.InScope), e.AssetType, e.PlatformAssetType, e.Identifier, b2i(e.BountyEligible), e.MaxSeverity,
-		e.Instruction, tsPtr(e.CreatedAt), tsPtr(e.UpdatedAt), hash, t.now, added, added, id)
+		e.RewardTier, e.Instruction, tsPtr(e.CreatedAt), tsPtr(e.UpdatedAt), hash, t.now, added, added, id)
 	return err
 }
 

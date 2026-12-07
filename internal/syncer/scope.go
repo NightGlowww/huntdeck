@@ -174,8 +174,12 @@ func (s *Syncer) syncOneScope(ctx context.Context, p platform.Platform, runID, p
 			return err
 		}
 		cvss := cvssOf(keyed)
+		tiers := rewardTiersOf(keyed)
 		if row.ScopeHash == programHash && row.ScopeSyncedAt != nil {
 			if err := tx.SetEntryCVSS(ctx, programID, cvss); err != nil {
+				return err
+			}
+			if err := tx.SetEntryRewardTiers(ctx, programID, tiers); err != nil {
 				return err
 			}
 			return tx.SetScopeSynced(ctx, programID, programHash) // unchanged: one tiny write
@@ -272,6 +276,9 @@ func (s *Syncer) syncOneScope(ctx context.Context, p platform.Platform, runID, p
 		if err := tx.SetEntryCVSS(ctx, programID, cvss); err != nil {
 			return err
 		}
+		if err := tx.SetEntryRewardTiers(ctx, programID, tiers); err != nil {
+			return err
+		}
 		return tx.SetScopeSynced(ctx, programID, programHash)
 	})
 }
@@ -285,6 +292,19 @@ func cvssOf(keyed []keyedEntry) map[string]platform.CVSSRequirements {
 	out := make(map[string]platform.CVSSRequirements, len(keyed))
 	for _, k := range keyed {
 		out[k.key] = k.entry.CVSS
+	}
+	return out
+}
+
+// rewardTiersOf is the entries' reward tier labels by key: every entry's when any
+// carries one (so cleared ones are cleared), else nil.
+func rewardTiersOf(keyed []keyedEntry) map[string]string {
+	if !slices.ContainsFunc(keyed, func(k keyedEntry) bool { return k.entry.RewardTier != "" }) {
+		return nil
+	}
+	out := make(map[string]string, len(keyed))
+	for _, k := range keyed {
+		out[k.key] = k.entry.RewardTier
 	}
 	return out
 }

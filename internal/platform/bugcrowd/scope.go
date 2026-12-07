@@ -293,18 +293,19 @@ func (vd versionDoc) entries() []platform.ScopeEntry {
 				paid = paid || (v != nil && *v > 0)
 			}
 		}
+		tier := strings.TrimSpace(g.Name)
 		for _, t := range g.Targets {
 			id := g.ID + ":" + t.ID
 			if t.GroupTarget != nil && t.GroupTarget.ID != "" {
 				id = t.GroupTarget.ID
 			}
-			out = append(out, t.entry(id, g.InScope, g.InScope && paid))
+			out = append(out, t.entry(id, g.InScope, g.InScope && paid, tier))
 		}
 	}
 	return out
 }
 
-func (t targetJSON) entry(id string, inScope, bounty bool) platform.ScopeEntry {
+func (t targetJSON) entry(id string, inScope, bounty bool, tier string) platform.ScopeEntry {
 	name := strings.TrimSpace(t.Name)
 	ident := firstNonEmpty(strings.TrimSpace(t.URI), strings.TrimSpace(t.IPAddress), name)
 	var notes []string
@@ -321,6 +322,7 @@ func (t targetJSON) entry(id string, inScope, bounty bool) platform.ScopeEntry {
 		PlatformAssetType: t.Category,
 		Identifier:        ident,
 		BountyEligible:    bounty,
+		RewardTier:        tier,
 		Instruction:       strings.Join(notes, "\n\n"),
 	}
 }
@@ -354,7 +356,7 @@ func (c *Client) legacyScope(ctx context.Context, brief string) ([]platform.Scop
 			if t.ID != "" {
 				id = fmt.Sprintf("g%d:%s", i, t.ID)
 			}
-			out = append(out, t.entry(id, g.InScope, false))
+			out = append(out, t.entry(id, g.InScope, false, ""))
 		}
 	}
 	return out, nil

@@ -9,6 +9,7 @@ import (
 type queueScopeEvidence struct {
 	Identifier  string `json:"identifier"`
 	Severity    string `json:"severity"`
+	RewardTier  string `json:"tier"`
 	Bounty      bool   `json:"bounty"`
 	Instruction string `json:"instruction"`
 }
@@ -22,9 +23,28 @@ func isUniformRewardScope(s string) bool {
 	}
 }
 
+func isZeroSeverity(value string) bool {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "none", "informational", "info":
+		return true
+	default:
+		return false
+	}
+}
+
 func rewardRowMatchesEntry(rowScope string, e queueScopeEvidence, target string, singleRow bool) bool {
 	scope := strings.TrimSpace(rowScope)
+	sev := strings.TrimSpace(e.Severity)
+	stdSev := queueSeverity(sev)
 	if scope != "" {
+		if tier := strings.TrimSpace(e.RewardTier); tier != "" && strings.EqualFold(scope, tier) {
+			return true
+		}
+		// Intigriti's historical rows store tier names ("Tier 1".."Tier 3") in
+		// max_severity until re-synced with reward_tier.
+		if sev != "" && stdSev == 0 && !isZeroSeverity(sev) && strings.EqualFold(scope, sev) {
+			return true
+		}
 		if strings.EqualFold(scope, strings.TrimSpace(e.Identifier)) || strings.EqualFold(scope, strings.TrimSpace(target)) {
 			return true
 		}
@@ -39,7 +59,7 @@ func rewardRowMatchesEntry(rowScope string, e queueScopeEvidence, target string,
 			}
 		}
 	}
-	return isUniformRewardScope(scope) && (strings.TrimSpace(e.Severity) != "" || singleRow)
+	return isUniformRewardScope(scope) && (stdSev > 0 || (sev == "" && singleRow))
 }
 
 // queueReward keeps a target-specific supported amount distinct from a
@@ -60,15 +80,25 @@ func queueReward(p *queueProgram, target string, entries []queueScopeEvidence) (
 		if !e.Bounty {
 			continue
 		}
+		sev := strings.TrimSpace(e.Severity)
+		if isZeroSeverity(sev) {
+			continue
+		}
 		cap := 4
-		if strings.TrimSpace(e.Severity) != "" {
-			cap = queueSeverity(e.Severity)
-			if cap == 0 {
-				continue
-			}
+		explicitTierOnly := false
+		if s := queueSeverity(sev); s > 0 {
+			cap = s
+		} else if sev != "" {
+			explicitTierOnly = true
 		}
 		for _, row := range p.Rewards {
-			if !rewardRowMatchesEntry(row.Scope, e, target, singleRow) {
+			if explicitTierOnly {
+				tier := strings.TrimSpace(e.RewardTier)
+				scope := strings.TrimSpace(row.Scope)
+				if scope == "" || (!strings.EqualFold(scope, tier) && !strings.EqualFold(scope, sev)) {
+					continue
+				}
+			} else if !rewardRowMatchesEntry(row.Scope, e, target, singleRow) {
 				continue
 			}
 			matched = true

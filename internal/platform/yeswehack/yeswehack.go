@@ -410,7 +410,9 @@ func (d programDetail) entries() []platform.ScopeEntry {
 			BountyEligible:    d.Bounty,
 		}
 		if s.AssetValue != "" {
-			e.Instruction = "Asset value: " + strings.ToLower(strings.ReplaceAll(s.AssetValue, "_", " "))
+			tier := "Asset value: " + strings.ToLower(strings.ReplaceAll(s.AssetValue, "_", " "))
+			e.RewardTier = tier
+			e.Instruction = tier
 		}
 		out = append(out, e)
 	}
