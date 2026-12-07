@@ -19,8 +19,16 @@ func TestEmptyFirstSyncStillBaselinesFirstPopulatedScope(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
 	e.fake.SetPrograms(prog("acme", false), prog("globex", false))
+	e.fake.SetScope("acme")
 	e.fake.SetScope("globex", entry("g1", "old.globex.example", true))
-	e.poll(ModeFull, 0)
+	run1 := e.poll(ModeFull, 0)
+	if run1.Status != store.RunOK {
+		t.Fatalf("poll 1 status = %q (%s), want ok", run1.Status, run1.Error)
+	}
+	acmeInit, err := e.store.Program(ctx, "fake", "acme")
+	if err != nil || acmeInit.ScopeSyncedAt == nil || len(acmeInit.Entries) != 0 {
+		t.Fatalf("after empty poll 1: acme=%+v err=%v, want ScopeSyncedAt!=nil and 0 entries", acmeInit, err)
+	}
 
 	// acme had an empty scope on poll 1, so scope_synced_at is set and
 	// scope_hash is the empty hash. Now acme publishes its initial scope.

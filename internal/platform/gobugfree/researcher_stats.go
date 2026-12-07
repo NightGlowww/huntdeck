@@ -318,7 +318,7 @@ func parsePendingBudget(raw json.RawMessage) (limit, remaining *int, unlimited b
 }
 
 var (
-	htmlTagRE        = regexp.MustCompile(`<[^>]+>`)
+	htmlTagRE         = regexp.MustCompile(`<[^>]+>`)
 	budgetSlotsUsedRE = regexp.MustCompile(`(?i)(\d+)\s+of\s+(\d+)\s+slots?\s+used`)
 )
 
