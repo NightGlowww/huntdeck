@@ -125,5 +125,9 @@
  "kept %d newer here": "保留了 %d 个本地较新视图",
  "skipped %d": "跳过了 %d 个",
  "%s new since your last visit": "自上次访问以来新增 %s 条",
- "Couldn't open that message. Try again, or open it on its own page.": "无法打开该邮件。请重试，或在单独页面中打开。"
+ "Couldn't open that message. Try again, or open it on its own page.": "无法打开该邮件。请重试，或在单独页面中打开。",
+ "Oldest first": "最早在前",
+ "Newest first": "最新在前",
+ "Show full reply": "展开全文",
+ "Collapse reply": "收起回复"
 }

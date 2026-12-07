@@ -3,11 +3,13 @@ package web
 import (
 	"errors"
 	"fmt"
+	"html/template"
 	"net/http"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/mdpsec/huntdeck/internal/humanize"
 	"github.com/mdpsec/huntdeck/internal/platform"
@@ -15,30 +17,53 @@ import (
 	"github.com/mdpsec/huntdeck/internal/store"
 )
 
-// One of the user's reports (/reports/{id}): its timeline, payments and
-// times, with snooze, mute and edit. Private, like the list.
+// One of the user's reports (/reports/{id}): its milestones, replies,
+// timeline, payments and details, with sync, snooze, mute and edit.
+// Private, like the list.
 
 type reportStep struct {
-	Label string
-	At    *time.Time
-	After string // time since submission
+	Label   string
+	At      *time.Time
+	After   string // time since submission
+	Reached bool
 }
 
 type reportEventView struct {
-	At       time.Time
-	Label    string
-	LabelKey string
-	Arg1     string
-	Arg2     string
-	ArgCount int
-	Class    string
+	Index      int
+	At         time.Time
+	Kind       string
+	Label      string
+	LabelKey   string
+	Arg1       string
+	Arg2       string
+	ArgCount   int
+	Class      string
+	Author     string
+	AuthorRole string
+	RoleLabel  string
+	RoleClass  string
+	Initial    string
+	Body       string
+	BodyHTML   template.HTML
+	HasBody    bool
+	IsComment  bool
+	IsRich     bool
+	IsStatus   bool
+	IsLong     bool
+	ExternalID string
 }
 
 type reportView struct {
 	reportRow
-	Steps      []reportStep
-	Events     []reportEventView
-	EditLabels []string
+	CanSync        bool
+	Steps          []reportStep
+	Events         []reportEventView
+	ReplyCount     int
+	StatusCount    int
+	ProgramReplies int
+	YouReplies     int
+	DisplayReplies int
+	EditLabels     []string
 	// Snoozed is the date the report sleeps until, when it does.
 	Snoozed *time.Time
 }
@@ -80,7 +105,10 @@ func (s *server) myReport(w http.ResponseWriter, r *http.Request) {
 	}
 	now := s.Store.Now()
 	_, quiet := s.quietAfter(r.Context())
-	v := reportView{reportRow: s.reportRow(rep, now, quiet)}
+	v := reportView{
+		reportRow: s.reportRow(rep, now, quiet),
+		CanSync:   rep.Source == store.ReportFromPlatform && s.SyncPlatformReports != nil,
+	}
 	if rep.SnoozedUntil != nil && rep.SnoozedUntil.After(now) {
 		v.Snoozed = rep.SnoozedUntil
 	}
@@ -88,17 +116,31 @@ func (s *server) myReport(w http.ResponseWriter, r *http.Request) {
 		if t == nil || t.Before(rep.SubmittedAt) {
 			return ""
 		}
-		return humanDuration(t.Sub(rep.SubmittedAt))
+		return humanize.Duration(t.Sub(rep.SubmittedAt))
 	}
 	submitted := rep.SubmittedAt
 	v.Steps = []reportStep{
-		{Label: "Submitted", At: &submitted},
-		{Label: "First response", At: rep.FirstResponseAt, After: after(rep.FirstResponseAt)},
-		{Label: "Triaged", At: rep.TriagedAt, After: after(rep.TriagedAt)},
-		{Label: "First bounty", At: rep.FirstBountyAt, After: after(rep.FirstBountyAt)},
-		{Label: "Closed", At: rep.ClosedAt, After: after(rep.ClosedAt)},
+		{Label: "Submitted", At: &submitted, Reached: true},
+		{Label: "First response", At: rep.FirstResponseAt, After: after(rep.FirstResponseAt), Reached: rep.FirstResponseAt != nil},
+		{Label: "Triaged", At: rep.TriagedAt, After: after(rep.TriagedAt), Reached: rep.TriagedAt != nil},
+		{Label: "First bounty", At: rep.FirstBountyAt, After: after(rep.FirstBountyAt), Reached: rep.FirstBountyAt != nil},
+		{Label: "Closed", At: rep.ClosedAt, After: after(rep.ClosedAt), Reached: rep.ClosedAt != nil},
 	}
 	v.Events = reportTimeline(events, rep.Payments)
+	for _, ev := range v.Events {
+		if ev.IsComment || ev.HasBody {
+			v.ReplyCount++
+			if ev.RoleClass == platform.EventRoleYou {
+				v.YouReplies++
+			} else {
+				v.ProgramReplies++
+			}
+		}
+		if ev.IsStatus {
+			v.StatusCount++
+		}
+	}
+	v.DisplayReplies = max(rep.Comments, v.ReplyCount)
 	for _, ef := range reportEditFieldOrder {
 		if rep.Edits[ef.Key] {
 			v.EditLabels = append(v.EditLabels, ef.Label)
@@ -143,9 +185,21 @@ func reportTimeline(events []store.MyReportEvent, pays []store.MyPayment) []repo
 				continue
 			}
 		}
-		out = append(out, reportEventView{At: p.AwardedAt, Label: label, LabelKey: key, Arg1: arg, ArgCount: 1, Class: "bounty"})
+		out = append(out, reportEventView{
+			At:       p.AwardedAt,
+			Kind:     platform.EventBounty,
+			Label:    label,
+			LabelKey: key,
+			Arg1:     arg,
+			ArgCount: 1,
+			Class:    "bounty",
+			IsStatus: true,
+		})
 	}
 	slices.SortStableFunc(out, func(a, b reportEventView) int { return a.At.Compare(b.At) })
+	for i := range out {
+		out[i].Index = i + 1
+	}
 	return out
 }
 
@@ -165,7 +219,36 @@ func paymentLabel(p store.MyPayment) (string, string, string) {
 }
 
 func eventView(e store.MyReportEvent) reportEventView {
-	ev := reportEventView{At: e.At}
+	body := strings.TrimSpace(e.Body)
+	ev := reportEventView{
+		At:         e.At,
+		Kind:       e.Kind,
+		Author:     strings.TrimSpace(e.Author),
+		ExternalID: strings.TrimSpace(e.ExternalID),
+		Body:       body,
+		HasBody:    body != "",
+		IsComment:  e.Kind == platform.EventCommentProgram || e.Kind == platform.EventCommentYou,
+		IsRich:     body != "",
+		IsStatus:   e.Kind == platform.EventState || e.Kind == platform.EventSeverity || e.Kind == platform.EventBounty,
+	}
+	if ev.HasBody {
+		ev.BodyHTML = markdown(ev.Body)
+		ev.IsLong = len(ev.Body) > 1200 || strings.Count(ev.Body, "\n") > 24
+	}
+	role := strings.ToLower(strings.TrimSpace(e.AuthorRole))
+	if role == "" {
+		switch {
+		case e.Kind == platform.EventCommentYou:
+			role = platform.EventRoleYou
+		case e.Kind == platform.EventCommentProgram || ev.HasBody:
+			role = platform.EventRoleProgram
+		}
+	}
+	ev.AuthorRole = role
+	ev.RoleClass, ev.RoleLabel = eventRoleView(role)
+	if ev.Author != "" {
+		ev.Initial = authorInitial(ev.Author)
+	}
 	switch e.Kind {
 	case platform.EventState:
 		ev.Class = "state"
@@ -202,6 +285,38 @@ func eventView(e store.MyReportEvent) reportEventView {
 		ev.Label = e.Kind
 	}
 	return ev
+}
+
+func eventRoleView(role string) (class, label string) {
+	switch role {
+	case platform.EventRoleYou:
+		return platform.EventRoleYou, "You"
+	case platform.EventRoleTriage:
+		return platform.EventRoleTriage, "Triage"
+	case platform.EventRoleStaff:
+		return platform.EventRoleStaff, "Staff"
+	case platform.EventRoleBot:
+		return platform.EventRoleBot, "Bot"
+	default:
+		return platform.EventRoleProgram, "Program"
+	}
+}
+
+func authorInitial(author string) string {
+	s := strings.TrimLeft(author, "@")
+	var first rune
+	for _, r := range s {
+		if first == 0 {
+			first = r
+		}
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			return string(unicode.ToUpper(r))
+		}
+	}
+	if first != 0 {
+		return string(unicode.ToUpper(first))
+	}
+	return ""
 }
 
 func orUnrated(s string) string {

@@ -17,6 +17,7 @@
     </div>
   </div>
   <div class="actions">
+    {{if .CanSync}}<form method="post" action="/reports/{{.ID}}/sync" data-busy="{{T "Syncing…"}}"><button class="button secondary small" type="submit"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg><span>{{T "Sync replies"}}</span></button></form>{{end}}
     {{if .Snoozed}}<form method="post" action="/reports/{{.ID}}/snooze"><input type="hidden" name="days" value="0"><button class="button secondary small" type="submit">{{T "Wake"}}</button></form>
     {{else}}<form method="post" action="/reports/{{.ID}}/snooze" title="{{T "Leave it out of Needs you and Gone quiet for a week"}}"><input type="hidden" name="days" value="7"><button class="button secondary small" type="submit">{{T "Snooze a week"}}</button></form>
     <form method="post" action="/reports/{{.ID}}/snooze"><input type="hidden" name="days" value="30"><button class="button secondary small" type="submit">{{T "Snooze a month"}}</button></form>{{end}}
@@ -25,37 +26,127 @@
   </div>
 </div>
 
-<div class="split">
-<div class="stack">
-<section class="panel">
-  <div class="panel-head"><h2>{{T "Times"}}</h2><span class="aside">{{T "from submission"}}</span></div>
-  <table class="kv rfacts">
-    {{range .Steps}}<tr><th>{{T .Label}}</th><td>{{with .At}}<span title="{{datetime .}}">{{date .}}</span>{{else}}<span class="zero">—</span>{{end}}</td><td class="num muted">{{with .After}}{{.}}{{end}}</td></tr>{{end}}
-    <tr><th>{{T "Last activity"}}</th><td colspan="2">{{with .LastActivityAt}}<span title="{{datetime .}}">{{ago .}}</span>{{else}}<span class="zero">—</span>{{end}}</td></tr>
-  </table>
+<div class="split rdetail">
+<div class="stack rmain">
+<section class="panel rmilestones" aria-label="{{T "Milestones"}}">
+  <ol class="rmile-list">
+    {{range .Steps}}
+    <li class="rmile {{if .Reached}}is-done{{else}}is-pending{{end}}">
+      <div class="rmile-track"><span class="rmile-dot" aria-hidden="true">{{if .Reached}}<svg class="i" aria-hidden="true"><use href="#i-check"/></svg>{{end}}</span></div>
+      <div class="rmile-meta">
+        <span class="rmile-lbl">{{T .Label}}</span>
+        <span class="rmile-vals">{{with .At}}<span class="rmile-date" title="{{datetime .}}">{{date .}}</span>{{else}}<span class="rmile-date zero">—</span>{{end}}{{with .After}} <span class="rmile-delta">+{{.}}</span>{{end}}</span>
+      </div>
+    </li>
+    {{end}}
+  </ol>
 </section>
-<section class="panel">
-  <div class="panel-head"><h2>{{T "Timeline"}}</h2><span class="aside">{{len .Events}} {{plural (len .Events) "step" "steps"}} · {{T "comments are counted, never kept"}}</span></div>
-  {{if .Events}}<ol class="rtimeline">
-    {{range .Events}}<li class="{{.Class}}"><span class="when" title="{{datetime .At}}">{{date .At}}</span><span>{{if .LabelKey}}{{if eq .ArgCount 2}}{{TF .LabelKey .Arg1 .Arg2}}{{else if eq .ArgCount 1}}{{TF .LabelKey .Arg1}}{{else}}{{T .LabelKey}}{{end}}{{else}}{{.Label}}{{end}}</span></li>{{end}}
-  </ol>{{else}}<div class="empty-state">{{if eq .Source "manual"}}{{T "Reports added by hand have no timeline."}}{{else}}{{T "Not read yet: the next sync reads it."}}{{end}}</div>{{end}}
+
+<section class="panel rthread" data-rthread>
+  <div class="panel-head rthread-head">
+    <div class="rthread-title">
+      <h2>{{T "Activity & Replies"}}</h2>
+      {{if .Events}}<span class="rthread-counts"><span class="chip req">{{num .ReplyCount}} {{T (plural .ReplyCount "reply" "replies")}}</span><span class="chip req">{{num (len .Events)}} {{T (plural (len .Events) "event" "events")}}</span></span>{{end}}
+    </div>
+    {{if .Events}}
+    <div class="rthread-controls">
+      <div class="seg rthread-filter" role="group" aria-label="{{T "Filter activity"}}">
+        <button type="button" data-thread-filter="all" aria-pressed="true">{{T "All"}} <em>{{num (len .Events)}}</em></button>
+        <button type="button" data-thread-filter="replies" aria-pressed="false">{{T "Replies"}} <em>{{num .ReplyCount}}</em></button>
+        <button type="button" data-thread-filter="status" aria-pressed="false">{{T "Status & bounties"}} <em>{{num .StatusCount}}</em></button>
+      </div>
+      <button type="button" class="button secondary small rthread-order" data-thread-order="asc" aria-pressed="false" title="{{T "Switch timeline order"}}"><svg class="i" aria-hidden="true"><use href="#i-arrow-down"/></svg><span data-thread-order-label>{{T "Oldest first"}}</span></button>
+    </div>
+    {{end}}
+  </div>
+  {{if .Events}}
+  <ol class="rstream" data-thread-list>
+    {{range .Events}}
+    <li id="ev-{{.Index}}" class="rstream-item{{if .IsRich}} is-card role-{{.RoleClass}}{{else}} is-event is-{{.Class}}{{if .IsComment}} is-legacy{{end}}{{end}}" data-thread-item data-idx="{{.Index}}"{{if or .IsComment .HasBody}} data-reply="1"{{end}}{{if .IsStatus}} data-status="1"{{end}}>
+      {{if .IsRich}}
+      <span class="rnode role-{{.RoleClass}}" aria-hidden="true">
+        {{- if eq .RoleClass "you"}}<svg class="i" aria-hidden="true"><use href="#i-user"/></svg>
+        {{- else if or (eq .RoleClass "triage") (eq .RoleClass "staff")}}<svg class="i" aria-hidden="true"><use href="#i-shield"/></svg>
+        {{- else if eq .RoleClass "bot"}}<svg class="i" aria-hidden="true"><use href="#i-bot"/></svg>
+        {{- else}}<svg class="i" aria-hidden="true"><use href="#i-chat"/></svg>{{end -}}
+      </span>
+      <article class="rcomment role-{{.RoleClass}}">
+        <header class="rcomment-head">
+          <div class="rcomment-who">
+            <span class="ravatar role-{{.RoleClass}}" aria-hidden="true">
+              {{- if eq .RoleClass "you"}}<svg class="i" aria-hidden="true"><use href="#i-user"/></svg>
+              {{- else if or (eq .RoleClass "triage") (eq .RoleClass "staff")}}<svg class="i" aria-hidden="true"><use href="#i-shield"/></svg>
+              {{- else if eq .RoleClass "bot"}}<svg class="i" aria-hidden="true"><use href="#i-bot"/></svg>
+              {{- else if .Initial}}{{.Initial}}
+              {{- else}}<svg class="i" aria-hidden="true"><use href="#i-chat"/></svg>{{end -}}
+            </span>
+            <span class="rrole role-{{.RoleClass}}">{{T .RoleLabel}}</span>
+            {{with .Author}}<span class="rauthor">@{{.}}</span>{{end}}
+            {{if not .IsComment}}<span class="raction is-{{.Class}}">{{if .LabelKey}}{{if eq .ArgCount 2}}{{TF .LabelKey .Arg1 .Arg2}}{{else if eq .ArgCount 1}}{{TF .LabelKey .Arg1}}{{else}}{{T .LabelKey}}{{end}}{{else}}{{.Label}}{{end}}</span>{{end}}
+          </div>
+          <div class="rcomment-meta">
+            <a class="rtime" href="#ev-{{.Index}}" title="{{datetime .At}}"><time datetime="{{iso .At}}">{{date .At}}</time> <span class="rago" data-ago data-at="{{iso .At}}">{{ago .At}}</span></a>
+            <span hidden id="ev-raw-{{.Index}}">{{.Body}}</span>
+            <button type="button" class="icon-btn rcopy" data-thread-copy="#ev-raw-{{.Index}}" title="{{T "Copy reply"}}" aria-label="{{T "Copy reply"}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg></button>
+          </div>
+        </header>
+        <div class="rcomment-body-wrap"{{if .IsLong}} data-collapsible data-collapsed="true"{{end}}>
+          <div class="rcomment-body md">{{.BodyHTML}}</div>
+        </div>
+        {{if .IsLong}}<div class="rcomment-more"><button type="button" class="button ghost small" data-thread-expand aria-expanded="false"><svg class="i" aria-hidden="true"><use href="#i-chev-down"/></svg><span>{{T "Show full reply"}}</span></button></div>{{end}}
+      </article>
+      {{else if .IsComment}}
+      <span class="rnode role-{{.RoleClass}}" aria-hidden="true"><span class="rnode-dot"></span></span>
+      <div class="revent is-legacy">
+        <div class="revent-main">
+          <span class="rrole role-{{.RoleClass}}">{{T .RoleLabel}}</span>
+          {{with .Author}}<span class="rauthor">@{{.}}</span>{{end}}
+          <span class="revent-label">{{if .LabelKey}}{{T .LabelKey}}{{else}}{{.Label}}{{end}}</span>
+          <span class="rlegacy-note">{{T "Reply text not synced yet"}}</span>
+        </div>
+        <a class="rtime" href="#ev-{{.Index}}" title="{{datetime .At}}"><time datetime="{{iso .At}}">{{date .At}}</time> <span class="rago" data-ago data-at="{{iso .At}}">{{ago .At}}</span></a>
+      </div>
+      {{else}}
+      <span class="rnode is-{{.Class}}" aria-hidden="true">{{if eq .Class "bounty"}}<svg class="i" aria-hidden="true"><use href="#i-coin"/></svg>{{else if eq .Class "severity"}}<svg class="i" aria-hidden="true"><use href="#i-alert"/></svg>{{else}}<span class="rnode-dot"></span>{{end}}</span>
+      <div class="revent is-{{.Class}}">
+        <div class="revent-main"><span class="revent-label">{{if .LabelKey}}{{if eq .ArgCount 2}}{{TF .LabelKey .Arg1 .Arg2}}{{else if eq .ArgCount 1}}{{TF .LabelKey .Arg1}}{{else}}{{T .LabelKey}}{{end}}{{else}}{{.Label}}{{end}}</span></div>
+        <a class="rtime" href="#ev-{{.Index}}" title="{{datetime .At}}"><time datetime="{{iso .At}}">{{date .At}}</time> <span class="rago" data-ago data-at="{{iso .At}}">{{ago .At}}</span></a>
+      </div>
+      {{end}}
+    </li>
+    {{end}}
+  </ol>
+  <div class="empty-state small" data-thread-empty hidden>
+    <span data-thread-empty-replies hidden>{{T "No replies in this report yet."}}</span>
+    <span data-thread-empty-status hidden>{{T "No status or bounty events yet."}}</span>
+  </div>
+  {{else}}
+  <div class="empty-state rthread-empty">
+    {{if eq .Source "manual"}}<p>{{T "Reports added by hand have no timeline."}}</p>
+    {{else}}<p>{{T "Not read yet: the next sync reads it."}}</p>{{if .CanSync}}<form method="post" action="/reports/{{.ID}}/sync" data-busy="{{T "Syncing…"}}"><button class="button secondary small" type="submit"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg><span>{{T "Sync replies"}}</span></button></form>{{end}}{{end}}
+  </div>
+  {{end}}
 </section>
 </div>
-<div class="stack">
+
+<div class="stack rside">
 <section class="panel">
   <div class="panel-head"><h2>{{T "Earned"}}</h2></div>
-  {{if .Payments}}<table class="kv">
+  {{if .Payments}}
+  {{with .Earned}}<div class="rearned-hero">{{range $i, $a := .}}{{if $i}}<span class="rearned-sep">+</span>{{end}}<span class="rearned-amt" title="{{moneyFull $a.Value $a.Currency}}">{{money $a.Value $a.Currency}}</span>{{end}}</div>{{end}}
+  <table class="kv">
     {{range .Payments}}<tr><th>{{T .Kind}}</th><td class="num"><span title="{{moneyFull .Amount .Currency}}">{{money .Amount .Currency}}</span></td><td class="muted">{{date .AwardedAt}}{{with .PaidAt}} · {{TF "paid %s" (datePtr .)}}{{end}}</td></tr>{{end}}
-  </table>{{else}}<div class="empty-state">{{T "Nothing awarded."}}</div>{{end}}
+  </table>{{else}}<div class="empty-state small">{{T "Nothing awarded."}}</div>{{end}}
 </section>
 <section class="panel">
   <div class="panel-head"><h2>{{T "Details"}}</h2></div>
   <table class="kv">
     <tr><th>{{T "Waiting on"}}</th><td>{{if eq .WaitingOn "you"}}{{T "You"}}{{else if eq .WaitingOn "program"}}{{T "The program"}}{{else}}<span class="zero">—</span>{{end}}</td></tr>
-    <tr><th>{{T "Comments"}}</th><td>{{.Comments}}{{if .Unread}} <span class="chip creds">{{T "unread"}}</span>{{end}}</td></tr>
+    <tr><th>{{T "Replies"}}</th><td>{{num .DisplayReplies}}{{if or .ProgramReplies .YouReplies}} <span class="muted small">({{TF "Program: %s · You: %s" (num .ProgramReplies) (num .YouReplies)}})</span>{{end}}{{if .Unread}} <span class="chip creds">{{T "unread"}}</span>{{end}}</td></tr>
     {{with .CVSS}}<tr><th>CVSS</th><td>{{printf "%.1f" (floatv .)}}</td></tr>{{end}}
     {{with .RawState}}<tr><th>{{T "On the platform"}}</th><td>{{.}}</td></tr>{{end}}
     {{with .DuplicateOf}}<tr><th>{{T "Duplicate of"}}</th><td>{{.}}</td></tr>{{end}}
+    <tr><th>{{T "Last activity"}}</th><td>{{with .LastActivityAt}}<span title="{{datetime .}}">{{ago .}}</span>{{else}}<span class="zero">—</span>{{end}}</td></tr>
     <tr><th>{{T "First seen"}}</th><td><span title="{{datetime .FirstSeenAt}}">{{date .FirstSeenAt}}</span></td></tr>
   </table>
   {{if and .EditLabels (ne .Source "manual")}}<div class="panel-body small muted">{{T "Set by hand:"}} {{range $i, $l := .EditLabels}}{{if $i}}, {{end}}{{T $l}}{{end}} · {{T "syncs keep your values."}}
@@ -64,4 +155,5 @@
 </section>
 </div>
 </div>
+<script src="{{static "report-thread.js"}}" defer></script>
 {{end}}{{end}}

@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -137,7 +138,7 @@ func TestNoTemplateSyntaxInsideT(t *testing.T) {
 // machine/court translations ("三审", "维持原判"), and with expected Chinese copy.
 func TestReportsAndAnalyticsRenderCleanChinese(t *testing.T) {
 	e := newTestEnv(t, func(d *Deps) { d.Mail = newFakeMail() })
-	e.addReports(t)
+	reportRows := e.addReports(t)
 	h := http.Header{"Accept-Language": {"zh-CN"}}
 	for _, p := range []string{"/", "/queue", "/disclosed", "/email", "/email/stats", "/email/m1", "/system", "/integrations", "/logs", "/reports", "/reports/analytics", "/standing"} {
 		res, body := e.do(e.client(), "GET", p, nil, h)
@@ -193,9 +194,34 @@ func TestReportsAndAnalyticsRenderCleanChinese(t *testing.T) {
 		"Resets on triage/resolve", "Regenerates over 30 days",
 		"Program limit reached", "Platform budget exhausted",
 		"Other connected platforms", "Session active", "Not synced yet",
+		"You", "Triage", "Program", "Staff", "Bot",
+		"reply", "replies", "event", "events",
+		"Program: %s · You: %s",
+		"Report timeline and replies synced from the platform.",
+		"This platform isn't set up to sync reports.",
+		"Couldn't sync from the platform right now. Check Settings › Accounts.",
 	} {
 		if !b.HasMsg("zh", key) {
-			t.Errorf("zh catalog missing standing key %q", key)
+			t.Errorf("zh catalog missing key %q", key)
+		}
+	}
+
+	// Verify report detail page in Chinese renders cleanly and JS catalog keys exist.
+	jsZh := i18n.JS("zh")
+	for _, key := range []string{"Oldest first", "Newest first", "Show full reply", "Collapse reply", "Copied", "Couldn't copy"} {
+		if jsZh[key] == "" {
+			t.Errorf("js zh catalog missing key %q", key)
+		}
+	}
+	if len(reportRows) > 0 {
+		_, repDetail := e.do(e.client(), "GET", "/reports/"+strconv.FormatInt(reportRows[0].ID, 10), nil, h)
+		for _, want := range []string{"动态与回复", "关键节点", "详情"} {
+			if !strings.Contains(repDetail, want) {
+				t.Errorf("/reports/{id} (zh) missing %q", want)
+			}
+		}
+		if strings.Contains(repDetail, "{{") || strings.Contains(repDetail, "}}") {
+			t.Error("/reports/{id} (zh) leaked raw template braces")
 		}
 	}
 
