@@ -531,6 +531,11 @@ func TestChineseHuntReasons(t *testing.T) {
 		{"Private: invite-only, far fewer hunters", "私有：仅限邀请，竞争者少得多"},
 		{"Launched 3 months ago: not picked over yet", "3 个月前上线：尚未被充分挖掘"},
 		{"Invited 2 days ago", "2 天前收到邀请"},
+		{"1 asset added in the last 90 days", "近 90 天新增 1 个资产"},
+		{"3 assets added in the last 90 days: 1 new root domain, 2 wildcards", "近 90 天新增 3 个资产：1 新根域, 2 通配符"},
+		{"Tracked for less than a day; older scope changes unknown", "已追踪不足 1 天；更早的范围变更未知"},
+		{"Tracked for 1 day; older scope changes unknown", "已追踪 1 天；更早的范围变更未知"},
+		{"Tracked for 5 days; older scope changes unknown", "已追踪 5 天；更早的范围变更未知"},
 	}
 	for _, tt := range tests {
 		if got := reasonText("zh", m, tt.in); got != tt.want {

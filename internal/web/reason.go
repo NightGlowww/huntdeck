@@ -57,6 +57,10 @@ var reasonShapes = []reasonShape{
 	{re: regexp.MustCompile(`^(\d+) assets? added in the last 30 days$`), zh: "近 30 天新增 %s 个资产"},
 	{re: regexp.MustCompile(`^(\d+) assets? added in the last 30 days \((\d+) this week\)$`), zh: "近 30 天新增 %s 个资产（本周 %s 个）"},
 	{re: regexp.MustCompile(`^(\d+) assets? added in the last 30 days: (.+)$`), zh: "近 30 天新增 %s 个资产：%s", alt: assetDetail},
+	{re: regexp.MustCompile(`^(\d+) assets? added in the last 90 days$`), zh: "近 90 天新增 %s 个资产"},
+	{re: regexp.MustCompile(`^(\d+) assets? added in the last 90 days: (.+)$`), zh: "近 90 天新增 %s 个资产：%s", alt: assetDetail},
+	{re: regexp.MustCompile(`^Tracked for less than a day; older scope changes unknown$`), zh: "已追踪不足 1 天；更早的范围变更未知"},
+	{re: regexp.MustCompile(`^Tracked for (\d+ days?); older scope changes unknown$`), zh: "已追踪 %s；更早的范围变更未知", alt: durAlt},
 	// A scored target's reasons (huntscore/targets.go).
 	{re: regexp.MustCompile(`^(.+) added (.+) ago$`), zh: "%s 新增于 %s前", alt: kindAndDuration},
 	{re: regexp.MustCompile(`^(.+) new to you: in scope when you joined (.+) ago$`), zh: "%s 对你而言是新的：加入时已在范围内（%s前）", alt: kindAndDuration},
