@@ -174,3 +174,50 @@ func TestHuntPickDoesNotRelabelDifferentCurrencyAmounts(t *testing.T) {
 		t.Errorf("different currency stats were compared/relabelled in the single-currency summary: %+v", row)
 	}
 }
+
+func TestScoreDataScansTrackingProvenanceAndSyncedEmpty(t *testing.T) {
+	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
+	s := newTestStore(t, func() time.Time { return now })
+	ctx := context.Background()
+	var syncedID, datedID int64
+	if err := s.Write(ctx, func(tx *Tx) error {
+		var err error
+		syncedID, err = tx.UpsertProgram(ctx, "fake", platform.Program{Handle: "empty", Name: "Empty", State: "open"})
+		if err != nil {
+			return err
+		}
+		if err := tx.SetScopeSynced(ctx, syncedID, "h"); err != nil {
+			return err
+		}
+		datedID, err = tx.UpsertProgram(ctx, "fake", platform.Program{Handle: "dated", Name: "Dated", State: "open"})
+		if err != nil {
+			return err
+		}
+		if err := tx.MarkScopeHistory(ctx, datedID); err != nil {
+			return err
+		}
+		created := now.Add(-10 * 24 * time.Hour)
+		_, err = tx.InsertEntry(ctx, datedID, "a.example.com", "a.example.com", platform.ScopeEntry{
+			Identifier: "a.example.com", AssetType: scope.AssetDomain, InScope: true, CreatedAt: &created,
+		}, false)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	d, err := s.ScoreData(ctx, now.Add(-90*24*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	byID := map[int64]ScoreProgram{}
+	for _, p := range d.Programs {
+		byID[p.ID] = p
+	}
+	empty := byID[syncedID]
+	if empty.FirstSeenAt == nil || !empty.ScopeSynced || empty.ScopeHistoryAt != nil || empty.HasPlatformDates {
+		t.Errorf("synced empty provenance = %+v", empty)
+	}
+	dated := byID[datedID]
+	if dated.FirstSeenAt == nil || dated.ScopeSynced || dated.ScopeHistoryAt == nil || !dated.HasPlatformDates {
+		t.Errorf("dated provenance = %+v", dated)
+	}
+}

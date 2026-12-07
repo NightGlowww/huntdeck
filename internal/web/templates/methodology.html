@@ -180,7 +180,7 @@
     <div class="mdim-grid">
       <div class="mdim-card fresh">
         <div class="mdim-head"><h3>Fresh</h3><span>35% default</span></div>
-        <p>Known, non-future in-scope additions from the last 90 days, with a 14-day half-life. New-root credit applies to the first recorded appearance of that root, not every later sibling; explanations count distinct roots. Recent invites, launches, reopenings and raised tables also contribute.</p>
+        <p>Known, non-future in-scope additions from the last 90 days, with a 14-day half-life. Initial empty syncs and target rekeys preserve baseline timestamps rather than fabricating additions, and known launch dates take precedence over discovery dates. New-root credit applies to the first recorded appearance of that root, not every later sibling; explanations distinguish 30-day and 31–90d additions, count distinct roots, and report short-tracking honesty (<code>Tracked for N days; older scope changes unknown</code>) when history is brief. Recent invites, launches, reopenings and raised tables also contribute.</p>
       </div>
       <div class="mdim-card comp">
         <div class="mdim-head"><h3>Competition</h3><span>30% default</span></div>
@@ -196,7 +196,7 @@
       </div>
     </div>
 
-    <p class="mscore-foot">Public statistics older than 7 days and report-history estimates older than 14 days are excluded from dynamic scoring; missing or future timestamps are not current evidence. Static published reward tables remain separate. Monetary cohorts share both platform and currency. Ignored, paused, closed, pending-invite or unavailable-scope programs are not recommended, including when their stored score is older than the state change. A newly accessed private program dates its whole scope when you joined (or when HuntDeck first listed it), so older private scopes still surface as fresh targets.</p>
+    <p class="mscore-foot">Public statistics older than 7 days and report-history estimates older than 14 days are excluded from dynamic scoring; missing or future timestamps are not current evidence. Static published reward tables remain separate. Monetary cohorts share both platform and currency. Ignored, paused, closed, pending-invite or unavailable-scope programs are not recommended, including when their stored score is older than the state change. Baseline integrity prevents empty first syncs or key migrations from inventing scope additions, known launch dates override discovery dates, and brief histories state explicitly how many days have been tracked rather than claiming no prior changes. When you gain access to a private program after HuntDeck already saw its public listing, existing scope keeps its baseline instead of looking newly added.</p>
   </div>
 </section>
 
@@ -207,7 +207,7 @@
   </div>
   <div class="panel-body mqueue-wrap">
     <div class="mq-arch">
-      <svg class="mq-svg" viewBox="0 0 760 128" role="img" aria-label="HuntQueue 3-stage pipeline: Candidates to Hard Admission Gates to 7-Factor Multiplicative Score to Top 50 Today Queue">
+      <svg class="mq-svg" viewBox="0 0 760 128" role="img" aria-label="HuntQueue 3-stage pipeline: Candidates to Hard Admission Gates to 8-Factor Multiplicative Score to Top 50 Today Queue">
         <defs>
           <marker id="mq-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
             <path d="M 1 2 L 8 5 L 1 8 z" fill="currentColor"/>
@@ -231,7 +231,7 @@
 
         <rect class="mq-box-score" x="406" y="16" width="184" height="96" rx="10"/>
         <text class="mq-kicker" x="420" y="37">Stage 2</text>
-        <text class="mq-title" x="420" y="59">7-Factor Product</text>
+        <text class="mq-title" x="420" y="59">8-Factor Product</text>
         <text class="mq-sub" x="420" y="79">Geometric mean × Personal</text>
         <text class="mq-sub" x="420" y="95">Missing data → explicit prior</text>
 
@@ -247,32 +247,37 @@
 
     <div class="mq-grid">
       <div class="mfactors-card">
-        <h3 class="msub-title">7 Multiplicative Factors (Geometric Mean)</h3>
+        <h3 class="msub-title">8 Multiplicative Factors (Geometric Mean)</h3>
         <div class="mfactors">
           <div class="mfactor-row">
-            <div class="mfactor-top"><span class="mfactor-name">Quality</span><span class="mfactor-wt">30% · w=0.30</span></div>
+            <div class="mfactor-top"><span class="mfactor-name">Quality</span><span class="mfactor-wt">28% · w=0.28</span></div>
             <div class="mfactor-track"><div class="mfactor-fill mw-100"></div></div>
             <p class="mfactor-desc">The non-fresh HuntScore components, normalized by their remaining weights. Fully missing quality uses 45/100.</p>
           </div>
           <div class="mfactor-row">
-            <div class="mfactor-top"><span class="mfactor-name">Money</span><span class="mfactor-wt">25% · w=0.25</span></div>
+            <div class="mfactor-top"><span class="mfactor-name">Money</span><span class="mfactor-wt">24% · w=0.24</span></div>
             <div class="mfactor-track"><div class="mfactor-fill mw-83"></div></div>
-            <p class="mfactor-desc">Target-level bounty eligibility, severity cap and matching reward rows. Supported currencies use a fixed approximate USD conversion; unknown units are not dollars. A program-only ceiling is unconfirmed target evidence, while a documented zero reward is not missing data.</p>
+            <p class="mfactor-desc">Target-level bounty eligibility, severity cap and reward-table resolution. Uniform tables or rows matching the target resolve directly, whereas a multi-tier program ceiling without target matching remains unconfirmed target evidence. Supported currencies use a fixed approximate USD conversion; unknown units are not dollars, and a documented zero reward is not missing data.</p>
           </div>
           <div class="mfactor-row">
-            <div class="mfactor-top"><span class="mfactor-name">Speed</span><span class="mfactor-wt">15% · w=0.15</span></div>
+            <div class="mfactor-top"><span class="mfactor-name">Speed</span><span class="mfactor-wt">14% · w=0.14</span></div>
             <div class="mfactor-track"><div class="mfactor-fill mw-50"></div></div>
             <p class="mfactor-desc">Median acceptance time compared within a platform, using distinct programs. Fewer than 3 observed programs yields a neutral rank; unknown speed remains explicit.</p>
           </div>
           <div class="mfactor-row">
-            <div class="mfactor-top"><span class="mfactor-name">Duplicates</span><span class="mfactor-wt">15% · w=0.15</span></div>
+            <div class="mfactor-top"><span class="mfactor-name">Duplicates</span><span class="mfactor-wt">14% · w=0.14</span></div>
             <div class="mfactor-track"><div class="mfactor-fill mw-50"></div></div>
             <p class="mfactor-desc">Disclosure density relative to scope size, compared by program within each platform. A complete sync within 30 days is needed to treat zero disclosures as observed; absent coverage is not low competition.</p>
           </div>
           <div class="mfactor-row">
             <div class="mfactor-top"><span class="mfactor-name">Freshness</span><span class="mfactor-wt">10% · w=0.10</span></div>
-            <div class="mfactor-track"><div class="mfactor-fill mw-33"></div></div>
+            <div class="mfactor-track"><div class="mfactor-fill mw-35"></div></div>
             <p class="mfactor-desc">Known target age with a 21-day half-life; missing or future dates use 0.5, not a fresh-target bonus.</p>
+          </div>
+          <div class="mfactor-row">
+            <div class="mfactor-top"><span class="mfactor-name">Surface</span><span class="mfactor-wt">5% · w=0.05</span></div>
+            <div class="mfactor-track"><div class="mfactor-fill mw-17"></div></div>
+            <p class="mfactor-desc">Attack-surface breadth by asset kind (<code>wildcard &gt; cidr &gt; mobile apps &gt; domain &gt; ip &gt; url</code>), favoring broader or richer entry points over single endpoints.</p>
           </div>
           <div class="mfactor-row">
             <div class="mfactor-top"><span class="mfactor-name">Readiness</span><span class="mfactor-wt">5% · w=0.05</span></div>

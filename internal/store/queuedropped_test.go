@@ -23,8 +23,8 @@ func TestQueueDroppedCountsTheFloor(t *testing.T) {
 	// scope entry behind it (the fixture seeds one per program) it is a real
 	// candidate that the rebuild must drop — and count.
 	rows := append(queueSeedRows(time.Now()), queueSeed{
-		program: "acme", kind: "domain", value: "low.acme.example.com", score: 5,
-		added: time.Now().AddDate(0, 0, -3),
+		program: "globex", kind: "url", value: "https://old.globex.example.net", score: 5,
+		added: now.AddDate(0, 0, -200),
 	})
 	q.seed(t, rows)
 	if n, err := q.s.QueueDropped(ctx); err != nil || n != 0 {

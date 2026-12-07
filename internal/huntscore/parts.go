@@ -50,7 +50,8 @@ func crowding(p store.ScoreProgram) (float64, bool) {
 
 func competition(p store.ScoreProgram, r ranks, now time.Time) store.HuntPart {
 	part := store.HuntPart{Key: Competition, Score: unknownScore}
-	if pct, ok := r.pct("crowding", p); ok {
+	pct, hasCrowding := r.pct("crowding", p)
+	if hasCrowding {
 		part.Known = true
 		part.Comparisons = []store.HuntComparison{r.comparison("crowding", p)}
 		part.Score = 100 * (1 - pct)
@@ -71,8 +72,10 @@ func competition(p store.ScoreProgram, r ranks, now time.Time) store.HuntPart {
 	if p.StartedAt != nil && !p.StartedAt.IsZero() && !p.StartedAt.After(now) {
 		switch age := now.Sub(*p.StartedAt); {
 		case age < 180*24*time.Hour:
-			part.Score += 10
-			part.Reasons = append(part.Reasons, "Launched "+ago(age)+": not picked over yet")
+			if !hasCrowding || pct < 0.5 {
+				part.Score += 10
+				part.Reasons = append(part.Reasons, "Launched "+ago(age)+": not picked over yet")
+			}
 		case age > 4*365*24*time.Hour:
 			part.Score -= 10
 			part.Reasons = append(part.Reasons, "Running since "+p.StartedAt.Format("2006")+": well picked over")

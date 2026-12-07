@@ -180,7 +180,7 @@
     <div class="mdim-grid">
       <div class="mdim-card fresh">
         <div class="mdim-head"><h3>新鲜度</h3><span>默认 35%</span></div>
-        <p>计入近 90 天日期明确且不在未来的新增范围，14 天半衰期。新根域奖励只给该根域首次记录的出现，后续普通子域不会重复加成，解释中的根域数量去重；另计近期邀请、上线、重开和赏金上调。</p>
+        <p>计入近 90 天日期明确且不在未来的新增范围，14 天半衰期。首次空同步与目标主键迁移会保留基线时间，不伪造新增范围；已知上线日期优先于首次发现日期。新根域奖励只给该根域首次记录的出现，后续普通子域不会重复加成；解释会区分近 30 天与 31–90 天新增，根域数量去重，并在追踪时间较短时如实提示（<code>已追踪 N 天；更早的范围变更未知</code>）。另计近期邀请、上线、重开和赏金上调。</p>
       </div>
       <div class="mdim-card comp">
         <div class="mdim-head"><h3>竞争度</h3><span>默认 30%</span></div>
@@ -196,7 +196,7 @@
       </div>
     </div>
 
-    <p class="mscore-foot">超过 7 天的公开动态统计、超过 14 天的报告历史估计不参与动态评分；缺少或位于未来的时间戳不算当前依据。静态赏金表单独处理，金额只与同平台、同币种项目比较。已忽略、暂停、关闭、邀请待接受或范围不可用的项目不进入推荐；读取时会复核最新状态。刚获准访问的私有项目以你加入时间（或 HuntDeck 首次列出时间）计龄，因此老项目的新范围仍会显现活力。</p>
+    <p class="mscore-foot">超过 7 天的公开动态统计、超过 14 天的报告历史估计不参与动态评分；缺少或位于未来的时间戳不算当前依据。静态赏金表单独处理，金额只与同平台、同币种项目比较。已忽略、暂停、关闭、邀请待接受或范围不可用的项目不进入推荐；读取时会复核最新状态。基线完整性确保首次空同步或键迁移不会凭空制造新增范围，已知上线日期覆盖发现日期，追踪期较短时会明确写明已追踪天数而非声称更早无变更；在 HuntDeck 已收录公开列表后才获邀进入的私有项目，其既有范围保留原有基线，不会全部变成新加资产。</p>
   </div>
 </section>
 
@@ -207,7 +207,7 @@
   </div>
   <div class="panel-body mqueue-wrap">
     <div class="mq-arch">
-      <svg class="mq-svg" viewBox="0 0 760 128" role="img" aria-label="狩猎队列三阶段架构：候选目标 → 硬性准入闸门 → 七因子乘法评分 → 今日 Top 50 队列">
+      <svg class="mq-svg" viewBox="0 0 760 128" role="img" aria-label="狩猎队列三阶段架构：候选目标 → 硬性准入闸门 → 八因子乘法评分 → 今日 Top 50 队列">
         <defs>
           <marker id="mq-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
             <path d="M 1 2 L 8 5 L 1 8 z" fill="currentColor"/>
@@ -231,7 +231,7 @@
 
         <rect class="mq-box-score" x="406" y="16" width="184" height="96" rx="10"/>
         <text class="mq-kicker" x="420" y="37">阶段 2</text>
-        <text class="mq-title" x="420" y="59">七因子乘法评分</text>
+        <text class="mq-title" x="420" y="59">八因子乘法评分</text>
         <text class="mq-sub" x="420" y="79">几何加权平均 × 个人先验</text>
         <text class="mq-sub" x="420" y="95">缺失依据使用明确的先验值</text>
 
@@ -247,32 +247,37 @@
 
     <div class="mq-grid">
       <div class="mfactors-card">
-        <h3 class="msub-title">七个乘法因子（几何加权）</h3>
+        <h3 class="msub-title">八个乘法因子（几何加权）</h3>
         <div class="mfactors">
           <div class="mfactor-row">
-            <div class="mfactor-top"><span class="mfactor-name">质量</span><span class="mfactor-wt">30% · w=0.30</span></div>
+            <div class="mfactor-top"><span class="mfactor-name">质量</span><span class="mfactor-wt">28% · w=0.28</span></div>
             <div class="mfactor-track"><div class="mfactor-fill mw-100"></div></div>
             <p class="mfactor-desc">将狩猎评分的非新鲜度分项按剩余权重归一化；完全缺失质量时使用 45/100。</p>
           </div>
           <div class="mfactor-row">
-            <div class="mfactor-top"><span class="mfactor-name">金额</span><span class="mfactor-wt">25% · w=0.25</span></div>
+            <div class="mfactor-top"><span class="mfactor-name">金额</span><span class="mfactor-wt">24% · w=0.24</span></div>
             <div class="mfactor-track"><div class="mfactor-fill mw-83"></div></div>
-            <p class="mfactor-desc">根据目标赏金资格、严重程度上限和匹配赏金表取证。支持的币种按固定近似汇率换算；未知币种不当美元。项目整体上限不等于目标已确认赏金，明确零奖励也不等于数据缺失。</p>
+            <p class="mfactor-desc">根据目标赏金资格、严重程度上限与赏金表解析结果取证：统一赏金表或精确匹配的资产/档位可直接认定，但未匹配目标的多档位项目整体上限仍视为未确认的目标依据。支持的币种按固定近似汇率换算；未知币种不当美元，明确零奖励也不等于数据缺失。</p>
           </div>
           <div class="mfactor-row">
-            <div class="mfactor-top"><span class="mfactor-name">速度</span><span class="mfactor-wt">15% · w=0.15</span></div>
+            <div class="mfactor-top"><span class="mfactor-name">速度</span><span class="mfactor-wt">14% · w=0.14</span></div>
             <div class="mfactor-track"><div class="mfactor-fill mw-50"></div></div>
             <p class="mfactor-desc">使用接受中位时间，在同平台的不同项目间比较；少于 3 个有数据项目时采用中性排名，并明确显示未知依据。</p>
           </div>
           <div class="mfactor-row">
-            <div class="mfactor-top"><span class="mfactor-name">重复</span><span class="mfactor-wt">15% · w=0.15</span></div>
+            <div class="mfactor-top"><span class="mfactor-name">重复</span><span class="mfactor-wt">14% · w=0.14</span></div>
             <div class="mfactor-track"><div class="mfactor-fill mw-50"></div></div>
             <p class="mfactor-desc">以范围规模对应的披露密度衡量，在同平台按项目比较。只有 30 天内完整同步过，零披露才算已观测；缺少覆盖不代表竞争少。</p>
           </div>
           <div class="mfactor-row">
             <div class="mfactor-top"><span class="mfactor-name">新鲜度</span><span class="mfactor-wt">10% · w=0.10</span></div>
-            <div class="mfactor-track"><div class="mfactor-fill mw-33"></div></div>
+            <div class="mfactor-track"><div class="mfactor-fill mw-35"></div></div>
             <p class="mfactor-desc">已知目标日期按 21 天半衰期衰减；缺失或未来日期使用 0.5，不获得新目标加成。</p>
+          </div>
+          <div class="mfactor-row">
+            <div class="mfactor-top"><span class="mfactor-name">攻击面</span><span class="mfactor-wt">5% · w=0.05</span></div>
+            <div class="mfactor-track"><div class="mfactor-fill mw-17"></div></div>
+            <p class="mfactor-desc">按资产类型衡量攻击面广度（<code>通配符 &gt; 网段 &gt; 移动应用 &gt; 域名 &gt; IP &gt; URL</code>，即 <code>wildcard &gt; cidr &gt; mobile apps &gt; domain &gt; ip &gt; url</code>），优先考虑覆盖面更广的目标。</p>
           </div>
           <div class="mfactor-row">
             <div class="mfactor-top"><span class="mfactor-name">就绪度</span><span class="mfactor-wt">5% · w=0.05</span></div>

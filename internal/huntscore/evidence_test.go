@@ -159,7 +159,7 @@ func TestEvidenceAgeBoundariesAndModel(t *testing.T) {
 			p.StatsAt = tc.at
 			p.Reports90d = ptr(1)
 			d := score(t, store.ScoreData{Programs: []store.ScoreProgram{p}})[1]
-			if d.Model != "huntscore-v2" || d.StatsStatus != tc.status || part(d, Competition).Known != tc.known {
+			if d.Model != "huntscore-v3" || d.StatsStatus != tc.status || part(d, Competition).Known != tc.known {
 				t.Errorf("model/evidence=%q/%q/%v", d.Model, d.StatsStatus, part(d, Competition).Known)
 			}
 		})

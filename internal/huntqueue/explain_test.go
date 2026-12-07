@@ -20,8 +20,8 @@ func TestExplainEffectsMultiplyToTheScore(t *testing.T) {
 	if score != Score(in).Score {
 		t.Fatalf("explain %v vs score %v", score, Score(in).Score)
 	}
-	if len(factors) != 7 {
-		t.Fatalf("%d factors, want 7", len(factors))
+	if len(factors) != 8 {
+		t.Fatalf("%d factors, want 8", len(factors))
 	}
 	product := 100.0
 	for _, f := range factors {

@@ -93,3 +93,16 @@ configuration explicitly and checks the arguments Docker receives. The failure
 was reproduced on the actual Linux CI host; all 20 scenarios passed after the
 fix, and reverting the deploy script made the gate fail again. Ranking and UI
 code, and the performance evidence above, are unchanged by this patch.
+
+## `huntscore-v3` and `huntqueue-v3`
+
+This revision strengthens ingestion baseline integrity and refines target-level prioritization so synthetic fixtures like `example.com` / `*.example.net` cannot masquerade as fresh or confirmed high-payout surface due to missing provenance:
+
+- **Ingestion baseline & timestamp provenance (`huntscore-v3`)**:
+  - An initial empty sync no longer closes the baseline window; the first populated scope snapshot establishes the baseline (`TestEmptyFirstSyncStillBaselinesFirstPopulatedScope`), and key migrations preserve `added_at` without emitting synthetic `scope_added` events (`TestRekeyPreservesAddedAtWithoutFakeScopeAdded`).
+  - Signing in to a platform after public listings are already stored does not rewrite existing private programs or scope as newly added (`TestFirstSignInAfterPublicListingDoesNotMarkExistingPrivatesNew`), and migration 0087 repairs historical initial-batch contamination (`TestMigration0087RepairsInitialBatchContamination`).
+  - Known program launch dates take precedence over discovery dates when scoring freshness, 31–90 day scope additions remain visible in summaries when the last 30 days are quiet, and short tracking windows emit explicit honesty reasons (`Tracked for N days; older scope changes unknown`) instead of claiming older scope stability.
+- **8-factor ranking & reward/surface evidence (`huntqueue-v3`)**:
+  - HuntQueue updates from 7 to 8 multiplicative factors (geometric mean of `Quality 28%`, `Money 24%`, `Speed 14%`, `Duplicates 14%`, `Freshness 10%`, `Surface 5%`, `Readiness 5%`, multiplied by `Personal prior`).
+  - `Money` distinguishes uniform or target-matched reward tables from unconfirmed multi-tier program ceilings so a single `*.example.net` tier cap is not attributed across unverified targets.
+  - `Surface` encodes attack-surface breadth in deterministic order: `wildcard > cidr > mobile apps > domain > ip > url`.

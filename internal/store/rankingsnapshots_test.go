@@ -8,7 +8,7 @@ import (
 	"github.com/mdpsec/huntdeck/internal/huntqueue"
 )
 
-const evaluationScoreModel = "huntscore-v2"
+const evaluationScoreModel = "huntscore-v3"
 
 func evaluationSnapshot(t *testing.T, q *queueTest, at time.Time, rows []HuntQueueRow) {
 	t.Helper()

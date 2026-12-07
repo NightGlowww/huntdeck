@@ -479,3 +479,145 @@ func TestQueueV2PayingPreservesProgramContract(t *testing.T) {
 		}
 	}
 }
+
+func TestQueueV3SurfaceOrderingAndTieBreaking(t *testing.T) {
+	q := newQueueTest(t)
+	now := q.s.Now()
+	q.seed(t, []queueSeed{
+		{"acme", "url", "https://app.example.com", 70, "", now},
+		{"acme", "ip", "192.0.2.10", 70, "", now},
+		{"acme", "domain", "api.example.com", 70, "", now},
+		{"acme", "cidr", "192.0.2.0/24", 70, "", now},
+		{"acme", "wildcard", "*.example.com", 70, "", now},
+	})
+	// Mobile app kinds live in scope_entries without scope_targets rows (CHECK constraint).
+	for _, app := range []struct{ kind, value string }{
+		{"ios", "com.example.ios"},
+		{"android", "com.example.android"},
+	} {
+		if err := q.s.Write(q.ctx, func(tx *Tx) error {
+			if _, err := tx.InsertEntry(q.ctx, q.ids["acme"], "queue-"+app.kind+"-"+app.value, "fixture", platform.ScopeEntry{
+				InScope: true, AssetType: app.kind, Identifier: app.value, BountyEligible: true,
+			}, true); err != nil {
+				return err
+			}
+			if _, err := tx.tx.ExecContext(q.ctx, `INSERT INTO hunt_queue
+				(program_id, kind, value, apex, score, gate, reasons, computed_at)
+				VALUES (?, ?, ?, '', 70, '', '[{"key":"quality"}]', ?)`,
+				q.ids["acme"], app.kind, app.value, queueComputedAt); err != nil {
+				return err
+			}
+			_, err := tx.tx.ExecContext(q.ctx, `INSERT INTO target_scores
+				(program_id, kind, value, apex, bounty, added_at, score, reasons)
+				VALUES (?, ?, ?, '', 1, ?, 70, '[]')`,
+				q.ids["acme"], app.kind, app.value, now.UTC().Format(TimeFormat))
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// 1. SQL ORDER BY tie-breaking when scores are identical (all seeded at 70).
+	tied, _, err := q.s.HuntQueueTop(q.ctx, QueueFilter{}, 20, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantTieOrder := []string{"wildcard", "cidr", "android", "ios", "domain", "ip", "url"}
+	if len(tied) != len(wantTieOrder) {
+		t.Fatalf("tied len = %d, want %d", len(tied), len(wantTieOrder))
+	}
+	for i, wantKind := range wantTieOrder {
+		if tied[i].Kind != wantKind {
+			t.Fatalf("SQL tie order[%d] = %q, want %q", i, tied[i].Kind, wantKind)
+		}
+	}
+	oneTied, _, err := q.s.HuntQueueTop(q.ctx, QueueFilter{OnePerProgram: true}, 5, 0)
+	if err != nil || len(oneTied) != 1 || oneTied[0].Kind != "wildcard" {
+		t.Fatalf("OnePerProgram tie = %+v %v", oneTied, err)
+	}
+
+	// 2. Full rebuild with RefreshHuntQueue scores wildcard > cidr > android/ios > domain > ip > url.
+	queueV2Programs(t, q)
+	if err := q.s.RefreshHuntQueue(q.ctx, now); err != nil {
+		t.Fatal(err)
+	}
+	rows, _, err := q.s.HuntQueueTop(q.ctx, QueueFilter{}, 20, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != len(wantTieOrder) {
+		t.Fatalf("rebuilt len = %d, want %d", len(rows), len(wantTieOrder))
+	}
+	for i, wantKind := range wantTieOrder {
+		if rows[i].Kind != wantKind {
+			t.Fatalf("rebuilt order[%d] = %q (score %.1f), want %q", i, rows[i].Kind, rows[i].Score, wantKind)
+		}
+	}
+	one, _, err := q.s.HuntQueueTop(q.ctx, QueueFilter{OnePerProgram: true}, 5, 0)
+	if err != nil || len(one) != 1 || one[0].Kind != "wildcard" {
+		t.Fatalf("OnePerProgram rebuilt = %+v %v", one, err)
+	}
+}
+
+func TestQueueV3RewardResolutionUniformInstructionMultiTierAndSeverity(t *testing.T) {
+	q := newQueueTest(t)
+	now := q.s.Now()
+	q.seed(t, []queueSeed{
+		{"acme", "domain", "uniform.example.com", 80, "", now},
+		{"initech", "domain", "tier2.example.net", 80, "", now},
+		{"initech", "domain", "unmatched.example.net", 80, "", now},
+		{"initech", "domain", "lowsev.example.net", 80, "", now},
+		{"initech", "domain", "nonesev.example.net", 80, "", now},
+	})
+	queueV2Programs(t, q)
+	// Clear default severity on all entries first, then configure each case explicitly.
+	if _, err := q.s.db.W.ExecContext(q.ctx, `UPDATE scope_entries SET max_severity=''`); err != nil {
+		t.Fatal(err)
+	}
+	// Uniform single-row table with "Default" scope on acme.
+	if _, err := q.s.db.W.ExecContext(q.ctx, `UPDATE programs SET currency='USD', bounty_max=5000, rewards='[{"scope":"Default","low":{"max":100},"critical":{"max":5000}}]' WHERE id=?`, q.ids["acme"]); err != nil {
+		t.Fatal(err)
+	}
+	// Multi-tier table on initech: "Default" ($150 low, $500 critical) and "Tier 2" ($1000 critical), plus ceiling $10000.
+	if _, err := q.s.db.W.ExecContext(q.ctx, `UPDATE programs SET currency='USD', bounty_max=10000, rewards='[{"scope":"Default","low":{"max":150},"critical":{"max":500}},{"scope":"Tier 2","low":{"max":200},"critical":{"max":1000}}]' WHERE id=?`, q.ids["initech"]); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := q.s.db.W.ExecContext(q.ctx, `UPDATE scope_entries SET instruction=? WHERE identifier='tier2.example.net'`, "General notes\nTier 2\nMore notes"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := q.s.db.W.ExecContext(q.ctx, `UPDATE scope_entries SET max_severity='low' WHERE identifier='lowsev.example.net'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := q.s.db.W.ExecContext(q.ctx, `UPDATE scope_entries SET max_severity='none' WHERE identifier='nonesev.example.net'`); err != nil {
+		t.Fatal(err)
+	}
+
+	cands, err := q.s.QueueCandidates(q.ctx, 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byVal := map[string]QueueInput{}
+	for _, c := range cands {
+		byVal[c.Value] = c
+	}
+
+	if u := byVal["uniform.example.com"]; !u.PayoutKnown || u.PayoutBasis != "target" || u.PayoutUSD != 5000 {
+		t.Errorf("uniform Default single-row = %+v", u)
+	}
+	if t2 := byVal["tier2.example.net"]; !t2.PayoutKnown || t2.PayoutBasis != "target" || t2.PayoutUSD != 1000 {
+		t.Errorf("instruction-tier match = %+v", t2)
+	}
+	if um := byVal["unmatched.example.net"]; um.PayoutKnown || um.PayoutBasis != "program" || um.PayoutUSD != 10000 {
+		t.Errorf("multi-tier unmatched borrowed tier row instead of program ceiling: %+v", um)
+	} else {
+		reasons := strings.Join(huntqueue.English(huntqueue.Score(um.ScoringInputs(now)).Reasons), "|")
+		if !strings.Contains(reasons, "program-wide ceiling $10k: target reward unconfirmed") {
+			t.Errorf("multi-tier unmatched reason = %q", reasons)
+		}
+	}
+	if ls := byVal["lowsev.example.net"]; !ls.PayoutKnown || ls.PayoutBasis != "target" || ls.PayoutUSD != 150 {
+		t.Errorf("low-severity cap on Default row = %+v", ls)
+	}
+	if ns := byVal["nonesev.example.net"]; ns.PayoutKnown || ns.PayoutBasis != "program" {
+		t.Errorf("none severity was not skipped: %+v", ns)
+	}
+}

@@ -10,7 +10,7 @@ import (
 
 // ModelVersion identifies the deterministic scoring semantics, independently of
 // the application release or the selected weighting preset.
-const ModelVersion = "huntscore-v2"
+const ModelVersion = "huntscore-v3"
 
 // Public statistics normally refresh daily (syncer.statsMaxAge is 20 hours).
 // Seven days allows temporary platform outages, but never treats an entirely

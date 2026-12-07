@@ -20,16 +20,17 @@ import (
 // Weights of the geometric mean. They read as "how much a factor costs when it
 // is ten times worse": w=0.15 means 0.1^0.15 ≈ 0.71, a 29% cut.
 const (
-	wQuality   = 0.30
-	wMoney     = 0.25
-	wSpeed     = 0.15
-	wDup       = 0.15
+	wQuality   = 0.28
+	wMoney     = 0.24
+	wSpeed     = 0.14
+	wDup       = 0.14
 	wFresh     = 0.10
+	wSurface   = 0.05
 	wReadiness = 0.05
 )
 
 // ModelVersion identifies the evidence and normalization contract of this ranking.
-const ModelVersion = "huntqueue-v2"
+const ModelVersion = "huntqueue-v3"
 
 // PayoutCapUSD is where the money factor saturates: $10,000 scores 1.0.
 const PayoutCapUSD = 10000
@@ -49,6 +50,7 @@ const (
 
 // Inputs is one target on one program, as the store already has it.
 type Inputs struct {
+	Kind              string
 	ProgramValue      float64 // HuntScore without the freshness part, 0..100
 	PayoutUSD         float64 // supported best case for this target, in USD
 	ProgramKnown      bool
@@ -178,6 +180,48 @@ func freshness(in Inputs) float64 {
 		days = 0
 	}
 	return clamp01(math.Pow(0.5, days/21))
+}
+
+// surface scores target kinds by attack-surface breadth.
+func surface(kind string) (float64, bool) {
+	switch strings.ToLower(strings.TrimSpace(kind)) {
+	case "wildcard":
+		return 1.0, true
+	case "cidr":
+		return 0.85, true
+	case "android", "ios":
+		return 0.75, true
+	case "domain":
+		return 0.65, true
+	case "ip":
+		return 0.55, true
+	case "url":
+		return 0.50, true
+	default:
+		return 0.65, false
+	}
+}
+
+// KindPriority breaks score ties in favour of broader attack surface.
+func KindPriority(kind string) int {
+	switch strings.ToLower(strings.TrimSpace(kind)) {
+	case "wildcard":
+		return 0
+	case "cidr":
+		return 1
+	case "android":
+		return 2
+	case "ios":
+		return 3
+	case "domain":
+		return 4
+	case "ip":
+		return 5
+	case "url":
+		return 6
+	default:
+		return 7
+	}
 }
 
 // readiness: 1.0 open, 0.7 credentials to request, 0.5 hand testing only, and
@@ -362,12 +406,14 @@ func evaluate(in Inputs) (float64, []Factor) {
 	if !in.ProgramKnown && quality == 0 {
 		quality = 45
 	}
+	surf, surfKnown := surface(in.Kind)
 	factors := []Factor{
 		{Name: "quality", Value: clamp01(quality / 100), Weight: wQuality, Known: in.ProgramKnown},
 		{Name: "money", Value: m, Weight: wMoney, Known: in.PayoutKnown || (in.PayoutUSD > 0 && in.PayoutBasis == "") || (in.BountyKnown && !in.BountyEligible)},
 		{Name: "speed", Value: speed(in), Weight: wSpeed, Known: in.SpeedKnown || in.MedianDays > 0, Samples: in.SpeedSamples},
 		{Name: "duplicates", Value: duplicates(in), Weight: wDup, Known: in.DisclosuresKnown, Samples: in.DupSamples},
 		{Name: "freshness", Value: freshness(in), Weight: wFresh, Known: !in.AddedAt.IsZero() && !in.Now.IsZero() && !in.AddedAt.After(in.Now)},
+		{Name: "surface", Value: surf, Weight: wSurface, Known: surfKnown},
 		{Name: "readiness", Value: readiness(in), Weight: wReadiness, Known: in.AccessKnown || in.NoAutomation || in.NeedsCreds},
 		{Name: "personal", Value: personal(in), Weight: 1, Known: in.PersonalKnown || in.SubmittedTotal > 0, Samples: max(0, in.SubmittedTotal)},
 	}

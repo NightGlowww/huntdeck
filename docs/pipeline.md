@@ -129,3 +129,7 @@ finished task again (removing that skip turns it red).
 | silent confirm() | every destructive button did nothing | in-page dialog (`askInPage`) |
 | reasons truncated to two | the marker never rendered | marker is the first reason |
 | looped twice while busy | outbox skipped digest channels | `route` for both paths |
+| empty first sync left program un-baselined | first populated scope sync logged every asset as newly added | baseline marker waits for first populated scope + `TestEmptyFirstSyncStillBaselinesFirstPopulatedScope` |
+| target rekey treated as delete + add | migrated identifier lost `added_at` and emitted fake `scope_added` | rekey preserves `added_at` without `scope_added` + `TestRekeyPreservesAddedAtWithoutFakeScopeAdded` |
+| first web sign-in after public listing | existing private programs and their scope marked new | sign-in after public listing keeps baseline + `TestFirstSignInAfterPublicListingDoesNotMarkExistingPrivatesNew` |
+| initial batch contamination in stored scope dates | old baseline assets appeared newly added in `fresh` and queue | migration repair clears contaminated batch dates + `TestMigration0087RepairsInitialBatchContamination` |
