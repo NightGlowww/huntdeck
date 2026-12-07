@@ -41,9 +41,10 @@ func rewardRowMatchesEntry(rowScope string, e queueScopeEvidence, target string,
 			return true
 		}
 		// Intigriti's historical rows store tier names ("Tier 1".."Tier 3") in
-		// max_severity until re-synced with reward_tier.
-		if sev != "" && stdSev == 0 && !isZeroSeverity(sev) && strings.EqualFold(scope, sev) {
-			return true
+		// max_severity until re-synced with reward_tier. Unrecognized non-standard
+		// severities only match RewardTier above or an explicit Severity label.
+		if sev != "" && stdSev == 0 && !isZeroSeverity(sev) {
+			return strings.EqualFold(scope, sev)
 		}
 		if strings.EqualFold(scope, strings.TrimSpace(e.Identifier)) || strings.EqualFold(scope, strings.TrimSpace(target)) {
 			return true
@@ -85,20 +86,11 @@ func queueReward(p *queueProgram, target string, entries []queueScopeEvidence) (
 			continue
 		}
 		cap := 4
-		explicitTierOnly := false
 		if s := queueSeverity(sev); s > 0 {
 			cap = s
-		} else if sev != "" {
-			explicitTierOnly = true
 		}
 		for _, row := range p.Rewards {
-			if explicitTierOnly {
-				tier := strings.TrimSpace(e.RewardTier)
-				scope := strings.TrimSpace(row.Scope)
-				if scope == "" || (!strings.EqualFold(scope, tier) && !strings.EqualFold(scope, sev)) {
-					continue
-				}
-			} else if !rewardRowMatchesEntry(row.Scope, e, target, singleRow) {
+			if !rewardRowMatchesEntry(row.Scope, e, target, singleRow) {
 				continue
 			}
 			matched = true
