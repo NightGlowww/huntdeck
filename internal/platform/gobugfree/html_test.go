@@ -50,7 +50,7 @@ func TestParseEngagementHTML_FullFixture(t *testing.T) {
 			d.Program.QualifiedVulns, d.Program.NonQualifiedVulns, d.Program.Procedure)
 	}
 
-	detail := buildScopeDetail(d)
+	detail := buildScopeDetail(d, false)
 	if detail.Facts == nil || detail.Facts.SafeHarbor != "full" || detail.Facts.OffersBounty == nil || !*detail.Facts.OffersBounty {
 		t.Errorf("unexpected Facts: %+v", detail.Facts)
 	}
@@ -180,7 +180,7 @@ func TestParseEngagementHTML_BountyVariantsAndEdgeCases(t *testing.T) {
 		t.Errorf("unexpected GBP range tier: %+v", d.Bounty[2])
 	}
 
-	detail := buildScopeDetail(d)
+	detail := buildScopeDetail(d, false)
 	if detail.Requirements == nil || !detail.Requirements.IDVerified || !detail.Requirements.Cleared {
 		t.Errorf("expected IDVerified+Cleared for background_check, got %+v", detail.Requirements)
 	}
@@ -214,5 +214,48 @@ func TestCleanScopePattern(t *testing.T) {
 			t.Errorf("cleanScopePattern(%q) = (%q, %q, %q), want (%q, %q, %q)",
 				tc.raw, clean, pref, paren, tc.wantClean, tc.wantPrefix, tc.wantParen)
 		}
+	}
+}
+
+func TestParseEngagementHTML_RulesAcceptanceAndScopeEdgeCases(t *testing.T) {
+	pendingHTML := `<!doctype html><html><body>
+		<form action="/engagements/acme/acme-bounty/rules/accept" method="post">
+			<input type="hidden" name="csrf_token" value="tok123">
+		</form>
+		<section data-program-scope>
+			<h3>In Scope</h3>
+			<div data-scope-asset="Not in Scope"><span class="gbf-tag">Web</span></div>
+			<div data-scope-asset="Abacus-ERP"><span class="gbf-tag">Web</span></div>
+		</section>
+	</body></html>`
+	d, err := parseEngagementHTML([]byte(pendingHTML))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.RulesAccepted || !d.rulesStateKnown {
+		t.Fatalf("pending HTML: RulesAccepted=%v rulesStateKnown=%v", d.RulesAccepted, d.rulesStateKnown)
+	}
+	det := buildScopeDetail(d, false)
+	if !det.Requirements.Terms || det.Requirements.TermsAccepted == nil || *det.Requirements.TermsAccepted {
+		t.Errorf("pending requirements = %+v", det.Requirements)
+	}
+	entries := convertScopeEntries(d.Scope, true)
+	if len(entries) != 2 || entries[0].InScope || entries[1].AssetType != scope.AssetOther {
+		t.Errorf("unexpected entries: %+v", entries)
+	}
+
+	acceptedHTML := `<!doctype html><html><body>
+		<p>You have <strong>accepted the rules of engagement</strong> for this program.</p>
+	</body></html>`
+	d2, err := parseEngagementHTML([]byte(acceptedHTML))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !d2.RulesAccepted || !d2.rulesStateKnown {
+		t.Fatalf("accepted HTML: RulesAccepted=%v rulesStateKnown=%v", d2.RulesAccepted, d2.rulesStateKnown)
+	}
+	det2 := buildScopeDetail(d2, false)
+	if !det2.Requirements.Terms || det2.Requirements.TermsAccepted == nil || !*det2.Requirements.TermsAccepted {
+		t.Errorf("accepted requirements = %+v", det2.Requirements)
 	}
 }

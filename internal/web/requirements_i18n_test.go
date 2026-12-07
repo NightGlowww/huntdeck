@@ -3,6 +3,7 @@ package web
 import (
 	"testing"
 
+	"github.com/mdpsec/huntdeck/internal/platform"
 	"github.com/mdpsec/huntdeck/internal/store"
 )
 
@@ -15,6 +16,7 @@ import (
 // Every flag on, one at a time, with a platform whose label is a plain name.
 func TestRequirementTitlesAreTranslated(t *testing.T) {
 	signal := 3.0
+	yes, no := true, false
 	cases := []struct {
 		name string
 		req  store.ProgramRequirements
@@ -25,6 +27,8 @@ func TestRequirementTitlesAreTranslated(t *testing.T) {
 		{"eea", store.ProgramRequirements{EEA: true}},
 		{"application", store.ProgramRequirements{Application: true}},
 		{"terms", store.ProgramRequirements{Terms: true}},
+		{"terms pending", store.ProgramRequirements{Requirements: platform.Requirements{Terms: true, TermsAccepted: &no}}},
+		{"terms accepted", store.ProgramRequirements{Requirements: platform.Requirements{Terms: true, TermsAccepted: &yes}}},
 		{"two factor", store.ProgramRequirements{TwoFactor: true}},
 	}
 	for _, c := range cases {

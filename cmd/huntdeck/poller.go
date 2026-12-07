@@ -126,6 +126,39 @@ func (b *backgroundPoller) AcceptInvite(platformName, handle string) error {
 	}
 }
 
+// AcceptTerms accepts the program's rules of engagement / terms on the
+// platform and refreshes that program's scope and requirements.
+func (b *backgroundPoller) AcceptTerms(platformName, handle string) error {
+	target := b.find(platformName)
+	if target == nil {
+		return web.ErrUnknownPlatform
+	}
+	if !syncer.CanAcceptTerms(target.Platform) {
+		return web.ErrCannotAcceptTerms
+	}
+	if !b.sched.Enabled(platformName) {
+		return web.ErrPlatformDisabled
+	}
+	done := make(chan error, 1)
+	b.wg.Add(1)
+	go func() {
+		defer b.wg.Done()
+		ctx, cancel := context.WithTimeout(b.ctx, acceptTimeout)
+		err := b.syncer.AcceptTerms(ctx, target.Platform, handle)
+		cancel()
+		done <- err
+		if err != nil && b.ctx.Err() == nil {
+			b.log.Warn("terms not accepted", "platform", platformName, "program", handle, "err", err)
+		}
+	}()
+	select {
+	case err := <-done:
+		return err
+	case <-time.After(acceptWait):
+		return web.ErrStillAccepting
+	}
+}
+
 // refreshProgram polls just the programs and their stats now, beside any
 // poll of the platform that's running, waiting only for another refresh
 // of the platform to finish.

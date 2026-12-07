@@ -119,6 +119,10 @@ type programData struct {
 	CredsOn   bool
 	CredsHeld int
 	Creds     *credsView
+	// AcceptsTerms says the platform lets HuntDeck accept rules of engagement,
+	// and TermsReturn is the local page URL to redirect back to after accepting.
+	AcceptsTerms bool
+	TermsReturn  string
 }
 
 // programTab is one of a program page's tabs.
@@ -178,7 +182,14 @@ func (s *server) program(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, (&url.URL{Path: r.URL.Path, RawQuery: q.Encode()}).String(), http.StatusMovedPermanently)
 		return
 	}
-	d := programData{P: p, Tab: oneOf(tab, programTabs...), MailOn: s.Mail != nil, BackURL: safeDecisionReturn(r.URL.Query().Get("from"))}
+	d := programData{
+		P:            p,
+		Tab:          oneOf(tab, programTabs...),
+		MailOn:       s.Mail != nil,
+		BackURL:      safeDecisionReturn(r.URL.Query().Get("from")),
+		AcceptsTerms: !s.ReadOnly && s.Poller != nil && p.RemovedAt == nil && s.acceptsTerms(p.Platform),
+		TermsReturn:  cleanBackURL(r),
+	}
 	if d.Tab == "email" && !d.MailOn {
 		d.Tab = "overview"
 	}
@@ -444,6 +455,16 @@ func huntChange(days []store.HuntDay) (short, long string) {
 		return fmt.Sprintf("▼ %.0f", -diff), fmt.Sprintf("down %.0f", -diff) + since
 	}
 	return "no change", "no change" + since
+}
+
+func cleanBackURL(r *http.Request) string {
+	q := r.URL.Query()
+	q.Del("msg")
+	q.Del("err")
+	if enc := q.Encode(); enc != "" {
+		return r.URL.Path + "?" + enc
+	}
+	return r.URL.Path
 }
 
 // setProgramNote saves the Notes tab: the hunter's own notes on a program,

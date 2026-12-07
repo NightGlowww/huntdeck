@@ -15,6 +15,8 @@ var ruleMessageShapes = []struct {
 }{
 	{regexp.MustCompile(`^([\d.]+) or higher past-year Signal on (.+)$`), "Past-year Signal threshold: %s on %s"},
 	{regexp.MustCompile(`^Identity-verified hackers only \(ID verification on (.+)\)$`), "Identity verification is required on %s"},
+	{regexp.MustCompile(`^You accepted the program's rules of engagement on (.+)$`), "You accepted the program's rules of engagement on %s"},
+	{regexp.MustCompile(`^You must accept the program's rules of engagement on (.+) first$`), "You must accept the program's rules of engagement on %s first"},
 	{regexp.MustCompile(`^Sign up with your (.+) address$`), "Test account email: %s"},
 	{regexp.MustCompile(`^Test credentials for (\d+) assets?$`), "Assets with test credentials: %s"},
 	{regexp.MustCompile(`^At most ([\d.]+) requests? a second$`), "Requests allowed per second: %s"},

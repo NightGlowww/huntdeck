@@ -46,6 +46,9 @@ type Poller interface {
 	// ErrNoInvite if there's no pending invitation, and ErrCannotAccept if
 	// the platform's invitations can't be accepted from here.
 	AcceptInvite(platform, handle string) error
+	// AcceptTerms accepts a program's rules of engagement or terms on its
+	// platform and refreshes that program's scope and requirements.
+	AcceptTerms(platform, handle string) error
 }
 
 // ErrUnknownPlatform means the platform has no credentials configured.
@@ -54,11 +57,12 @@ var ErrUnknownPlatform = errors.New("platform not configured")
 // ErrPlatformDisabled means the platform is turned off in Settings.
 var ErrPlatformDisabled = errors.New("platform disabled")
 
-// Errors from Poller.AcceptInvite.
+// Errors from Poller.AcceptInvite and Poller.AcceptTerms.
 var (
-	ErrCannotAccept   = errors.New("invitations can't be accepted from HuntDeck on this platform")
-	ErrNoInvite       = errors.New("no pending invitation")
-	ErrStillAccepting = errors.New("still accepting")
+	ErrCannotAccept      = errors.New("invitations can't be accepted from HuntDeck on this platform")
+	ErrCannotAcceptTerms = errors.New("terms can't be accepted from HuntDeck on this platform")
+	ErrNoInvite          = errors.New("no pending invitation")
+	ErrStillAccepting    = errors.New("still accepting")
 )
 
 // PlatformInfo names a configured platform.
@@ -69,6 +73,8 @@ type PlatformInfo struct {
 	Credentials func() []platform.Credential
 	// AcceptsInvites says its invitations can be accepted from HuntDeck.
 	AcceptsInvites bool
+	// AcceptsTerms says its rules of engagement / terms can be accepted from HuntDeck.
+	AcceptsTerms bool
 	// Discloses says it publishes disclosed reports
 	// (platform.DisclosureFetcher): elsewhere none isn't "0".
 	Discloses bool
@@ -407,6 +413,7 @@ func NewHandler(d Deps) (http.Handler, error) {
 	mux.HandleFunc("POST /settings/notifications/{id}/delete", s.deleteChannel)
 	mux.HandleFunc("POST /settings/notifications/{id}/test", s.testChannel)
 	mux.HandleFunc("POST /programs/{platform}/{handle}/ignore", s.setIgnored)
+	mux.HandleFunc("POST /programs/{platform}/{handle}/accept-terms", s.acceptTerms)
 	mux.HandleFunc("POST /programs/{platform}/{handle}/note", s.setProgramNote)
 	mux.HandleFunc("POST /programs/ignore", s.ignoreMany)
 	mux.HandleFunc("POST /programs/{platform}/{handle}/tags", s.setTags)
@@ -456,6 +463,7 @@ func (s *server) apiRoutes() []apiRoute {
 		{"GET /api/v1/invites", s.conditional(s.apiInvites)},
 		{"GET /api/v2/invites", s.conditional(s.apiInvitesV2)},
 		{"POST /api/v1/invites/{platform}/{handle}/accept", s.apiAcceptInvite},
+		{"POST /api/v1/programs/{platform}/{handle}/accept-terms", s.apiAcceptTerms},
 		{"GET /api/v1/programs/{platform}/{handle}", s.conditional(s.apiProgram)},
 		{"GET /api/v2/programs/{platform}/{handle}", s.conditional(s.apiProgramV2)},
 		{"GET /api/v1/programs/{platform}/{handle}/scope.burp.json", s.apiScopeExport},
@@ -773,6 +781,8 @@ var flashMessages = map[string]string{
 	"standing-refreshed":         "Standing refreshed from configured platforms.",
 	"standing-partial":           "Standing refreshed; one or more platforms could not be read (see server log).",
 	"standing-none":              "No platform logins are ready to fetch standing yet.",
+	"terms-accepted":             "Rules of engagement accepted. HuntDeck refreshed the program.",
+	"terms-accepting":            "Accepting rules of engagement: the platform is slow to answer (it may be signing in). Refresh in a minute.",
 }
 
 var flashErrors = map[string]string{ //nolint:gosec // flash message keys, not credentials
@@ -785,6 +795,10 @@ var flashErrors = map[string]string{ //nolint:gosec // flash message keys, not c
 	"invite-cannot":              "That platform's invitations can't be accepted from HuntDeck yet: accept it on the platform.",
 	"invite-off":                 "That platform is disabled in Settings: enable it to accept its invitations.",
 	"invite-failed":              "The platform didn't accept the invitation. The details are in the server log.",
+	"terms-not-found":            "No such program.",
+	"terms-cannot":               "Rules of engagement can't be accepted from HuntDeck on this platform: accept them on the platform.",
+	"terms-off":                  "That platform is disabled in Settings: enable it to accept rules.",
+	"terms-failed":               "The platform didn't accept the rules of engagement. The details are in the server log.",
 	"browser-none":               "There's no login browser: no platform logs in to its website.",
 	"browser-unknown":            "That platform doesn't log in with the browser.",
 	"browser-failed":             "The browser didn't open. The details are in the server log.",

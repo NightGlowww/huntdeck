@@ -54,3 +54,41 @@ func (f *Platform) AcceptedInvites() []string {
 	defer f.mu.Unlock()
 	return append([]string(nil), f.acceptedInvites...)
 }
+
+// FailTerms makes AcceptTerms fail for handle (nil clears it).
+func (f *Platform) FailTerms(handle string, err error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.termsErr == nil {
+		f.termsErr = map[string]error{}
+	}
+	f.termsErr[handle] = err
+}
+
+// AcceptTerms implements platform.TermsAccepter.
+func (i Inviting) AcceptTerms(_ context.Context, handle string) error {
+	f := i.Platform
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.requests++
+	if err := f.termsErr[handle]; err != nil {
+		return err
+	}
+	f.acceptedTerms = append(f.acceptedTerms, handle)
+	if d, ok := f.details[handle]; ok && d.Requirements != nil {
+		yes := true
+		req := *d.Requirements
+		req.Terms = true
+		req.TermsAccepted = &yes
+		d.Requirements = &req
+		f.details[handle] = d
+	}
+	return nil
+}
+
+// AcceptedTerms are the programs AcceptTerms accepted.
+func (f *Platform) AcceptedTerms() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.acceptedTerms...)
+}

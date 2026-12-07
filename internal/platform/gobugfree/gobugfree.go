@@ -68,6 +68,7 @@ var (
 	_ platform.KeepAliver         = (*Client)(nil)
 	_ platform.InviteLister       = (*Client)(nil)
 	_ platform.InviteAccepter     = (*Client)(nil)
+	_ platform.TermsAccepter      = (*Client)(nil)
 	_ platform.ReportFetcher      = (*Client)(nil)
 	_ platform.StatsFetcher       = (*Client)(nil)
 )
