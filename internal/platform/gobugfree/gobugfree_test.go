@@ -1295,6 +1295,104 @@ func TestAcceptTerms(t *testing.T) {
 			t.Fatalf("expected 0 POSTs when already accepted, got %d", posts.Load())
 		}
 	})
+
+	t.Run("Bearer POST 303 redirect succeeds directly and via followed engagement HTML", func(t *testing.T) {
+		var gets, posts atomic.Int32
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodPost && r.URL.Path == "/engagements/acme/acme-bounty/rules/accept" {
+				posts.Add(1)
+				w.Header().Set("Location", "/engagements/acme/acme-bounty")
+				w.WriteHeader(http.StatusSeeOther)
+				return
+			}
+			if r.Method == http.MethodGet && r.URL.Path == "/engagements/acme/acme-bounty" {
+				gets.Add(1)
+				w.Header().Set("Content-Type", "text/html")
+				_, _ = w.Write([]byte(`<!doctype html><html><body><p>You have accepted the rules of engagement for this program.</p></body></html>`))
+				return
+			}
+			w.WriteHeader(http.StatusNotFound)
+		}))
+		defer srv.Close()
+
+		c := newTestClient(t, Options{BaseURL: srv.URL, Token: "sample-access"})
+		if err := c.AcceptTerms(context.Background(), "acme--acme-bounty"); err != nil {
+			t.Fatalf("AcceptTerms (followed 303): %v", err)
+		}
+		if posts.Load() != 1 || gets.Load() != 1 {
+			t.Fatalf("followed 303: posts=%d gets=%d, want 1/1", posts.Load(), gets.Load())
+		}
+
+		// Non-followed 303 (stopped by RedirectHosts guard) also succeeds without HTML fallback.
+		posts.Store(0)
+		gets.Store(0)
+		srvDirect := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodPost && r.URL.Path == "/engagements/acme/acme-bounty/rules/accept" {
+				posts.Add(1)
+				w.Header().Set("Location", "https://outside.example/redirected")
+				w.WriteHeader(http.StatusSeeOther)
+				return
+			}
+			gets.Add(1)
+			w.WriteHeader(http.StatusNotFound)
+		}))
+		defer srvDirect.Close()
+
+		c2 := newTestClient(t, Options{BaseURL: srvDirect.URL, Token: "sample-access"})
+		if err := c2.AcceptTerms(context.Background(), "acme--acme-bounty"); err != nil {
+			t.Fatalf("AcceptTerms (direct 303): %v", err)
+		}
+		if posts.Load() != 1 || gets.Load() != 0 {
+			t.Fatalf("direct 303: posts=%d gets=%d, want 1/0", posts.Load(), gets.Load())
+		}
+	})
+
+	t.Run("Bearer POST 200 HTML or 404 falls back to HTML CSRF form and keeps hidden inputs", func(t *testing.T) {
+		for _, status := range []int{http.StatusOK, http.StatusNotFound} {
+			var gotVersion, gotToken string
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch {
+				case r.Method == http.MethodPost && r.URL.Path == "/engagements/acme/acme-bounty/rules/accept":
+					ct := r.Header.Get("Content-Type")
+					if !strings.Contains(ct, "application/x-www-form-urlencoded") {
+						if status == http.StatusOK {
+							w.Header().Set("Content-Type", "text/html")
+							w.WriteHeader(http.StatusOK)
+							_, _ = w.Write([]byte(`<!doctype html><html><body><form action="/engagements/acme/acme-bounty/rules/accept" method="post"><input type="hidden" name="csrf_token" value="pending"></form></body></html>`))
+							return
+						}
+						w.WriteHeader(status)
+						return
+					}
+					if err := r.ParseForm(); err != nil {
+						t.Fatal(err)
+					}
+					gotToken = r.PostForm.Get("csrf_token")
+					gotVersion = r.PostForm.Get("rules_version")
+					w.WriteHeader(http.StatusSeeOther)
+				case r.Method == http.MethodGet && r.URL.Path == "/engagements/acme/acme-bounty":
+					w.Header().Set("Content-Type", "text/html")
+					_, _ = w.Write([]byte(`<!doctype html><html><body>
+						<form action="/engagements/acme/acme-bounty/rules/accept" method="post">
+							<input type="hidden" name="csrf_token" value="rules-csrf-secret">
+							<input type="hidden" name="rules_version" value="v2">
+						</form>
+					</body></html>`))
+				default:
+					w.WriteHeader(http.StatusNotFound)
+				}
+			}))
+			c := newTestClient(t, Options{BaseURL: srv.URL, Token: "sample-access"})
+			err := c.AcceptTerms(context.Background(), "acme--acme-bounty")
+			srv.Close()
+			if err != nil {
+				t.Fatalf("status %d: AcceptTerms: %v", status, err)
+			}
+			if gotToken != "rules-csrf-secret" || gotVersion != "v2" {
+				t.Fatalf("status %d: csrf=%q version=%q", status, gotToken, gotVersion)
+			}
+		}
+	})
 }
 
 func TestBuildRequirementsAndScopeFixes(t *testing.T) {

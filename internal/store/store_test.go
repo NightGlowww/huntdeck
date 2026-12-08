@@ -465,20 +465,20 @@ func TestAutoAcceptTermsSettingsAndPendingQuery(t *testing.T) {
 	ctx := context.Background()
 	s := newTestStore(t, nil)
 
-	if on, err := s.AutoAcceptTermsEnabled(ctx, "gobugfree"); err != nil || on {
-		t.Fatalf("initial AutoAcceptTermsEnabled = %v, %v; want false", on, err)
-	}
-	if err := s.SetAutoAcceptTermsEnabled(ctx, "gobugfree", true); err != nil {
-		t.Fatal(err)
-	}
 	if on, err := s.AutoAcceptTermsEnabled(ctx, "gobugfree"); err != nil || !on {
-		t.Fatalf("after enable = %v, %v; want true", on, err)
+		t.Fatalf("initial AutoAcceptTermsEnabled = %v, %v; want true", on, err)
 	}
 	if err := s.SetAutoAcceptTermsEnabled(ctx, "gobugfree", false); err != nil {
 		t.Fatal(err)
 	}
 	if on, err := s.AutoAcceptTermsEnabled(ctx, "gobugfree"); err != nil || on {
 		t.Fatalf("after disable = %v, %v; want false", on, err)
+	}
+	if err := s.SetAutoAcceptTermsEnabled(ctx, "gobugfree", true); err != nil {
+		t.Fatal(err)
+	}
+	if on, err := s.AutoAcceptTermsEnabled(ctx, "gobugfree"); err != nil || !on {
+		t.Fatalf("after enable = %v, %v; want true", on, err)
 	}
 
 	no, yes := false, true

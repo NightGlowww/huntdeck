@@ -10,14 +10,14 @@ import (
 const autoAcceptTermsPrefix = "auto_accept_terms."
 
 // AutoAcceptTermsEnabled reports whether automatic rules-of-engagement
-// acceptance is enabled for platformName (default false).
+// acceptance is enabled for platformName (default true).
 func (s *Store) AutoAcceptTermsEnabled(ctx context.Context, platformName string) (bool, error) {
 	key := autoAcceptTermsPrefix + platformName
 	m, err := s.Settings(ctx, key)
 	if err != nil {
 		return false, err
 	}
-	return m[key] == "1", nil
+	return m[key] != "0", nil
 }
 
 // SetAutoAcceptTermsEnabled persists whether automatic rules-of-engagement

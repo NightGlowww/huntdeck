@@ -3,6 +3,7 @@ package gobugfree
 import (
 	"bytes"
 	"fmt"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -189,10 +190,10 @@ func htmlSaysRulesAccepted(doc *html.Node) bool {
 	return strings.Contains(strings.ToLower(collapseSpaces(inlineText(doc))), "accepted the rules of engagement")
 }
 
-func parseRulesAcceptForm(body []byte) (action, csrfToken string, hasForm, alreadyAccepted bool, err error) {
+func parseRulesAcceptForm(body []byte) (action, csrfToken string, hiddenFields url.Values, hasForm, alreadyAccepted bool, err error) {
 	doc, err := html.Parse(bytes.NewReader(body))
 	if err != nil {
-		return "", "", false, false, fmt.Errorf("parse HTML: %w", err)
+		return "", "", nil, false, false, fmt.Errorf("parse HTML: %w", err)
 	}
 	alreadyAccepted = htmlSaysRulesAccepted(doc)
 
@@ -209,7 +210,7 @@ func parseRulesAcceptForm(body []byte) (action, csrfToken string, hasForm, alrea
 				if act, ok := attrValue(n, "action"); ok && isRulesAcceptAction(act) {
 					hasForm = true
 					action = strings.TrimSpace(act)
-					csrfToken = findCSRFTokenInput(n)
+					csrfToken, hiddenFields = findRulesFormInputs(n)
 					return
 				}
 			}
@@ -219,26 +220,34 @@ func parseRulesAcceptForm(body []byte) (action, csrfToken string, hasForm, alrea
 		}
 	}
 	walk(doc)
-	return action, csrfToken, hasForm, alreadyAccepted, nil
+	return action, csrfToken, hiddenFields, hasForm, alreadyAccepted, nil
 }
 
-func findCSRFTokenInput(form *html.Node) string {
+func findRulesFormInputs(form *html.Node) (string, url.Values) {
 	var tok string
+	hidden := url.Values{}
 	var walk func(*html.Node)
 	walk = func(n *html.Node) {
-		if tok != "" {
-			return
-		}
 		if n.Type == html.ElementNode {
 			switch n.Data {
 			case "script", "style", "noscript", "svg", "template":
 				return
 			case "input":
-				if name, ok := attrValue(n, "name"); ok && strings.EqualFold(strings.TrimSpace(name), "csrf_token") {
-					if val, ok := attrValue(n, "value"); ok {
-						tok = strings.TrimSpace(val)
-						return
-					}
+				name, ok := attrValue(n, "name")
+				if !ok {
+					break
+				}
+				name = strings.TrimSpace(name)
+				if name == "" {
+					break
+				}
+				val, _ := attrValue(n, "value")
+				typ, _ := attrValue(n, "type")
+				if strings.EqualFold(name, "csrf_token") && tok == "" {
+					tok = strings.TrimSpace(val)
+				}
+				if strings.EqualFold(strings.TrimSpace(typ), "hidden") {
+					hidden.Set(name, val)
 				}
 			}
 		}
@@ -247,7 +256,7 @@ func findCSRFTokenInput(form *html.Node) string {
 		}
 	}
 	walk(form)
-	return tok
+	return tok, hidden
 }
 
 func parseHTMLStatusBadge(text string) string {

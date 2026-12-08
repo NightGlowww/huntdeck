@@ -144,7 +144,7 @@ func TestSettingsAutoAcceptRulesToggle(t *testing.T) {
 	if res.StatusCode != http.StatusOK {
 		t.Fatalf("GET /settings = %d", res.StatusCode)
 	}
-	for _, want := range []string{`name="terms" value="fake"`, `name="terms_enabled_fake" value="1" form="sched"`, "Auto-accept rules", "1 pending"} {
+	for _, want := range []string{`name="terms" value="fake"`, `name="terms_enabled_fake" value="1" form="sched" aria-label="Automatically accept fake rules of engagement" checked`, "Auto-accept rules", "1 pending"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("GET /settings missing %q", want)
 		}
@@ -158,13 +158,21 @@ func TestSettingsAutoAcceptRulesToggle(t *testing.T) {
 	}
 
 	form := url.Values{
-		"platform":           {"fake"},
-		"enabled_fake":       {"1"},
-		"quick_fake":         {"15m"},
-		"full_fake":          {"6h"},
-		"terms":              {"fake"},
-		"terms_enabled_fake": {"1"},
+		"platform":     {"fake"},
+		"enabled_fake": {"1"},
+		"quick_fake":   {"15m"},
+		"full_fake":    {"6h"},
+		"terms":        {"fake"},
 	}
+	res, _ = e.do(c, http.MethodPost, "/settings/platform", form, nil)
+	if res.StatusCode != http.StatusSeeOther {
+		t.Fatalf("POST /settings/platform disable = %d", res.StatusCode)
+	}
+	if on, err := e.store.AutoAcceptTermsEnabled(ctx, "fake"); err != nil || on {
+		t.Fatalf("AutoAcceptTermsEnabled after disable = %v, %v", on, err)
+	}
+
+	form.Set("terms_enabled_fake", "1")
 	res, _ = e.do(c, http.MethodPost, "/settings/platform", form, nil)
 	if res.StatusCode != http.StatusSeeOther {
 		t.Fatalf("POST /settings/platform enable = %d", res.StatusCode)
@@ -174,14 +182,5 @@ func TestSettingsAutoAcceptRulesToggle(t *testing.T) {
 	}
 	if e.poller.wakeCount == 0 {
 		t.Error("expected poller.WakeAutoAccept() when enabling Auto-accept rules")
-	}
-
-	form.Del("terms_enabled_fake")
-	res, _ = e.do(c, http.MethodPost, "/settings/platform", form, nil)
-	if res.StatusCode != http.StatusSeeOther {
-		t.Fatalf("POST /settings/platform disable = %d", res.StatusCode)
-	}
-	if on, err := e.store.AutoAcceptTermsEnabled(ctx, "fake"); err != nil || on {
-		t.Fatalf("AutoAcceptTermsEnabled after disable = %v, %v", on, err)
 	}
 }

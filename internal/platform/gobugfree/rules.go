@@ -1,9 +1,8 @@
 package gobugfree
 
 import (
+	"bytes"
 	"context"
-	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -17,7 +16,8 @@ import (
 // It confirms the engagement's rules of engagement on GObugfree via
 // POST /engagements/{orgSlug}/{slug}/rules/accept, using JSON when a Bearer
 // access token is present and falling back to (or starting with) the HTML
-// CSRF form when cookie-only or when JSON POST is rejected.
+// CSRF form when cookie-only or when the JSON endpoint redirects to HTML /
+// expects form submission.
 func (c *Client) AcceptTerms(ctx context.Context, handle string) error {
 	if !c.authenticated() {
 		return platform.ErrNoWebLogin
@@ -34,31 +34,79 @@ func (c *Client) AcceptTerms(ctx context.Context, handle string) error {
 	acceptPath := engPath + "/rules/accept"
 
 	if c.currentAccessToken() != "" {
-		var resp json.RawMessage
-		err := c.postJSON(ctx, acceptPath, nil, &resp)
-		if err == nil {
-			return nil
+		fallback, err := c.acceptTermsJSON(ctx, handle, acceptPath)
+		if err != nil {
+			return err
 		}
-		if !isJSONRulesFallbackStatus(err) {
-			return fmt.Errorf("gobugfree: accept terms %s: %w", handle, err)
+		if !fallback {
+			return nil
 		}
 	}
 
 	return c.acceptTermsHTML(ctx, handle, engPath, acceptPath)
 }
 
-func isJSONRulesFallbackStatus(err error) bool {
-	var ae *apiError
-	if !errors.As(err, &ae) {
-		return false
+func (c *Client) acceptTermsJSON(ctx context.Context, handle, acceptPath string) (bool, error) {
+	renewed := false
+	for {
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base.String()+acceptPath, nil)
+		if err != nil {
+			return false, fmt.Errorf("gobugfree: accept terms %s: %w", handle, err)
+		}
+		c.attachHeaders(req, false)
+
+		res, err := c.action.Do(ctx, req)
+		if err != nil {
+			return false, fmt.Errorf("gobugfree: accept terms %s: %w", handle, err)
+		}
+
+		if isRulesFormAuthFailure(res) {
+			if !renewed {
+				renewed = true
+				if rerr := c.renewSession(ctx); rerr != nil {
+					return false, fmt.Errorf("gobugfree: accept terms %s: %w", handle, rerr)
+				}
+				continue
+			}
+			if !c.canBrowserLogin() {
+				c.cred.Refused("GObugfree session expired or invalid: set a fresh GBF_TOKEN", true)
+			}
+			return false, fmt.Errorf("gobugfree: accept terms %s: %w", handle, ErrSessionExpired)
+		}
+
+		if res.StatusCode == http.StatusFound || res.StatusCode == http.StatusSeeOther {
+			c.cred.Accepted()
+			return false, nil
+		}
+
+		if res.StatusCode >= 200 && res.StatusCode < 300 {
+			if looksLikeHTMLResponse(res) {
+				_, _, _, hasForm, alreadyAccepted, perr := parseRulesAcceptForm(res.Body)
+				if perr == nil && !hasForm && alreadyAccepted {
+					c.cred.Accepted()
+					return false, nil
+				}
+				return true, nil
+			}
+			c.cred.Accepted()
+			return false, nil
+		}
+
+		switch res.StatusCode {
+		case http.StatusBadRequest, http.StatusForbidden, http.StatusNotFound,
+			http.StatusMethodNotAllowed, http.StatusUnsupportedMediaType, http.StatusUnprocessableEntity:
+			return true, nil
+		default:
+			return false, fmt.Errorf("gobugfree: accept terms %s: %w", handle, decodeStatusError(res))
+		}
 	}
-	switch ae.Status {
-	case http.StatusBadRequest, http.StatusForbidden, http.StatusMethodNotAllowed,
-		http.StatusUnsupportedMediaType, http.StatusUnprocessableEntity:
-		return true
-	default:
-		return false
-	}
+}
+
+func looksLikeHTMLResponse(res *httpclient.Response) bool {
+	ct := strings.ToLower(res.Header.Get("Content-Type"))
+	trimmed := bytes.TrimSpace(res.Body)
+	lowPrefix := bytes.ToLower(trimmed)
+	return strings.Contains(ct, "text/html") || bytes.HasPrefix(trimmed, []byte("<!")) || bytes.HasPrefix(lowPrefix, []byte("<html"))
 }
 
 func (c *Client) acceptTermsHTML(ctx context.Context, handle, engPath, defaultAcceptPath string) error {
@@ -69,7 +117,7 @@ func (c *Client) acceptTermsHTML(ctx context.Context, handle, engPath, defaultAc
 			return fmt.Errorf("gobugfree: accept terms %s: %w", handle, err)
 		}
 
-		formAction, csrfToken, hasForm, alreadyAccepted, err := parseRulesAcceptForm(body)
+		formAction, csrfToken, hiddenFields, hasForm, alreadyAccepted, err := parseRulesAcceptForm(body)
 		if err != nil {
 			return fmt.Errorf("gobugfree: accept terms %s: %w", handle, err)
 		}
@@ -84,7 +132,11 @@ func (c *Client) acceptTermsHTML(ctx context.Context, handle, engPath, defaultAc
 		}
 
 		postPath := resolveRulesAcceptPath(formAction, defaultAcceptPath)
-		form := url.Values{"csrf_token": {csrfToken}}
+		form := url.Values{}
+		for k, vals := range hiddenFields {
+			form[k] = append([]string(nil), vals...)
+		}
+		form.Set("csrf_token", csrfToken)
 		req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base.String()+postPath, strings.NewReader(form.Encode()))
 		if err != nil {
 			return fmt.Errorf("gobugfree: accept terms %s: %w", handle, err)

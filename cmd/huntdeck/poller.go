@@ -267,7 +267,7 @@ func (b *backgroundPoller) credentialsAfterJoin(platformName, handle string) {
 // while after start, and one the platform refused isn't tried again for
 // autoAcceptBackoff.
 const (
-	autoAcceptDelay   = 2 * time.Minute
+	autoAcceptDelay   = 30 * time.Second
 	autoAcceptEvery   = 5 * time.Minute
 	autoAcceptBackoff = 6 * time.Hour
 )

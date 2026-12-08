@@ -158,20 +158,24 @@ func TestAutoAcceptTerms(t *testing.T) {
 		platforms: []configured{{Platform: p, concurrency: 1}}}
 	failed := map[string]time.Time{}
 
-	// Default off: nothing accepted.
+	// Explicitly disabled: nothing accepted.
+	if err := st.SetAutoAcceptTermsEnabled(ctx, "fake", false); err != nil {
+		t.Fatal(err)
+	}
 	if !b.autoAcceptTermsOnce(failed) || len(f.AcceptedTerms()) != 0 {
 		t.Fatalf("accepted with toggle off: %v", f.AcceptedTerms())
 	}
 
-	// Enabled: accepts acme only (hooli ignored, accepted done, globex failed -> backed off).
-	if err := st.SetAutoAcceptTermsEnabled(ctx, "fake", true); err != nil {
+	// Resetting to default (unset) behaves as enabled, and re-enabling explicitly accepts acme
+	// (hooli ignored, accepted done, globex failed -> backed off).
+	if err := st.Write(ctx, func(tx *store.Tx) error { return tx.DeleteSetting(ctx, "auto_accept_terms.fake") }); err != nil {
 		t.Fatal(err)
 	}
 	if !b.autoAcceptTermsOnce(failed) {
 		t.Fatal("pass stopped")
 	}
 	if got := f.AcceptedTerms(); !slices.Equal(got, []string{"acme"}) {
-		t.Errorf("accepted = %v, want [acme]", got)
+		t.Errorf("accepted by default = %v, want [acme]", got)
 	}
 	if a, _ := st.Program(ctx, "fake", "acme"); a.Requirements.TermsAccepted == nil || !*a.Requirements.TermsAccepted {
 		t.Errorf("acme TermsAccepted not updated: %+v", a.Requirements)
@@ -183,6 +187,9 @@ func TestAutoAcceptTerms(t *testing.T) {
 	// Clearing failure backoff on a disabled platform must not accept anything.
 	failed = map[string]time.Time{}
 	f.FailTerms("globex", nil)
+	if err := st.SetAutoAcceptTermsEnabled(ctx, "fake", true); err != nil {
+		t.Fatal(err)
+	}
 	if err := sched.Set(ctx, "fake", scheduler.Settings{Enabled: false}); err != nil {
 		t.Fatal(err)
 	}
