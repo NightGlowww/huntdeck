@@ -8,6 +8,25 @@ start) stay compatible within a major version.
 
 ## [Unreleased]
 
+## [2.7.3] - 2026-12-09
+
+### Fixed
+
+- **Scan Reconcile Priority (`store`, `scanhandoff`)**: Prioritize unread,
+  `queued`, and `running` tasks ahead of `paused` tasks in `HandoffTasks`, sort
+  active tasks by oldest `checked_at` first so stale `queued` tasks rotate
+  instead of starving behind newer `paused` entries, and skip `gone` tasks in
+  `Reconcile`.
+- **Intigriti Structured Report Decoding (`platform/intigriti`)**: Decode
+  `report`, `description`, `pocDescription`, `poc`, and `impact` fields in
+  `submissionDetailJSON` via `json.RawMessage` and `decodeReportText` so
+  structured array or object report bodies unmarshal cleanly alongside strings.
+- **GObugfree Rules Acceptance Form (`platform/gobugfree`)**: Parse alternate
+  CSRF form input names and document `<meta name="csrf-token"|"csrf_token">`
+  tags, submit HTML rules acceptance forms even when no CSRF token input is
+  present (sending `Origin`, `Referer`, and collected hidden inputs), and retain
+  any fallback JSON error reason when reporting HTML acceptance failures.
+
 ## [2.7.2] - 2026-12-09
 
 ### Added
@@ -853,7 +872,8 @@ The first public release.
   it begins with months of history for the public programs
   (`HUNTDECK_SEED_URL=off` to start empty).
 
-[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.7.2...HEAD
+[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.7.3...HEAD
+[2.7.3]: https://github.com/NightGlowww/huntdeck/compare/v2.7.2...v2.7.3
 [2.7.2]: https://github.com/NightGlowww/huntdeck/compare/v2.7.0...v2.7.2
 [2.7.0]: https://github.com/NightGlowww/huntdeck/compare/v2.6.5...v2.7.0
 [1.10.7]: https://github.com/NightGlowww/huntdeck/compare/v1.10.6...v1.10.7

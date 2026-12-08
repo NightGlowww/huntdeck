@@ -197,21 +197,32 @@ func parseRulesAcceptForm(body []byte) (action, csrfToken string, hiddenFields u
 	}
 	alreadyAccepted = htmlSaysRulesAccepted(doc)
 
+	var metaCSRF string
 	var walk func(*html.Node)
 	walk = func(n *html.Node) {
-		if hasForm {
-			return
-		}
 		if n.Type == html.ElementNode {
 			switch n.Data {
 			case "script", "style", "noscript", "svg", "template":
 				return
+			case "meta":
+				if metaCSRF == "" {
+					if name, ok := attrValue(n, "name"); ok {
+						nLower := strings.ToLower(strings.TrimSpace(name))
+						if nLower == "csrf-token" || nLower == "csrf_token" {
+							if content, ok := attrValue(n, "content"); ok {
+								metaCSRF = strings.TrimSpace(content)
+							}
+						}
+					}
+				}
 			case "form":
-				if act, ok := attrValue(n, "action"); ok && isRulesAcceptAction(act) {
-					hasForm = true
-					action = strings.TrimSpace(act)
-					csrfToken, hiddenFields = findRulesFormInputs(n)
-					return
+				if !hasForm {
+					if act, ok := attrValue(n, "action"); ok && isRulesAcceptAction(act) {
+						hasForm = true
+						action = strings.TrimSpace(act)
+						csrfToken, hiddenFields = findRulesFormInputs(n)
+						return
+					}
 				}
 			}
 		}
@@ -220,7 +231,19 @@ func parseRulesAcceptForm(body []byte) (action, csrfToken string, hiddenFields u
 		}
 	}
 	walk(doc)
+	if csrfToken == "" && metaCSRF != "" {
+		csrfToken = metaCSRF
+	}
 	return action, csrfToken, hiddenFields, hasForm, alreadyAccepted, nil
+}
+
+func isCSRFFieldName(name string) bool {
+	switch strings.ToLower(strings.TrimSpace(name)) {
+	case "csrf_token", "_csrf", "csrftoken", "_token":
+		return true
+	default:
+		return false
+	}
 }
 
 func findRulesFormInputs(form *html.Node) (string, url.Values) {
@@ -243,10 +266,11 @@ func findRulesFormInputs(form *html.Node) (string, url.Values) {
 				}
 				val, _ := attrValue(n, "value")
 				typ, _ := attrValue(n, "type")
-				if strings.EqualFold(name, "csrf_token") && tok == "" {
+				isCSRF := isCSRFFieldName(name)
+				if isCSRF && tok == "" {
 					tok = strings.TrimSpace(val)
 				}
-				if strings.EqualFold(strings.TrimSpace(typ), "hidden") {
+				if strings.EqualFold(strings.TrimSpace(typ), "hidden") || isCSRF {
 					hidden.Set(name, val)
 				}
 			}

@@ -187,3 +187,34 @@ func TestFetchReportsWithBodyAndCommentsOptions(t *testing.T) {
 		}
 	}
 }
+
+func TestAddSubmissionDetailStructuredReportArray(t *testing.T) {
+	raw := `{
+		"id": "WATERLINK-C2GRPISF",
+		"report": [
+			{"type": "section", "title": "Summary", "text": "Reflected XSS in Loading.aspx"},
+			{"type": "qa", "question": "Steps to reproduce", "answer": ["Open URL", "Observe alert(1)"]}
+		],
+		"poc": ["GET /Loading.aspx?q=<script>alert(1)</script>"],
+		"impact": {"description": "Session theft via XSS"}
+	}`
+	var d submissionDetailJSON
+	if err := json.Unmarshal([]byte(raw), &d); err != nil {
+		t.Fatalf("unmarshal structured detail: %v", err)
+	}
+	var r platform.Report
+	addSubmissionDetail(&r, d, nil, platform.ReportSyncOptions{IncludeBody: true})
+	if !r.BodySynced {
+		t.Fatal("expected BodySynced=true")
+	}
+	wantBody := "Summary\nReflected XSS in Loading.aspx\n\nSteps to reproduce\nOpen URL\n\nObserve alert(1)"
+	if r.Body != wantBody {
+		t.Errorf("Body = %q, want %q", r.Body, wantBody)
+	}
+	if r.PoC != "GET /Loading.aspx?q=<script>alert(1)</script>" {
+		t.Errorf("PoC = %q", r.PoC)
+	}
+	if r.Impact != "Session theft via XSS" {
+		t.Errorf("Impact = %q", r.Impact)
+	}
+}

@@ -28,12 +28,15 @@ func (s *Store) HandoffTasks(ctx context.Context, limit int) ([]HandoffTask, err
 		  FROM scan_handoffs
 		 WHERE task_id <> ''
 		 GROUP BY task_id
-		 -- Never-read tasks first, then the rest by recency. Ordering by "not
-		 -- finished" was not enough: a task read a minute ago as queued is still
-		 -- not finished, so every pass re-read the same eight and the 301 unread
-		 -- rows were never reached.
-		 ORDER BY CASE WHEN MIN(state) = '' THEN 0 ELSE 1 END,
-		          CASE WHEN MIN(state) IN ('done', 'failed', 'gone') THEN 1 ELSE 0 END,
+		 -- Never-read tasks first, then active queued/running tasks rotated by
+		 -- oldest checked_at so paused tasks cannot starve them, then paused,
+		 -- then terminal states newest first.
+		 ORDER BY CASE WHEN MIN(state) = '' THEN 0
+		               WHEN MIN(state) IN ('queued', 'running') THEN 1
+		               WHEN MIN(state) IN ('done', 'failed', 'gone') THEN 3
+		               ELSE 2 END,
+		          CASE WHEN MIN(state) IN ('done', 'failed', 'gone') THEN ''
+		               ELSE COALESCE(MIN(checked_at), '') END ASC,
 		          MAX(created_at) DESC
 		 LIMIT ?`, limit)
 	if err != nil {

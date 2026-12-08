@@ -49,7 +49,7 @@ func Reconcile(ctx context.Context, st *store.Store, client *scopesentry.Client,
 			case <-time.After(pace):
 			}
 		}
-		if t.State == "done" || t.State == "failed" {
+		if t.State == "done" || t.State == "failed" || t.State == "gone" {
 			continue
 		}
 		state, err := client.State(ctx, t.TaskID)

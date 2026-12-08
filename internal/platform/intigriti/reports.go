@@ -83,11 +83,11 @@ type submissionEventJSON struct {
 
 type submissionDetailJSON struct {
 	submissionJSON
-	Report         string                `json:"report"`
-	Description    string                `json:"description"`
-	PocDescription string                `json:"pocDescription"`
-	Poc            string                `json:"poc"`
-	Impact         string                `json:"impact"`
+	Report         json.RawMessage       `json:"report"`
+	Description    json.RawMessage       `json:"description"`
+	PocDescription json.RawMessage       `json:"pocDescription"`
+	Poc            json.RawMessage       `json:"poc"`
+	Impact         json.RawMessage       `json:"impact"`
 	Events         []submissionEventJSON `json:"events"`
 	StateTimeline  []struct {
 		State     submissionState `json:"state"`
@@ -272,9 +272,9 @@ func staff(e submissionEventJSON) bool {
 func addSubmissionDetail(r *platform.Report, d submissionDetailJSON, paid map[string]time.Time, opt platform.ReportSyncOptions) {
 	r.Detailed, r.PaymentsKnown = true, true
 	if opt.IncludeBody {
-		r.Body = platform.TrimReportBody(firstNonEmpty(d.Report, d.Description))
-		r.PoC = platform.TrimReportBody(firstNonEmpty(d.PocDescription, d.Poc))
-		r.Impact = platform.TrimReportBody(d.Impact)
+		r.Body = platform.TrimReportBody(firstNonEmpty(decodeReportText(d.Report), decodeReportText(d.Description)))
+		r.PoC = platform.TrimReportBody(firstNonEmpty(decodeReportText(d.PocDescription), decodeReportText(d.Poc)))
+		r.Impact = platform.TrimReportBody(decodeReportText(d.Impact))
 		r.BodySynced = true
 	}
 	events := slices.Clone(d.Events)
@@ -436,6 +436,78 @@ func firstNonEmpty(vals ...string) string {
 		}
 	}
 	return ""
+}
+
+// decodeReportText decodes an Intigriti submission text field that may be a
+// plain string, an array of structured blocks/answers, or a nested object.
+func decodeReportText(raw json.RawMessage) string {
+	raw = []byte(strings.TrimSpace(string(raw)))
+	if len(raw) == 0 || string(raw) == "null" {
+		return ""
+	}
+	var s string
+	if json.Unmarshal(raw, &s) == nil {
+		return strings.TrimSpace(s)
+	}
+	var arr []json.RawMessage
+	if json.Unmarshal(raw, &arr) == nil {
+		var parts []string
+		for _, item := range arr {
+			if txt := decodeReportText(item); txt != "" {
+				parts = append(parts, txt)
+			}
+		}
+		return strings.Join(parts, "\n\n")
+	}
+	var obj map[string]json.RawMessage
+	if json.Unmarshal(raw, &obj) == nil {
+		return decodeReportObject(obj)
+	}
+	return strings.TrimSpace(string(raw))
+}
+
+func decodeReportObject(obj map[string]json.RawMessage) string {
+	if len(obj) == 0 {
+		return ""
+	}
+	pick := func(keys ...string) string {
+		for _, k := range keys {
+			for ok, v := range obj {
+				if strings.EqualFold(ok, k) {
+					if s := decodeReportText(v); s != "" {
+						return s
+					}
+				}
+			}
+		}
+		return ""
+	}
+	heading := pick("title", "label", "question", "heading", "name")
+	body := pick("text", "content", "value", "answer", "description", "body", "markdown", "html", "items", "sections", "blocks")
+	if heading != "" && body != "" {
+		return heading + "\n" + body
+	}
+	if body != "" {
+		return body
+	}
+	if heading != "" {
+		return heading
+	}
+	keys := make([]string, 0, len(obj))
+	for k := range obj {
+		if strings.EqualFold(k, "id") || strings.EqualFold(k, "type") || strings.EqualFold(k, "order") {
+			continue
+		}
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	var parts []string
+	for _, k := range keys {
+		if s := decodeReportText(obj[k]); s != "" {
+			parts = append(parts, s)
+		}
+	}
+	return strings.Join(parts, "\n")
 }
 
 // payoutDates reads when each payout was paid, by payout ID, from the

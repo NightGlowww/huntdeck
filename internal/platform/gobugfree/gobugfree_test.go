@@ -1393,6 +1393,90 @@ func TestAcceptTerms(t *testing.T) {
 			}
 		}
 	})
+
+	t.Run("HTML form without csrf_token still submits hidden inputs with Origin and Referer", func(t *testing.T) {
+		var gotOrigin, gotReferer, gotVersion string
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch {
+			case r.Method == http.MethodGet && r.URL.Path == "/engagements/acme/acme-vdp":
+				w.Header().Set("Content-Type", "text/html")
+				_, _ = w.Write([]byte(`<!doctype html><html><body>
+					<form action="/engagements/acme/acme-vdp/rules/accept" method="post">
+						<input type="hidden" name="rules_version" value="v3">
+						<button type="submit">Accept rules</button>
+					</form>
+				</body></html>`))
+			case r.Method == http.MethodPost && r.URL.Path == "/engagements/acme/acme-vdp/rules/accept":
+				gotOrigin = r.Header.Get("Origin")
+				gotReferer = r.Header.Get("Referer")
+				if err := r.ParseForm(); err != nil {
+					t.Fatal(err)
+				}
+				gotVersion = r.PostForm.Get("rules_version")
+				w.WriteHeader(http.StatusSeeOther)
+			default:
+				w.WriteHeader(http.StatusNotFound)
+			}
+		}))
+		defer srv.Close()
+
+		c := newTestClient(t, Options{BaseURL: srv.URL, Token: "session=abc123"})
+		if err := c.AcceptTerms(context.Background(), "acme--acme-vdp"); err != nil {
+			t.Fatalf("AcceptTerms without csrf_token: %v", err)
+		}
+		if gotVersion != "v3" {
+			t.Errorf("rules_version = %q, want v3", gotVersion)
+		}
+		if gotOrigin != srv.URL {
+			t.Errorf("Origin = %q, want %q", gotOrigin, srv.URL)
+		}
+		if gotReferer != srv.URL+"/engagements/acme/acme-vdp" {
+			t.Errorf("Referer = %q, want %q", gotReferer, srv.URL+"/engagements/acme/acme-vdp")
+		}
+	})
+
+	t.Run("HTML form picks up meta csrf-token or _csrf input name", func(t *testing.T) {
+		var gotCsrf, gotMetaToken string
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch {
+			case r.Method == http.MethodGet && r.URL.Path == "/engagements/acme/acme-meta":
+				w.Header().Set("Content-Type", "text/html")
+				_, _ = w.Write([]byte(`<!doctype html><html><head><meta name="csrf-token" content="meta-secret"></head><body>
+					<form action="/engagements/acme/acme-meta/rules/accept" method="post"><button type="submit">Accept</button></form>
+				</body></html>`))
+			case r.Method == http.MethodPost && r.URL.Path == "/engagements/acme/acme-meta/rules/accept":
+				_ = r.ParseForm()
+				gotMetaToken = r.PostForm.Get("csrf_token")
+				w.WriteHeader(http.StatusSeeOther)
+			case r.Method == http.MethodGet && r.URL.Path == "/engagements/acme/acme-alt":
+				w.Header().Set("Content-Type", "text/html")
+				_, _ = w.Write([]byte(`<!doctype html><html><body>
+					<form action="/engagements/acme/acme-alt/rules/accept" method="post"><input type="hidden" name="_csrf" value="alt-secret"></form>
+				</body></html>`))
+			case r.Method == http.MethodPost && r.URL.Path == "/engagements/acme/acme-alt/rules/accept":
+				_ = r.ParseForm()
+				gotCsrf = r.PostForm.Get("_csrf")
+				w.WriteHeader(http.StatusSeeOther)
+			default:
+				w.WriteHeader(http.StatusNotFound)
+			}
+		}))
+		defer srv.Close()
+
+		c := newTestClient(t, Options{BaseURL: srv.URL, Token: "session=abc123"})
+		if err := c.AcceptTerms(context.Background(), "acme--acme-meta"); err != nil {
+			t.Fatalf("AcceptTerms meta: %v", err)
+		}
+		if gotMetaToken != "meta-secret" {
+			t.Errorf("meta csrf_token = %q, want meta-secret", gotMetaToken)
+		}
+		if err := c.AcceptTerms(context.Background(), "acme--acme-alt"); err != nil {
+			t.Fatalf("AcceptTerms _csrf: %v", err)
+		}
+		if gotCsrf != "alt-secret" {
+			t.Errorf("_csrf = %q, want alt-secret", gotCsrf)
+		}
+	})
 }
 
 func TestBuildRequirementsAndScopeFixes(t *testing.T) {
