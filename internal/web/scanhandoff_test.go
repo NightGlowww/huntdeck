@@ -166,9 +166,95 @@ func TestScanPageOverhaulMarkers(t *testing.T) {
 		`data-need-selection`,
 		`<span class="chip paused"`,
 		`<div class="actions">`,
+		`scan-nodes-grid`,
+		`scan-node-card`,
+		`/scan?state=paused#scan`,
+		`formaction="/scan/stop"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("/scan missing %q", want)
 		}
+	}
+}
+
+func TestScanStateFilterAndStopEndpoint(t *testing.T) {
+	var stoppedIDs []string
+	scanner := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/healthz") {
+			_, _ = w.Write([]byte(`{"host":{"memAvailablePercent":72}}`))
+			return
+		}
+		var req struct {
+			Params struct {
+				Name      string         `json:"name"`
+				Arguments map[string]any `json:"arguments"`
+			} `json:"params"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		text := `{}`
+		switch req.Params.Name {
+		case "list_scan_templates":
+			text = `{"list":[{"id":"tpl","name":"Example template"}]}`
+		case "list_nodes":
+			text = `{"list":[{"name":"node-jp-01","state":"1","version":"1.9.20","running":"1","queueLen":4,"containerMem":42.5}]}`
+		case "stop_task":
+			if id, _ := req.Params.Arguments["id"].(string); id != "" {
+				stoppedIDs = append(stoppedIDs, id)
+			}
+			text = `{"ok":true}`
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"jsonrpc": "2.0", "id": 1,
+			"result": map[string]any{"content": []map[string]string{{"type": "text", "text": text}}},
+		})
+	}))
+	defer scanner.Close()
+
+	e := newTestEnv(t, func(d *Deps) {
+		d.ScanURL = scanner.URL
+		d.ScanKey = config.Secret("ssk_fixture")
+	})
+	ctx := t.Context()
+	add := func(id, target, state string, st int) {
+		if err := e.store.MarkHandedOff(ctx, []store.ScanCandidate{{Target: target, Platform: "bugcrowd", Handle: "acme"}}, id); err != nil {
+			t.Fatal(err)
+		}
+		if state != "" {
+			if err := e.store.SetHandoffState(ctx, id, state, st, time.Now()); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	add("task-q", "q.example.com", "queued", 0)
+	add("task-d", "d.example.com", "done", 3)
+	add("task-f", "f.example.com", "failed", 4)
+
+	// Filtering to failed shows task-f only.
+	res, filtered := e.do(e.client(), http.MethodGet, "/scan?state=failed", nil, nil)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("GET /scan?state=failed = %d", res.StatusCode)
+	}
+	if !strings.Contains(filtered, "task-f") || strings.Contains(filtered, "task-d") || strings.Contains(filtered, "task-q") {
+		t.Errorf("state=failed filter returned wrong rows")
+	}
+
+	// Stopping selected queued + done tasks only stops queued task-q and marks it paused.
+	res, _ = e.do(e.client(), http.MethodPost, "/scan/stop", url.Values{"task": {"task-q", "task-d"}, "state": {"queued"}}, nil)
+	if res.StatusCode != http.StatusSeeOther {
+		t.Fatalf("POST /scan/stop = %d", res.StatusCode)
+	}
+	loc := res.Header.Get("Location")
+	if !strings.Contains(loc, "stopped=1") || !strings.Contains(loc, "state=queued") {
+		t.Fatalf("unexpected stop redirect %q", loc)
+	}
+	if len(stoppedIDs) != 1 || stoppedIDs[0] != "task-q" {
+		t.Fatalf("stoppedIDs = %v, want [task-q]", stoppedIDs)
+	}
+	byID, err := e.store.HandoffTasksByID(ctx, []string{"task-q", "task-d"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if byID["task-q"].State != "paused" || byID["task-d"].State != "done" {
+		t.Fatalf("states after stop = %+v", byID)
 	}
 }

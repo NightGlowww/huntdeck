@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -52,6 +53,44 @@ func (s *Store) HandoffTasks(ctx context.Context, limit int) ([]HandoffTask, err
 			}
 		}
 		out = append(out, t)
+	}
+	return out, rows.Err()
+}
+
+// HandoffTasksByID looks up stored state for the named scanner task ids.
+func (s *Store) HandoffTasksByID(ctx context.Context, taskIDs []string) (map[string]HandoffTask, error) {
+	out := map[string]HandoffTask{}
+	if len(taskIDs) == 0 {
+		return out, nil
+	}
+	placeholders := make([]string, len(taskIDs))
+	args := make([]any, len(taskIDs))
+	for i, id := range taskIDs {
+		placeholders[i] = "?"
+		args[i] = id
+	}
+	//nolint:gosec // placeholders are counted from taskIDs and every value is bound.
+	rows, err := s.db.R.QueryContext(ctx, `
+		SELECT task_id, COUNT(*), MIN(state), MIN(status), MIN(checked_at)
+		  FROM scan_handoffs
+		 WHERE task_id IN (`+strings.Join(placeholders, ",")+`)
+		 GROUP BY task_id`, args...)
+	if err != nil {
+		return nil, fmt.Errorf("handoff tasks by id: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var t HandoffTask
+		var checked *string
+		if err := rows.Scan(&t.TaskID, &t.Targets, &t.State, &t.Status, &checked); err != nil {
+			return nil, fmt.Errorf("handoff tasks by id: %w", err)
+		}
+		if checked != nil {
+			if at, err := time.Parse(time.RFC3339, *checked); err == nil {
+				t.CheckedAt = &at
+			}
+		}
+		out[t.TaskID] = t
 	}
 	return out, rows.Err()
 }

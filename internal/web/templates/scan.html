@@ -18,8 +18,28 @@
   <div><span class="status-label">{{T "Nodes"}}</span><b>{{len .Nodes}}</b><span class="status-hint">{{T "available templates and nodes"}}</span></div>
   <div><span class="status-label">{{T "Handed off"}}</span><b>{{.HandedOff}}</b><span class="status-hint">{{T "targets recorded"}}</span></div>
   {{if .ScannerFreeKnown}}<div class="{{if .BelowFloor}}warn{{else}}ok{{end}}"><span class="status-label">{{T "Scanner host"}}</span><b>{{printf "%.0f%%" .ScannerFree}}</b><span class="status-hint">{{if .BelowFloor}}{{T "below 25% memory floor"}}{{else}}{{T "memory free (25% floor)"}}{{end}}</span></div>{{end}}
-</section>{{end}}
-{{if or .WaitingErrorKey .WaitingError (and (not .Off) (or .Error .Saved .WaitingSince .Created .Failure .ReadTried .Retried .BusyKey .Busy .BelowFloor))}}
+</section>
+{{if .Nodes}}<section class="scan-nodes-grid" aria-label="{{T "Scanner nodes"}}">
+  {{range .Nodes}}<article class="scan-node-card{{if not .Online}} offline{{else if .Stalled}} stalled{{end}}">
+    <div class="scan-node-head">
+      <strong>{{.Name}}</strong>
+      <div class="scan-node-badges">
+        {{if .Online}}<span class="chip ok">{{T "online"}}</span>{{else}}<span class="chip paused">{{T "offline"}}</span>{{end}}
+        {{if .Stalled}}<span class="chip paused">{{T "stalled"}}</span>{{end}}
+      </div>
+    </div>
+    <div class="scan-node-queue">
+      <span>{{T "Queue"}} <b>{{.QueueLen}}</b> / {{$.Data.EffectiveMaxQueue}}</span>
+      <span>{{T "Running"}} <b>{{.RunningCount}}</b></span>
+    </div>
+    <meter class="scan-node-meter" min="0" max="{{$.Data.EffectiveMaxQueue}}" value="{{.QueueLen}}"></meter>
+    <div class="scan-node-meta">
+      {{with .Version}}<span class="mono muted">{{.}}</span>{{end}}
+      {{if gt .ContainerMem 0.0}}<span class="scan-node-mem{{if ge .ContainerMem 90.0}} warn{{end}}">{{TF "mem %.0f%%" .ContainerMem}}</span>{{end}}
+    </div>
+  </article>{{end}}
+</section>{{end}}{{end}}
+{{if or .WaitingErrorKey .WaitingError (and (not .Off) (or .Error .Saved .WaitingSince .Created .Failure .ReadTried .Retried .Stopped .StopFailed .BusyKey .Busy .BelowFloor))}}
 <div class="scan-alerts">
   {{if .WaitingErrorKey}}<p class="flash err">{{T .WaitingErrorKey}}: {{.WaitingError}}</p>{{else if .WaitingError}}<p class="flash err">{{.WaitingError}}</p>{{end}}
   {{if not .Off}}
@@ -30,6 +50,8 @@
   {{if .Failure}}<p class="flash err">{{TF "The handoff did not run: %s" (T .Failure)}}</p>{{end}}
   {{if .ReadTried}}<p class="flash {{if .ReadLimited}}warn{{else}}ok{{end}}">{{if .ReadLimited}}{{T "the scanner asked us to slow down: the pass stopped early"}}{{else}}{{TF "read %d task(s): %d finished, %d failed" .Read .ReadDone .ReadFailed}}{{end}}</p>{{end}}
   {{if .Retried}}<p class="flash ok">{{TF "%d target(s) are back in the queue." .Retried}}</p>{{end}}
+  {{if .Stopped}}<p class="flash ok">{{TF "Stopped %d scan task(s) on the scanner." .Stopped}}</p>{{end}}
+  {{if .StopFailed}}<p class="flash warn">{{TF "%d task(s) could not be stopped on the scanner." .StopFailed}}</p>{{end}}
   {{if .BusyKey}}<p class="flash warn">{{TF "The scanner is queued, so nothing was created: %s" (T .BusyKey)}}</p>{{else if .Busy}}<p class="flash warn">{{TF "The scanner is queued, so nothing was created: %s" .Busy}}</p>{{end}}
   {{if .BelowFloor}}<p class="flash warn">{{TF "The scanner host has %.0f%% memory free; a handoff is refused below %.0f%%. A scan task is heavy: a full-template run has taken a host down before." .ScannerFree 25.0}}</p>{{end}}
   {{end}}
@@ -96,35 +118,45 @@
   </div>
   <div class="panel-foot scan-config-foot">
     <p class="muted small">{{T "Give the scanner its own host: a scan is the heaviest thing either side runs. Stopping a task in the scanner records the stop but does not kill the node's run, so a scan started on a shared host outlives its task."}}</p>
-    {{if .Waiting}}<p class="muted small">{{T "The scanner runs one task per node at a time and queues at most five: a handoff every minute or so is as fast as it can go."}}</p>{{end}}
+    {{if .Waiting}}<p class="muted small">{{TF "The scanner runs one task per node at a time and caps each node queue at %d tasks; a handoff every minute or so keeps the queue flowing." .EffectiveMaxQueue}}</p>{{end}}
   </div>
 </section>
 
 {{end}}
 {{if and (not .Off) (not .SelectionActive)}}{{template "scan-preview" .}}{{end}}
-{{if and .RecentOrder (not .SelectionActive)}}{{$d := .}}
+{{if and (or .RecentOrder .StateFilter (gt .TotalCount 0)) (not .SelectionActive)}}{{$d := .}}
 <section class="panel" id="scan"><div class="panel-head">
     <div class="scan-recent-title">
       <h2>{{T "Handed over lately"}}</h2>
-      <div class="scan-state-strip">
-        {{with index .ScanCounts "done"}}<span class="scan-stat"><span class="scan-stat-dot ok" aria-hidden="true"></span><b>{{num .}}</b> {{T "finished"}}</span>{{end}}
-        {{with index .ScanCounts "running"}}<span class="scan-stat"><span class="scan-stat-dot running" aria-hidden="true"></span><b>{{num .}}</b> {{T "running"}}</span>{{end}}
-        {{with index .ScanCounts "queued"}}<span class="scan-stat"><span class="scan-stat-dot waiting" aria-hidden="true"></span><b>{{num .}}</b> {{T "queued"}}</span>{{end}}
-        {{with index .ScanCounts "paused"}}<span class="scan-stat"><span class="scan-stat-dot paused" aria-hidden="true"></span><b>{{num .}}</b> {{T "paused"}}</span>{{end}}
-        {{with index .ScanCounts "failed"}}<span class="scan-stat"><span class="scan-stat-dot failed" aria-hidden="true"></span><b>{{num .}}</b> {{T "failed"}}</span>{{end}}
-        {{with index .ScanCounts ""}}<span class="scan-stat"><span class="scan-stat-dot unread" aria-hidden="true"></span><b>{{num .}}</b> {{T "not read yet"}}</span>{{end}}
-        {{if .ReadKnown}}<span class="scan-stat muted">{{T "last read"}} {{ago .LastRead}}</span>{{end}}
+      <div class="scan-state-strip" role="navigation" aria-label="{{T "Filter tasks by state"}}">
+        <a class="scan-stat{{if eq .StateFilter ""}} on{{end}}" href="/scan#scan"{{if eq .StateFilter ""}} aria-current="page"{{end}}>{{T "All"}} <b>{{num .TotalCount}}</b></a>
+        {{with index .ScanCounts "running"}}<a class="scan-stat{{if eq $.Data.StateFilter "running"}} on{{end}}" href="/scan?state=running#scan"{{if eq $.Data.StateFilter "running"}} aria-current="page"{{end}}><span class="scan-stat-dot running" aria-hidden="true"></span><b>{{num .}}</b> {{T "running"}}</a>{{else}}{{if eq .StateFilter "running"}}<a class="scan-stat on" href="/scan?state=running#scan" aria-current="page"><span class="scan-stat-dot running" aria-hidden="true"></span><b>0</b> {{T "running"}}</a>{{end}}{{end}}
+        {{with index .ScanCounts "queued"}}<a class="scan-stat{{if eq $.Data.StateFilter "queued"}} on{{end}}" href="/scan?state=queued#scan"{{if eq $.Data.StateFilter "queued"}} aria-current="page"{{end}}><span class="scan-stat-dot waiting" aria-hidden="true"></span><b>{{num .}}</b> {{T "queued"}}</a>{{else}}{{if eq .StateFilter "queued"}}<a class="scan-stat on" href="/scan?state=queued#scan" aria-current="page"><span class="scan-stat-dot waiting" aria-hidden="true"></span><b>0</b> {{T "queued"}}</a>{{end}}{{end}}
+        {{with index .ScanCounts "paused"}}<a class="scan-stat{{if eq $.Data.StateFilter "paused"}} on{{end}}" href="/scan?state=paused#scan"{{if eq $.Data.StateFilter "paused"}} aria-current="page"{{end}}><span class="scan-stat-dot paused" aria-hidden="true"></span><b>{{num .}}</b> {{T "paused"}}</a>{{else}}{{if eq .StateFilter "paused"}}<a class="scan-stat on" href="/scan?state=paused#scan" aria-current="page"><span class="scan-stat-dot paused" aria-hidden="true"></span><b>0</b> {{T "paused"}}</a>{{end}}{{end}}
+        {{with index .ScanCounts "failed"}}<a class="scan-stat{{if eq $.Data.StateFilter "failed"}} on{{end}}" href="/scan?state=failed#scan"{{if eq $.Data.StateFilter "failed"}} aria-current="page"{{end}}><span class="scan-stat-dot failed" aria-hidden="true"></span><b>{{num .}}</b> {{T "failed"}}</a>{{else}}{{if eq .StateFilter "failed"}}<a class="scan-stat on" href="/scan?state=failed#scan" aria-current="page"><span class="scan-stat-dot failed" aria-hidden="true"></span><b>0</b> {{T "failed"}}</a>{{end}}{{end}}
+        {{with index .ScanCounts "done"}}<a class="scan-stat{{if eq $.Data.StateFilter "done"}} on{{end}}" href="/scan?state=done#scan"{{if eq $.Data.StateFilter "done"}} aria-current="page"{{end}}><span class="scan-stat-dot ok" aria-hidden="true"></span><b>{{num .}}</b> {{T "finished"}}</a>{{else}}{{if eq .StateFilter "done"}}<a class="scan-stat on" href="/scan?state=done#scan" aria-current="page"><span class="scan-stat-dot ok" aria-hidden="true"></span><b>0</b> {{T "finished"}}</a>{{end}}{{end}}
+        {{with index .ScanCounts "gone"}}<a class="scan-stat{{if eq $.Data.StateFilter "gone"}} on{{end}}" href="/scan?state=gone#scan"{{if eq $.Data.StateFilter "gone"}} aria-current="page"{{end}}><span class="scan-stat-dot paused" aria-hidden="true"></span><b>{{num .}}</b> {{T "gone"}}</a>{{else}}{{if eq .StateFilter "gone"}}<a class="scan-stat on" href="/scan?state=gone#scan" aria-current="page"><span class="scan-stat-dot paused" aria-hidden="true"></span><b>0</b> {{T "gone"}}</a>{{end}}{{end}}
+        {{with index .ScanCounts ""}}<a class="scan-stat{{if eq $.Data.StateFilter "unread"}} on{{end}}" href="/scan?state=unread#scan"{{if eq $.Data.StateFilter "unread"}} aria-current="page"{{end}}><span class="scan-stat-dot unread" aria-hidden="true"></span><b>{{num .}}</b> {{T "not read yet"}}</a>{{else}}{{if eq .StateFilter "unread"}}<a class="scan-stat on" href="/scan?state=unread#scan" aria-current="page"><span class="scan-stat-dot unread" aria-hidden="true"></span><b>0</b> {{T "not read yet"}}</a>{{end}}{{end}}
+        {{if .ReadKnown}}<span class="scan-stat-note muted">{{T "last read"}} {{ago .LastRead}}</span>{{end}}
       </div>
     </div>
     <div class="actions">
-      <span class="muted small">{{TF "the last %d" (len .RecentOrder)}}</span>
+      <span class="muted small">{{TF "showing %d" (len .RecentOrder)}}</span>
       <form method="post" action="/scan/read" data-busy="{{T "Asking the scanner…"}}"><button type="submit" class="small secondary" title="{{TF "Asks the scanner about the next %d tasks: about ten calls a minute is all it allows" .ReadBatch}}">{{T "Read their state now"}}</button></form>
     </div>
   </div>
-<form method="post" action="/scan/retry"><div class="table-wrap"><table class="cards scan-recent-table"><thead><tr><th class="c-check"><input type="checkbox" data-select-all aria-label="{{T "Select all"}}"></th><th>{{T "Task"}}</th><th>{{T "Platform"}}</th><th>{{T "Targets"}}</th><th>{{T "State"}}</th><th>{{T "When"}}</th></tr></thead><tbody>
-{{range .RecentOrder}}{{$b := index $d.Recent .}}<tr><td class="c-check">{{with index $d.RecentState $b.TaskID}}{{if or (eq .State "failed") (eq .State "gone")}}<input type="checkbox" class="pick" name="task" value="{{$b.TaskID}}" aria-label="{{T "hand this target over again"}}">{{end}}{{end}}</td><td class="c-name mono small">{{$b.TaskID}}</td><td data-label="{{T "Platform"}}">{{template "ptag" $b.Platform}}</td><td class="c-wide small">{{range $i, $t := $b.Targets}}{{if lt $i 3}}{{$t}} {{end}}{{end}}{{with len $b.Targets}}{{if gt . 3}}<span class="muted">+{{sub . 3}}</span>{{end}}{{end}}</td><td class="c-side">{{template "taskstate" (index $d.RecentState $b.TaskID)}}</td><td class="small muted" data-label="{{T "When"}}" title="{{$b.At}}">{{agoOf $b.At}}</td></tr>{{end}}
+{{if .RecentOrder}}
+<form method="post" action="/scan/retry"><input type="hidden" name="state" value="{{.StateFilter}}"><div class="table-wrap"><table class="cards scan-recent-table"><thead><tr><th class="c-check"><input type="checkbox" data-select-all aria-label="{{T "Select all"}}"></th><th>{{T "Task"}}</th><th>{{T "Platform"}}</th><th>{{T "Targets"}}</th><th>{{T "State"}}</th><th>{{T "When"}}</th></tr></thead><tbody>
+{{range .RecentOrder}}{{$b := index $d.Recent .}}{{$st := index $d.RecentState $b.TaskID}}<tr><td class="c-check">{{if ne $st.State "done"}}<input type="checkbox" class="pick" name="task" value="{{$b.TaskID}}" aria-label="{{T "hand this target over again"}}">{{end}}</td><td class="c-name mono small"><div class="scan-task-id"><code>{{$b.TaskID}}</code><button type="button" class="icon-btn qcopy" data-copy-text="{{$b.TaskID}}" title="{{T "Copy"}}: {{$b.TaskID}}" aria-label="{{T "Copy"}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg></button></div></td><td data-label="{{T "Platform"}}">{{template "ptag" $b.Platform}}</td><td class="c-wide small"><div class="scan-targets">{{range $i, $t := $b.Targets}}{{if lt $i 3}}<code class="scan-target-pill">{{$t}}</code>{{end}}{{end}}{{with len $b.Targets}}{{if gt . 3}}<span class="chip scan-target-more">+{{sub . 3}}</span>{{end}}{{end}}</div></td><td class="c-side">{{template "taskstate" $st}}</td><td class="small muted" data-label="{{T "When"}}" title="{{$b.At}}">{{agoOf $b.At}}</td></tr>{{end}}
 </tbody></table></div>
-<div class="panel-foot scan-retry-foot"><button type="submit" class="small" data-need-selection>{{T "Hand the chosen ones over again"}}</button><span class="muted small">{{T "A failed task, or one the scanner no longer has: its targets go back in the queue."}}</span></div></form></section>
+<div class="panel-foot scan-retry-foot">
+  <button type="submit" class="small" data-need-selection>{{T "Hand the chosen ones over again"}}</button>
+  <button type="submit" formaction="/scan/stop" class="small secondary danger" data-need-selection data-confirm="{{T "Stop the selected queued or running tasks on ScopeSentry?"}}">{{T "Stop chosen tasks"}}</button>
+  <span class="muted small">{{T "Retry applies to failed, paused, or missing tasks; stop pauses queued or running tasks on ScopeSentry."}}</span>
+</div></form>
+{{else}}
+<div class="empty-state small"><p>{{T "No scan tasks match this state filter."}} <a class="link" href="/scan#scan">{{T "Show all tasks"}}</a></p></div>
+{{end}}</section>
 {{end}}
 
 {{end}}{{end}}

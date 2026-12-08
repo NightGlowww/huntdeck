@@ -114,6 +114,15 @@ func (c *Client) StartTask(ctx context.Context, id string) error {
 	return err
 }
 
+// StopTask pauses/cancels a queued or running task on ScopeSentry.
+func (c *Client) StopTask(ctx context.Context, id string) error {
+	_, err := c.Call(ctx, "stop_task", map[string]any{"id": id})
+	if isUnknownTaskError(err) {
+		return ErrUnknownTask
+	}
+	return err
+}
+
 // joinTargets writes targets the way the target field expects: one per line.
 func joinTargets(targets []string) string {
 	out := ""

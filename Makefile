@@ -10,7 +10,7 @@ GOLANGCI_LINT ?= golangci-lint
 # e.g. DOCKER_BUILD_FLAGS=--network=host on hosts without a docker0 bridge
 DOCKER_BUILD_FLAGS ?=
 
-.PHONY: build test lint vuln check gates docker release-image run fmt tidy clean i18n
+.PHONY: build test lint vuln check gates docker release-image release-tag run fmt tidy clean i18n
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/huntdeck ./cmd/huntdeck
@@ -72,6 +72,13 @@ release-image:
 		--label org.opencontainers.image.version=$(VERSION) \
 		--label org.opencontainers.image.licenses=FSL-1.1-ALv2 \
 		-t $(IMAGE):$(VERSION) -t $(IMAGE):latest --push .
+
+release-tag: ## create an annotated release tag after checking tree and CHANGELOG
+	@case "$(VERSION)" in v[0-9]*.[0-9]*.[0-9]*) ;; *) echo "usage: make release-tag VERSION=vX.Y.Z" >&2; exit 2;; esac
+	@test -z "$$(git status --porcelain)" || { echo "working tree has uncommitted changes; commit first" >&2; exit 1; }
+	@grep -qE "^## \[$(patsubst v%,%,$(VERSION))\]" CHANGELOG.md || { echo "missing '## [$(patsubst v%,%,$(VERSION))]' entry in CHANGELOG.md" >&2; exit 1; }
+	git tag -a "$(VERSION)" -m "Release $(VERSION)"
+	@echo "Tagged $(VERSION). Next: git push origin main $(VERSION)"
 
 run: build
 	HUNTDECK_DATA_DIR=./data HUNTDECK_LISTEN=127.0.0.1:8080 ./bin/huntdeck serve

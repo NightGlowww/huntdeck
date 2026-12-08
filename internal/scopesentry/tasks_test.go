@@ -160,3 +160,58 @@ func TestStateUnknownAndStoppedByUser(t *testing.T) {
 		}
 	})
 }
+
+func TestStopTask(t *testing.T) {
+	t.Run("stops task via stop_task MCP tool", func(t *testing.T) {
+		var seenTool string
+		var seenID string
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			var req struct {
+				Params struct {
+					Name      string         `json:"name"`
+					Arguments map[string]any `json:"arguments"`
+				} `json:"params"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&req)
+			seenTool = req.Params.Name
+			seenID, _ = req.Params.Arguments["id"].(string)
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"jsonrpc": "2.0",
+				"id":      1,
+				"result": map[string]any{
+					"content": []map[string]any{{"type": "text", "text": `{"ok":true,"id":"t-stop-1"}`}},
+				},
+			})
+		}))
+		defer srv.Close()
+
+		c := &Client{BaseURL: srv.URL, Key: "ssk_test"}
+		if err := c.StopTask(context.Background(), "t-stop-1"); err != nil {
+			t.Fatalf("StopTask: %v", err)
+		}
+		if seenTool != "stop_task" || seenID != "t-stop-1" {
+			t.Fatalf("called tool=%q id=%q, want stop_task / t-stop-1", seenTool, seenID)
+		}
+	})
+
+	t.Run("maps missing task to ErrUnknownTask", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"jsonrpc": "2.0",
+				"id":      1,
+				"result": map[string]any{
+					"isError": true,
+					"content": []map[string]any{{"type": "text", "text": "任务不存在"}},
+				},
+			})
+		}))
+		defer srv.Close()
+
+		c := &Client{BaseURL: srv.URL, Key: "ssk_test"}
+		if err := c.StopTask(context.Background(), "missing-id"); !errors.Is(err, ErrUnknownTask) {
+			t.Fatalf("StopTask missing err = %v, want ErrUnknownTask", err)
+		}
+	})
+}

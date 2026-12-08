@@ -8,12 +8,37 @@ start) stay compatible within a major version.
 
 ## [Unreleased]
 
+## [2.7.2] - 2026-12-09
+
+### Added
+
+- **ScopeSentry Aligned Scan Workbench (`/scan`, `scopesentry`, `scanhandoff`, `store`)**:
+  - Added live scanner node health cards displaying online/offline status, version, queue depth against configured `MaxQueue` cap, active running tasks, container memory warnings, and stalled-node indicators.
+  - Added clickable task state filter pills (`All`, `Running`, `Queued`, `Paused`, `Failed`, `Finished`, `Gone`, `Not read yet`) backed by `RecentHandoffsFiltered` and `HandoffTasksByID` across full handoff history, plus one-click task ID copy buttons and host chips.
+  - Added `StopTask` (`stop_task` MCP tool) and `POST /scan/stop` to pause queued/running/unread tasks on ScopeSentry directly from HuntDeck, and allowed `POST /scan/retry` to re-queue `paused` tasks alongside `failed` and `gone` ones.
+- **Opt-In Report Write-Up Sync (`Settings › Reports`, `/reports/{id}`)**:
+  - Added per-platform reply/comment syncing and opt-in report write-up syncing (`description`, `PoC`, `impact`) across supported platforms while preserving internal-note exclusion.
+- **Native-Style Mobile Bottom Dock (`layout.html`, `10-responsive.css`, `app.js`, `pjax.js`)**:
+  - Added a frosted fixed 5-item mobile navigation dock (`/`, `/queue`, `/programs`, `/reports`, `Menu`) with active pill state, non-dock active dot, drawer sync, and PJAX navigation tracking.
+
 ### Changed
 
-- Opening `/programs/<platform>`, with or without a trailing slash, redirects
-  to the Programs list filtered to that platform.
-- HuntDeck Public has a shorter banner with a single self-hosting link.
-  Feedback and the optional X account link are in the sidebar.
+- **Desktop & Mobile UI/UX Overhaul**:
+  - Elevated surface depth, hairline dark-mode borders, shadows, typography rhythm, tabular numerals, horizontally scrollable mobile tabs/filter strips, stacked 2-column `/reports/analytics` mobile breakdown cards, and `>=44px` touch targets with zero overflow down to `320px`.
+- **Auto-Accept Rules Enabled by Default (`store/requirements.go`, `cmd/huntdeck/poller.go`)**:
+  - Changed `AutoAcceptTermsEnabled` to default to `true` (explicit toggle off still disables and persists), and shortened initial startup delay from `2m` to `30s`.
+- **Formal Tag-Driven Release Pipeline (`.github/workflows/ci.yml`, `Makefile`)**:
+  - Triggered CI/CD on `v*` release tags using the exact tag version (`v2.7.2`) instead of `-dev.<N>`, serialized production deploys under `concurrency: cicd-prod`, and added `make release-tag VERSION=vX.Y.Z`.
+
+### Fixed
+
+- **GObugfree Rules Acceptance Hardening (`gobugfree/rules.go`, `gobugfree/html.go`)**:
+  - Handled `302/303` redirects, `200 text/html` responses, `404` HTML fallbacks, and extra hidden form fields cleanly when accepting engagement rules.
+- **ScopeSentry v2.0.411 Integration Alignment**:
+  - Preserved `stoppedByUser` pause states on non-terminal tasks, mapped missing-task errors cleanly, and omitted default `scanProfile` so `create_scan_task` inherits templates cleanly.
+- **Program Routing & Banner Polish**:
+  - Opening `/programs/<platform>`, with or without a trailing slash, redirects to the Programs list filtered to that platform.
+  - HuntDeck Public has a shorter banner with a single self-hosting link, with feedback and X links in the sidebar.
 
 ## [2.7.0] - 2026-12-07
 
@@ -828,7 +853,8 @@ The first public release.
   it begins with months of history for the public programs
   (`HUNTDECK_SEED_URL=off` to start empty).
 
-[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.7.0...HEAD
+[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.7.2...HEAD
+[2.7.2]: https://github.com/NightGlowww/huntdeck/compare/v2.7.0...v2.7.2
 [2.7.0]: https://github.com/NightGlowww/huntdeck/compare/v2.6.5...v2.7.0
 [1.10.7]: https://github.com/NightGlowww/huntdeck/compare/v1.10.6...v1.10.7
 

@@ -5,6 +5,7 @@ name: ci
 on:
   push:
     branches: [main]
+    tags: ['v*']
     paths-ignore:
       - 'docs/**'
       - 'README.md'
@@ -21,7 +22,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: cicd-${{ github.ref }}
+  group: cicd-prod
   cancel-in-progress: false
 
 env:
@@ -49,7 +50,9 @@ jobs:
         run: |
           set -euo pipefail
           base="${{ github.event.before }}"
-          if [ -z "$base" ] || [[ "$base" =~ ^0+$ ]] || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            base="$(git describe --tags --abbrev=0 --match 'v*' HEAD^ 2>/dev/null || true)"
+          elif [ -z "$base" ] || [[ "$base" =~ ^0+$ ]] || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
             if git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
               base="$(git rev-parse HEAD~1)"
             else
@@ -204,7 +207,11 @@ jobs:
       - name: Deploy to 1.15.46.212
         run: |
           git fetch --tags --force || true
-          DEPLOY_VERSION="$(bash scripts/version.sh)"
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            DEPLOY_VERSION="${{ github.ref_name }}"
+          else
+            DEPLOY_VERSION="$(bash scripts/version.sh)"
+          fi
           echo "DEPLOY_VERSION=$DEPLOY_VERSION" >> "$GITHUB_ENV"
           SKIP_TESTS=1 APT_MIRROR=mirrors.cloud.tencent.com DEPLOY_VERSION="$DEPLOY_VERSION" bash scripts/deploy.sh --host 1.15.46.212 --mode binary
 

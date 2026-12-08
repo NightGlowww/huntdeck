@@ -31,11 +31,17 @@ func TestRetryOnlyClearsFailedTasks(t *testing.T) {
 	if err := e.store.SetHandoffState(ctx, "task-failed", "failed", 4, time.Now()); err != nil {
 		t.Fatal(err)
 	}
+	if err := e.store.MarkHandedOff(ctx, cands("p.example.com", "bugcrowd"), "task-paused"); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.store.SetHandoffState(ctx, "task-paused", "paused", 2, time.Now()); err != nil {
+		t.Fatal(err)
+	}
 	if err := e.store.SetHandoffState(ctx, "task-running", "running", 1, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 
-	form := url.Values{"task": {"task-failed", "task-running"}}
+	form := url.Values{"task": {"task-failed", "task-paused", "task-running"}}
 	res, _ := e.do(e.client(), "POST", "/scan/retry", form, nil)
 	if res.StatusCode != 303 {
 		t.Fatalf("retry = %d, want a redirect back to the page", res.StatusCode)
@@ -53,7 +59,7 @@ func TestRetryOnlyClearsFailedTasks(t *testing.T) {
 	if n != 1 {
 		t.Fatalf("handoffs left = %d, want only the running one", n)
 	}
-	if !strings.Contains(body, "1 target(s) are back in the queue.") {
+	if !strings.Contains(body, "2 target(s) are back in the queue.") {
 		t.Error("the page does not say what the retry did")
 	}
 }

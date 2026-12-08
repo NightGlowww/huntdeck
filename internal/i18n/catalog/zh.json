@@ -3634,6 +3634,23 @@
   "Sync now": "立即同步",
   "Saved: report sync settings updated.": "已保存：报告同步设置已更新。",
   "Cleared all stored report write-ups from the database.": "已从数据库中清除所有已保存的报告正文。",
-  "Mobile navigation": "移动端导航"
+  "Mobile navigation": "移动端导航",
+  "%d task(s) could not be stopped on the scanner.": "扫描器上有 %d 条任务未能停止。",
+  "Filter tasks by state": "按状态筛选任务",
+  "No scan tasks match this state filter.": "当前状态下没有匹配的扫描任务。",
+  "Queue": "队列",
+  "Retry applies to failed, paused, or missing tasks; stop pauses queued or running tasks on ScopeSentry.": "重发仅适用于失败、已暂停或扫描器已不存在的任务；停止会在 ScopeSentry 上暂停排队或运行中的任务。",
+  "Scanner nodes": "扫描节点",
+  "Show all tasks": "查看全部任务",
+  "Stop chosen tasks": "停止所选任务",
+  "Stop the selected queued or running tasks on ScopeSentry?": "确定要在 ScopeSentry 上停止所选的排队或运行中任务吗？",
+  "Stopped %d scan task(s) on the scanner.": "已在扫描器上停止 %d 条扫描任务。",
+  "The scanner runs one task per node at a time and caps each node queue at %d tasks; a handoff every minute or so keeps the queue flowing.": "每个节点一次只运行一条任务，队列上限为 %d 条；约每分钟派发一批可保持队列顺畅流动。",
+  "online": "在线",
+  "showing %d": "当前显示 %d 条",
+  "only a failed, paused, or missing task can be handed over again": "仅失败、已暂停或扫描器已不存在的任务可以重新派发",
+  "only a queued, running, or unread task can be stopped": "仅排队中、进行中或尚未读取的任务可以停止",
+  "no scanner is configured": "未配置扫描器",
+  "no task was chosen": "未选择任务"
  }
 }

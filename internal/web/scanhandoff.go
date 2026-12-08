@@ -65,6 +65,8 @@ func (s *server) scanPage(w http.ResponseWriter, r *http.Request) {
 	// The three POSTs redirect back here with what happened; without reading
 	// their query a failed handoff looked like a page that did nothing at all.
 	q := r.URL.Query()
+	d.StateFilter = normalizeScanStateFilter(q.Get("state"))
+	d.EffectiveMaxQueue = scanhandoff.EffectiveMaxQueue(d.Config.MaxQueue)
 	d.Saved = q.Get("saved") != ""
 	d.Created = q.Get("created")
 	d.Failure = q.Get("error")
@@ -72,6 +74,8 @@ func (s *server) scanPage(w http.ResponseWriter, r *http.Request) {
 		d.BusyKey, d.Busy = decodeScanBusy(busy)
 	}
 	d.Retried, _ = strconv.Atoi(q.Get("retried"))
+	d.Stopped, _ = strconv.Atoi(q.Get("stopped"))
+	d.StopFailed, _ = strconv.Atoi(q.Get("stop_failed"))
 	if q.Get("read") != "" {
 		d.Read, _ = strconv.Atoi(q.Get("read"))
 		d.ReadDone, _ = strconv.Atoi(q.Get("done"))
@@ -104,19 +108,21 @@ func (s *server) scanPage(w http.ResponseWriter, r *http.Request) {
 	d.ReadBatch = s.ScanReadBatch
 	if counts, cerr := s.Store.HandoffStates(r.Context()); cerr == nil {
 		d.ScanCounts = counts
+		for _, n := range counts {
+			d.TotalCount += n
+		}
 	}
 	if at, ok, cerr := s.Store.LastHandoffRead(r.Context()); cerr == nil {
 		d.LastRead, d.ReadKnown = at, ok
 	}
-	if tasks, terr := s.Store.HandoffTasks(r.Context(), 40); terr == nil {
-		d.RecentState = make(map[string]store.HandoffTask, len(tasks))
-		for _, t := range tasks {
-			d.RecentState[t.TaskID] = t
-		}
-	}
-	if d.Recent, d.RecentOrder, err = s.Store.RecentHandoffs(r.Context(), 8); err != nil && d.WaitingError == "" {
+	if d.Recent, d.RecentOrder, err = s.Store.RecentHandoffsFiltered(r.Context(), d.StateFilter, 30); err != nil && d.WaitingError == "" {
 		d.WaitingErrorKey = "could not read the recent handoffs"
 		d.WaitingError = err.Error()
+	}
+	if len(d.RecentOrder) > 0 {
+		if tasks, terr := s.Store.HandoffTasksByID(r.Context(), d.RecentOrder); terr == nil {
+			d.RecentState = tasks
+		}
 	}
 	if !d.Off {
 		d.SettingsReturnContext, err = s.scanReturnToken(selection, selection, "settings")
@@ -237,52 +243,160 @@ func (s *server) scanReadNow(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/scan?"+q.Encode(), http.StatusSeeOther)
 }
 
-// scanRetry puts targets back in the queue: a task that failed, or that the
-// scanner no longer has, is cleared from the handoffs so the next run picks its
-// targets up again. Without it the only way back was a CLI on the host.
+// scanRetry puts targets back in the queue: a task that failed, paused, or that
+// the scanner no longer has is cleared from the handoffs so the next run picks
+// its targets up again.
 //
-// Only tasks whose last read says failed or gone are accepted: clearing a
-// running task would hand the same targets out twice.
+// Only tasks whose last read says failed, paused, or gone are accepted: clearing
+// a queued, running, or finished task would hand the same targets out twice.
 func (s *server) scanRetry(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 8<<10)
 	if err := r.ParseForm(); err != nil {
 		http.Redirect(w, r, "/scan?error="+urlQuery(err.Error()), http.StatusSeeOther)
 		return
 	}
+	backState := normalizeScanStateFilter(r.PostFormValue("state"))
 	ids := r.PostForm["task"]
 	if len(ids) == 0 {
-		http.Redirect(w, r, "/scan?error="+urlQuery("no task was chosen"), http.StatusSeeOther)
+		http.Redirect(w, r, scanRedirectURL(backState, map[string]string{"error": "no task was chosen"}), http.StatusSeeOther)
 		return
 	}
-	states, err := s.Store.HandoffTasks(r.Context(), 200)
+	states, err := s.Store.HandoffTasksByID(r.Context(), ids)
 	if err != nil {
 		s.Log.WarnContext(r.Context(), "scan: cannot read the tasks", "error", err)
-		http.Redirect(w, r, "/scan?error="+urlQuery(err.Error()), http.StatusSeeOther)
+		http.Redirect(w, r, scanRedirectURL(backState, map[string]string{"error": err.Error()}), http.StatusSeeOther)
 		return
 	}
-	retryable := map[string]bool{}
-	for _, t := range states {
-		if t.State == "failed" || t.State == "gone" {
-			retryable[t.TaskID] = true
-		}
-	}
 	var clear []string
+	seen := map[string]bool{}
 	for _, id := range ids {
-		if retryable[id] {
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		t, ok := states[id]
+		if !ok {
+			continue
+		}
+		if t.State == "failed" || t.State == "gone" || t.State == "paused" {
 			clear = append(clear, id)
 		}
 	}
 	if len(clear) == 0 {
-		http.Redirect(w, r, "/scan?error="+urlQuery("only a failed or missing task can be handed over again"), http.StatusSeeOther)
+		http.Redirect(w, r, scanRedirectURL(backState, map[string]string{"error": "only a failed, paused, or missing task can be handed over again"}), http.StatusSeeOther)
 		return
 	}
 	n, err := s.Store.ClearHandoffs(r.Context(), clear)
 	if err != nil {
 		s.Log.WarnContext(r.Context(), "scan: cannot clear the handoffs", "error", err)
-		http.Redirect(w, r, "/scan?"+url.Values{"error": {err.Error()}}.Encode(), http.StatusSeeOther)
+		http.Redirect(w, r, scanRedirectURL(backState, map[string]string{"error": err.Error()}), http.StatusSeeOther)
 		return
 	}
-	http.Redirect(w, r, "/scan?retried="+strconv.Itoa(n), http.StatusSeeOther)
+	http.Redirect(w, r, scanRedirectURL(backState, map[string]string{"retried": strconv.Itoa(n)}), http.StatusSeeOther)
+}
+
+// scanStop asks ScopeSentry to stop queued, running, or unread tasks and records
+// stopped tasks as paused locally so they can be retried or cleaned up cleanly.
+func (s *server) scanStop(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 8<<10)
+	if err := r.ParseForm(); err != nil {
+		http.Redirect(w, r, "/scan?error="+urlQuery(err.Error()), http.StatusSeeOther)
+		return
+	}
+	backState := normalizeScanStateFilter(r.PostFormValue("state"))
+	if s.ScanKey.Reveal() == "" {
+		http.Redirect(w, r, scanRedirectURL(backState, map[string]string{"error": "no scanner is configured"}), http.StatusSeeOther)
+		return
+	}
+	ids := r.PostForm["task"]
+	if len(ids) == 0 {
+		http.Redirect(w, r, scanRedirectURL(backState, map[string]string{"error": "no task was chosen"}), http.StatusSeeOther)
+		return
+	}
+	states, err := s.Store.HandoffTasksByID(r.Context(), ids)
+	if err != nil {
+		s.Log.WarnContext(r.Context(), "scan: cannot read the tasks", "error", err)
+		http.Redirect(w, r, scanRedirectURL(backState, map[string]string{"error": err.Error()}), http.StatusSeeOther)
+		return
+	}
+	var stoppable []string
+	seen := map[string]bool{}
+	for _, id := range ids {
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		t, ok := states[id]
+		if !ok {
+			continue
+		}
+		if t.State == "queued" || t.State == "running" || t.State == "" {
+			stoppable = append(stoppable, id)
+		}
+	}
+	if len(stoppable) == 0 {
+		http.Redirect(w, r, scanRedirectURL(backState, map[string]string{"error": "only a queued, running, or unread task can be stopped"}), http.StatusSeeOther)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	defer cancel()
+	client := s.scanClient()
+	now := s.Store.Now()
+	stopped, failed := 0, 0
+	for _, id := range stoppable {
+		err := client.StopTask(ctx, id)
+		if errors.Is(err, scopesentry.ErrUnknownTask) {
+			if serr := s.Store.SetHandoffState(ctx, id, "gone", -1, now); serr != nil {
+				s.Log.WarnContext(ctx, "scan: mark unknown stopped task gone failed", "task", id, "error", serr)
+				failed++
+			}
+			continue
+		}
+		if err != nil {
+			s.Log.WarnContext(ctx, "scan: stop task failed", "task", id, "error", err)
+			failed++
+			continue
+		}
+		if serr := s.Store.SetHandoffState(ctx, id, "paused", 2, now); serr != nil {
+			s.Log.WarnContext(ctx, "scan: record paused state failed", "task", id, "error", serr)
+			failed++
+			continue
+		}
+		stopped++
+	}
+	params := map[string]string{}
+	if stopped > 0 {
+		params["stopped"] = strconv.Itoa(stopped)
+	}
+	if failed > 0 {
+		params["stop_failed"] = strconv.Itoa(failed)
+	}
+	http.Redirect(w, r, scanRedirectURL(backState, params), http.StatusSeeOther)
+}
+
+func scanRedirectURL(state string, extra map[string]string) string {
+	q := url.Values{}
+	if state != "" {
+		q.Set("state", state)
+	}
+	for k, v := range extra {
+		if v != "" {
+			q.Set(k, v)
+		}
+	}
+	if len(q) == 0 {
+		return "/scan"
+	}
+	return "/scan?" + q.Encode()
+}
+
+func normalizeScanStateFilter(raw string) string {
+	switch strings.TrimSpace(raw) {
+	case "queued", "running", "paused", "failed", "done", "gone", "unread":
+		return strings.TrimSpace(raw)
+	default:
+		return ""
+	}
 }
 
 // handOffSelection uses the same guarded execution path as scheduled and CLI work.
@@ -314,6 +428,7 @@ type scanPageData struct {
 	HandoffReturnContext  string
 	SettingsReturnContext string
 	Config                store.ScanConfig
+	EffectiveMaxQueue     int
 	Templates             []scopesentry.Template
 	Nodes                 []scopesentry.Node
 	Waiting               []store.ScanCandidate
@@ -335,6 +450,8 @@ type scanPageData struct {
 	// an evening to notice by hand.
 	WaitingSince string
 	// Recent are the tasks handed over lately, by the id the scanner gave back.
+	StateFilter string
+	TotalCount  int
 	Recent      map[string]store.HandoffBatch
 	RecentOrder []string
 	// ScanCounts is how many targets sit in each state, and LastRead when the
@@ -360,8 +477,10 @@ type scanPageData struct {
 	ReadLimited bool
 	ReadTried   bool
 	// Retried is how many handoff rows a retry cleared: those targets are back in
-	// the queue for the next run.
-	Retried int
+	// the queue for the next run. Stopped/StopFailed report tasks paused on the scanner.
+	Retried    int
+	Stopped    int
+	StopFailed int
 	// Busy / BusyKey is the scanner refusing for capacity: nothing failed, it is full.
 	BusyKey string
 	Busy    string
