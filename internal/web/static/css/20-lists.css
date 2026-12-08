@@ -37,12 +37,12 @@ table.fixed.flist td.asset { white-space: nowrap; }
 .qlist th.c-prog { width: 210px; }
 .qlist th.c-qscore { width: 100px; }
 .qlist td.c-qscore { padding-right: 18px; }
-.qscore-wrap { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 5px; width: 62px; }
-.qmeter { display: block; width: 100%; height: 5px; flex: none; overflow: visible; }
+.qscore-wrap { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 5px; width: 64px; }
+.qmeter { display: block; width: 100%; height: 6px; flex: none; overflow: visible; }
 .qmeter-bg { fill: var(--surface-3); }
 .qmeter-fill { fill: var(--accent); }
-.qscore { font-family: var(--sans); font-size: calc(14px * var(--fs, 1)); font-weight: 650; line-height: 1.25; color: var(--text); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
-.qlist .why-score .factors { display: grid; gap: 4px; min-width: 150px; margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--border); }
+.qscore { font-family: var(--mono); font-size: calc(16px * var(--fs, 1)); font-weight: 700; line-height: 1.2; color: var(--accent); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.qlist .why-score .factors { display: grid; gap: 4px; min-width: 150px; margin-top: 8px; }
 .qlist .why-score .factors li { display: grid; grid-template-columns: minmax(0, 1fr) 42px auto; align-items: center; gap: 6px; }
 .qlist .why-score .factors li.loss { grid-template-columns: auto 1fr; }
 .qlist .why-score .factors li.loss .muted { text-align: right; }
@@ -102,4 +102,11 @@ tbody tr[data-href] { cursor: pointer; }
   .dlist th.c-votes { width: 64px; }
   .dlist th.c-date { width: 96px; }
   .paylist th.c-took { width: 78px; }
+}
+@media (max-width: 900px) {
+  table.fixed.flist.cards td { height: auto; white-space: normal; }
+  table.fixed.flist.cards td.asset,
+  table.fixed.flist.cards td.c-detail,
+  table.fixed.flist.cards td.c-report { white-space: normal; overflow-wrap: anywhere; }
+  table.fixed.flist.cards td .view { margin-left: 0; margin-top: 4px; display: inline-flex; }
 }

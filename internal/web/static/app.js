@@ -381,6 +381,7 @@ mount((_root, signal) => {
 (() => {
   const btn = document.querySelector("[data-nav-toggle]");
   if (!btn) return;
+  const dockBtn = document.querySelector("[data-nav-toggle-dock]");
   const bar = btn.closest(".sidebar");
   const panel = bar.querySelector(".sidebar-panel");
   const backdrop = bar.querySelector("[data-nav-close]");
@@ -388,6 +389,11 @@ mount((_root, signal) => {
   const mobile = matchMedia("(max-width: 700px)");
   let savedScroll = 0;
   let blocked = [];
+  let opener = btn;
+  const syncExpanded = (expanded) => {
+    btn.setAttribute("aria-expanded", String(expanded));
+    if (dockBtn) dockBtn.setAttribute("aria-expanded", String(expanded));
+  };
   const close = (restoreFocus = false) => {
     if (!bar.classList.contains("nav-open")) return;
     bar.classList.remove("nav-open");
@@ -396,16 +402,19 @@ mount((_root, signal) => {
     bar.removeAttribute("role");
     bar.removeAttribute("aria-modal");
     bar.removeAttribute("aria-label");
-    btn.setAttribute("aria-expanded", "false");
+    syncExpanded(false);
     btn.removeAttribute("aria-label");
+    if (dockBtn) dockBtn.removeAttribute("aria-label");
     backdrop.hidden = true;
     blocked.forEach((el) => { el.inert = false; });
     blocked = [];
     window.scrollTo({ top: savedScroll, behavior: "instant" });
-    if (restoreFocus) btn.focus({ preventScroll: true });
+    if (restoreFocus && opener?.isConnected) opener.focus({ preventScroll: true });
+    opener = btn;
   };
-  const open = () => {
+  const open = (trigger = btn) => {
     if (!mobile.matches) return;
+    opener = trigger || btn;
     savedScroll = window.scrollY;
     root.style.setProperty("--nav-scroll-top", `-${savedScroll}px`);
     root.classList.add("mobile-nav-open");
@@ -413,16 +422,18 @@ mount((_root, signal) => {
     bar.setAttribute("role", "dialog");
     bar.setAttribute("aria-modal", "true");
     bar.setAttribute("aria-label", bar.querySelector("nav").getAttribute("aria-label"));
-    btn.setAttribute("aria-expanded", "true");
+    syncExpanded(true);
     btn.setAttribute("aria-label", backdrop.getAttribute("aria-label"));
+    if (dockBtn) dockBtn.setAttribute("aria-label", backdrop.getAttribute("aria-label"));
     backdrop.hidden = false;
-    blocked = [...document.querySelectorAll("main, .demo-banner, .skip-link, .to-top")].filter((el) => !el.inert);
+    blocked = [...document.querySelectorAll("main, .demo-banner, .skip-link, .to-top, .mob-dock")].filter((el) => !el.inert);
     blocked.forEach((el) => { el.inert = true; });
     panel.scrollTop = 0;
     (panel.querySelector('[aria-current="page"]') || panel.querySelector("a")).focus({ preventScroll: true });
     document.activeElement.scrollIntoView({ block: "nearest" });
   };
-  btn.addEventListener("click", () => bar.classList.contains("nav-open") ? close(true) : open());
+  btn.addEventListener("click", () => bar.classList.contains("nav-open") ? close(true) : open(btn));
+  if (dockBtn) dockBtn.addEventListener("click", () => bar.classList.contains("nav-open") ? close(true) : open(dockBtn));
   backdrop.addEventListener("click", () => close(true));
   bar.addEventListener("click", (e) => { if (e.target.closest("a[href]")) close(true); });
   document.addEventListener("huntdeck:close-nav", () => close(true));

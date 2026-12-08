@@ -28,7 +28,8 @@
   font-weight: 650; letter-spacing: .07em; text-align: left; text-transform: uppercase; vertical-align: bottom; } /* as thead th (04-tables.css) */
 .ov-table th:first-child { width: 170px; }
 .ov-table th small { display: block; color: var(--faint); font-size: calc(10.5px * var(--fs, 1)); font-weight: 400; letter-spacing: 0; text-transform: none; }
-.ov-table td { padding: 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.ov-table td { padding: 12px; border-bottom: 1px solid var(--border); vertical-align: top; transition: background-color .12s ease; }
+.ov-table tbody tr:not(.ov-all):hover td { background: var(--row-hover); }
 .ov-table td:first-child { vertical-align: middle; }
 .ov-table :is(th, td):first-child { padding-left: 16px; }
 .ov-table :is(th, td):last-child { padding-right: 16px; }
@@ -93,10 +94,10 @@ a.ov-plat:hover .ov-go { color: var(--accent); transform: translateX(2px); }
 @media (max-width: 700px) {
   .ov-table tr, .ov-table.ov-programs tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ov-table:not(.ov-programs) td:last-child { grid-column: 1 / -1; }
-  .ov-table td { padding: 9px 12px; }
+  .ov-table td { padding: 10px 12px; min-width: 0; overflow-wrap: anywhere; }
   .ov-tile .l { white-space: normal; }
   .ov-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ov-tile { padding: 10px 12px; border-top: 0; border-left: 1px solid var(--border); }
+  .ov-tile { padding: 11px 12px; border-top: 0; border-left: 1px solid var(--border); }
   .ov-tile .v { font-size: calc(20px * var(--fs, 1)); }
   .ov-tile:nth-child(odd) { border-left: 0; }
   .ov-tile:nth-child(n + 3) { border-top: 1px solid var(--border); }

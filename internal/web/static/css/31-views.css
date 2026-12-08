@@ -6,7 +6,7 @@
 .fgroups > .myviews .tb-menu { position: static; }
 .fgroups > .myviews .tb-menu .menu { top: calc(100% - 6px); left: 0; right: 0; min-width: 0; max-width: none; }
 .myviews .vcount:empty { display: none; }
-.myviews .vcount { min-width: 16px; padding: 0 5px; border-radius: 8px; background: var(--accent-weak); color: var(--accent); font-size: calc(11px * var(--fs, 1)); }
+.myviews .vcount { min-width: 18px; padding: 1px 6px; border-radius: 999px; background: var(--accent-weak); color: var(--accent); font-size: calc(11px * var(--fs, 1)); font-variant-numeric: tabular-nums; }
 .myviews .tb-menu .menu { min-width: 260px; max-width: 340px; left: 0; right: auto; }
 .panel-head .myviews .tb-menu .menu { left: auto; right: 0; }
 .views-menu { grid-template-columns: minmax(0, 1fr); }
@@ -27,8 +27,8 @@
 .views-tools button:hover, .views-tools button:focus-visible { background: var(--row-hover); color: var(--text); }
 .views-tools button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .myviews .vstatus { color: var(--muted); font-size: calc(12px * var(--fs, 1)); }
-.vdialog { width: min(380px, calc(100vw - 32px)); padding: 18px 20px; border: 1px solid var(--border-input); border-radius: var(--radius);
-  background: var(--surface); color: var(--text); box-shadow: 0 16px 48px rgba(0, 0, 0, .3); }
+.vdialog { width: min(380px, calc(100vw - 32px)); padding: 20px; border: 1px solid var(--border-input); border-radius: var(--radius-lg, var(--radius));
+  background: var(--surface); color: var(--text); box-shadow: var(--shadow-pop); }
 .vdialog::backdrop { background: rgba(0, 0, 0, .35); }
 .vdialog h2 { margin: 0 0 8px; font-size: calc(15px * var(--fs, 1)); }
 .vdialog p { margin: 0 0 10px; }
@@ -40,4 +40,8 @@
 .vdialog .ask-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
 @media (max-width: 1600px) {
   .fgroups > .myviews .tb-menu .menu { left: 0; right: auto; min-width: min(260px, 90vw); max-width: min(340px, 90vw); }
+}
+@media (max-width: 700px) {
+  .views-menu .vrow .vact { width: 36px; height: 36px; }
+  .views-tools button { min-height: 40px; }
 }

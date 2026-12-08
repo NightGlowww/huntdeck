@@ -9,13 +9,13 @@
 /* Shared integration header & strip (also used by mcp/scan/notifications/accounts). */
 .integration-page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin: 0 0 18px; }
 .integration-page-head > div:first-child { min-width: 0; }
-.integration-page-head h1 { color: var(--text); font-size: calc(24px * var(--fs, 1)); line-height: 1.2; }
-.integration-page-head p { margin: 7px 0 0; color: var(--muted); line-height: 1.5; }
+.integration-page-head h1 { color: var(--text); font-size: calc(24px * var(--fs, 1)); line-height: 1.2; letter-spacing: -0.015em; }
+.integration-page-head p { margin: 7px 0 0; color: var(--muted); line-height: 1.5; text-wrap: pretty; }
 .integration-page-head .button { flex: none; }
 .integration-status-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; margin-top: 14px; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); background: var(--border); box-shadow: var(--shadow-card); }
-.integration-status-strip > div { display: grid; gap: 3px; min-height: 74px; padding: 12px 14px; background: var(--surface); }
+.integration-status-strip > div { display: grid; gap: 3px; min-width: 0; min-height: 74px; padding: 13px 16px; background: var(--surface); overflow-wrap: anywhere; }
 .integration-status-strip .status-label { color: var(--muted); font-size: calc(10.5px * var(--fs, 1)); font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
-.integration-status-strip b { color: var(--text); font-size: calc(15px * var(--fs, 1)); }
+.integration-status-strip b { color: var(--text); font-size: calc(16px * var(--fs, 1)); font-variant-numeric: tabular-nums; }
 .integration-status-strip .status-hint { color: var(--muted); font-size: calc(11.5px * var(--fs, 1)); }
 
 /* Portal header pills */
@@ -182,7 +182,7 @@
 .ep-body p { margin: 0; color: var(--text-2); }
 
 /* Parameter Schema Table */
-.ptab-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.ptab-wrap { max-width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 .ptab { width: 100%; border-collapse: collapse; }
 .ptab thead th { height: 32px; padding: 6px 12px; border-bottom: 1px solid var(--border); background: var(--surface-2);
   color: var(--muted); font-size: calc(10.5px * var(--fs, 1)); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; text-align: left; }
@@ -279,19 +279,29 @@ table.tokens td, table.tokens th { white-space: nowrap; }
 }
 @media (max-width: 700px) {
   .integration-page-head h1 { font-size: calc(21px * var(--fs, 1)); }
+  .integration-page-head .button { min-height: 40px; height: auto; }
   .apifilter input[type="search"] { min-height: 44px; font-size: max(16px, calc(16px * var(--fs, 1))); }
   .eps .credential-create input { min-height: 44px; font-size: max(16px, calc(16px * var(--fs, 1))); }
   .eps .credential-create button { min-height: 44px; }
   .try input { min-height: 44px; font-size: max(16px, calc(16px * var(--fs, 1))); }
   .try button { min-height: 44px; }
-  .api-resource { min-height: 36px; }
+  .api-resource { min-height: 38px; }
   .ep-summary-main b { white-space: normal; }
+  .ep-path { flex-wrap: wrap; gap: 6px 8px; }
+  .console-tabs { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .console-tabs::-webkit-scrollbar { display: none; }
+  .console-tab, .console-copy { min-height: 40px; padding: 0 12px; flex: none; }
+  .api-term-copy { min-height: 40px; height: auto; padding: 0 12px; }
+}
+@media (pointer: coarse) {
+  .api-term-copy { min-height: 38px; height: auto; padding: 0 12px; }
 }
 @media (max-width: 560px) {
   .api-start-head, .api-hero-body { padding: 14px; }
   .api-spec-bar > div { padding: 10px 14px; }
   .ep-summary { padding: 12px 14px; }
   .ep-doc, .ep-ex { padding: 14px; }
+  .console-head { flex-wrap: wrap; }
   .ptab td { overflow-wrap: anywhere; }
   .ptab-name { white-space: normal; }
   .try { flex-wrap: wrap; }

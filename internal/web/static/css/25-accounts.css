@@ -136,7 +136,7 @@
 .account-status .status-hint { grid-column: 1 / -1; }
 .acct-workbench { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 16px; align-items: start; margin-top: 12px; }
 .acct-rail { position: sticky; top: calc(72px + var(--db-h)); display: grid; gap: 3px; min-width: 0; padding: 8px;
-  border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-card); }
 .acct-rail-head { margin: 6px 8px 2px; color: var(--muted); font-size: calc(11px * var(--fs, 1)); font-weight: 700;
   letter-spacing: .07em; text-transform: uppercase; }
 .acct-rail-head:first-child { margin-top: 2px; }
@@ -199,6 +199,7 @@
 .ival-chip.on, .ival-chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-weak); color: var(--accent); font-weight: 600; }
 .src-rules { margin: 0 0 10px; padding-left: 18px; display: grid; gap: 4px; line-height: 1.5; }
 .src-schema-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.src-schema pre.code { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* ---- Layouts: after every base rule, never before ---- */
 @media (min-width: 1500px) {
@@ -220,14 +221,15 @@
 }
 @media (max-width: 959px) {
   .acct-workbench { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-  .acct-rail { position: relative; display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; overflow-x: auto;
-    max-width: 100%; padding: 8px; scrollbar-width: thin; -webkit-overflow-scrolling: touch;
-    scroll-padding-inline: 8px 24px; }
-  .acct-rail::after { content: ""; position: sticky; right: -8px; flex: 0 0 24px; align-self: stretch;
-    margin: -8px -8px -8px -24px; pointer-events: none;
-    background: linear-gradient(to right, transparent, var(--surface) 84%); }
+  .acct-rail { position: relative; display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; overflow-x: auto;
+    max-width: 100%; padding: 8px; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity; scroll-padding-inline: 8px 36px; }
+  .acct-rail::-webkit-scrollbar { display: none; }
+  .acct-rail::after { content: ""; position: sticky; right: -8px; flex: 0 0 34px; align-self: stretch;
+    margin: -8px -8px -8px -34px; pointer-events: none;
+    background: linear-gradient(to right, transparent, color-mix(in srgb, var(--surface) 92%, var(--bg)) 72%); }
   .acct-rail-head { display: none; }
-  .acct-nav-item { flex: none; min-height: 44px; padding: 6px 12px; border: 1px solid var(--border);
+  .acct-nav-item { flex: none; scroll-snap-align: start; min-height: 44px; padding: 6px 10px; border: 1px solid var(--border);
     background: var(--surface-2); white-space: nowrap; }
   .acct-nav-item.on,
   .acct-nav-item[aria-current="true"] { background: var(--accent-weak); border-color: var(--accent); }
@@ -250,7 +252,9 @@
   .acct-input select, .acct-input textarea { font-size: max(16px, calc(16px * var(--fs, 1))); min-height: 44px; }
   .acct-clear-face, .acct-actions button, .restart-bar button,
   .acct-disconnect > summary, .acct-disconnect button,
-  .acct-check button { min-height: 44px; }
+  .acct-check button, .src-bar button, .ival-chip { min-height: 44px; height: auto; }
+  .acct-more > summary { min-height: 44px; }
+  .acct-input { flex-wrap: wrap; }
   .signin-why .link { min-height: 44px; align-items: center; }
   .src-head { display: none; }
   .src-row { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); }

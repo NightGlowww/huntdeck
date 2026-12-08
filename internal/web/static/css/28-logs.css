@@ -181,6 +181,20 @@
 }
 
 @media (max-width: 700px) {
+  .logs-toolbar nav.seg {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .logs-toolbar nav.seg::-webkit-scrollbar {
+    display: none;
+  }
+  .logs-toolbar nav.seg a {
+    flex: none;
+    min-height: 38px;
+    white-space: nowrap;
+  }
   .logs-search {
     max-width: none;
     flex-basis: 100%;
@@ -194,8 +208,5 @@
   .logs-actions .button {
     min-height: 44px;
     height: auto;
-  }
-  .logs-toolbar nav.seg a {
-    min-height: 36px;
   }
 }

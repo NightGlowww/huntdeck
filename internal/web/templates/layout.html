@@ -231,6 +231,13 @@
     </div>
   </main>
 </div>
+<nav class="mob-dock" aria-label="{{T "Mobile navigation"}}">
+  <a href="/"{{if eq .Nav "dashboard"}} aria-current="page"{{end}}><span class="mob-dock-ico"><svg class="i" aria-hidden="true"><use href="#i-grid"/></svg></span><span class="mob-dock-lbl">{{T "Hunt board"}}</span></a>
+  <a href="/queue"{{if eq .Nav "queue"}} aria-current="page"{{end}}><span class="mob-dock-ico"><svg class="i" aria-hidden="true"><use href="#i-compass"/></svg></span><span class="mob-dock-lbl">{{T "Hunt queue"}}</span></a>
+  <a href="/programs"{{if eq .Nav "programs"}} aria-current="page"{{end}}><span class="mob-dock-ico"><svg class="i" aria-hidden="true"><use href="#i-list"/></svg></span><span class="mob-dock-lbl">{{T "Programs"}}</span></a>
+  <a href="/reports"{{if or (eq .Nav "reports") (eq .Nav "analytics")}} aria-current="page"{{end}}><span class="mob-dock-ico"><svg class="i" aria-hidden="true"><use href="#i-flag"/></svg></span><span class="mob-dock-lbl">{{T "Reports"}}</span></a>
+  <button type="button" class="mob-dock-more{{if and (ne .Nav "dashboard") (ne .Nav "queue") (ne .Nav "programs") (ne .Nav "reports") (ne .Nav "analytics")}} has-active{{end}}" data-nav-toggle-dock aria-controls="sidebar-panel" aria-expanded="false"><span class="mob-dock-ico"><svg class="i" aria-hidden="true"><use href="#i-menu"/></svg></span><span class="mob-dock-lbl">{{T "Menu"}}</span></button>
+</nav>
 </body>
 </html>
 

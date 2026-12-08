@@ -1,7 +1,10 @@
 /* A selected handoff keeps its context visible even before a scanner is set up. */
+.scan-selection { border-left: 3px solid var(--accent); }
 .scan-selection .panel-head { flex-wrap: wrap; gap: 8px 16px; }
-.scan-selection code, .scan-list code { overflow-wrap: anywhere; word-break: break-word; }
+.scan-selection .panel-body { display: grid; gap: 8px; }
+.scan-selection .panel-body p { margin: 0; line-height: 1.55; }
+.scan-selection code, .scan-list code { max-width: 100%; padding: 2px 7px; border: 1px solid var(--border); border-radius: var(--radius-badge); background: var(--surface-2); overflow-wrap: anywhere; word-break: break-word; }
 .scan-selection .panel-head .link { display: inline-flex; align-items: center; min-height: 32px; }
 @media (max-width: 700px) {
-  .scan-selection .panel-head .link, .scan-actions button { min-height: 44px; }
+  .scan-selection .panel-head .link, .scan-actions button { min-height: 44px; height: auto; }
 }

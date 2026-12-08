@@ -24,27 +24,34 @@
 
 /* ---------- feeds ---------- */
 .feed { margin: 0; padding: 0; list-style: none; }
-.feed li { display: grid; grid-template-columns: 62px 84px minmax(0, 1fr); align-items: start; gap: 10px; padding: 8px 16px; border-bottom: 1px solid var(--border); }
+.feed li { display: grid; grid-template-columns: 62px 84px minmax(0, 1fr); align-items: start; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--border); transition: background-color .12s ease; }
 .feed li:last-child { border-bottom: 0; }
 .feed li:hover { background: var(--row-hover); }
 .feed .when { padding-top: 1px; }
-.feed .what { min-width: 0; display: grid; gap: 2px; }
+.feed .what { min-width: 0; display: grid; gap: 3px; }
 .feed .who { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .feed .who a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .feed .detail { color: var(--text-2); font-size: calc(12.5px * var(--fs, 1)); overflow-wrap: anywhere; }
 .feed .detail.asset { color: var(--text); }
 
 dl.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); margin: 0; }
-dl.facts dt, dl.facts dd { padding: 7px 0; border-bottom: 1px solid var(--border); }
+dl.facts dt, dl.facts dd { padding: 8px 0; border-bottom: 1px solid var(--border); }
 dl.facts dt { padding-right: 18px; color: var(--muted); }
-dl.facts dd { margin: 0; text-align: right; }
+dl.facts dd { margin: 0; text-align: right; min-width: 0; overflow-wrap: anywhere; }
 dl.facts > :nth-last-child(-n+2) { border-bottom: 0; }
 
 .metaline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; color: var(--muted); }
 .metaline > * + *::before { content: "·"; margin: 0 9px; color: var(--faint); }
 .metaline b { color: var(--text-2); font-weight: 550; }
 /* The Changes list's orders, at the right of its header bar. */
-.activef .sorts { display: flex; align-items: center; gap: 4px; margin-left: auto; color: var(--muted); font-size: calc(12.5px * var(--fs, 1)); white-space: nowrap; }
-.activef .sortopt { padding: 2px 9px; border: 1px solid var(--border-input); border-radius: 12px; color: var(--muted); }
-.activef .sortopt.on { border-color: var(--accent); background: var(--accent-weak); color: var(--accent); font-weight: 600; }
+.activef .sorts { display: flex; align-items: center; gap: 5px; margin-left: auto; color: var(--muted); font-size: calc(12.5px * var(--fs, 1)); white-space: nowrap; }
+.activef .sortopt { display: inline-flex; align-items: center; height: 26px; padding: 0 11px; border: 1px solid var(--border-input); border-radius: 999px; background: var(--surface); color: var(--text-2);
+  font-size: calc(12px * var(--fs, 1)); font-weight: 550; transition: border-color .14s ease, background-color .14s ease, color .14s ease; }
+.activef .sortopt:hover { border-color: var(--accent); color: var(--accent); background: var(--surface-2); }
+.activef .sortopt.on { border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: var(--accent-weak); color: var(--accent); font-weight: 600; }
 .activef .sortopt small { font-size: calc(11px * var(--fs, 1)); font-weight: 500; }
+@media (max-width: 700px) {
+  .feed li { padding: 10px 14px; }
+  .feed .who { flex-wrap: wrap; gap: 4px 8px; }
+  .feed .who a { white-space: normal; overflow-wrap: anywhere; }
+}

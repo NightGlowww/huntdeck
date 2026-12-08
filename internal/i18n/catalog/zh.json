@@ -3633,6 +3633,7 @@
   "Sync now to pull this report's submitted description, proof of concept and impact from the platform.": "立即同步以从平台拉取该报告提交的漏洞描述、PoC 与危害影响。",
   "Sync now": "立即同步",
   "Saved: report sync settings updated.": "已保存：报告同步设置已更新。",
-  "Cleared all stored report write-ups from the database.": "已从数据库中清除所有已保存的报告正文。"
+  "Cleared all stored report write-ups from the database.": "已从数据库中清除所有已保存的报告正文。",
+  "Mobile navigation": "移动端导航"
  }
 }

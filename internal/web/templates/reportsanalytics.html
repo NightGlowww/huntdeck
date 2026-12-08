@@ -48,9 +48,9 @@
   <div class="panel-head"><h2>{{T "By severity"}}</h2><span class="aside">{{TF "bounties in %s" (or .Main "—")}}</span></div>
   <div class="table-wrap"><table class="atable">
     <thead><tr><th>{{T "Severity"}}</th><th class="num" title="{{T "Reports you submitted as this severity"}}">{{T "Submitted as"}}</th><th class="num" title="{{T "Reports rated this severity now"}}">{{T "Rated"}}</th><th class="num">{{T "Valid"}}</th><th class="num" title="{{T "Earned by reports rated this severity now"}}">{{T "Earned"}}</th><th class="num" title="{{T "Per paid report"}}">{{T "Average"}}</th></tr></thead>
-    <tbody>{{$m := .Main}}{{range .Severities}}<tr><td><span class="sev {{.Key}}">{{T .Label}}</span></td><td class="num">{{num .Submitted}}</td><td class="num"><span class="ibar-cell"><svg class="ibar" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="ibar-bg" width="100" height="4" rx="2"/><rect class="ibar-fill" width="{{$.Data.BarPct .Final $.Data.MaxSeverityReports}}" height="4" rx="2"/></svg><span class="ibar-n">{{num .Final}}</span></span></td><td class="num">{{num .Valid}}</td>
-      <td class="num">{{if .Earned}}<span title="{{moneyFull .Earned $m}}">{{money .Earned $m}}</span>{{else}}<span class="zero">—</span>{{end}}</td>
-      <td class="num">{{if .Paid}}{{money .Average $m}}{{else}}<span class="zero">—</span>{{end}}</td></tr>{{end}}</tbody>
+    <tbody>{{$m := .Main}}{{range .Severities}}<tr><td class="c-sev-lbl"><span class="sev {{.Key}}">{{T .Label}}</span></td><td class="num" data-label="{{T "Submitted as"}}">{{num .Submitted}}</td><td class="num" data-label="{{T "Rated"}}"><span class="ibar-cell"><svg class="ibar" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="ibar-bg" width="100" height="4" rx="2"/><rect class="ibar-fill" width="{{$.Data.BarPct .Final $.Data.MaxSeverityReports}}" height="4" rx="2"/></svg><span class="ibar-n">{{num .Final}}</span></span></td><td class="num" data-label="{{T "Valid"}}">{{num .Valid}}</td>
+      <td class="num" data-label="{{T "Earned"}}">{{if .Earned}}<span title="{{moneyFull .Earned $m}}">{{money .Earned $m}}</span>{{else}}<span class="zero">—</span>{{end}}</td>
+      <td class="num" data-label="{{T "Average"}}">{{if .Paid}}{{money .Average $m}}{{else}}<span class="zero">—</span>{{end}}</td></tr>{{end}}</tbody>
   </table></div>
 </section>
 <section class="panel bx" data-box="agreement" data-place="6 6" data-place-wide="6 6" data-title="{{T "Triage and your severity"}}">
@@ -71,10 +71,10 @@
   <div class="panel-head"><h2>{{T "Platforms"}}</h2></div>
   <div class="table-wrap"><table class="atable">
     <thead><tr><th>{{T "Platform"}}</th><th class="num">{{T "Reports"}}</th><th class="num">{{T "Valid"}}</th><th class="num">{{T "Acceptance"}}</th><th class="num">{{T "Duplicates"}}</th><th class="num">{{T "Earned"}}</th><th class="num" title="{{T "Your average time from submission to triage"}}">{{T "To triage"}}</th><th class="num" title="{{T "Your average time from submission to the first bounty"}}">{{T "To bounty"}}</th></tr></thead>
-    <tbody>{{range .Platforms}}<tr><td>{{template "ptag" .Platform}} {{platformLabel .Platform}}</td><td class="num"><span class="ibar-cell"><svg class="ibar" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="ibar-bg" width="100" height="4" rx="2"/><rect class="ibar-fill" width="{{$.Data.BarPct .Reports $.Data.MaxPlatformReports}}" height="4" rx="2"/></svg><span class="ibar-n">{{num .Reports}}</span></span></td><td class="num">{{num .Valid}}</td>
-      <td class="num">{{if $.Data.HasRate .Acceptance}}<span class="ibar-cell"><svg class="ibar" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="ibar-bg" width="100" height="4" rx="2"/><rect class="ibar-fill good" width="{{$.Data.RatePct .Acceptance}}" height="4" rx="2"/></svg><span class="ibar-n">{{$.Data.Pct .Acceptance}}</span></span>{{else}}<span class="zero">—</span>{{end}}</td><td class="num">{{$.Data.Pct .DuplicateRate}}</td>
-      <td class="num">{{range $i, $a := .Earned}}{{if $i}} + {{end}}<span title="{{moneyFull $a.Value $a.Currency}}">{{money $a.Value $a.Currency}}</span>{{else}}<span class="zero">—</span>{{end}}</td>
-      <td class="num">{{or ($.Data.Hours .Triage) "—"}}</td><td class="num">{{or ($.Data.Hours .Bounty) "—"}}</td></tr>{{end}}</tbody>
+    <tbody>{{range .Platforms}}<tr><td class="c-plat-lbl">{{template "ptag" .Platform}} {{platformLabel .Platform}}</td><td class="num" data-label="{{T "Reports"}}"><span class="ibar-cell"><svg class="ibar" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="ibar-bg" width="100" height="4" rx="2"/><rect class="ibar-fill" width="{{$.Data.BarPct .Reports $.Data.MaxPlatformReports}}" height="4" rx="2"/></svg><span class="ibar-n">{{num .Reports}}</span></span></td><td class="num" data-label="{{T "Valid"}}">{{num .Valid}}</td>
+      <td class="num" data-label="{{T "Acceptance"}}">{{if $.Data.HasRate .Acceptance}}<span class="ibar-cell"><svg class="ibar" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="ibar-bg" width="100" height="4" rx="2"/><rect class="ibar-fill good" width="{{$.Data.RatePct .Acceptance}}" height="4" rx="2"/></svg><span class="ibar-n">{{$.Data.Pct .Acceptance}}</span></span>{{else}}<span class="zero">—</span>{{end}}</td><td class="num" data-label="{{T "Duplicates"}}">{{$.Data.Pct .DuplicateRate}}</td>
+      <td class="num" data-label="{{T "Earned"}}">{{range $i, $a := .Earned}}{{if $i}} + {{end}}<span title="{{moneyFull $a.Value $a.Currency}}">{{money $a.Value $a.Currency}}</span>{{else}}<span class="zero">—</span>{{end}}</td>
+      <td class="num" data-label="{{T "To triage"}}">{{or ($.Data.Hours .Triage) "—"}}</td><td class="num" data-label="{{T "To bounty"}}">{{or ($.Data.Hours .Bounty) "—"}}</td></tr>{{end}}</tbody>
   </table></div>
 </section>
 <section class="panel bx" data-box="times" data-place="0 12" data-place-wide="6 6" data-title="{{T "Your times against the programs'"}}">
@@ -82,12 +82,12 @@
   <div class="table-wrap"><table class="atable times">
     <thead><tr><th class="c-prog">{{T "All programs"}}</th><th class="num">{{T "First response"}}</th><th class="num">{{T "Triage"}}</th><th class="num">{{T "Bounty"}}</th><th class="num">{{T "Resolution"}}</th></tr></thead>
     <tbody>
-      <tr class="overall"><td>{{T "Your average"}}</td>{{with .Times}}<td class="num" title="{{TF "median %s" ($.Data.Median .FirstResponse)}}">{{or ($.Data.Hours .FirstResponse) "—"}}</td><td class="num" title="{{TF "median %s" ($.Data.Median .Triage)}}">{{or ($.Data.Hours .Triage) "—"}}</td><td class="num" title="{{TF "median %s" ($.Data.Median .Bounty)}}">{{or ($.Data.Hours .Bounty) "—"}}</td><td class="num" title="{{TF "median %s" ($.Data.Median .Resolution)}}">{{or ($.Data.Hours .Resolution) "—"}}</td>{{end}}</tr>
+      <tr class="overall"><td class="c-prog">{{T "Your average"}}</td>{{with .Times}}<td class="num" data-label="{{T "First response"}}" title="{{TF "median %s" ($.Data.Median .FirstResponse)}}">{{or ($.Data.Hours .FirstResponse) "—"}}</td><td class="num" data-label="{{T "Triage"}}" title="{{TF "median %s" ($.Data.Median .Triage)}}">{{or ($.Data.Hours .Triage) "—"}}</td><td class="num" data-label="{{T "Bounty"}}" title="{{TF "median %s" ($.Data.Median .Bounty)}}">{{or ($.Data.Hours .Bounty) "—"}}</td><td class="num" data-label="{{T "Resolution"}}" title="{{TF "median %s" ($.Data.Median .Resolution)}}">{{or ($.Data.Hours .Resolution) "—"}}</td>{{end}}</tr>
       {{range .Compared}}<tr><td class="c-prog">{{template "aprog" .}}</td>
-        {{template "atime" (list ($.Data.Hours .Yours.FirstResponse) ($.Data.Published .Theirs.FirstResponse) ($.Data.Versus .Yours.FirstResponse .Theirs.FirstResponse))}}
-        {{template "atime" (list ($.Data.Hours .Yours.Triage) ($.Data.Published (or .Theirs.Triage .Theirs.Validation)) ($.Data.Versus .Yours.Triage (or .Theirs.Triage .Theirs.Validation)))}}
-        {{template "atime" (list ($.Data.Hours .Yours.Bounty) ($.Data.Published .Theirs.Bounty) ($.Data.Versus .Yours.Bounty .Theirs.Bounty))}}
-        {{template "atime" (list ($.Data.Hours .Yours.Resolution) ($.Data.Published .Theirs.Resolution) ($.Data.Versus .Yours.Resolution .Theirs.Resolution))}}</tr>{{end}}
+        {{template "atime" (list ($.Data.Hours .Yours.FirstResponse) ($.Data.Published .Theirs.FirstResponse) ($.Data.Versus .Yours.FirstResponse .Theirs.FirstResponse) (T "First response"))}}
+        {{template "atime" (list ($.Data.Hours .Yours.Triage) ($.Data.Published (or .Theirs.Triage .Theirs.Validation)) ($.Data.Versus .Yours.Triage (or .Theirs.Triage .Theirs.Validation)) (T "Triage"))}}
+        {{template "atime" (list ($.Data.Hours .Yours.Bounty) ($.Data.Published .Theirs.Bounty) ($.Data.Versus .Yours.Bounty .Theirs.Bounty) (T "Bounty"))}}
+        {{template "atime" (list ($.Data.Hours .Yours.Resolution) ($.Data.Published .Theirs.Resolution) ($.Data.Versus .Yours.Resolution .Theirs.Resolution) (T "Resolution"))}}</tr>{{end}}
     </tbody>
   </table></div>
   <p class="panel-foot">{{T "Green: quicker for you than the program's published average by a fifth or more; red: slower. Programs publish averages over recent months; yours cover the range shown."}}</p>
@@ -96,8 +96,8 @@
   <div class="panel-head"><h2>{{T "Top programs"}}</h2><span class="aside">{{TF "by earnings in %s, then valid reports" (or .Main "—")}}</span></div>
   <div class="table-wrap"><table class="atable">
     <thead><tr><th class="c-prog">{{T "Program"}}</th><th class="num">{{T "Reports"}}</th><th class="num">{{T "Valid"}}</th><th class="num">{{T "Duplicates"}}</th><th class="num">{{T "Earned"}}</th></tr></thead>
-    <tbody>{{range .Programs}}<tr><td class="c-prog">{{template "aprog" .}}</td><td class="num">{{num .Reports}}</td><td class="num">{{num .Valid}}</td><td class="num">{{num .Duplicates}}</td>
-      <td class="num">{{range $i, $a := .Earned}}{{if $i}} + {{end}}<span title="{{moneyFull $a.Value $a.Currency}}">{{money $a.Value $a.Currency}}</span>{{else}}<span class="zero">—</span>{{end}}</td></tr>{{else}}<tr><td colspan="5" class="empty-state small">{{T "No valid or paid reports in this range."}}</td></tr>{{end}}</tbody>
+    <tbody>{{range .Programs}}<tr><td class="c-prog">{{template "aprog" .}}</td><td class="num" data-label="{{T "Reports"}}">{{num .Reports}}</td><td class="num" data-label="{{T "Valid"}}">{{num .Valid}}</td><td class="num" data-label="{{T "Duplicates"}}">{{num .Duplicates}}</td>
+      <td class="num" data-label="{{T "Earned"}}">{{range $i, $a := .Earned}}{{if $i}} + {{end}}<span title="{{moneyFull $a.Value $a.Currency}}">{{money $a.Value $a.Currency}}</span>{{else}}<span class="zero">—</span>{{end}}</td></tr>{{else}}<tr><td colspan="5" class="empty-state small">{{T "No valid or paid reports in this range."}}</td></tr>{{end}}</tbody>
   </table></div>
 </section>
 </div>
@@ -108,4 +108,4 @@
 
 {{define "aprog"}}<div class="pn">{{template "ptag" .Platform}}{{if .ProgramID}}<a class="name" href="/programs/{{.Platform}}/{{.Handle}}" title="{{.Name}}">{{.Name}}</a>{{else}}<span class="name" title="{{.Name}}">{{or .Name "—"}}</span>{{end}}{{if .Private}} <span class="chip private">{{T "private"}}</span>{{end}}</div>{{end}}
 
-{{define "atime"}}{{$y := index . 0}}{{$t := index . 1}}{{$v := index . 2}}<td class="num atime{{with $v}} {{.}}{{end}}">{{if or $y $t}}<b>{{or $y "—"}}</b> <span class="muted">/ {{or $t "—"}}</span>{{else}}<span class="zero">—</span>{{end}}</td>{{end}}
+{{define "atime"}}{{$y := index . 0}}{{$t := index . 1}}{{$v := index . 2}}{{$lbl := index . 3}}<td class="num atime{{with $v}} {{.}}{{end}}" data-label="{{$lbl}}">{{if or $y $t}}<b>{{or $y "—"}}</b> <span class="muted">/ {{or $t "—"}}</span>{{else}}<span class="zero">—</span>{{end}}</td>{{end}}

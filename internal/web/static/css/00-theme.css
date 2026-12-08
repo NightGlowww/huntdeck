@@ -10,34 +10,35 @@
   --sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
     "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
   --mono: "JetBrains Mono", ui-monospace, "SF Mono", "Cascadia Code", "Fira Code", Menlo, Consolas, monospace;
+  --radius-lg: 12px;
   --radius: 10px;
   --radius-ctrl: 8px;
   --radius-badge: 6px;
   --sidebar: 212px;
-  --shadow-xs: 0 1px 2px light-dark(rgb(15 23 42 / .05), rgb(0 0 0 / .28)),
-               inset 0 1px 0 light-dark(rgb(255 255 255 / .72), rgb(255 255 255 / .04));
-  --shadow-card: inset 0 1px 0 light-dark(rgb(255 255 255 / .8), rgb(255 255 255 / .05)),
-                 0 1px 2px light-dark(rgb(15 23 42 / .04), rgb(0 0 0 / .3)),
-                 0 4px 12px -2px light-dark(rgb(15 23 42 / .05), rgb(0 0 0 / .28));
-  --shadow-lift: inset 0 1px 0 light-dark(rgb(255 255 255 / .88), rgb(255 255 255 / .07)),
-                 0 2px 6px light-dark(rgb(15 23 42 / .06), rgb(0 0 0 / .36)),
-                 0 10px 24px -4px light-dark(rgb(15 23 42 / .1), rgb(0 0 0 / .44));
-  --shadow-pop: inset 0 1px 0 light-dark(rgb(255 255 255 / .9), rgb(255 255 255 / .08)),
-                0 4px 12px light-dark(rgb(15 23 42 / .08), rgb(0 0 0 / .42)),
-                0 16px 40px -6px light-dark(rgb(15 23 42 / .16), rgb(0 0 0 / .56));
+  --shadow-xs: 0 1px 2px light-dark(rgb(15 23 42 / .05), rgb(0 0 0 / .3)),
+               inset 0 1px 0 light-dark(rgb(255 255 255 / .78), rgb(255 255 255 / .05));
+  --shadow-card: inset 0 1px 0 light-dark(rgb(255 255 255 / .86), rgb(255 255 255 / .05)),
+                 0 1px 2px light-dark(rgb(15 23 42 / .05), rgb(0 0 0 / .34)),
+                 0 4px 14px -2px light-dark(rgb(15 23 42 / .06), rgb(0 0 0 / .32));
+  --shadow-lift: inset 0 1px 0 light-dark(rgb(255 255 255 / .9), rgb(255 255 255 / .07)),
+                 0 2px 6px light-dark(rgb(15 23 42 / .07), rgb(0 0 0 / .38)),
+                 0 10px 26px -4px light-dark(rgb(15 23 42 / .11), rgb(0 0 0 / .46));
+  --shadow-pop: inset 0 1px 0 light-dark(rgb(255 255 255 / .92), rgb(255 255 255 / .08)),
+                0 4px 14px light-dark(rgb(15 23 42 / .09), rgb(0 0 0 / .44)),
+                0 18px 44px -6px light-dark(rgb(15 23 42 / .16), rgb(0 0 0 / .58));
 }
 
 /* Palettes. One applies to the element carrying it (the page, or a preview in Settings)
    and everything inside. Each sets every colour below, in light and dark. */
 :root, [data-palette="midnight"] {
-  --bg:        light-dark(#f6f4fd, #0b1220);
-  --side:      light-dark(#fbfaff, #080e1a);
-  --surface:   light-dark(#ffffff, #0e1729);
-  --surface-2: light-dark(#f8f6fe, #101c31);
-  --surface-3: light-dark(#efebfb, #16233b);
-  --border:    light-dark(#e4def5, #18233a);
-  --border-input: light-dark(#8b81ad, #58688a); /* a control's edge: 3.21:1 or more */
-  --border-2:  light-dark(#d2c9ee, #26354f);
+  --bg:        light-dark(#f3f0fc, #090f1b);
+  --side:      light-dark(#faf8ff, #060b14);
+  --surface:   light-dark(#ffffff, #0f182a);
+  --surface-2: light-dark(#f7f4fe, #152137);
+  --surface-3: light-dark(#ece6fa, #1c2b47);
+  --border:    light-dark(#e2dbf4, #1c2942);
+  --border-input: light-dark(#897eab, #5b6c8f); /* a control's edge: 3.21:1 or more */
+  --border-2:  light-dark(#cfc5ec, #2a3a58);
   --text:      light-dark(#0b1220, #e6edf7);
   --text-2:    light-dark(#263247, #cdd6e4);
   --muted:     light-dark(#5b6b84, #8494ad);
@@ -64,14 +65,14 @@
 }
 /* Nord: cool slate grey with frost blue, softer and lower glare (after the Nord palette). */
 [data-palette="nord"] {
-  --bg:           light-dark(#eceff4, #2b303b);
-  --side:         light-dark(#e5e9f0, #262b35);
+  --bg:           light-dark(#eaeef4, #242933);
+  --side:         light-dark(#e3e8f0, #1f242d);
   --surface:      light-dark(#ffffff, #2e3440);
-  --surface-2:    light-dark(#f4f6f9, #333a47);
-  --surface-3:    light-dark(#e5e9f0, #3b4252);
-  --border:       light-dark(#d8dee9, #3b4252);
+  --surface-2:    light-dark(#f4f6fa, #353c4a);
+  --surface-3:    light-dark(#e3e8f0, #3e4758);
+  --border:       light-dark(#d5dce7, #3d4657);
   --border-input: light-dark(#6c788e, #7b88a1);
-  --border-2:     light-dark(#c2cad8, #4c566a);
+  --border-2:     light-dark(#bec7d6, #4f5a70);
   --text:         light-dark(#2e3440, #eceff4);
   --text-2:       light-dark(#3b4252, #d8dee9);
   --muted:        light-dark(#5d6880, #9ba6ba);
@@ -96,14 +97,14 @@
 }
 /* Graphite: neutral greys with no tint and a black or white accent; colour only where it means something. */
 [data-palette="graphite"] {
-  --bg:           light-dark(#f4f4f5, #111214);
-  --side:         light-dark(#fafafa, #0c0d0f);
-  --surface:      light-dark(#ffffff, #17181b);
-  --surface-2:    light-dark(#f7f7f8, #1c1d21);
-  --surface-3:    light-dark(#ececee, #25262b);
-  --border:       light-dark(#e2e2e5, #24252a);
+  --bg:           light-dark(#f2f2f5, #0e0f11);
+  --side:         light-dark(#fafafa, #090a0c);
+  --surface:      light-dark(#ffffff, #16171b);
+  --surface-2:    light-dark(#f7f7f9, #1d1e23);
+  --surface-3:    light-dark(#eaecef, #26282f);
+  --border:       light-dark(#e0e0e4, #26282e);
   --border-input: light-dark(#71717a, #6e7078);
-  --border-2:     light-dark(#cfcfd4, #35363d);
+  --border-2:     light-dark(#ccccd2, #383a42);
   --text:         light-dark(#111214, #ececee);
   --text-2:       light-dark(#2c2d31, #c8c9ce);
   --muted:        light-dark(#62646b, #8b8d95);
@@ -129,14 +130,14 @@
 /* Blue White: crisp porcelain surfaces with a luminous cobalt accent; dark mode
    uses deep midnight navy with clean sky-blue actions. */
 [data-palette="bluewhite"] {
-  --bg:           light-dark(#f5f7fb, #0a0f1c);
-  --side:         light-dark(#fbfcfe, #070b15);
+  --bg:           light-dark(#f2f5fb, #080d18);
+  --side:         light-dark(#fafcff, #050912);
   --surface:      light-dark(#ffffff, #101829);
-  --surface-2:    light-dark(#f8fafd, #152036);
-  --surface-3:    light-dark(#edf2f8, #1d2b45);
-  --border:       light-dark(#e2e8f2, #1f2e47);
-  --border-input: light-dark(#7b8ca3, #647b9e);
-  --border-2:     light-dark(#c6d2e3, #314463);
+  --surface-2:    light-dark(#f6f9fe, #162238);
+  --surface-3:    light-dark(#e9eff8, #1f2e4b);
+  --border:       light-dark(#dfe6f2, #22324e);
+  --border-input: light-dark(#798aa1, #647b9e);
+  --border-2:     light-dark(#c3cfe1, #334769);
   --text:         light-dark(#0f172a, #f1f5f9);
   --text-2:       light-dark(#334155, #cbd5e1);
   --muted:        light-dark(#55657d, #8ea1bc);
@@ -162,14 +163,14 @@
 /* Tech Blue: studio silver-ice light and deep carbon-obsidian dark with electric
    azure actions and crisp cyan telemetry signals. */
 [data-palette="techblue"] {
-  --bg:           light-dark(#f2f5fa, #060b14);
-  --side:         light-dark(#f8fafd, #04080f);
+  --bg:           light-dark(#eff4fa, #050a12);
+  --side:         light-dark(#f7faff, #03070d);
   --surface:      light-dark(#ffffff, #0c1424);
-  --surface-2:    light-dark(#f4f8fd, #111c30);
-  --surface-3:    light-dark(#e5effb, #172742);
-  --border:       light-dark(#d7e3f1, #1b2c47);
-  --border-input: light-dark(#6d83a1, #5c7da3);
-  --border-2:     light-dark(#b5c8e0, #2a4469);
+  --surface-2:    light-dark(#f3f7fd, #121e34);
+  --surface-3:    light-dark(#e2ecf9, #192946);
+  --border:       light-dark(#d5e1f0, #1d2f4d);
+  --border-input: light-dark(#6c82a0, #5c7da3);
+  --border-2:     light-dark(#b2c6df, #2d476e);
   --text:         light-dark(#0a1222, #ecf4ff);
   --text-2:       light-dark(#293a52, #bfd2ea);
   --muted:        light-dark(#4e627d, #86a0bf);

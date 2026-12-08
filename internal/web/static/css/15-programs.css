@@ -33,8 +33,8 @@
   .plist > .ptable > .table-wrap:not(.is-wide) thead { position: sticky; top: calc(56px + var(--db-h)); z-index: 3; background: var(--surface-2); }
   .plist > .ptable > .table-wrap:not(.is-wide) thead th { border-bottom-color: transparent; box-shadow: inset 0 -1px var(--border); }
 }
-.facets { padding: 12px 12px 6px; }
-.fhead { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.facets { padding: 14px 14px 8px; border-radius: var(--radius-lg, var(--radius)); }
+.fhead { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .fhead .fsearch { flex: 1 1 auto; min-width: 0; }
 .fhead:not(:has(> .fsearch)) { margin-bottom: 0; } /* a rail without a search box */
 .fgroups { display: contents; }
@@ -46,18 +46,20 @@
   color: var(--on-accent); font-size: calc(11px * var(--fs, 1)); font-weight: 650; }
 .ffold .chev { transform: rotate(90deg); }
 .ffold .hide { display: none; }
-.fsearch input[type="search"] { height: 32px; }
+.fsearch input[type="search"] { height: 34px; }
 .fsearch .fnot { margin-top: 6px; }
-.fsearch .fnot input[type="search"] { height: 30px; font-size: calc(12.5px * var(--fs, 1)); }
+.fsearch .fnot input[type="search"] { height: 31px; font-size: calc(12.5px * var(--fs, 1)); }
 .fform { display: flex; gap: 6px; margin: 6px 0 2px; }
-.fform input { flex: 1; min-width: 0; height: 28px; font-size: calc(12.5px * var(--fs, 1)); }
-.facet { padding: 10px 0 8px; border-top: 1px solid var(--border); }
+.fform input { flex: 1; min-width: 0; height: 30px; font-size: calc(12.5px * var(--fs, 1)); }
+.facet { padding: 11px 0 9px; border-top: 1px solid var(--border); }
 .fgroups > .facet:first-child { border-top: 0; }
-.ft { margin: 0 4px 5px; color: var(--muted); font: 650 calc(10.5px * var(--fs, 1)) var(--sans); letter-spacing: .07em; text-transform: uppercase; }
-.fc { display: flex; align-items: center; gap: 8px; min-height: 26px; padding: 4px 6px; border-radius: 5px; color: var(--text-2); font-size: calc(13px * var(--fs, 1)); line-height: 1.35; }
+.ft { margin: 0 6px 6px; color: var(--muted); font: 650 calc(10.5px * var(--fs, 1)) var(--sans); letter-spacing: .07em; text-transform: uppercase; }
+.fc { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 4px 8px; border-radius: var(--radius-badge); color: var(--text-2); font-size: calc(13px * var(--fs, 1)); line-height: 1.35;
+  transition: background-color .12s ease, color .12s ease; }
 .fc:hover { background: var(--row-hover); color: var(--text); }
-.fc .box { flex: none; display: grid; place-items: center; width: 14px; height: 14px; border: 1.5px solid var(--border-2); border-radius: 4px; }
-.fc.on { color: var(--text); font-weight: 550; }
+.fc .box { flex: none; display: grid; place-items: center; width: 15px; height: 15px; border: 1.5px solid var(--border-2); border-radius: 4px; background: var(--surface);
+  transition: border-color .12s ease, background-color .12s ease; }
+.fc.on { color: var(--text); font-weight: 600; background: color-mix(in srgb, var(--accent) 7%, transparent); }
 .fc.on .box { border-color: var(--accent); background: var(--accent); }
 .fc.on .box::after { content: ""; width: 7px; height: 4px; margin-top: -2px; border: solid var(--on-accent); border-width: 0 0 2px 2px; transform: rotate(-45deg); }
 /* Views are one at a time: a round box with a dot. */
@@ -67,11 +69,13 @@
 .fc .fl .ptag { min-width: 30px; height: 17px; font-size: calc(9.5px * var(--fs, 1)); }
 .fc em { flex: none; margin-left: auto; text-align: right; color: var(--muted); font: calc(12px * var(--fs, 1)) var(--mono); font-style: normal; font-variant-numeric: tabular-nums; }
 
-.activef { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-height: 44px; padding: 9px 16px; border-bottom: 1px solid var(--border); }
-.af { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 10px; border-radius: 12px; background: var(--accent-weak); color: var(--accent); font-size: calc(12px * var(--fs, 1)); font-weight: 600; line-height: 1; }
-.af:hover { box-shadow: inset 0 0 0 1px var(--accent); }
+.activef { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-height: 48px; padding: 10px 16px; border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface-2) 55%, var(--surface)); }
+.af { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent); border-radius: 999px; background: var(--accent-weak); color: var(--accent); font-size: calc(12px * var(--fs, 1)); font-weight: 600; line-height: 1;
+  transition: box-shadow .14s ease, border-color .14s ease; }
+.af:hover { border-color: var(--accent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 20%, transparent); }
 .activef .grow { flex: 1; }
-.activef .total { margin-right: 2px; color: var(--text); font-size: calc(13px * var(--fs, 1)); font-weight: 600; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.activef .total { margin-right: 2px; color: var(--text); font-size: calc(13.5px * var(--fs, 1)); font-weight: 650; line-height: 1.3; font-variant-numeric: tabular-nums; }
 /* The bar heading every list: its count, what it shows, active filters,
    and on some pages quick sorts at the right. */
 .activef .what { color: var(--muted); font-size: calc(12.5px * var(--fs, 1)); line-height: 1.3; }
@@ -81,17 +85,18 @@
      its hit area, which pushed its text two pixels off the link's. Baseline
      alignment ignores the padding and lines the words up. */
   align-items: baseline; }
-.activef .qv { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border: 1px solid var(--border-input); border-radius: 12px;
-  color: var(--text-2); font-size: calc(12px * var(--fs, 1)); font-weight: 550; line-height: 1; white-space: nowrap; }
-.activef .qv:hover { border-color: var(--accent); color: var(--accent); }
-.activef .qv.on { border-color: var(--accent); background: var(--accent-weak); color: var(--accent); }
+.activef .qv { display: inline-flex; align-items: center; height: 26px; padding: 0 11px; border: 1px solid var(--border-input); border-radius: 999px; background: var(--surface);
+  color: var(--text-2); font-size: calc(12px * var(--fs, 1)); font-weight: 550; line-height: 1; white-space: nowrap;
+  transition: border-color .14s ease, background-color .14s ease, color .14s ease; }
+.activef .qv:hover { border-color: var(--accent); color: var(--accent); background: var(--surface-2); }
+.activef .qv.on { border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: var(--accent-weak); color: var(--accent); font-weight: 600; }
 
 /* The program's column takes what the others leave. Which columns show by
    default follows the list's box, not the window (the rail sits beside
    the table from 1601px and above it below that), so the defaults always
    fit it without scrolling sideways; see "Columns by the box's width"
    below. */
-.ptable { container: plist / inline-size; }
+.ptable { container: plist / inline-size; border-radius: var(--radius-lg, var(--radius)); }
 .plist-table th.c-hunt { width: 76px; }
 .plist-table th.c-bounty { width: 136px; }
 /* Both read as one figure per row, centred: right-aligned numbers in a wide
@@ -299,6 +304,24 @@
    rest, reading left to right like everything else. */
 @media (max-width: 720px) {
   .activef .quick, .activef .sorts { margin-left: 0; }
+}
+@media (max-width: 700px) {
+  .facets { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 12px; }
+  .fhead { flex-wrap: wrap; gap: 8px; }
+  .fhead .fsearch { flex: 1 1 180px; max-width: none; }
+  .ffold { min-height: 44px; padding: 0 12px; }
+  .fc { min-height: 38px; padding: 6px 8px; }
+  .activef { padding: 10px 14px; gap: 8px 10px; }
+  .activef .quick, .activef .sorts { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; max-width: 100%; padding-bottom: 2px; }
+  .activef .quick::-webkit-scrollbar, .activef .sorts::-webkit-scrollbar { display: none; }
+  .activef .qv, .activef .sortopt { flex: none; white-space: nowrap; min-height: 34px; display: inline-flex; align-items: center; }
+  .plist-table tbody td { padding-block: 0; }
+  .plist-table.cards tbody tr { gap: 8px 10px; padding: 14px; }
+  .plist-table.cards td[data-label] { padding: 4px 8px; border: 1px solid var(--border); border-radius: var(--radius-badge); background: var(--surface-2); font-size: calc(12px * var(--fs, 1)); }
+  .plist-table.cards td[data-label]::before { font-size: calc(11px * var(--fs, 1)); font-weight: 600; }
+  .plist-table.cards td.c-hunt[data-label] { border-color: color-mix(in srgb, var(--accent) 26%, transparent); background: var(--accent-weak); }
+  .plist-table.cards td.c-bounty { padding: 4px 8px; border: 1px solid var(--border); border-radius: var(--radius-badge); background: var(--surface-2); font-size: calc(12px * var(--fs, 1)); }
+  .plist-table.cards td.c-req { padding: 2px 0; }
 }
 
 /* The no-bounty scaling note under the parts: without it the four numbers do

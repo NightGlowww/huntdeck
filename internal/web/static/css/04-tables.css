@@ -1,6 +1,6 @@
 /* ---------- tables ---------- */
 .table-wrap { position: relative; overflow-x: auto; } /* relative: hidden labels (.sr-only) stay inside it, not widening the page */
-table { width: 100%; border-collapse: collapse; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th, td { padding: 7px 12px; text-align: left; vertical-align: middle; }
 th:first-child, td:first-child { padding-left: 16px; }
 th:last-child, td:last-child { padding-right: 16px; }

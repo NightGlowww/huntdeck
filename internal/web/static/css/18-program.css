@@ -1,9 +1,11 @@
 /* ---------- a program's page: head, headline numbers, tabs ---------- */
 
 /* Head: name, chips and the meta line on the left, a few actions on the right. */
-.ph { position: relative; z-index: 4; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; margin-bottom: 16px; }
-.ph h1 { font-size: calc(22px * var(--fs, 1)); line-height: 1.2; }
-.ph .metaline { margin-top: 6px; }
+.ph { position: relative; z-index: 4; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 24px; margin-bottom: 16px;
+  padding: 16px 18px; border: 1px solid var(--border); border-radius: var(--radius-lg, var(--radius)); background: var(--surface); box-shadow: var(--shadow-card); }
+.ph-main { min-width: 0; flex: 1 1 320px; }
+.ph h1 { font-size: calc(22px * var(--fs, 1)); font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; overflow-wrap: anywhere; }
+.ph .metaline { margin-top: 7px; }
 .ph-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .ph-actions form { margin: 0; }
 .ph-actions button.ghost { border-color: var(--border-2); color: var(--text-2); }
@@ -26,15 +28,16 @@
 .addtag .menu button { justify-self: start; }
 
 /* Headline numbers: the Programs list's columns, in its order. */
-.kpis { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); }
+.kpis { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); border-radius: var(--radius-lg, var(--radius)); overflow: hidden; }
 /* Every cell keeps room for a sparkline, so the headline is the same height
    whether or not the program has one and the tabs below don't move. */
-.kpi { display: grid; grid-template-rows: auto auto 1fr; align-content: start; gap: 3px; min-width: 0; min-height: 99px; padding: 12px 16px;
-  border-left: 1px solid var(--border); }
+.kpi { display: grid; grid-template-rows: auto auto 1fr; align-content: start; gap: 3px; min-width: 0; min-height: 100px; padding: 13px 16px;
+  border-left: 1px solid var(--border); transition: background-color .14s ease; }
+.kpi:hover { background: color-mix(in srgb, var(--surface-2) 60%, var(--surface)); }
 .kpi:first-child { border-left: 0; }
 .kpi .l { overflow: hidden; color: var(--muted); font: 650 calc(10.5px * var(--fs, 1)) var(--sans); letter-spacing: .07em; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
 .kpi .v { overflow: hidden; color: var(--text); font: 650 calc(20px * var(--fs, 1))/1.25 var(--mono); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
-.kpi .v .score { font-size: calc(22px * var(--fs, 1)); font-weight: 700; }
+.kpi .v .score { font-size: calc(22px * var(--fs, 1)); font-weight: 700; color: var(--accent); }
 .kpi .v .upto { color: var(--muted); font: calc(12px * var(--fs, 1)) var(--sans); }
 .kpi .h { overflow: hidden; color: var(--muted); font-size: calc(12px * var(--fs, 1)); text-overflow: ellipsis; white-space: nowrap; }
 .kpi .tchart { align-self: end; margin-top: 2px; }
@@ -65,22 +68,18 @@
 
 /* Tabs under the headline. */
 .ptabs { display: flex; gap: 4px; margin: 16px 0 14px; overflow-x: auto; border-bottom: 1px solid var(--border); scrollbar-width: none; }
-.ptabs a { display: inline-flex; flex: none; align-items: center; gap: 7px; margin-bottom: -1px; padding: 9px 14px 10px; border-bottom: 2px solid transparent;
-  color: var(--text-2); font-size: calc(13.5px * var(--fs, 1)); font-weight: 600;
+.ptabs::-webkit-scrollbar { display: none; }
+.ptabs a { display: inline-flex; flex: none; align-items: center; gap: 7px; margin-bottom: -1px; padding: 9px 14px 10px; border-bottom: 2px solid transparent; border-radius: var(--radius-ctrl) var(--radius-ctrl) 0 0;
+  color: var(--text-2); font-size: calc(13.5px * var(--fs, 1)); font-weight: 600; white-space: nowrap;
   transition: background-color .16s ease, border-color .18s ease, color .16s ease; }
-.ptabs a:hover { color: var(--text); }
-.ptabs a.on { border-bottom-color: var(--accent); color: var(--accent); }
-.ptabs .count { min-width: 20px; padding: 0 6px; border-radius: 9px; background: var(--surface-3); color: var(--muted); font: 600 calc(11px * var(--fs, 1))/18px var(--mono); text-align: center; }
-/* A phone: tighter, so every tab fits (a program's five, Settings' five),
-   counts and all; at the narrowest the counts shrink, and a row still too
-   wide scrolls sideways. */
+.ptabs a:hover { color: var(--text); background: color-mix(in srgb, var(--surface-2) 70%, transparent); }
+.ptabs a.on { border-bottom-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); color: var(--accent); }
+.ptabs .count { min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--surface-3); color: var(--muted); font: 600 calc(11px * var(--fs, 1))/18px var(--mono); font-variant-numeric: tabular-nums; text-align: center; }
+.ptabs a.on .count { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
+/* Phones: horizontally swipeable tab strip with comfortable touch targets. */
 @media (max-width: 700px) {
-  .ptabs { gap: 0; }
-  .ptabs a { padding: 9px 9px 10px; }
-}
-@media (max-width: 480px) {
-  .ptabs a { gap: 4px; padding: 9px 4px 10px; font-size: calc(13px * var(--fs, 1)); }
-  .ptabs .count { min-width: 0; padding: 0 4px; font-size: calc(10px * var(--fs, 1)); line-height: 16px; }
+  .ptabs { gap: 4px; flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+  .ptabs a { min-height: 44px; padding: 10px 12px; }
 }
 
 /* ---------- the tabs' layouts ---------- */
@@ -108,6 +107,7 @@
 .toc-list a.on { background: var(--accent-weak); color: var(--accent); }
 .prose > .md { padding: 14px 22px 18px; }
 .prose[id], .prose .md [id] { scroll-margin-top: calc(72px + var(--db-h)); }
+@media (max-width: 700px) { .prose > .md { padding: 10px 14px 16px; } }
 @media (max-width: 1500px) { .polgrid { grid-template-columns: 240px minmax(0, 1fr); } .polgrid > aside { grid-column: 2; } }
 @media (max-width: 1000px) {
   .polgrid { grid-template-columns: minmax(0, 1fr); }
@@ -122,25 +122,28 @@
 /* ---------- the Overview's panels ---------- */
 
 /* HuntScore: its four parts, two a row. */
-.huntscore .huntparts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 28px; padding: 12px 18px 14px; }
+.huntscore .huntparts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; padding: 14px 18px 16px; }
+.huntscore .hp { min-width: 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
 /* Each part's reasons on one line under it, the comparisons in bold. */
-.hp-why { margin: 4px 0 0; color: var(--text-2); font-size: calc(12.5px * var(--fs, 1)); line-height: 1.5; }
+.hp-why { margin: 6px 0 0; color: var(--text-2); font-size: calc(12.5px * var(--fs, 1)); line-height: 1.5; }
 .hp-why b { color: var(--text); font-weight: 600; }
 .huntscore .hp-bar { flex: 0 1 140px; width: auto; min-width: 48px; }
 .huntscore .hp-weight { white-space: nowrap; }
-.huntscore .panel-head h2 .score { color: var(--text); font: 700 calc(13px * var(--fs, 1)) var(--mono); letter-spacing: 0; }
-@media (max-width: 900px) { .huntscore .huntparts { grid-template-columns: minmax(0, 1fr); } }
+.huntscore .panel-head h2 .score { color: var(--accent); font: 700 calc(14px * var(--fs, 1)) var(--mono); letter-spacing: 0; }
+@media (max-width: 900px) { .huntscore .huntparts { grid-template-columns: minmax(0, 1fr); padding: 12px 14px 14px; } }
 
 /* Stats: a tidy grid of what the headline doesn't show. */
 .pstats .kv > div { border-right: 1px solid var(--border); }
 
 /* The bounty table. */
 .bounty-sev { width: 100%; }
-.bounty-sev td { padding: 8px 16px; border-top: 1px solid var(--border); }
-.bounty-sev td.num { font-family: var(--mono); }
+.bounty-sev td { padding: 9px 16px; border-top: 1px solid var(--border); }
+.bounty-sev tbody tr:hover { background: var(--row-hover); }
+.bounty-sev td.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .bounty-sev .sev-meta { color: var(--muted); font: calc(11.5px * var(--fs, 1)) var(--sans); white-space: normal; }
 .by-asset { border-top: 1px solid var(--border); }
-.by-asset > summary { display: flex; align-items: center; gap: 6px; padding: 10px 16px; color: var(--text-2); cursor: pointer; list-style: none; }
+.by-asset > summary { display: flex; align-items: center; gap: 6px; padding: 11px 16px; color: var(--text-2); font-weight: 600; cursor: pointer; list-style: none; transition: background-color .14s ease, color .14s ease; }
+.by-asset > summary:hover { background: var(--row-hover); color: var(--text); }
 .by-asset > summary::-webkit-details-marker { display: none; }
 .by-asset[open] > summary .chev { transform: rotate(90deg); }
 .by-asset td.asset { min-width: 0; }
@@ -218,13 +221,18 @@ nav.seg em, .fchip em { color: var(--muted); font: calc(11px * var(--fs, 1)) var
 }
 @media (max-width: 700px) {
   /* A phone keeps the decision-making fields visible as compact cards. */
+  .scope-bar { padding: 10px 14px; gap: 8px 10px; }
+  .scope-bar nav.seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .scope-bar nav.seg::-webkit-scrollbar { display: none; }
+  .scope-bar nav.seg a { min-height: 38px; padding: 6px 12px; }
+  .scope-bar :is(button.link, a.link) { min-height: 36px; display: inline-flex; align-items: center; }
   .scope-table thead { display: none; }
   .scope-table, .scope-table tbody, .scope-table tr, .scope-table td { display: block; width: auto; }
-  .scope-table tr { padding: 10px 12px; border-top: 1px solid var(--border); }
+  .scope-table tr { padding: 12px 14px; border-top: 1px solid var(--border); }
   .scope-table tr:first-child { border-top: 0; }
-  .scope-table td { display: grid; grid-template-columns: minmax(88px, auto) minmax(0, 1fr); gap: 8px; align-items: start; padding: 5px 0; border: 0; }
+  .scope-table td { display: grid; grid-template-columns: minmax(84px, auto) minmax(0, 1fr); gap: 8px; align-items: start; padding: 5px 0; border: 0; }
   .scope-table td::before { content: attr(data-label); color: var(--muted); font-size: calc(10.5px * var(--fs, 1)); font-weight: 650; letter-spacing: .05em; text-transform: uppercase; }
-  .scope-table td.asset { font-weight: 600; }
+  .scope-table td.asset { grid-template-columns: minmax(0, 1fr); gap: 4px; font-weight: 600; padding-bottom: 6px; }
   .scope-table td.asset::before { font-weight: 650; }
   .scope-table td.notes { white-space: normal; }
   .scope-table td.notes .note1, .scope-table td.notes .note > summary { white-space: normal; overflow-wrap: anywhere; }
@@ -323,7 +331,7 @@ nav.seg em, .fchip em { color: var(--muted); font: calc(11px * var(--fs, 1)) var
 }
 /* The program's sections stay reachable: scrolling a long scope keeps the
    tabs under the top bar instead of leaving them behind. */
-.ptabs { position: sticky; top: calc(var(--db-h) + 56px); z-index: 3; background: var(--bg); }
+.ptabs { position: sticky; top: calc(var(--db-h) + 56px); z-index: 3; background: color-mix(in srgb, var(--bg) 90%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 @media (max-width: 900px) { .ptabs { top: var(--db-h); } }
 
 /* POJIA's profile is lines of counts: keep them as they are, but not as wide
@@ -337,11 +345,16 @@ nav.seg em, .fchip em { color: var(--muted); font: calc(11px * var(--fs, 1)) var
 .policy-check-form select { flex: 0 0 auto; }
 .policy-check-form button { height: 32px; padding: 0 14px; flex: 0 0 auto; }
 @media (max-width: 700px) {
+  .ph { padding: 14px; gap: 12px; }
+  .ph-main { flex-basis: 100%; }
+  .ph h1 { font-size: calc(19.5px * var(--fs, 1)); }
+  .ph-actions { width: 100%; }
+  .ph-actions > :is(a.button, button), .ph-actions > form button, .ph-actions > details > summary.button { min-height: 42px; padding: 0 12px; }
   .policy-check-form { flex-direction: column; align-items: stretch; }
   .ph .metaline { gap: 4px 12px; }
   .ph .metaline > * + *::before { content: none; }
   .fresh-list table, .fresh-list tbody { display: block; }
-  .fresh-list tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 9px 14px; }
+  .fresh-list tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 10px 14px; }
   .fresh-list td { display: block; width: auto; padding: 0; border-top: 0; text-align: left; }
   .fresh-list td.asset { flex: 1 1 200px; min-width: 0; }
   .fresh-list td.fl-type { flex: none; width: auto; text-align: left; }

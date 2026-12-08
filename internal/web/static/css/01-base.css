@@ -52,7 +52,7 @@ main.content:focus { outline: none; }
 /* The status line for a copy or a download: bottom centre, quiet, gone in
    a couple of seconds. */
 .toast { position: fixed; left: 50%; bottom: 26px; z-index: 90; transform: translate(-50%, 10px);
-  padding: 9px 16px; border: 1px solid var(--border-input); border-radius: 999px; background: var(--surface);
+  max-width: calc(100vw - 32px); padding: 9px 16px; border: 1px solid var(--border-input); border-radius: 999px; background: var(--surface);
   color: var(--text); font-size: calc(13px * var(--fs, 1)); box-shadow: var(--shadow-pop); opacity: 0; pointer-events: none;
   transition: opacity .14s ease, transform .14s ease; }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
@@ -64,8 +64,8 @@ button, .button, .tb-btn, .theme-toggle, .nav-toggle, .linkish, .icon-btn {
     box-shadow .18s ease, transform .12s ease;
 }
 button:active:not(:disabled), .button:active, .tb-btn:active, .theme-toggle:active,
-.nav-toggle:active, .linkish:active { transform: translateY(1px) scale(.985); }
-.icon-btn:active, button.icon-btn:active { transform: scale(.92); }
+.nav-toggle:active, .linkish:active { transform: translateY(0.5px); }
+.icon-btn:active, button.icon-btn:active { transform: scale(.93); }
 
 /* A field's own error, under it (app.js adds it when the form is submitted
    with something wrong). */
@@ -120,5 +120,8 @@ button.link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3p
     transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
   .toast { transition: none; }
 }
-@media (max-width: 700px) { .to-top { bottom: 84px; } } /* above the selection bar */
+@media (max-width: 700px) {
+  .to-top { bottom: calc(74px + env(safe-area-inset-bottom, 0px)); } /* clear the mobile dock */
+  .toast { bottom: calc(74px + env(safe-area-inset-bottom, 0px)); }
+}
 

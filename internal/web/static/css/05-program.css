@@ -1,11 +1,12 @@
 /* ---------- program stats, texts and scope cells ---------- */
 /* A strip: the cells grow to fill each row, so a short one leaves no gaps. */
+.pstats { overflow: hidden; }
 .pstats .kv { display: flex; flex-wrap: wrap; margin: 0 -1px 0 0; }
-.pstats .kv > div { flex: 1 1 176px; padding: 11px 18px; border-top: 1px solid var(--border); }
+.pstats .kv > div { flex: 1 1 176px; padding: 12px 18px; border-top: 1px solid var(--border); }
 .pstats .kv dt { color: var(--muted); font-size: calc(11px * var(--fs, 1)); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
 .pstats .kv dt { white-space: nowrap; }
 .pstats .kv dd { margin: 3px 0 0; font: 600 calc(16px * var(--fs, 1))/1.3 var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.prose > .md { padding: 4px 22px 18px; }
+.prose > .md { padding: 10px 22px 18px; }
 .md { max-width: 78ch; line-height: 1.6; overflow-wrap: anywhere; }
 .md > :first-child { margin-top: 0; }
 .md > :last-child { margin-bottom: 0; }
@@ -18,11 +19,11 @@
 .md ul, .md ol { padding-left: 1.4em; }
 .md li + li { margin-top: .2em; }
 .md a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
-.md code { padding: 1px 4px; border-radius: 4px; background: var(--surface-3); font: calc(12px * var(--fs, 1)) var(--mono); }
-.md pre { padding: 10px 12px; border-radius: 6px; background: var(--surface-2); overflow-x: auto; }
-.md pre code { padding: 0; background: none; }
-.md blockquote { padding-left: 12px; border-left: 3px solid var(--border-2); color: var(--text-2); }
-.md table { display: block; overflow-x: auto; border-collapse: collapse; }
+.md code { padding: 1px 5px; border: 1px solid color-mix(in srgb, var(--border) 65%, transparent); border-radius: 4px; background: var(--surface-3); font: calc(12px * var(--fs, 1)) var(--mono); }
+.md pre { padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-ctrl); background: var(--surface-2); overflow-x: auto; max-width: 100%; }
+.md pre code { padding: 0; border: 0; background: none; }
+.md blockquote { padding: 2px 0 2px 14px; border-left: 3px solid var(--border-2); color: var(--text-2); }
+.md table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; }
 .md th, .md td { padding: 5px 10px; border: 1px solid var(--border); }
 /* A policy's tables fit a phone: headings wrap like cells (the tables
    stylesheet keeps them on one line), and long words break. */
@@ -47,4 +48,6 @@ td.notes details .pre { margin-top: 6px; }
 .when.fresh, .fresh { color: var(--good); }
 @media (max-width: 700px) {
   td.asset, td.notes { min-width: 0; }
+  .pstats .kv > div { padding: 10px 14px; }
+  .pstats .kv dd { white-space: normal; overflow-wrap: anywhere; }
 }

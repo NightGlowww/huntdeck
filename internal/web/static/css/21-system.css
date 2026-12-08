@@ -12,7 +12,9 @@
 
 /* ---------- Settings: tabs, as on a program's page ---------- */
 .page > .ptabs:first-child, .page > .flash + .ptabs { margin-top: 0; }
-.savebar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; padding: 11px 18px;
+.settings-tabs { -webkit-overflow-scrolling: touch; }
+.settings-tabs::-webkit-scrollbar { display: none; }
+.savebar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; padding: 12px 18px;
   border-top: 1px solid var(--border); background: var(--surface-2); }
 #theme { grid-column: 1 / -1; }
 #theme .palettes { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
@@ -92,14 +94,17 @@
   .sched-extras { margin-left: 0; }
 }
 @media (max-width: 760px) {
-  .sched-row { padding: 12px 14px; }
-  .sched-main { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .sched-row { padding: 13px 14px; }
+  .sched-main { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .sched-pf { grid-column: 1; }
-  .sched-acts { grid-column: 1; justify-content: flex-start; }
+  .sched-acts { grid-column: 1; justify-content: flex-start; padding-top: 0; }
+  .sched-acts button { min-height: 42px; height: auto; }
   .sched-intervals { max-width: none; }
   .signin-acts { margin-left: 0; }
+  .sched-extras { padding: 10px 12px; }
   .sched-extra + .sched-extra { padding-left: 0; padding-top: 8px; border-left: 0; border-top: 1px solid var(--border); flex-basis: 100%; }
   .sched-extra-act { margin-left: 0; }
+  .sched-extra-act button { min-height: 40px; height: auto; }
 }
 
 /* Poll history: a line a row; an error is cut short (whole in its tooltip),
@@ -455,9 +460,28 @@ pre.pv-text { margin: 0 0 10px; padding: 10px 12px; white-space: pre-wrap; overf
 }
 @media (max-width: 700px) {
   .js .settings-tabs { top: var(--mobile-head); }
+  .settings-tabs { gap: 4px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .settings-tabs a { min-height: 44px; padding: 9px 12px 10px; white-space: nowrap; }
+  .settings-tabs .count { min-width: 20px; padding: 0 6px; font-size: calc(11px * var(--fs, 1)); line-height: 18px; }
+  .savebar { justify-content: space-between; padding: 12px 14px; }
+  .savebar button { min-height: 44px; height: auto; }
+  .zone-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .zone-actions button, .report-clear-row button { min-height: 44px; height: auto; }
+  .actbar { gap: 10px; }
+  .actbar :is(button, .button) { min-height: 44px; height: auto; }
+  .actbar .act-result { flex-basis: 100%; margin-left: 0; text-align: left; }
+  .nacts :is(button, .button), .channel-add > summary { min-height: 40px; height: auto; }
+  .nfilters .quick { display: inline-flex; flex-wrap: nowrap; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .nfilters .quick::-webkit-scrollbar { display: none; }
+  .nfilters .quick a.qv { flex: none; min-height: 34px; display: inline-flex; align-items: center; }
+  .mjump { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .mjump::-webkit-scrollbar { display: none; }
+  .mjump a { min-height: 36px; flex: none; }
+  .bwr-item :is(button, .button), .bwr-actions :is(button, .button) { min-height: 42px; height: auto; }
   .profile-form { gap: 14px 16px; }
   .profile-form:not(.column) > :is(button, .button) { margin-top: 0; min-height: 44px; height: auto; }
   .nfilters .nfchan { margin-left: 0; flex-wrap: wrap; }
+  .nfilters .nfchan button { min-height: 44px; height: auto; }
   .sched-ival input.interval,
   .interval-sm,
   .zone-form input,

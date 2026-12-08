@@ -15,22 +15,24 @@
 .brand b { color: var(--accent); font-weight: 650; }
 .brand:hover { color: var(--text); }
 .nav { display: grid; gap: 2px; }
-.nav a { position: relative; display: flex; align-items: center; gap: 10px; height: 31px; padding: 0 10px; border-radius: 7px; color: var(--text-2); font-size: calc(13.5px * var(--fs, 1)); font-weight: 450;
-  transition: background-color .14s ease, color .14s ease; }
+.nav a { position: relative; display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 10px; border-radius: var(--radius-ctrl); color: var(--text-2); font-size: calc(13.5px * var(--fs, 1)); font-weight: 450;
+  transition: background-color .14s ease, color .14s ease, box-shadow .14s ease; }
 .nav a .i { width: 16px; height: 16px; stroke-width: 1.7; color: var(--muted); flex: none; transition: color .14s ease; }
 .nav a:hover { background: color-mix(in srgb, var(--text) 5%, transparent); color: var(--text); }
 .nav a:hover .i { color: var(--text); }
-.nav a[aria-current="page"] { background: color-mix(in srgb, var(--accent) 11%, transparent); color: var(--text); font-weight: 600; }
+.nav a[aria-current="page"] { background: color-mix(in srgb, var(--accent) 13%, transparent); color: var(--text); font-weight: 600;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent); }
 .nav a[aria-current="page"]::before { content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); pointer-events: none; }
-.nav a[aria-current="page"]:hover { background: color-mix(in srgb, var(--accent) 15%, transparent); }
+.nav a[aria-current="page"]:hover { background: color-mix(in srgb, var(--accent) 16%, transparent); }
 .nav a[aria-current="page"] .i { color: var(--accent); stroke-width: 1.9; }
-.nav .group { margin: 11px 10px 3px; padding: 0; color: var(--muted); font-size: calc(11.5px * var(--fs, 1)); font-weight: 500; line-height: 1.35; letter-spacing: .02em; }
-.nav .group:first-child { margin-top: 2px; }
-.nav-group-head { position: relative; display: flex; align-items: center; height: 31px; margin: 0; padding: 0; border-radius: 7px; transition: background-color .14s ease; }
+.nav .group { margin: 13px 10px 4px; padding: 10px 0 0; border-top: 1px solid color-mix(in srgb, var(--border) 72%, transparent); color: var(--muted); font-size: calc(11px * var(--fs, 1)); font-weight: 600; line-height: 1.35; letter-spacing: .04em; text-transform: uppercase; }
+.nav .group:first-child { margin-top: 2px; padding-top: 0; border-top: 0; }
+.nav-group-head { position: relative; display: flex; align-items: center; height: 32px; margin: 0; padding: 0; border-radius: var(--radius-ctrl); transition: background-color .14s ease, box-shadow .14s ease; }
 .nav-group-head:hover { background: color-mix(in srgb, var(--text) 5%, transparent); }
-.nav-group-head:has(> a[aria-current="page"]) { background: color-mix(in srgb, var(--accent) 11%, transparent); }
+.nav-group-head:has(> a[aria-current="page"]) { background: color-mix(in srgb, var(--accent) 13%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent); }
 .nav-group-head:has(> a[aria-current="page"])::before { content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); pointer-events: none; }
-.nav-group-head:has(> a[aria-current="page"]):hover { background: color-mix(in srgb, var(--accent) 15%, transparent); }
+.nav-group-head:has(> a[aria-current="page"]):hover { background: color-mix(in srgb, var(--accent) 16%, transparent); }
 .nav a.nav-group-link { flex: 1; min-width: 0; height: 31px; margin: 0; padding: 0 4px 0 10px; gap: 10px; justify-content: flex-start; border-radius: 7px 0 0 7px; color: var(--text-2); font-size: calc(13.5px * var(--fs, 1)); font-weight: 450; }
 .nav a.nav-group-link:hover,
 .nav a.nav-group-link[aria-current="page"] { background: transparent; box-shadow: none; }
@@ -39,7 +41,7 @@
 .nav a.nav-group-link[aria-current="page"] { color: var(--text); }
 .nav-group-head:hover a.nav-group-link .i { color: var(--text); }
 .nav a.nav-group-link[aria-current="page"] .i { color: var(--accent); stroke-width: 1.9; }
-.nav-group-toggle { display: none; flex: none; place-items: center; width: 28px; height: 31px; padding: 0; border: 0; border-radius: 0 7px 7px 0; background: transparent; color: var(--muted); cursor: pointer; transition: color .14s ease; }
+.nav-group-toggle { display: none; flex: none; place-items: center; width: 28px; height: 31px; padding: 0; border: 0; border-radius: 0 7px 7px 0; background: transparent; color: var(--muted); box-shadow: none; cursor: pointer; transition: color .14s ease; }
 .js .nav-group-toggle { display: inline-grid; }
 .nav-group-head:hover .nav-group-toggle,
 button.nav-group-toggle:hover,
@@ -67,7 +69,7 @@ button.nav-group-toggle:focus-visible { background: transparent; color: var(--te
 .foot-actions { display: flex; align-items: center; gap: 2px; flex: none; margin-left: auto; }
 /* Folds the sidebar to its icons, and opens it again. */
 .side-toggle { display: none; flex: none; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: var(--radius-badge);
-  background: transparent; color: var(--muted); cursor: pointer; }
+  background: transparent; color: var(--muted); box-shadow: none; cursor: pointer; }
 .js .side-toggle { display: grid; }
 .side-toggle:hover { background: var(--surface-3); color: var(--text); }
 .side-toggle .i { width: 16px; height: 16px; transform: rotate(180deg); }
@@ -99,7 +101,7 @@ button.nav-group-toggle:focus-visible { background: transparent; color: var(--te
   font-weight: 600; text-decoration: none; white-space: nowrap; }
 .demo-banner .db-cta:hover { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 .demo-banner .db-cta .i { width: 14px; height: 14px; }
-.demo-banner .db-x { display: none; flex: none; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
+.demo-banner .db-x { display: none; flex: none; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted); box-shadow: none; cursor: pointer; }
 .js .demo-banner .db-x { display: inline-grid; }
 .demo-banner .db-x .i { width: 15px; height: 15px; }
 .demo-banner .db-x:hover { background: var(--surface-3); color: var(--text); }
@@ -107,20 +109,25 @@ button.nav-group-toggle:focus-visible { background: transparent; color: var(--te
 .demo-note { margin: 0 0 8px; padding: 6px 8px; border-radius: 8px; background: var(--accent-weak); color: var(--text-2); font-size: calc(12px * var(--fs, 1)); line-height: 1.35; text-align: center; }
 .demo-note b { color: var(--accent); font-weight: 650; }
 
-.content { min-width: 0; display: flex; flex-direction: column; }
+.content {
+  min-width: 0; display: flex; flex-direction: column;
+  background: radial-gradient(960px 340px at 50% -80px, color-mix(in srgb, var(--accent) 4%, transparent), transparent 72%);
+}
 .topbar {
   position: sticky; top: var(--db-h); z-index: 25; container: topbar / inline-size;
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(160px, min(520px, 38%)) minmax(max-content, 1fr); align-items: center; gap: 16px; height: 56px; padding: 0 28px;
-  border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--bg) 86%, transparent); backdrop-filter: blur(12px) saturate(1.15); -webkit-backdrop-filter: blur(12px) saturate(1.15);
+  border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--bg) 80%, transparent); backdrop-filter: blur(14px) saturate(1.3); -webkit-backdrop-filter: blur(14px) saturate(1.3);
   box-shadow: 0 1px 0 light-dark(rgb(15 23 42 / .04), rgb(0 0 0 / .24));
 }
 .omni { position: relative; display: flex; align-items: center; }
-.omni .i { position: absolute; left: 12px; color: var(--muted); pointer-events: none; }
+.omni .i { position: absolute; left: 12px; color: var(--muted); pointer-events: none; transition: color .14s ease; }
+.omni:focus-within .i { color: var(--accent); }
 .omni input[type="search"] { width: 100%; height: 36px; padding: 0 44px 0 38px; border: 1px solid var(--border-input); border-radius: var(--radius-ctrl); background: var(--surface);
-  color: var(--text); font: inherit; box-shadow: var(--shadow-xs); transition: border-color .15s ease, box-shadow .15s ease; }
+  color: var(--text); font: inherit; box-shadow: var(--shadow-xs); transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease; }
+.omni input[type="search"]:hover:not(:focus) { border-color: var(--border-2); }
 .omni input[type="search"]::placeholder { color: var(--muted); }
-.omni input[type="search"]:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-weak); }
-.omni kbd { position: absolute; right: 9px; }
+.omni input[type="search"]:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-weak), var(--shadow-xs); }
+.omni kbd { position: absolute; right: 9px; background: var(--surface-2); }
 /* The right column expands to max-content so buttons and live poll pills
    never collide with the search box or clip at the viewport edge, while
    compact rules trim lower-priority text as space tightens. */
@@ -163,7 +170,7 @@ button.nav-group-toggle:focus-visible { background: transparent; color: var(--te
 .tb-menu > summary { list-style: none; }
 .tb-menu > summary::-webkit-details-marker { display: none; }
 .tb-menu .menu { position: absolute; right: 0; top: 40px; z-index: 30; display: grid; gap: 2px; min-width: 200px; max-width: calc(100vw - 16px); padding: 6px;
-  border: 1px solid var(--border-input); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-pop); }
+  border: 1px solid var(--border-input); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-pop); }
 .tb-menu .menu a { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: var(--radius-badge); color: var(--text-2); font-size: calc(13px * var(--fs, 1)); }
 .tb-menu .menu a:hover { background: var(--row-hover); color: var(--text); }
 .tb-menu .menu-note { max-width: 320px; margin: 4px 0 0; padding: 6px 8px 2px; border-top: 1px solid var(--border); color: var(--muted); font-size: calc(12px * var(--fs, 1)); line-height: 1.4; }
@@ -188,14 +195,14 @@ button.nav-group-toggle:focus-visible { background: transparent; color: var(--te
 .lang-switch .i { width: 13px; height: 13px; margin-right: 2px; color: var(--faint); flex: none; }
 .lang-switch button {
   height: 24px; padding: 0 5px; border: 0; border-radius: var(--radius-badge); background: transparent;
-  color: var(--muted); font: inherit; font-size: calc(11.5px * var(--fs, 1)); line-height: 1; white-space: nowrap; cursor: pointer;
+  color: var(--muted); font: inherit; font-size: calc(11.5px * var(--fs, 1)); line-height: 1; white-space: nowrap; box-shadow: none; cursor: pointer;
 }
 .lang-switch button:hover:not(:disabled) { background: var(--surface-3); color: var(--text); }
 .lang-switch button[aria-current="true"] { color: var(--accent); font-weight: 600; cursor: default; }
 .sign-out { flex: none; }
 .sign-out button {
   display: inline-grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: var(--radius-badge);
-  background: transparent; color: var(--muted); font: inherit; font-size: calc(12px * var(--fs, 1)); cursor: pointer;
+  background: transparent; color: var(--muted); font: inherit; font-size: calc(12px * var(--fs, 1)); box-shadow: none; cursor: pointer;
 }
 .sign-out button:hover { background: var(--surface-3); color: var(--text); }
 /* The language switcher's stand-ins for the 60px rail (max-width: 1100px in 10-responsive.css). */
@@ -230,7 +237,7 @@ button.nav-group-toggle:focus-visible { background: transparent; color: var(--te
   border-radius: 0; border-left: 0; border-right: 0; text-align: center; }
 
 /* The ? list: the shortcuts that actually exist, in a modal like the others. */
-.keyhelp { border: 1px solid var(--border-2); border-radius: 12px; padding: 18px 20px; background: var(--surface); color: var(--text);
+.keyhelp { border: 1px solid var(--border-2); border-radius: var(--radius-lg); padding: 18px 20px; background: var(--surface); color: var(--text);
   max-width: 420px; box-shadow: var(--shadow-pop); }
 .keyhelp::backdrop { background: rgb(8 10 18 / .55); }
 .keyhelp h2 { margin: 0 0 12px; font-size: calc(15px * var(--fs, 1)); }

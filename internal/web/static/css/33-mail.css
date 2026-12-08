@@ -6,10 +6,11 @@
 .mlist th.c-code { width: 130px; }
 .mlist th.c-when { width: 100px; }
 .mlist td.c-to { color: var(--text-2); }
-.mlist .mverified { margin-left: 4px; padding: 0 4px; }
+.mlist tbody tr[data-href] { cursor: pointer; }
+.mlist .mverified { margin-left: 4px; padding: 0 5px; border-radius: 999px; }
 .mlist .mverified .i { width: 11px; height: 11px; stroke-width: 2.2; vertical-align: 0; }
 .mlist td.c-code .icon-btn { margin-left: 4px; vertical-align: middle; }
-code.mcode { padding: 1px 6px; border-radius: 5px; background: var(--accent-weak); color: var(--accent); font: 600 calc(12.5px * var(--fs, 1)) var(--mono); }
+code.mcode { padding: 2px 7px; border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent); border-radius: var(--radius-badge); background: var(--accent-weak); color: var(--accent); font: 600 calc(12.5px * var(--fs, 1)) var(--mono); }
 @media (max-width: 1600px) { .mlist th.c-to { width: 240px; } .mlist th.c-from { width: 170px; } }
 @media (max-width: 1279px) {
   .mlist th.c-prog { width: 150px; }
@@ -19,16 +20,16 @@ code.mcode { padding: 1px 6px; border-radius: 5px; background: var(--accent-weak
   .mlist th.c-when { width: 82px; }
 }
 
-.mfilter .search-field { display: inline-flex; flex: 1 1 280px; align-items: center; gap: 6px; max-width: 420px; height: 30px; padding: 0 9px;
-  border: 1px solid var(--border-2); border-radius: 6px; background: var(--surface);
+.mfilter .search-field { display: inline-flex; flex: 1 1 280px; align-items: center; gap: 6px; max-width: 420px; height: 34px; padding: 0 10px;
+  border: 1px solid var(--border-input); border-radius: var(--radius-ctrl); background: var(--surface); box-shadow: var(--shadow-xs);
   transition: border-color .14s ease, box-shadow .14s ease; }
 .mfilter .search-field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-weak); }
-.mfilter .search-field .i { width: 14px; height: 14px; color: var(--muted); }
-.mfilter .search-field input { flex: 1; min-width: 0; height: 28px; padding: 0; border: 0; background: none; box-shadow: none; }
+.mfilter .search-field .i { width: 14px; height: 14px; color: var(--muted); flex: none; }
+.mfilter .search-field input { flex: 1; min-width: 0; height: 30px; padding: 0; border: 0; background: none; box-shadow: none; }
 .mfilter .search-field input:focus-visible { outline: none; border-color: transparent; box-shadow: none; }
-.mfilter select { height: 30px; max-width: 260px; }
-.mfilter :is(button.small, .button.small) { min-height: 30px; }
-.mfilter .what { margin-left: auto; color: var(--muted); font-size: calc(12.5px * var(--fs, 1)); }
+.mfilter select { height: 34px; max-width: 260px; border-radius: var(--radius-ctrl); }
+.mfilter :is(button.small, .button.small) { min-height: 34px; }
+.mfilter .what { margin-left: auto; color: var(--muted); font-size: calc(12.5px * var(--fs, 1)); font-variant-numeric: tabular-nums; }
 .mpager { border-top: 1px solid var(--border); }
 .mpager .mp-size b { color: var(--text); }
 .mlist .mnl { margin-right: 6px; padding: 0 5px; color: var(--muted); font-size: calc(10.5px * var(--fs, 1)); font-weight: 500; vertical-align: 1px; } /* before the subject: its ellipsis would hide it after */
@@ -41,18 +42,18 @@ code.mcode { padding: 1px 6px; border-radius: 5px; background: var(--accent-weak
 
 /* A message. */
 .mcodes { display: flex; flex-wrap: wrap; gap: 10px 18px; }
-.mcode-big { display: inline-flex; align-items: center; gap: 10px; }
-.mcode-big code { padding: 4px 12px; border-radius: 7px; background: var(--accent-weak); color: var(--accent); font: 650 calc(20px * var(--fs, 1)) var(--mono); letter-spacing: .06em; }
+.mcode-big { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 10px; max-width: 100%; }
+.mcode-big code { max-width: 100%; padding: 5px 13px; border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent); border-radius: var(--radius-ctrl); background: var(--accent-weak); color: var(--accent); font: 650 calc(20px * var(--fs, 1)) var(--mono); letter-spacing: .06em; overflow-wrap: anywhere; }
 /* Links: one line each, cut short (the start shows where it goes; the
    whole of it is on hover, copy and open), in a box of its own height. */
 .mlinks-box { max-height: 420px; overflow: auto; }
-.mlinks { table-layout: fixed; }
+.mlinks { table-layout: fixed; width: 100%; }
 .mlinks th { width: 34%; color: var(--text-2); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mlinks td.mono { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mlinks td.acts { width: 76px; text-align: right; }
-.mside td { overflow-wrap: anywhere; }
+.mside td { overflow-wrap: anywhere; word-break: break-word; }
 .mside th { width: 32%; }
-pre.mail-text { margin: 0; padding: 14px 16px; max-height: 70vh; overflow: auto; color: var(--text); font: calc(13px * var(--fs, 1))/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+pre.mail-text { margin: 0; padding: 15px 18px; max-height: 70vh; overflow: auto; background: color-mix(in srgb, var(--surface-2) 45%, var(--surface)); color: var(--text); font: calc(13px * var(--fs, 1))/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
 
 /* A program's Email tab. */
 .mnew { align-items: flex-start; }
@@ -108,7 +109,7 @@ svg.mbar { display: block; width: 100%; height: 4px; margin-top: 6px; overflow: 
 @media (min-width: 1280px) {
   .mpanes { display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 9fr); gap: 16px; align-items: start; }
   .mpanes > .panel { margin: 0; }
-  .mpane { display: block; position: sticky; top: 72px; max-height: calc(100dvh - 88px); overflow-y: auto; }
+  .mpane { display: block; position: sticky; top: calc(72px + var(--db-h, 0px)); max-height: calc(100dvh - 88px - var(--db-h, 0px)); overflow-y: auto; }
   .mpane > .panel + .panel, .mpane .stack > .panel + .panel { margin-top: 12px; }
   .mpane[aria-busy] { opacity: .55; transition: opacity .15s .1s; }
   .mpanes .mlist th.c-prog { width: 17%; }
@@ -182,9 +183,9 @@ h2.mpane-title { margin: 0 0 6px; font-size: calc(18px * var(--fs, 1)); line-hei
 /* A message: who it's from first (two tables side by side where there's
    room), the links folded, Block as a menu beside the view buttons. */
 .mmsg { gap: 12px; }
-.mmeta { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.mmeta { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
 .mmeta .kv th { width: 96px; }
-.mchecks { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); font-size: calc(12px * var(--fs, 1)); }
+.mchecks { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--muted); font-size: calc(12px * var(--fs, 1)); }
 .mblock-menu > summary { display: inline-flex; align-items: center; gap: 5px; }
 .mblock-menu > summary .i { width: 13px; height: 13px; }
 .mblock-menu > summary .chev-d { transform: rotate(90deg); }
@@ -261,6 +262,8 @@ h2.mpane-title { margin: 0 0 6px; font-size: calc(18px * var(--fs, 1)); line-hei
 
 @media (max-width: 900px) {
   .mlist.cards td.c-to, .mlist.cards td.c-from .msender { white-space: normal; overflow-wrap: anywhere; }
+  .mlist.cards td.c-subj { font-weight: 550; line-height: 1.4; }
+  .mlist.cards td.c-code { flex-wrap: wrap; white-space: normal; }
   .msenders.cards td.c-acts, .mblocks.cards td.c-acts { flex: 1 1 100%; text-align: left; }
   .msenders.cards .mblock-btns, .mblocks.cards .mblock-btns { justify-content: flex-start; }
   .mdomains.cards td.c-bar { display: none; }
@@ -282,12 +285,31 @@ h2.mpane-title { margin: 0 0 6px; font-size: calc(18px * var(--fs, 1)); line-hei
   #msetup-form label.wide input { font-size: calc(12.5px * var(--fs, 1)); }
 }
 @media (max-width: 700px) {
-  .msetup-steps li { grid-template-columns: 72px 1fr; }
+  .msetup-steps li { grid-template-columns: 72px minmax(0, 1fr); }
   .msetup-steps li > span:last-child:not(.chip) { grid-column: 2; }
+  .kv.msetup-perms th { white-space: normal; }
+  .kv.msetup-perms td code { overflow-wrap: anywhere; word-break: break-word; }
   #msetup-form > form.profile-form > button[type="submit"] { min-height: 44px; }
-  .mfilter .search-field { flex: 1 1 100%; max-width: none; }
+  .mfilter { gap: 8px; }
+  .mfilter .search-field { flex: 1 1 100%; max-width: none; min-height: 44px; height: auto; }
+  .mfilter .search-field input { height: 40px; font-size: max(16px, calc(13.5px * var(--fs, 1))); }
+  .mfilter select { flex: 1 1 160px; max-width: 100%; min-height: 44px; height: auto; font-size: max(16px, calc(13.5px * var(--fs, 1))); }
+  .mfilter :is(button.small, .button.small) { min-height: 44px; height: auto; }
   .mfilter .what { margin-left: 0; }
+  .mpager { flex-wrap: wrap; gap: 10px; }
+  .mpager .buttons :is(a, span) { min-height: 40px; }
   .mhead { position: relative; }
+  .mhead h1 { font-size: calc(20px * var(--fs, 1)); overflow-wrap: anywhere; }
+  .mhead .actions { width: 100%; }
+  .mhead .actions :is(.button, summary.button) { min-height: 40px; height: auto; }
   .mhead .mblock-menu, .mhead .mblock-menu[open] { position: static; }
   .mblock-menu .menu { left: 0; right: auto; top: auto; margin-top: 6px; min-width: min(300px, calc(100vw - 28px)); max-width: calc(100vw - 28px); }
+  .maction-what .mono { white-space: normal; overflow-wrap: anywhere; }
+  .maction-acts { width: 100%; }
+  .maction-acts .button { min-height: 40px; }
+  .mcode-big .button { min-height: 40px; }
+  .mlinks th { width: 38%; }
+  .mlinks td.acts { width: 84px; }
+  .mlinks td.acts .icon-btn { width: 36px; height: 36px; }
+  pre.mail-text { padding: 12px 14px; }
 }

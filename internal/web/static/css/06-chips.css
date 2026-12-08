@@ -1,7 +1,7 @@
 /* ---------- chips and tags ---------- */
 .chips { display: inline-flex; flex-wrap: wrap; gap: 4px; vertical-align: middle; }
-.chip { display: inline-flex; align-items: center; gap: 4px; height: 19px; padding: 0 6px; border-radius: 4px; background: var(--surface-3); color: var(--text-2);
-  font: 600 calc(10.5px * var(--fs, 1))/1 var(--mono); letter-spacing: .02em; text-transform: uppercase; white-space: nowrap; }
+.chip { display: inline-flex; align-items: center; gap: 4px; height: 19px; padding: 0 6px; border-radius: var(--radius-badge); background: var(--surface-3); color: var(--text-2);
+  font: 600 calc(10.5px * var(--fs, 1))/1 var(--mono); font-variant-numeric: tabular-nums; letter-spacing: .02em; text-transform: uppercase; white-space: nowrap; }
 .chip .i { width: 12px; height: 12px; }
 .chip .when { color: inherit; font: inherit; font-variant-numeric: tabular-nums; }
 .chip.bbp, .chip.yes, .chip.ok, .chip.in, .chip.new { background: var(--good-weak); color: var(--good); }
@@ -26,8 +26,8 @@ html[lang="zh"] .chip { font-family: var(--sans); font-variant-numeric: tabular-
 
 .pf { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
 .pf .dot { width: 8px; height: 8px; border-radius: 2px; background: var(--pf, var(--muted)); flex: none; }
-.ptag { display: inline-grid; place-items: center; min-width: 36px; height: 19px; padding: 0 5px; border-radius: 4px;
-  background: color-mix(in srgb, var(--pf, var(--muted)) 15%, transparent); color: var(--pf, var(--muted)); font: 700 calc(10.5px * var(--fs, 1))/1 var(--mono); letter-spacing: .02em; }
+.ptag { display: inline-grid; place-items: center; min-width: 36px; height: 19px; padding: 0 5px; border-radius: var(--radius-badge);
+  background: color-mix(in srgb, var(--pf, var(--muted)) 15%, transparent); color: var(--pf, var(--muted)); font: 700 calc(10.5px * var(--fs, 1))/1 var(--mono); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 /* A custom source (internal/platform/custom) has no colour of its own: muted. */
 .pf-hackerone { --pf: var(--pf-hackerone); }
 .pf-bugcrowd  { --pf: var(--pf-bugcrowd); }
@@ -66,7 +66,7 @@ col.w-hunt { width: 108px; }
 .hp-bar { width: 140px; height: 6px; flex: none; }
 .hp-bar .track { fill: var(--surface-3); }
 .hp-bar .fill { fill: var(--info); }
-.hp-score { font-family: var(--mono); font-weight: 600; min-width: 3ch; text-align: right; }
+.hp-score { font-family: var(--mono); font-variant-numeric: tabular-nums; font-weight: 600; min-width: 3ch; text-align: right; }
 .hp-weight { color: var(--muted); font-size: calc(12px * var(--fs, 1)); margin-left: auto; }
 col.w-type-s { width: 122px; }
 col.w-num-m { width: 90px; }

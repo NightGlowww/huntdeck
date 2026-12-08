@@ -172,6 +172,26 @@
     const langNext = curSidebar.querySelector('.lang-switch input[name="next"]');
     if (langNext) langNext.value = finalURL.pathname + finalURL.search;
 
+    const curDock = document.querySelector(".mob-dock");
+    if (curDock) {
+      const nextDockActive = nextDoc.querySelector(".mob-dock a[aria-current='page']");
+      const dockHref = nextDockActive ? nextDockActive.getAttribute("href") : "";
+      let anyDockActive = false;
+      for (const a of curDock.querySelectorAll("a[href]")) {
+        const match = Boolean(dockHref && a.getAttribute("href") === dockHref);
+        if (match) {
+          a.setAttribute("aria-current", "page");
+          anyDockActive = true;
+        } else {
+          a.removeAttribute("aria-current");
+        }
+      }
+      const dockMore = curDock.querySelector(".mob-dock-more");
+      if (dockMore) {
+        dockMore.classList.toggle("has-active", !anyDockActive);
+      }
+    }
+
     document.dispatchEvent(new Event("huntdeck:close-nav"));
   }
 
@@ -445,7 +465,7 @@
   // Hover prefetch on navigation & tab controls.
   document.addEventListener("pointerenter", (e) => {
     if (!(e.target instanceof Element)) return;
-    const a = e.target.closest(".nav a[href], .rsubnav a[href], .segs a[href], .tabs a[href], .chips a[href]");
+    const a = e.target.closest(".nav a[href], .mob-dock a[href], .rsubnav a[href], .segs a[href], .tabs a[href], .chips a[href]");
     if (!canSoftClick(a)) return;
     clearTimeout(hoverTimer);
     hoverTimer = setTimeout(() => prefetch(a.href), HOVER_DELAY);
@@ -453,7 +473,7 @@
 
   document.addEventListener("pointerleave", (e) => {
     if (!(e.target instanceof Element)) return;
-    if (e.target.closest(".nav a[href], .rsubnav a[href], .segs a[href], .tabs a[href], .chips a[href]")) {
+    if (e.target.closest(".nav a[href], .mob-dock a[href], .rsubnav a[href], .segs a[href], .tabs a[href], .chips a[href]")) {
       clearTimeout(hoverTimer);
       hoverTimer = 0;
     }

@@ -1,6 +1,6 @@
 /* Theme pickers: Settings' cards, each wearing its own palette in the current light or dark, and the top bar's menu. */
 .palettes { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; padding: 14px 16px 16px; }
-.palette { position: relative; display: grid; align-content: start; gap: 3px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius);
+.palette { position: relative; display: grid; align-content: start; gap: 3px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-lg);
   background: var(--surface); color: var(--text); cursor: pointer; box-shadow: var(--shadow-xs);
   transition: border-color .15s ease, box-shadow .15s ease; }
 .palette:hover { border-color: var(--border-2); box-shadow: var(--shadow-card); }
@@ -32,7 +32,7 @@
    in its own palette's colours. */
 .tmenu { position: relative; }
 .tm-pop { position: absolute; right: 0; top: calc(100% + 8px); z-index: 20; display: grid; gap: 6px; width: 264px; max-height: calc(100dvh - 72px); padding: 8px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--border-input);
-  border-radius: 10px; background: var(--surface); box-shadow: var(--shadow-pop); }
+  border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-pop); }
 .tm-pop[hidden] { display: none; }
 .tm-pop fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .tm-pop legend { padding: 4px 6px 6px; color: var(--muted); font-size: calc(11px * var(--fs, 1)); font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }

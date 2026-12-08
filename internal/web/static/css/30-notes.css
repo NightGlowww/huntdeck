@@ -13,3 +13,7 @@
 .notes-foot .grow { flex: 1; }
 .notes-status { color: var(--muted); font-size: calc(12px * var(--fs, 1)); }
 .notes-status.bad { color: var(--bad); font-weight: 600; }
+@media (max-width: 700px) {
+  .notes-text { font-size: max(16px, calc(13px * var(--fs, 1))); }
+  .notes-foot :is(button, .button) { min-height: 42px; height: auto; }
+}

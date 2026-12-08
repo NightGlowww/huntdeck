@@ -32,11 +32,17 @@ col.w-weak { width: 22%; }
 .profile-form:not(.column) > :is(button, .button) { height: 32px; margin-top: 20px; }
 .profile-form fieldset { display: flex; gap: 14px; margin: 0; padding: 0; border: 0; }
 .profile-form legend { padding: 0; margin-bottom: 4px; }
-.profile-form input.zone { width: 240px; }
-.presets { margin: 0; padding-top: 0; list-style: none; display: grid; gap: 2px; }
+.profile-form input.zone { width: 240px; max-width: 100%; }
+.presets { margin: 0; padding-top: 0; list-style: none; display: grid; gap: 4px; }
 .presets b { color: var(--text); font-weight: 600; }
 .chip.interrupted, .chip.disabled { background: var(--surface-3); color: var(--muted); }
 .chip.lg { height: 24px; padding: 0 9px; font-size: calc(11.5px * var(--fs, 1)); }
 @media (max-width: 700px) {
-  .profile-form:not(.column) > :is(button, .button) { margin-top: 0; }
+  .profile-form:not(.column) > :is(button, .button) { margin-top: 0; min-height: 42px; }
+  .resolved-body .kv > div { padding: 10px 14px; }
+  .resolved-body .bars { padding: 12px 14px; border-top: 1px solid var(--border); }
+}
+@media (max-width: 420px) {
+  .resolved-body .kv { grid-template-columns: minmax(0, 1fr); }
+  .profile-form input.zone { width: 100%; }
 }

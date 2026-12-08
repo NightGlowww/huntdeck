@@ -7,19 +7,57 @@
    rest on one wrapping line, each after its data-label. A cell that's
    just a "—" says nothing on a card, so it goes. */
 @media (max-width: 900px) {
-  table.cards, table.cards tbody { display: block; }
+  table.cards { display: block; }
   table.cards thead { display: none; }
-  table.cards tbody tr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 12px 14px; }
+  table.cards tbody { display: grid; gap: 8px; padding: 10px 12px 12px; }
+  table.cards tbody tr {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px;
+    padding: 12px 13px; border: 1px solid var(--border); border-radius: var(--radius);
+    background: var(--surface-2); box-shadow: var(--shadow-xs);
+    transition: border-color .14s ease, background-color .14s ease;
+  }
+  table.cards tbody tr:last-child { border-bottom: 1px solid var(--border); }
+  table.cards tbody tr:hover { background: var(--row-hover); border-color: var(--border-2); }
   /* :nth-child(n) outweighs the tables' own cell rules (td.c-open, td.charted). */
-  table.cards tbody td:nth-child(n) { width: auto; height: auto; padding: 0; text-align: left; }
+  table.cards tbody td:nth-child(n) { width: auto; height: auto; min-width: 0; max-width: 100%; padding: 0; text-align: left; }
   table.cards td.c-check { order: -3; flex: none; margin-right: -2px; }
   table.cards td:is(.c-prog, .c-name) { order: -2; flex: 1 1 0; min-width: 0; }
   table.cards td:is(.c-open, .c-side) { order: -1; flex: none; margin-left: auto; }
-  table.cards td:is(.c-target, .c-detail, .c-report, .c-wide, .c-subj, .c-what) { flex: 1 1 100%; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+  table.cards td:is(.c-target, .c-detail, .c-report, .c-wide, .c-subj, .c-what) {
+    flex: 1 1 100%; min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere;
+  }
+  table.cards td:is(.c-target, .c-detail, .c-report, .c-wide, .c-subj, .c-what) :is(a, code, .qtarget) {
+    max-width: 100%; min-width: 0; overflow-wrap: anywhere;
+  }
   table.cards td:not(.c-check, .c-prog, .c-name, .c-open, .c-side, .c-target, .c-detail, .c-report, .c-wide, .c-subj, .c-what) { order: 1; }
   /* Without a main cell, the rest still starts on a line of its own. */
   table.cards tbody tr:not(:has(> :is(.c-target, .c-detail, .c-report, .c-wide, .c-subj, .c-what)))::before { content: ""; flex-basis: 100%; }
   table.cards td:is(:empty, :has(> .zero:only-child), :has(> .chips:only-child:empty)) { display: none; }
-  table.cards td[data-label] { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; }
-  table.cards td[data-label]::before { content: attr(data-label); color: var(--muted); font: calc(12px * var(--fs, 1)) var(--sans); }
+  table.cards td[data-label] {
+    display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%;
+    padding: 3px 8px; border: 1px solid var(--border); border-radius: var(--radius-badge);
+    background: var(--surface); font-size: calc(12px * var(--fs, 1)); line-height: 1.35; overflow-wrap: anywhere;
+  }
+  table.cards td[data-label]::before { content: attr(data-label); color: var(--muted); font: 500 calc(11px * var(--fs, 1)) var(--sans); flex: none; }
+}
+
+/* Mobile shell alignment, comfortable touch targets, and horizontally scrollable rails. */
+@media (max-width: 700px) {
+  .js .ptabs { top: var(--mobile-head); }
+  .selbar {
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px)); z-index: 45;
+    border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
+    border-radius: var(--radius); box-shadow: var(--shadow-lift);
+  }
+  .tb-btn, .ffold { min-height: 40px; }
+  .segs a, nav.seg a, .seg button { min-height: 38px; padding-inline: 12px; }
+  button.small:not(.link), .button.small:not(.link) { min-height: 38px; height: auto; padding: 5px 11px; }
+  :is(.tabs, .stabs, .ptabs, .segs, .rsubnav) {
+    display: flex; flex-wrap: nowrap; max-width: 100%;
+    overflow-x: auto; overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch; scrollbar-width: none;
+  }
+  :is(.tabs, .stabs, .ptabs, .segs, .rsubnav)::-webkit-scrollbar { display: none; }
+  :is(.tabs, .stabs, .ptabs, .segs, .rsubnav) > * { flex: none; white-space: nowrap; }
+  .segs { width: max-content; max-width: 100%; }
 }
