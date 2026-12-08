@@ -47,9 +47,11 @@ and are excluded from evaluation when legacy, incompatible or immature.
 ## 3. The handoff (internal/scanhandoff)
 
 `RunWith` is the only door. In order: config → headroom (`CheckHeadroom`) →
-node (`chooseNode`) → FIFO candidates → the second opinion (`runOpinion`) →
-per-program tasks (`groupByProgram`, `taskName`) → **record before start**
-(`MarkHandedOff`) → start. Returns a `Summary{Tasks, Targets, Node, Programs}`.
+healthy node (`chooseNode`, checking `Stalled`, `ContainerMem`, and `MaxQueue`) →
+FIFO candidates → the second opinion (`runOpinion`) → per-program tasks
+(`groupByProgram`, `taskName`) → `CreateTaskWithOptions` (which enqueues
+immediately in ScopeSentry; `StartTask` is not called afterwards) → **record**
+(`MarkHandedOff`). Returns a `Summary{Tasks, Targets, Node, Programs}`.
 
 - Both entry points attach the decision model — the page (`internal/web/scanhandoff.go`)
   and the CLI (`cmd/huntdeck/caps.go`). A batch the model blocks is not created;
@@ -74,7 +76,7 @@ capacity, node, confirmation and record-before-start guards still apply.
 
 - `TestScanSelectionBeforeLimitAndProgramAttribution`
 - `TestSelectedHandoffRechecksEligibilityAfterOpinion`
-- `TestSelectedHandoffRecordsBeforeFailedStart`
+- `TestSelectedHandoffRecordsCreatedTaskWithoutSecondStart`
 - Selected-scope CLI tests cover the same host in two programs, empty selectors,
   and a confirm-first opinion that a program selection alone cannot approve.
 

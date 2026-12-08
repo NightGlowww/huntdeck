@@ -48,6 +48,18 @@ func (s *Syncer) readReports(ctx context.Context, rf platform.ReportFetcher, pla
 	if err != nil {
 		return res, fmt.Errorf("your reports: %w", err)
 	}
+	syncBody, err := s.store.ReportSyncBody(ctx)
+	if err != nil {
+		return res, fmt.Errorf("your reports settings: %w", err)
+	}
+	syncComments, err := s.store.ReportSyncComments(ctx)
+	if err != nil {
+		return res, fmt.Errorf("your reports settings: %w", err)
+	}
+	ctx = platform.WithReportSyncOptions(ctx, platform.ReportSyncOptions{
+		IncludeBody:     syncBody,
+		IncludeComments: syncComments,
+	})
 	var seen []string
 	complete, fetchErr := rf.FetchReports(ctx, known, reportDetailsPerRun, func(ctx context.Context, rs []platform.Report) error {
 		ch, err := s.store.SaveReports(ctx, platformName, rs)

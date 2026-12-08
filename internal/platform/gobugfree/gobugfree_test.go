@@ -1348,3 +1348,63 @@ func TestBuildRequirementsAndScopeFixes(t *testing.T) {
 		t.Errorf("app.example.com = %+v ok=%v, want AssetDomain", e, ok)
 	}
 }
+
+func TestFetchReportsWithBodyAndCommentsOptions(t *testing.T) {
+	var writeupCalls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/payouts":
+			_, _ = w.Write([]byte(`[]`))
+		case "/reports":
+			_, _ = w.Write([]byte(`{"items":[{
+				"id":"rep-101","title":"Open Redirect","orgSlug":"acme","engagementSlug":"web","engagementTitle":"Acme Web",
+				"status":"triaged","severity":"medium","submittedAt":"2026-10-01T10:00:00Z","updatedAt":"2026-10-02T10:00:00Z"
+			}]}`))
+		case "/reports/rep-101/comments":
+			_, _ = w.Write([]byte(`{"items":[{"id":"c-1","body":"Confirmed.","createdAt":"2026-10-02T10:00:00Z","author":{"username":"staff","role":"staff"}}]}`))
+		case "/reports/rep-101/writeup":
+			writeupCalls.Add(1)
+			_, _ = w.Write([]byte(`{"description":"Redirect via next param","poc":"GET /login?next=https://example.net","impact":"Phishing"}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	c := newTestClient(t, Options{BaseURL: srv.URL, Token: "sample-access"})
+
+	// Default context must never request /writeup.
+	var def []platform.Report
+	if _, err := c.FetchReports(context.Background(), nil, 10, func(_ context.Context, batch []platform.Report) error {
+		def = append(def, batch...)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if writeupCalls.Load() != 0 || len(def) != 1 || def[0].Body != "" || def[0].BodySynced {
+		t.Fatalf("default sync fetched writeup: calls=%d report=%+v", writeupCalls.Load(), def)
+	}
+
+	// Opt-in body + no comments.
+	ctx := platform.WithReportSyncOptions(context.Background(), platform.ReportSyncOptions{
+		IncludeBody:     true,
+		IncludeComments: false,
+	})
+	var optIn []platform.Report
+	if _, err := c.FetchReports(ctx, nil, 10, func(_ context.Context, batch []platform.Report) error {
+		optIn = append(optIn, batch...)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if writeupCalls.Load() != 1 || len(optIn) != 1 {
+		t.Fatalf("opt-in writeup calls=%d len=%d", writeupCalls.Load(), len(optIn))
+	}
+	r := optIn[0]
+	if !r.BodySynced || r.Body != "Redirect via next param" || r.PoC != "GET /login?next=https://example.net" || r.Impact != "Phishing" {
+		t.Fatalf("unexpected write-up: %+v", r)
+	}
+	if len(r.Events) != 1 || r.Events[0].Body != "" {
+		t.Fatalf("expected comment body omitted when IncludeComments=false: %+v", r.Events)
+	}
+}

@@ -1,0 +1,2 @@
+ALTER TABLE scan_config ADD COLUMN max_queue INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE scan_config ADD COLUMN scan_profile TEXT NOT NULL DEFAULT '';

@@ -4145,7 +4145,7 @@
         ],
         "operationId": "getMyReport",
         "summary": "Get one report",
-        "description": "One of your reports with its timeline events and synced replies (author, role, body, external ID), excluding write-ups, PoCs and internal notes.",
+        "description": "One of your reports with its timeline events and synced replies (author, role, body, external ID), plus optional submitted write-up sections (body, poc, impact) when write-up sync is enabled in Settings.",
         "parameters": [
           {
             "name": "id",

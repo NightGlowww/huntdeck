@@ -83,8 +83,13 @@ type submissionEventJSON struct {
 
 type submissionDetailJSON struct {
 	submissionJSON
-	Events        []submissionEventJSON `json:"events"`
-	StateTimeline []struct {
+	Report         string                `json:"report"`
+	Description    string                `json:"description"`
+	PocDescription string                `json:"pocDescription"`
+	Poc            string                `json:"poc"`
+	Impact         string                `json:"impact"`
+	Events         []submissionEventJSON `json:"events"`
+	StateTimeline  []struct {
 		State     submissionState `json:"state"`
 		Timestamp int64           `json:"timestamp"`
 	} `json:"stateTimeline"`
@@ -200,7 +205,7 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 				if paid == nil && paidErr == nil && len(d.Payouts) > 0 {
 					paid, paidErr = c.payoutDates(ctx)
 				}
-				addSubmissionDetail(&r, d, paid)
+				addSubmissionDetail(&r, d, paid, platform.ReportSyncOptionsFrom(ctx))
 			}
 		}
 		batch = append(batch, r)
@@ -264,8 +269,14 @@ func staff(e submissionEventJSON) bool {
 	return e.User != nil && (e.User.Role == "TRIAGE" || e.User.Role == "COMPANY")
 }
 
-func addSubmissionDetail(r *platform.Report, d submissionDetailJSON, paid map[string]time.Time) {
+func addSubmissionDetail(r *platform.Report, d submissionDetailJSON, paid map[string]time.Time, opt platform.ReportSyncOptions) {
 	r.Detailed, r.PaymentsKnown = true, true
+	if opt.IncludeBody {
+		r.Body = platform.TrimReportBody(firstNonEmpty(d.Report, d.Description))
+		r.PoC = platform.TrimReportBody(firstNonEmpty(d.PocDescription, d.Poc))
+		r.Impact = platform.TrimReportBody(d.Impact)
+		r.BodySynced = true
+	}
 	events := slices.Clone(d.Events)
 	slices.SortStableFunc(events, func(a, b submissionEventJSON) int { return cmp.Compare(a.CreatedAt, b.CreatedAt) })
 	firstSeverity := true
@@ -289,11 +300,14 @@ func addSubmissionDetail(r *platform.Report, d submissionDetailJSON, paid map[st
 			author = strings.TrimSpace(e.User.UserName)
 		}
 		role := intigritiActorRole(e)
-		body := platform.TrimEventBody(firstNonEmpty(
-			strings.TrimSpace(e.Message),
-			strings.TrimSpace(e.Content),
-			strings.TrimSpace(e.Body),
-		))
+		body := ""
+		if opt.IncludeComments {
+			body = platform.TrimEventBody(firstNonEmpty(
+				strings.TrimSpace(e.Message),
+				strings.TrimSpace(e.Content),
+				strings.TrimSpace(e.Body),
+			))
+		}
 		switch e.Discriminator {
 		case eventMessage:
 			r.Comments++

@@ -159,8 +159,8 @@ func TestScanHandoffCLISelection(t *testing.T) {
 					}
 				}
 			}
-			if total != tc.targets || f.Starts != len(f.Tasks) {
-				t.Fatalf("targets=%d starts=%d tasks=%d, want %d targets", total, f.Starts, len(f.Tasks), tc.targets)
+			if total != tc.targets || f.Starts != 0 {
+				t.Fatalf("targets=%d starts=%d tasks=%d, want %d targets and 0 starts", total, f.Starts, len(f.Tasks), tc.targets)
 			}
 			if tc.code == 1 && !strings.Contains(stderr.String(), scanhandoff.ErrSelectionUnavailable.Error()) {
 				t.Errorf("missing selection did not say why: %s", stderr.String())

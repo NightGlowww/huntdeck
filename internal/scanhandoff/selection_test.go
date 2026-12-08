@@ -138,29 +138,33 @@ func TestSelectedHandoffPreservesOpinionAndAutomationGates(t *testing.T) {
 	}
 }
 
-func TestSelectedHandoffRecordsBeforeFailedStart(t *testing.T) {
+func TestSelectedHandoffRecordsCreatedTaskWithoutSecondStart(t *testing.T) {
 	st := newHandoffStore(t)
 	ctx := context.Background()
 	selectedProgram(t, st, "alpha", []string{"selected.example.net"})
 	if err := st.SaveScanConfig(ctx, store.ScanConfig{TemplateID: "tpl", NodeName: "node", PerTask: 1}); err != nil {
 		t.Fatal(err)
 	}
-	f := &fakeScanner{startErr: "fixture refused start"}
+	f := &fakeScanner{startErr: "start_task must not be called after create_scan_task"}
 	srv := f.server(t)
 	defer srv.Close()
 	client := &scopesentry.Client{BaseURL: srv.URL, Key: "fixture"}
 	opt := Options{Program: "fake/alpha", Targets: []string{"selected.example.net"}}
-	if _, err := RunWith(ctx, st, client, true, opt); err == nil {
-		t.Fatal("failed start was reported as success")
+	sum, err := RunWith(ctx, st, client, true, opt)
+	if err != nil {
+		t.Fatalf("RunWith failed: %v", err)
+	}
+	if sum.Tasks != 1 || f.startCalls != 0 {
+		t.Fatalf("tasks=%d startCalls=%d, want tasks=1 startCalls=0", sum.Tasks, f.startCalls)
 	}
 	count, _, err := st.ScanHandoffCount(ctx)
 	if err != nil || count != 1 {
-		t.Fatalf("created task was not recorded before failed start: count=%d %v", count, err)
+		t.Fatalf("created task was not recorded: count=%d %v", count, err)
 	}
 	if _, err := RunWith(ctx, st, client, true, opt); !errors.Is(err, ErrSelectionUnavailable) {
 		t.Fatalf("already created selection returned: %v", err)
 	}
 	if len(f.names) != 1 {
-		t.Fatalf("retry duplicated a parked task: %v", f.names)
+		t.Fatalf("retry duplicated a created task: %v", f.names)
 	}
 }

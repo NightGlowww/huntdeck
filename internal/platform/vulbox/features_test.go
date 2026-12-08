@@ -511,3 +511,66 @@ func TestKeepAliveAndFlexUnmarshaling(t *testing.T) {
 		t.Errorf("unexpected flex values: %+v", s)
 	}
 }
+
+func TestFetchReportsWithBodyAndCommentsOptions(t *testing.T) {
+	var detailCalls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/web/account/basic-info":
+			_, _ = w.Write(readFixture(t, "basic_info_ok.json"))
+		case "/hacker/vulnerability/list":
+			if r.URL.Query().Get("type") == "0" && r.URL.Query().Get("page") == "1" {
+				_, _ = w.Write([]byte(`{"code":200,"data":{"current_page":1,"last_page":1,"per_page":50,"total":1,"data":[{
+					"id":900001,"bug_title":"SQLi in api","project_id":10,"task_title":"Acme","bug_status":1,"bug_valid":1,"bug_level":3,"bug_updata":"2026-10-01 12:00:00"
+				}]},"msg":"success"}`))
+				return
+			}
+			_, _ = w.Write([]byte(`{"code":200,"data":{"current_page":1,"last_page":1,"per_page":50,"total":0,"data":[]},"msg":"success"}`))
+		case "/hacker/bugs/comments":
+			_, _ = w.Write([]byte(`{"code":200,"data":{"list":[{"id":1,"content":"Triaged","created_at":"2026-10-02 10:00:00","role":"staff"}]},"msg":"success"}`))
+		case "/hacker/bugs/detail/base":
+			detailCalls.Add(1)
+			if r.URL.Query().Get("bug_id") != "900001" {
+				t.Errorf("bug_id = %q, want 900001", r.URL.Query().Get("bug_id"))
+			}
+			_, _ = w.Write([]byte(`{"code":200,"data":{"bug_detail":"<p>Found SQLi in <code>id</code></p>","bug_poc":"id=1 OR 1=1","bug_harm":"Data leak"},"msg":"success"}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	c := newTestClient(t, Options{BaseURL: srv.URL, Session: "sample-token"})
+	var def []platform.Report
+	if _, err := c.FetchReports(context.Background(), nil, 10, func(_ context.Context, batch []platform.Report) error {
+		def = append(def, batch...)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if detailCalls.Load() != 0 || len(def) != 1 || def[0].Body != "" || def[0].BodySynced {
+		t.Fatalf("default sync fetched detail/base: calls=%d r=%+v", detailCalls.Load(), def)
+	}
+
+	ctx := platform.WithReportSyncOptions(context.Background(), platform.ReportSyncOptions{
+		IncludeBody:     true,
+		IncludeComments: false,
+	})
+	var optIn []platform.Report
+	if _, err := c.FetchReports(ctx, nil, 10, func(_ context.Context, batch []platform.Report) error {
+		optIn = append(optIn, batch...)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if detailCalls.Load() != 1 || len(optIn) != 1 {
+		t.Fatalf("opt-in calls=%d len=%d", detailCalls.Load(), len(optIn))
+	}
+	r := optIn[0]
+	if !r.BodySynced || !strings.Contains(r.Body, "Found SQLi") || r.PoC != "id=1 OR 1=1" || r.Impact != "Data leak" {
+		t.Fatalf("unexpected write-up: %+v", r)
+	}
+	if len(r.Events) != 1 || r.Events[0].Body != "" {
+		t.Fatalf("expected comment body omitted when IncludeComments=false: %+v", r.Events)
+	}
+}

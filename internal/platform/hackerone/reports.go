@@ -34,19 +34,20 @@ func (c *Client) ReportsConfigured() bool { return true }
 type reportJSON struct {
 	ID         string `json:"id"`
 	Attributes struct {
-		State                  string   `json:"state"`
-		Title                  string   `json:"title"`
-		SubmittedAt            *string  `json:"submitted_at"`
-		CreatedAt              *string  `json:"created_at"`
-		TriagedAt              *string  `json:"triaged_at"`
-		ClosedAt               *string  `json:"closed_at"`
-		BountyAwardedAt        *string  `json:"bounty_awarded_at"`
-		FirstProgramActivityAt *string  `json:"first_program_activity_at"`
-		LastProgramActivityAt  *string  `json:"last_program_activity_at"`
-		LastReporterActivityAt *string  `json:"last_reporter_activity_at"`
-		LastActivityAt         *string  `json:"last_activity_at"`
-		DisclosedAt            *string  `json:"disclosed_at"`
-		CVEIDs                 []string `json:"cve_ids"`
+		State                    string   `json:"state"`
+		Title                    string   `json:"title"`
+		SubmittedAt              *string  `json:"submitted_at"`
+		CreatedAt                *string  `json:"created_at"`
+		TriagedAt                *string  `json:"triaged_at"`
+		ClosedAt                 *string  `json:"closed_at"`
+		BountyAwardedAt          *string  `json:"bounty_awarded_at"`
+		FirstProgramActivityAt   *string  `json:"first_program_activity_at"`
+		LastProgramActivityAt    *string  `json:"last_program_activity_at"`
+		LastReporterActivityAt   *string  `json:"last_reporter_activity_at"`
+		LastActivityAt           *string  `json:"last_activity_at"`
+		DisclosedAt              *string  `json:"disclosed_at"`
+		CVEIDs                   []string `json:"cve_ids"`
+		VulnerabilityInformation string   `json:"vulnerability_information"`
 	} `json:"attributes"`
 	Relationships struct {
 		Program struct {
@@ -135,6 +136,7 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 			return false, fmt.Errorf("hackerone: list reports page %d: %w", pageNo, err)
 		}
 	}
+	opt := platform.ReportSyncOptionsFrom(ctx)
 	earnings, earnErr := c.reportEarnings(ctx)
 	if earnErr != nil && ctx.Err() != nil {
 		return false, earnErr
@@ -166,7 +168,7 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 				// keep saving what the listing says.
 				detailErr = fmt.Errorf("hackerone: report %s: %w", r.Key, err)
 			} else {
-				addReportDetail(&r, d.Data)
+				addReportDetail(&r, d.Data, opt)
 			}
 		}
 		batch = append(batch, r)
@@ -275,9 +277,14 @@ var hackerOneEvents = map[string]string{
 }
 
 // addReportDetail adds what a report's activities say: its timeline, the
-// severity it was submitted with, comments and who spoke last.
-func addReportDetail(r *platform.Report, d reportJSON) {
+// severity it was submitted with, comments and who spoke last. When
+// opt.IncludeBody is enabled, it also extracts the submitted report write-up.
+func addReportDetail(r *platform.Report, d reportJSON, opt platform.ReportSyncOptions) {
 	reporter := d.Relationships.Reporter.Data.ID
+	if opt.IncludeBody {
+		r.Body = platform.TrimReportBody(d.Attributes.VulnerabilityInformation)
+		r.BodySynced = true
+	}
 	acts := slices.Clone(d.Relationships.Activities.Data)
 	slices.SortStableFunc(acts, func(a, b activityJSON) int {
 		return strings.Compare(deref(a.Attributes.CreatedAt), deref(b.Attributes.CreatedAt))
@@ -296,7 +303,10 @@ func addReportDetail(r *platform.Report, d reportJSON) {
 		mine := reporter != "" && actorData.ID == reporter
 		author := firstNonEmpty(strings.TrimSpace(actorData.Attributes.Username), strings.TrimSpace(actorData.Attributes.Name))
 		role := h1ActorRole(mine, actorData.Type, actorData.Attributes.Username)
-		body := platform.TrimEventBody(a.Attributes.Message)
+		body := ""
+		if opt.IncludeComments {
+			body = platform.TrimEventBody(a.Attributes.Message)
+		}
 		switch a.Type {
 		case "activity-comment":
 			r.Comments++

@@ -823,3 +823,64 @@ func TestFetchProgramStats(t *testing.T) {
 		t.Errorf("orgCalls = %d, want 1", orgCalls.Load())
 	}
 }
+
+func TestFetchReportsWithBodyAndCommentsOptions(t *testing.T) {
+	var detailCalls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/users/authenticated":
+			_, _ = w.Write(readFixture(t, "user_authenticated.json"))
+		case "/users/00000000-0000-0000-0000-000000000001/activities":
+			_, _ = w.Write([]byte(`{"data":[],"page":1,"perPage":100,"total":0}`))
+		case "/reports":
+			_, _ = w.Write([]byte(`{"data":[
+				{"id":"rep-0msg","metadata":{"title":"Zero msg report","state":"triaged","sentAt":"2026-10-01T10:00:00Z"},"program":{"slug":"acme","name":"Acme"},"messages":{"count":0}},
+				{"id":"rep-1msg","metadata":{"title":"With msg","state":"triaged","sentAt":"2026-10-02T10:00:00Z"},"program":{"slug":"acme","name":"Acme"},"messages":{"count":1}}
+			],"page":1,"perPage":200,"total":2}`))
+		case "/reports/rep-1msg/messages":
+			_, _ = w.Write([]byte(`[{"id":"m-1","body":"Thanks for submitting","createdAt":"2026-10-02T11:00:00Z","senderRole":"triage","sender":{"displayName":"ih_triage"}}]`))
+		case "/reports/rep-0msg":
+			detailCalls.Add(1)
+			_, _ = w.Write([]byte(`{"description":"Body for zero-message report","poc":"curl -s https://example.com","impact":"Info leak"}`))
+		case "/reports/rep-1msg":
+			detailCalls.Add(1)
+			_, _ = w.Write([]byte(`{"data":{"description":"Body for msg report","poc":"step 1","impact":"RCE"}}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	c := newTestClient(t, Options{BaseURL: srv.URL, APIKey: "ihk_sample_key"})
+	var def []platform.Report
+	if _, err := c.FetchReports(context.Background(), nil, 10, func(_ context.Context, rs []platform.Report) error {
+		def = append(def, rs...)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if detailCalls.Load() != 0 || len(def) != 2 || def[0].BodySynced || def[1].BodySynced {
+		t.Fatalf("default sync fetched report details: calls=%d reports=%+v", detailCalls.Load(), def)
+	}
+
+	ctx := platform.WithReportSyncOptions(context.Background(), platform.ReportSyncOptions{
+		IncludeBody:     true,
+		IncludeComments: false,
+	})
+	var optIn []platform.Report
+	if _, err := c.FetchReports(ctx, nil, 10, func(_ context.Context, rs []platform.Report) error {
+		optIn = append(optIn, rs...)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if detailCalls.Load() != 2 || len(optIn) != 2 {
+		t.Fatalf("opt-in detailCalls=%d len=%d (Messages.Count==0 must not skip IncludeBody!)", detailCalls.Load(), len(optIn))
+	}
+	if !optIn[0].BodySynced || optIn[0].Body != "Body for zero-message report" || optIn[0].PoC != "curl -s https://example.com" || optIn[0].Impact != "Info leak" {
+		t.Fatalf("zero-message report missing write-up: %+v", optIn[0])
+	}
+	if !optIn[1].BodySynced || optIn[1].Body != "Body for msg report" || len(optIn[1].Events) != 1 || optIn[1].Events[0].Body != "" {
+		t.Fatalf("with-msg report write-up or IncludeComments=false wrong: %+v", optIn[1])
+	}
+}

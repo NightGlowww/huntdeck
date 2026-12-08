@@ -214,3 +214,92 @@ func TestBCMoney(t *testing.T) {
 		}
 	}
 }
+
+func TestFetchReportsWithBodyAndCommentsOptions(t *testing.T) {
+	f := newFake(t)
+	f.extra = func(w http.ResponseWriter, r *http.Request) bool {
+		switch r.URL.Path {
+		case "/submissions.json":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{
+				"submissions": [{
+					"submission_url": "/submissions/aaaaaaaa-0000-4000-8000-000000000003",
+					"reference_number": "r3",
+					"title": "Account takeover via reset link",
+					"program_name": "Acme",
+					"engagement_name": "Acme Bug Bounty",
+					"substate": "unresolved",
+					"submitted_at": "2026-03-10T10:00:00.000Z",
+					"last_activity_date": "2026-03-13T10:00:00.000Z"
+				}],
+				"meta": {"totalHits": 1}
+			}`))
+			return true
+		case "/submissions/aaaaaaaa-0000-4000-8000-000000000003":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{
+				"submissionHeader": {"closedAt": null},
+				"submissionData": {
+					"activityFeedUrl": "/acme/submissions/r3/activities",
+					"submissionDetailProps": {
+						"submission": {
+							"description": "## Write-up\nReset token leaked in Host header",
+							"proofOfConcept": "curl -H 'Host: evil.example' https://acme.example/reset",
+							"impact": "Full account takeover"
+						}
+					}
+				}
+			}`))
+			return true
+		case "/acme/submissions/r3/activities":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{
+				"activities": [
+					{"key": "comment.created", "uuid": "c-1", "created_at": "2026-03-12T10:00:00.000Z", "created_by_customer": true,
+					 "actor": {"username": "acme-owner", "email": "NEVER@example.com"}, "params": {"comment": "Looking into this"}}
+				],
+				"paginationMeta": {"totalPages": 1, "currentPage": 1}
+			}`))
+			return true
+		}
+		return false
+	}
+	c := f.client(t, Options{Session: goodSession})
+
+	ctxBody := platform.WithReportSyncOptions(context.Background(), platform.ReportSyncOptions{
+		IncludeBody:     true,
+		IncludeComments: true,
+	})
+	var res []platform.Report
+	complete, err := c.FetchReports(ctxBody, nil, 10, func(_ context.Context, rs []platform.Report) error {
+		res = append(res, rs...)
+		return nil
+	})
+	if err != nil || !complete || len(res) != 1 {
+		t.Fatalf("got=%d complete=%v err=%v", len(res), complete, err)
+	}
+	r := res[0]
+	if !r.BodySynced || r.Body != "## Write-up\nReset token leaked in Host header" ||
+		r.PoC != "curl -H 'Host: evil.example' https://acme.example/reset" || r.Impact != "Full account takeover" {
+		t.Fatalf("unexpected write-up: %+v", r)
+	}
+	b, _ := json.Marshal(r)
+	if strings.Contains(string(b), "NEVER@example.com") {
+		t.Fatalf("leaked email: %s", b)
+	}
+
+	ctxNoComments := platform.WithReportSyncOptions(context.Background(), platform.ReportSyncOptions{
+		IncludeBody:     true,
+		IncludeComments: false,
+	})
+	var noComments []platform.Report
+	if _, err := c.FetchReports(ctxNoComments, nil, 10, func(_ context.Context, rs []platform.Report) error {
+		noComments = append(noComments, rs...)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(noComments[0].Events) != 1 || noComments[0].Events[0].Body != "" {
+		t.Errorf("expected comment body omitted when IncludeComments=false: %+v", noComments[0].Events)
+	}
+}

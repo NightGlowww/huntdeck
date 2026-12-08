@@ -97,6 +97,7 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 	}
 	txnIndex := buildTxnIndex(txns)
 
+	opt := platform.ReportSyncOptionsFrom(ctx)
 	seen := map[string]bool{}
 	var all []platform.Report
 	flushAll := func(fetchComments bool) error {
@@ -117,12 +118,18 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 			enrichSubmissionPayments(&all[i], txnIndex, titleCounts)
 			if fetchComments && known[all[i].Key] != all[i].Marker && details < maxDetails {
 				details++
-				msgs, ok, cerr := c.fetchSubmissionComments(ctx, all[i].Key)
+				msgs, writeup, ok, cerr := c.fetchSubmissionComments(ctx, all[i].Key)
 				if cerr != nil {
 					return cerr
 				}
 				if ok {
-					applyThreadMessages(&all[i], msgs, myUser)
+					applyThreadMessages(&all[i], msgs, myUser, opt.IncludeComments)
+					if opt.IncludeBody {
+						all[i].Body = platform.TrimReportBody(writeup.body)
+						all[i].PoC = platform.TrimReportBody(writeup.poc)
+						all[i].Impact = platform.TrimReportBody(writeup.impact)
+						all[i].BodySynced = true
+					}
 					all[i].Detailed = true
 				}
 			}
@@ -416,13 +423,23 @@ func (c *Client) convertSubmission(item submissionItemJSON) platform.Report {
 	return r
 }
 
-// submissionDetailJSON allow-lists ONLY thread references and comments/messages,
-// never description, PoC, impact, or write-up fields.
+// submissionDetailJSON extracts thread references, comments/messages, and
+// optional report write-up fields (description/PoC/impact) returned by /submissions/{uuid}/.
 type submissionDetailJSON struct {
-	Thread     json.RawMessage `json:"thread"`
-	ThreadUUID string          `json:"thread_uuid"`
-	Comments   []threadMsgJSON `json:"comments"`
-	Messages   []threadMsgJSON `json:"messages"`
+	Thread           json.RawMessage `json:"thread"`
+	ThreadUUID       string          `json:"thread_uuid"`
+	Comments         []threadMsgJSON `json:"comments"`
+	Messages         []threadMsgJSON `json:"messages"`
+	Description      string          `json:"description"`
+	Body             string          `json:"body"`
+	PoC              string          `json:"poc"`
+	ProofOfConcept   string          `json:"proof_of_concept"`
+	StepsToReproduce string          `json:"steps_to_reproduce"`
+	Impact           string          `json:"impact"`
+}
+
+type submissionWriteup struct {
+	body, poc, impact string
 }
 
 type threadActorJSON struct {
@@ -466,18 +483,23 @@ type threadMsgJSON struct {
 	CreatedBy   *threadActorJSON `json:"created_by"`
 }
 
-func (c *Client) fetchSubmissionComments(ctx context.Context, subUUID string) ([]threadMsgJSON, bool, error) {
+func (c *Client) fetchSubmissionComments(ctx context.Context, subUUID string) ([]threadMsgJSON, submissionWriteup, bool, error) {
 	var detail submissionDetailJSON
 	path := fmt.Sprintf("/submissions/%s/", url.PathEscape(subUUID))
 	if err := c.getJSON(ctx, path, &detail); err != nil {
 		if errors.Is(err, ErrSessionExpired) || ctx.Err() != nil {
-			return nil, false, err
+			return nil, submissionWriteup{}, false, err
 		}
 		if isUnavailableStatus(err) {
-			return nil, true, nil
+			return nil, submissionWriteup{}, true, nil
 		}
 		c.log.Debug("inspectiv: submission detail unavailable", "submission", subUUID, "err", err)
-		return nil, false, nil
+		return nil, submissionWriteup{}, false, nil
+	}
+	writeup := submissionWriteup{
+		body:   firstNonEmpty(detail.Description, detail.Body),
+		poc:    firstNonEmpty(detail.PoC, detail.ProofOfConcept, detail.StepsToReproduce),
+		impact: detail.Impact,
 	}
 
 	var msgs []threadMsgJSON
@@ -497,23 +519,23 @@ func (c *Client) fetchSubmissionComments(ctx context.Context, subUUID string) ([
 		tpath := fmt.Sprintf("/threads/%s/", url.PathEscape(threadUUID))
 		if err := c.getJSON(ctx, tpath, &raw); err != nil {
 			if errors.Is(err, ErrSessionExpired) || ctx.Err() != nil {
-				return nil, false, err
+				return nil, submissionWriteup{}, false, err
 			}
 			if isUnavailableStatus(err) {
-				return dedupThreadMessages(msgs), true, nil
+				return dedupThreadMessages(msgs), writeup, true, nil
 			}
 			c.log.Debug("inspectiv: thread fetch unavailable", "thread", threadUUID, "err", err)
-			return nil, false, nil
+			return nil, submissionWriteup{}, false, nil
 		}
 		tmsgs, ok := decodeThreadMessages(raw)
 		if !ok {
 			c.log.Debug("inspectiv: unexpected thread payload", "thread", threadUUID)
-			return nil, false, nil
+			return nil, submissionWriteup{}, false, nil
 		}
 		msgs = append(msgs, tmsgs...)
 	}
 
-	return dedupThreadMessages(msgs), true, nil
+	return dedupThreadMessages(msgs), writeup, true, nil
 }
 
 func isUnavailableStatus(err error) bool {
@@ -603,7 +625,7 @@ func threadMsgExtID(m threadMsgJSON) string {
 	return s
 }
 
-func applyThreadMessages(r *platform.Report, msgs []threadMsgJSON, myUser string) {
+func applyThreadMessages(r *platform.Report, msgs []threadMsgJSON, myUser string, includeBodies bool) {
 	if len(msgs) == 0 {
 		return
 	}
@@ -640,7 +662,10 @@ func applyThreadMessages(r *platform.Report, msgs []threadMsgJSON, myUser string
 			actor.Role, actor.RoleDisplay, actor.UserType, actor.Type, m.Type,
 		))
 		kind, role := classifyThreadActor(actor, author, myUser, roleStr)
-		body := platform.TrimEventBody(firstNonEmpty(m.Message, m.Body, m.Comment, m.Content, m.Text))
+		body := ""
+		if includeBodies {
+			body = platform.TrimEventBody(firstNonEmpty(m.Message, m.Body, m.Comment, m.Content, m.Text))
+		}
 		events = append(events, platform.ReportEvent{
 			At:         *at,
 			Kind:       kind,

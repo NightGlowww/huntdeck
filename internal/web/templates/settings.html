@@ -205,6 +205,7 @@
 </section>
 
 {{else if eq .Tab "reports"}}
+<div class="stack">
 <section class="panel" id="quiet">
   <div class="panel-head"><h2>{{T "Gone quiet"}}</h2><span class="aside">{{T "when an undecided report is flagged"}}</span></div>
   <form method="post" action="/settings/reports" class="panel-body zone-form">
@@ -220,6 +221,30 @@
   </form>
   <p class="panel-foot">{{T "A report that's still new or triaged is"}} <b>{{T "gone quiet"}}</b> {{T "once the program has said nothing for this many days (counting from submission if it never has): the Reports tile, the Gone quiet view and filter, its quiet mark, and the API's"}} <code>{{T "gone_quiet"}}</code> {{T "follow it. Accepted reports waiting for a fix, and ones you snoozed, muted or added by hand, are never flagged."}}</p>
 </section>
+
+<section class="panel" id="report-content">
+  <div class="panel-head"><h2>{{T "Report sync & content"}}</h2><span class="aside">{{T "what HuntDeck pulls from platform reports"}}</span></div>
+  <form method="post" action="/settings/reports/content" class="panel-body zone-form">
+    <div class="report-sync-opts">
+      <label class="report-sync-opt">
+        <input type="checkbox" name="sync_comments" value="1"{{if .ReportSyncComments}} checked{{end}}>
+        <span><b>{{T "Sync replies & comments"}}</b><span class="muted small report-sync-hint">{{T "Timeline replies from programs, triage and yourself (recommended on)."}}</span></span>
+      </label>
+      <label class="report-sync-opt">
+        <input type="checkbox" name="sync_body" value="1"{{if .ReportSyncBody}} checked{{end}}>
+        <span><b>{{T "Sync report write-up (description, PoC, impact)"}}</b><span class="muted small report-sync-hint">{{T "Opt-in: pulls your submitted report description, proof of concept and impact on the next sync. Stored only in your local SQLite database and never exported in seeds. Platform internal notes are never synced."}}</span></span>
+      </label>
+    </div>
+    <div class="zone-actions">
+      <button type="submit" class="small">{{T "Save"}}</button>
+    </div>
+  </form>
+  <form method="post" action="/settings/reports/clear-bodies" class="panel-body zone-form report-clear-row" data-confirm="{{T "Remove all stored report write-ups (description, PoC, impact) from the database? Your reports and timeline replies stay."}}">
+    <button type="submit" class="button secondary danger small">{{T "Clear stored write-ups"}}</button>
+  </form>
+  <p class="panel-foot">{{T "Enabling write-up sync resets sync markers so existing reports pull their content on the next sync without duplicate notifications."}}</p>
+</section>
+</div>
 
 {{else}}
 <div class="pair2">

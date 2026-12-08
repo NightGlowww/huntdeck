@@ -153,18 +153,27 @@ func (t *Tx) saveReport(ctx context.Context, platformName string, r platform.Rep
 	if r.Detailed {
 		detailAt = t.now
 	}
+	var body, poc, impact string
+	var bodySyncedAt any
+	if r.BodySynced {
+		body = platform.TrimReportBody(r.Body)
+		poc = platform.TrimReportBody(r.PoC)
+		impact = platform.TrimReportBody(r.Impact)
+		bodySyncedAt = t.now
+	}
 	var id int64
 	if old == nil {
 		err = t.tx.QueryRowContext(ctx, `INSERT INTO my_reports (platform, report_key, program_id, program_handle, program_name, title, url,
 			state, raw_state, severity, severity_label, submitted_severity, severity_changed, cvss_score, submitted_at, first_response_at,
 			triaged_at, first_bounty_at, closed_at, last_activity_at, last_program_activity_at, last_hunter_activity_at, waiting_on,
-			comments, unread, duplicate_of, source, marker, detail_at, payments_at, raw, first_seen_at, updated_at)
-			VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'platform',?,?,?,?,?,?) RETURNING id`,
+			comments, unread, duplicate_of, source, marker, detail_at, payments_at, raw, first_seen_at, updated_at,
+			body, poc, impact, body_synced_at)
+			VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'platform',?,?,?,?,?,?,?,?,?,?) RETURNING id`,
 			platformName, r.Key, programID, r.ProgramHandle, r.ProgramName, r.Title, r.URL, r.State, r.RawState, r.Severity,
 			r.SeverityLabel, r.SubmittedSeverity, r.SeverityChanged, r.CVSS, ts(r.SubmittedAt), tsPtr(r.FirstResponseAt),
 			tsPtr(r.TriagedAt), tsPtr(r.FirstBountyAt), tsPtr(r.ClosedAt), tsPtr(r.LastActivityAt), tsPtr(r.LastProgramActivityAt),
 			tsPtr(r.LastHunterActivityAt), r.WaitingOn, r.Comments, r.Unread, r.DuplicateOf, markerIf(r), detailAt,
-			paymentsAt(r, t.now), string(raw), t.now, t.now).Scan(&id)
+			paymentsAt(r, t.now), string(raw), t.now, t.now, body, poc, impact, bodySyncedAt).Scan(&id)
 		if err != nil {
 			return nil, err
 		}
@@ -188,13 +197,17 @@ func (t *Tx) saveReport(ctx context.Context, platformName string, r platform.Rep
 			waiting_on = CASE WHEN ?26 OR ?22 <> '' THEN ?22 ELSE waiting_on END,
 			comments = CASE WHEN ?26 OR ?23 > 0 THEN ?23 ELSE comments END, unread = ?24,
 			duplicate_of = CASE WHEN ?26 OR ?25 <> '' THEN ?25 ELSE duplicate_of END, marker = CASE WHEN ?26 THEN ?27 ELSE marker END, detail_at = COALESCE(?28, detail_at),
-			raw = ?29, gone_at = NULL, updated_at = ?30, payments_at = CASE WHEN ?31 THEN ?30 ELSE payments_at END
+			raw = ?29, gone_at = NULL, updated_at = ?30, payments_at = CASE WHEN ?31 THEN ?30 ELSE payments_at END,
+			body = CASE WHEN ?32 THEN ?33 ELSE body END,
+			poc = CASE WHEN ?32 THEN ?34 ELSE poc END,
+			impact = CASE WHEN ?32 THEN ?35 ELSE impact END,
+			body_synced_at = CASE WHEN ?32 THEN ?30 ELSE body_synced_at END
 			WHERE id = ?1`,
 			id, programID, r.ProgramHandle, r.ProgramName, r.Title, r.URL, r.State, r.RawState, r.Severity, r.SeverityLabel,
 			r.SubmittedSeverity, r.SeverityChanged, r.CVSS, ts(r.SubmittedAt), tsPtr(r.FirstResponseAt), tsPtr(r.TriagedAt),
 			tsPtr(r.FirstBountyAt), tsPtr(r.ClosedAt), tsPtr(r.LastActivityAt), tsPtr(r.LastProgramActivityAt),
 			tsPtr(r.LastHunterActivityAt), r.WaitingOn, r.Comments, r.Unread, r.DuplicateOf, r.Detailed, r.Marker, detailAt,
-			string(raw), t.now, r.PaymentsKnown)
+			string(raw), t.now, r.PaymentsKnown, r.BodySynced, body, poc, impact)
 		if err != nil {
 			return nil, err
 		}
@@ -470,4 +483,88 @@ func (s *Store) SetReportQuietDays(ctx context.Context, days int) error {
 		}
 		return tx.PutSetting(ctx, QuietDaysSetting, strconv.Itoa(min(days, MaxQuietDays)))
 	})
+}
+
+const (
+	// SyncBodySetting records whether report write-up bodies/PoCs/impacts are synced. Default off.
+	SyncBodySetting = "reports.sync_body"
+	// SyncCommentsSetting records whether report comments/replies are synced. Default on.
+	SyncCommentsSetting = "reports.sync_comments"
+)
+
+// ReportSyncBody reports whether opted-in write-up body sync is enabled.
+func (s *Store) ReportSyncBody(ctx context.Context) (bool, error) {
+	m, err := s.Settings(ctx, SyncBodySetting)
+	if err != nil {
+		return false, err
+	}
+	return m[SyncBodySetting] == "1", nil
+}
+
+// ReportSyncComments reports whether reply/comment text sync is enabled (default true).
+func (s *Store) ReportSyncComments(ctx context.Context) (bool, error) {
+	m, err := s.Settings(ctx, SyncCommentsSetting)
+	if err != nil {
+		return true, err
+	}
+	return m[SyncCommentsSetting] != "0", nil
+}
+
+// SetReportSyncBody sets whether write-ups are synced. Enabling it clears cached
+// detail markers so existing reports backfill their write-up on the next sync.
+func (s *Store) SetReportSyncBody(ctx context.Context, enabled bool) error {
+	return s.Write(ctx, func(tx *Tx) error {
+		var prev string
+		_ = tx.tx.QueryRowContext(ctx, `SELECT value FROM settings WHERE key = ?`, SyncBodySetting).Scan(&prev)
+		if enabled {
+			if err := tx.PutSetting(ctx, SyncBodySetting, "1"); err != nil {
+				return err
+			}
+			if prev != "1" {
+				if _, err := tx.tx.ExecContext(ctx, `UPDATE my_reports SET marker = '' WHERE source = 'platform' AND detail_at IS NOT NULL`); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+		return tx.DeleteSetting(ctx, SyncBodySetting)
+	})
+}
+
+// SetReportSyncComments sets whether reply/comment text is synced. Enabling it
+// after being disabled clears cached detail markers so replies backfill.
+func (s *Store) SetReportSyncComments(ctx context.Context, enabled bool) error {
+	return s.Write(ctx, func(tx *Tx) error {
+		var prev string
+		_ = tx.tx.QueryRowContext(ctx, `SELECT value FROM settings WHERE key = ?`, SyncCommentsSetting).Scan(&prev)
+		if enabled {
+			if err := tx.DeleteSetting(ctx, SyncCommentsSetting); err != nil {
+				return err
+			}
+			if prev == "0" {
+				if _, err := tx.tx.ExecContext(ctx, `UPDATE my_reports SET marker = '' WHERE source = 'platform' AND detail_at IS NOT NULL`); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+		return tx.PutSetting(ctx, SyncCommentsSetting, "0")
+	})
+}
+
+// ClearStoredReportBodies wipes stored report write-up text (body, poc, impact)
+// across all reports without removing the reports or timeline comments.
+func (s *Store) ClearStoredReportBodies(ctx context.Context) (int64, error) {
+	var n int64
+	err := s.Write(ctx, func(tx *Tx) error {
+		res, err := tx.tx.ExecContext(ctx,
+			`UPDATE my_reports SET body = '', poc = '', impact = '', body_synced_at = NULL
+			 WHERE body <> '' OR poc <> '' OR impact <> '' OR body_synced_at IS NOT NULL`)
+		if err != nil {
+			return err
+		}
+		n, err = res.RowsAffected()
+		return err
+	})
+	return n, err
 }

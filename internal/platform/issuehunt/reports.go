@@ -100,8 +100,9 @@ func (c *Client) ReportsConfigured() bool {
 // FetchReports implements platform.ReportFetcher.
 // It fetches GET /reports?perPage=200&page=1..N and GET /users/{userID}/activities
 // to populate Paid bounties from "report.rewarded" events (info.system != "point"),
-// and fetches GET /reports/{id}/messages (best-effort) for reports whose marker
-// changed up to maxDetails. It never fetches or stores write-ups or internal notes.
+// fetches GET /reports/{id}/messages (best-effort) for reports whose marker
+// changed up to maxDetails, and when ReportSyncOptions.IncludeBody is enabled,
+// fetches write-ups from GET /reports/{id}. Internal notes are never kept.
 func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxDetails int, save platform.ReportsSaver) (bool, error) {
 	if !c.authenticated() {
 		return false, ErrAuth
@@ -128,6 +129,7 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 		return nil
 	}
 
+	opt := platform.ReportSyncOptionsFrom(ctx)
 	details := 0
 	for pageNo := 1; ; pageNo++ {
 		if pageNo > maxPages {
@@ -160,17 +162,37 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 			}
 			r := c.convertReport(item, payments, actAt, itemPaymentsKnown)
 			if known[r.Key] != r.Marker {
-				if item.Messages != nil && item.Messages.Count == 0 {
+				needMsgs := item.Messages == nil || item.Messages.Count > 0
+				if !needMsgs && !opt.IncludeBody {
 					r.Detailed = true
 				} else if details < maxDetails {
 					details++
-					msgs, ok, merr := c.fetchReportMessages(ctx, item.ID)
-					if merr != nil {
-						_ = flush()
-						return false, merr
+					msgsOK := !needMsgs
+					if needMsgs {
+						msgs, ok, merr := c.fetchReportMessages(ctx, item.ID)
+						if merr != nil {
+							_ = flush()
+							return false, merr
+						}
+						if ok {
+							applyReportMessages(&r, msgs, userID, opt.IncludeComments)
+							msgsOK = true
+						}
 					}
-					if ok {
-						applyReportMessages(&r, msgs, userID)
+					if opt.IncludeBody {
+						body, poc, impact, wok, werr := c.fetchReportWriteup(ctx, item.ID)
+						if werr != nil {
+							_ = flush()
+							return false, werr
+						}
+						if wok {
+							r.Body = platform.TrimReportBody(body)
+							r.PoC = platform.TrimReportBody(poc)
+							r.Impact = platform.TrimReportBody(impact)
+							r.BodySynced = true
+						}
+					}
+					if msgsOK {
 						r.Detailed = true
 					}
 				}
@@ -552,7 +574,56 @@ func decodeMessagesPage(raw json.RawMessage) (items []reportMessageJSON, total, 
 	return nil, 0, 0, false
 }
 
-func applyReportMessages(r *platform.Report, msgs []reportMessageJSON, userID string) {
+type issueHuntWriteupJSON struct {
+	Description    string `json:"description"`
+	Body           string `json:"body"`
+	Content        string `json:"content"`
+	Markdown       string `json:"markdown"`
+	PoC            string `json:"poc"`
+	ProofOfConcept string `json:"proofOfConcept"`
+	Reproduction   string `json:"reproduction"`
+	Steps          string `json:"stepsToReproduce"`
+	Impact         string `json:"impact"`
+}
+
+func (c *Client) fetchReportWriteup(ctx context.Context, reportID string) (body, poc, impact string, ok bool, err error) {
+	path := fmt.Sprintf("/reports/%s", url.PathEscape(reportID))
+	var raw json.RawMessage
+	if err := c.getJSON(ctx, path, &raw); err != nil {
+		if errors.Is(err, ErrAuth) || ctx.Err() != nil {
+			return "", "", "", false, err
+		}
+		if isHTTPStatus(err, 404, 403, 405) {
+			return "", "", "", true, nil
+		}
+		c.log.Debug("issuehunt: writeup fetch unavailable", "report", reportID, "err", err)
+		return "", "", "", false, nil
+	}
+	var flat issueHuntWriteupJSON
+	var wrapped struct {
+		Data     *issueHuntWriteupJSON `json:"data"`
+		Metadata *issueHuntWriteupJSON `json:"metadata"`
+		Content  *issueHuntWriteupJSON `json:"content"`
+	}
+	if json.Unmarshal(raw, &wrapped) == nil {
+		switch {
+		case wrapped.Data != nil:
+			flat = *wrapped.Data
+		case wrapped.Metadata != nil:
+			flat = *wrapped.Metadata
+		case wrapped.Content != nil:
+			flat = *wrapped.Content
+		default:
+			_ = json.Unmarshal(raw, &flat)
+		}
+	}
+	return firstNonEmpty(flat.Description, flat.Body, flat.Content, flat.Markdown),
+		firstNonEmpty(flat.PoC, flat.ProofOfConcept, flat.Reproduction, flat.Steps),
+		flat.Impact,
+		true, nil
+}
+
+func applyReportMessages(r *platform.Report, msgs []reportMessageJSON, userID string, includeBodies bool) {
 	if len(msgs) == 0 {
 		return
 	}
@@ -578,7 +649,10 @@ func applyReportMessages(r *platform.Report, msgs []reportMessageJSON, userID st
 		roleStr := strings.ToLower(firstNonEmpty(actor.Role, actor.Type, m.SenderRole, m.UserRole, m.Role, m.Type))
 		author := firstNonEmpty(actor.UniqueName, actor.Username, actor.DisplayName, actor.Name)
 		kind, role := classifyIssueHuntMessage(senderID, userID, roleStr)
-		body := platform.TrimEventBody(firstNonEmpty(m.Body, m.Message, m.Content, m.Text))
+		body := ""
+		if includeBodies {
+			body = platform.TrimEventBody(firstNonEmpty(m.Body, m.Message, m.Content, m.Text))
+		}
 		events = append(events, platform.ReportEvent{
 			At:         *at,
 			Kind:       kind,

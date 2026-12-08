@@ -181,6 +181,28 @@ html:not(.js) .rthread-controls { display: none; }
 .rthread-empty { display: grid; justify-items: center; gap: 10px; }
 .rthread-empty p { margin: 0; }
 
+/* Submitted report write-up card. */
+.rwriteup { min-width: 0; }
+.rwriteup-head { gap: 10px 14px; }
+.rwriteup-actions { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+.rwriteup-body-wrap { position: relative; min-width: 0; padding: 14px 16px; --card-bg: var(--surface); }
+.js .rwriteup-body-wrap[data-collapsed="true"] { max-height: 360px; overflow: hidden; }
+.js .rwriteup-body-wrap[data-collapsed="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 80px; pointer-events: none; background: linear-gradient(to bottom, transparent, var(--surface)); }
+.rwriteup-sections { display: grid; gap: 16px; min-width: 0; }
+.rwriteup-sec { min-width: 0; }
+.rwriteup-sec + .rwriteup-sec { padding-top: 14px; border-top: 1px solid var(--border); }
+.rwriteup-sec-label { margin-bottom: 6px; color: var(--muted); font-size: calc(11.5px * var(--fs, 1)); font-weight: 650; letter-spacing: .04em; text-transform: uppercase; }
+.rwriteup-more { border-top: 1px solid var(--border); padding-top: 10px; }
+.rwriteup-off { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px 16px; }
+.rwriteup-off-text { font-size: calc(13px * var(--fs, 1)); line-height: 1.45; min-width: 0; flex: 1 1 260px; }
+.report-sync-opts { display: grid; gap: 10px; width: 100%; }
+.report-sync-opt { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); cursor: pointer; }
+.report-sync-opt:hover { border-color: var(--border-2); }
+.report-sync-opt input[type="checkbox"] { flex: none; margin-top: 3px; }
+.report-sync-opt > span { display: block; min-width: 0; flex: 1; }
+.report-sync-hint { display: block; margin-top: 3px; font-weight: 400; line-height: 1.45; }
+.report-clear-row { display: flex; justify-content: flex-start; border-top: 1px solid var(--border); }
+
 /* Sticky right sidebar & earned hero. */
 @media (min-width: 1151px) {
   .rside { position: sticky; top: calc(72px + var(--db-h, 0px)); max-height: calc(100dvh - 88px - var(--db-h, 0px)); overflow-y: auto; scrollbar-width: thin; }

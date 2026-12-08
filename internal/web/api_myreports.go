@@ -110,7 +110,11 @@ func myReportJSON(r store.MyReport, now time.Time, quiet time.Duration) apiMyRep
 
 type apiMyReportDetailJSON struct {
 	apiMyReportRow
-	Events []apiReportEvent `json:"events"`
+	Body         string           `json:"body,omitempty"`
+	PoC          string           `json:"poc,omitempty"`
+	Impact       string           `json:"impact,omitempty"`
+	BodySyncedAt *time.Time       `json:"body_synced_at,omitempty"`
+	Events       []apiReportEvent `json:"events"`
 }
 
 type apiReportEvent struct {
@@ -148,6 +152,10 @@ func (s *server) apiMyReport(w http.ResponseWriter, r *http.Request) {
 	_, quiet := s.quietAfter(r.Context())
 	out := apiMyReportDetailJSON{
 		apiMyReportRow: myReportJSON(rep, now, quiet),
+		Body:           rep.Body,
+		PoC:            rep.PoC,
+		Impact:         rep.Impact,
+		BodySyncedAt:   rep.BodySyncedAt,
 		Events:         []apiReportEvent{},
 	}
 	for _, ev := range events {

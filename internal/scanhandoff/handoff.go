@@ -91,9 +91,10 @@ func RunWith(ctx context.Context, st *store.Store, client *scopesentry.Client, m
 	if err := CheckHeadroom(ctx, client); err != nil {
 		return Summary{}, err
 	}
-	// Where it goes: the configured node when it has room, else the
-	// least-queued online one. A full node is capacity, not failure.
-	node, err := chooseNode(ctx, client, cfg.NodeName)
+	// Where it goes: the configured node when it is healthy and has room, else
+	// the least-queued healthy online one. A full node is capacity, not failure.
+	maxQueue := EffectiveMaxQueue(cfg.MaxQueue)
+	node, err := chooseNode(ctx, client, cfg.NodeName, maxQueue)
 	if err != nil {
 		return Summary{}, fmt.Errorf("%w: every online node is at its queue limit", err)
 	}
@@ -158,7 +159,7 @@ func RunWith(ctx context.Context, st *store.Store, client *scopesentry.Client, m
 				targets = append(targets, c.Target)
 			}
 			name := taskName(group.platform, group.label, created+1)
-			id, err := client.CreateTask(ctx, name, cfg.TemplateID, node, targets)
+			id, err := client.CreateTaskWithOptions(ctx, name, cfg.TemplateID, node, targets, scopesentry.CreateOptions{ScanProfile: cfg.ScanProfile})
 			if err != nil {
 				// The scanner refusing work for capacity is not a fault: stop here
 				// and say so, rather than reporting a failure the operator cannot act on.
@@ -174,9 +175,8 @@ func RunWith(ctx context.Context, st *store.Store, client *scopesentry.Client, m
 			if err := st.MarkHandedOff(ctx, batch, id); err != nil {
 				return sum, err
 			}
-			if err := client.StartTask(ctx, id); err != nil {
-				return sum, fmt.Errorf("task %s created and recorded but not started (start it in the scanner): %w", id, err)
-			}
+			// ScopeSentry's create_scan_task already enqueues the task on
+			// creation; calling start_task right afterwards double-dispatches it.
 			created++
 			sum.Tasks++
 			sum.Targets += len(batch)

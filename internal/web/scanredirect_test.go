@@ -93,8 +93,8 @@ func TestScanLargeBatchKeepsCompactReturn(t *testing.T) {
 			}
 			scanner.mu.Lock()
 			defer scanner.mu.Unlock()
-			if len(scanner.targets) != count || scanner.starts != 4 {
-				t.Fatalf("scanner got %d targets and %d starts, want %d/4", len(scanner.targets), scanner.starts, count)
+			if len(scanner.targets) != count || scanner.starts != 0 {
+				t.Fatalf("scanner got %d targets and %d starts, want %d/0", len(scanner.targets), scanner.starts, count)
 			}
 			for _, target := range scanner.targets {
 				if !wanted[target] {
@@ -215,8 +215,8 @@ func TestScanReturnContextTamperingCreatesNothing(t *testing.T) {
 	}
 	scanner.mu.Lock()
 	defer scanner.mu.Unlock()
-	if len(scanner.targets) != 1 || scanner.targets[0] != "*.acme.example" || scanner.starts != 1 {
-		t.Fatalf("valid control did not execute its reviewed target: %v", scanner.targets)
+	if len(scanner.targets) != 1 || scanner.targets[0] != "*.acme.example" || scanner.starts != 0 {
+		t.Fatalf("valid control did not execute its reviewed target safely: targets=%v starts=%d", scanner.targets, scanner.starts)
 	}
 }
 

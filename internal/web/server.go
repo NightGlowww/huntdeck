@@ -389,6 +389,8 @@ func NewHandler(d Deps) (http.Handler, error) {
 	mux.HandleFunc("POST /settings/websync/reset", s.resetWebSync)
 	mux.HandleFunc("POST /settings/huntscore", s.saveHuntPreset)
 	mux.HandleFunc("POST /settings/reports", s.saveReportSettings)
+	mux.HandleFunc("POST /settings/reports/content", s.saveReportContentSettings)
+	mux.HandleFunc("POST /settings/reports/clear-bodies", s.clearReportBodies)
 	mux.HandleFunc("POST /settings/timezone", s.saveTimezone)
 	mux.HandleFunc("POST /settings/accounts", s.saveAccounts)
 	mux.HandleFunc("POST /settings/accounts/reset", s.resetAccounts)
@@ -764,6 +766,8 @@ var flashMessages = map[string]string{
 	"ai-failed":                  "The endpoint refused the request; the server log has the reason.",
 	"huntscore-saved":            "HuntScore weighting saved and every program rescored.",
 	"reports-saved":              "Saved: Reports use it from now on.",
+	"report-content-saved":       "Saved: report sync settings updated.",
+	"report-bodies-cleared":      "Cleared all stored report write-ups from the database.",
 	"timezone-saved":             "Time zone saved. Dates and times now show in it.",
 	"channel-saved":              "Channel saved.",
 	"channel-deleted":            "Channel deleted.",

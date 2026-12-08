@@ -463,3 +463,84 @@ func TestMigration0091BackfillsWithoutDuplicateNotices(t *testing.T) {
 		t.Errorf("backfilled event = %+v", evs[0])
 	}
 }
+
+func TestReportSyncBodySettingsAndClearBodies(t *testing.T) {
+	ctx := context.Background()
+	st := newTestStore(t, nil)
+
+	if bodyOn, err := st.ReportSyncBody(ctx); err != nil || bodyOn {
+		t.Fatalf("default ReportSyncBody = %v (%v), want false", bodyOn, err)
+	}
+	if commentsOn, err := st.ReportSyncComments(ctx); err != nil || !commentsOn {
+		t.Fatalf("default ReportSyncComments = %v (%v), want true", commentsOn, err)
+	}
+
+	if _, err := st.SaveReports(ctx, "fake", []platform.Report{{
+		Key: "r-body", ProgramHandle: "acme", Title: "IDOR", State: platform.ReportTriaged,
+		Severity: platform.SeverityHigh, SubmittedAt: reportAt(1), Marker: "m-initial", Detailed: true,
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	// Reset notices from initial sync so we verify backfill emits none.
+	_, _ = st.SaveReports(ctx, "fake", []platform.Report{{
+		Key: "r-body", ProgramHandle: "acme", Title: "IDOR", State: platform.ReportTriaged,
+		Severity: platform.SeverityHigh, SubmittedAt: reportAt(1), Marker: "m-initial", Detailed: true,
+	}})
+
+	if err := st.SetReportSyncBody(ctx, true); err != nil {
+		t.Fatal(err)
+	}
+	if bodyOn, err := st.ReportSyncBody(ctx); err != nil || !bodyOn {
+		t.Fatalf("ReportSyncBody after enable = %v (%v), want true", bodyOn, err)
+	}
+	markers, err := st.ReportMarkers(ctx, "fake")
+	if err != nil || markers["r-body"] != "" {
+		t.Fatalf("marker not cleared on SetReportSyncBody(true): %v (%v)", markers, err)
+	}
+
+	ch, err := st.SaveReports(ctx, "fake", []platform.Report{{
+		Key: "r-body", ProgramHandle: "acme", Title: "IDOR", State: platform.ReportTriaged,
+		Severity: platform.SeverityHigh, SubmittedAt: reportAt(1), Marker: "m-with-body", Detailed: true,
+		Body: "Description text", PoC: "curl https://example.com", Impact: "Account takeover", BodySynced: true,
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ch) != 0 {
+		t.Errorf("backfilling body emitted unexpected changes: %+v", ch)
+	}
+	rs, err := st.MyReports(ctx, ReportFilter{Platform: "fake"})
+	if err != nil || len(rs) != 1 {
+		t.Fatalf("MyReports: %+v %v", rs, err)
+	}
+	if rs[0].Body != "Description text" || rs[0].PoC != "curl https://example.com" || rs[0].Impact != "Account takeover" || rs[0].BodySyncedAt == nil {
+		t.Fatalf("stored write-up mismatch: %+v", rs[0])
+	}
+
+	// Listing-only update (BodySynced=false) preserves existing stored write-up.
+	if _, err := st.SaveReports(ctx, "fake", []platform.Report{{
+		Key: "r-body", ProgramHandle: "acme", Title: "IDOR", State: platform.ReportTriaged,
+		Severity: platform.SeverityHigh, SubmittedAt: reportAt(1), Marker: "m-list", Detailed: false,
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := st.MyReportByID(ctx, rs[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Body != "Description text" || got.PoC != "curl https://example.com" || got.Impact != "Account takeover" || got.BodySyncedAt == nil {
+		t.Fatalf("listing-only sync wiped stored write-up: %+v", got)
+	}
+
+	n, err := st.ClearStoredReportBodies(ctx)
+	if err != nil || n != 1 {
+		t.Fatalf("ClearStoredReportBodies = %d (%v), want 1", n, err)
+	}
+	got, err = st.MyReportByID(ctx, rs[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Body != "" || got.PoC != "" || got.Impact != "" || got.BodySyncedAt != nil {
+		t.Fatalf("ClearStoredReportBodies left data behind: %+v", got)
+	}
+}

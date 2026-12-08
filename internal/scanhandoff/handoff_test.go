@@ -22,11 +22,12 @@ import (
 // was asked to create, so "one per target, once" is a count rather than an
 // impression.
 type fakeScanner struct {
-	mu    sync.Mutex
-	names []string
-	sizes []int
-	// startErr, when set, is the JSON-RPC error text start_task answers with:
-	// a scanner that creates a task and refuses to start it.
+	mu           sync.Mutex
+	names        []string
+	sizes        []int
+	scanProfiles []string
+	startCalls   int
+	// startErr, when set, is the JSON-RPC error text start_task answers with.
 	startErr string
 }
 
@@ -53,9 +54,14 @@ func (f *fakeScanner) server(t *testing.T) *httptest.Server {
 			}
 			targets, _ := req.Params.Args["target"].(string)
 			f.sizes = append(f.sizes, len(strings.Split(targets, "\n")))
+			profile, _ := req.Params.Args["scanProfile"].(string)
+			f.scanProfiles = append(f.scanProfiles, profile)
 			f.mu.Unlock()
 			text = `{"id":"task-1"}`
 		case "start_task":
+			f.mu.Lock()
+			f.startCalls++
+			f.mu.Unlock()
 			if f.startErr != "" {
 				// A tool-level failure: the RPC succeeded and the tool said no, which
 				// is how the scanner reports a full queue.
@@ -337,5 +343,35 @@ func TestOnlyTargetsPrefersTheIdentifier(t *testing.T) {
 	got := onlyTargets(cands, []string{"api.example.com"})
 	if len(got) != 1 || got[0].Target != "api.example.com" {
 		t.Fatalf("exact match failed: %+v", got)
+	}
+}
+
+func TestHandoffDoesNotCallStartTaskAfterCreateAndPassesScanProfile(t *testing.T) {
+	st := newHandoffStore(t)
+	seed(t, st, []string{"api.example.com"})
+	if err := st.SaveScanConfig(context.Background(), store.ScanConfig{
+		Enabled:     true,
+		TemplateID:  "tpl-1",
+		NodeName:    "node-1",
+		PerTask:     10,
+		MaxQueue:    40,
+		ScanProfile: "recon",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	f := &fakeScanner{startErr: "start_task should not be called after create_scan_task"}
+	srv := f.server(t)
+	defer srv.Close()
+	client := &scopesentry.Client{BaseURL: srv.URL, Key: "ssk_test"}
+
+	sum, err := RunWith(context.Background(), st, client, true, Options{})
+	if err != nil {
+		t.Fatalf("RunWith: %v", err)
+	}
+	if sum.Tasks != 1 || f.startCalls != 0 {
+		t.Fatalf("tasks=%d startCalls=%d, want tasks=1 startCalls=0", sum.Tasks, f.startCalls)
+	}
+	if len(f.scanProfiles) != 1 || f.scanProfiles[0] != "recon" {
+		t.Fatalf("scanProfiles = %v, want [recon]", f.scanProfiles)
 	}
 }

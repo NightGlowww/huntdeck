@@ -23,6 +23,15 @@ var busyMarkers = []string{
 	"rate_limited",
 	"每分钟最多创建",
 	"请等待当前任务完成",
+	"同前缀",
+	"队列里已有",
+	"为避免单一来源占满队列",
+	"容器内存已用",
+	"容器内存",
+	"接近上限",
+	"主机可用内存",
+	"磁盘可用空间",
+	"已拒绝启动扫描任务",
 }
 
 // IsBusy reports whether err is the scanner's backpressure rather than a fault.

@@ -20,22 +20,24 @@ import (
 )
 
 type settingsData struct {
-	Tab        string // the open tab's key
-	BackURL    string
-	Tabs       []settingsTab
-	Platforms  []platformRow
-	LatestRuns []store.Run
-	Runs       []store.Run
-	Live       map[int64]liveRun // the running ones' progress, by run ID
-	MoreRuns   string            // a link to more poll history, if there is more
-	HuntPreset string            // the chosen HuntScore preset's key
-	QuietDays  int               // Reports: gone quiet after this many days
-	QuietSet   bool              // set here, not the default
-	Zone       zoneForm
-	Browser    *browserData  // the Browser tab, if there's a login browser
-	Accounts   *accountsData // the Accounts tab, where settings can be saved
-	CanSave    bool          // there's an Accounts tab to set credentials in
-	DemoSeed   *demoSeedData // the Polling tab's demo seed, where it can be exported
+	Tab                string // the open tab's key
+	BackURL            string
+	Tabs               []settingsTab
+	Platforms          []platformRow
+	LatestRuns         []store.Run
+	Runs               []store.Run
+	Live               map[int64]liveRun // the running ones' progress, by run ID
+	MoreRuns           string            // a link to more poll history, if there is more
+	HuntPreset         string            // the chosen HuntScore preset's key
+	QuietDays          int               // Reports: gone quiet after this many days
+	QuietSet           bool              // set here, not the default
+	ReportSyncComments bool              // Reports: sync reply/comment bodies (default true)
+	ReportSyncBody     bool              // Reports: opt-in write-up (description, PoC, impact) sync (default false)
+	Zone               zoneForm
+	Browser            *browserData  // the Browser tab, if there's a login browser
+	Accounts           *accountsData // the Accounts tab, where settings can be saved
+	CanSave            bool          // there's an Accounts tab to set credentials in
+	DemoSeed           *demoSeedData // the Polling tab's demo seed, where it can be exported
 	// AI is the optional model: whether it is wired, and how many policy
 	// readings it has cached. Off is normal; saying so is not.
 	AI aiState
@@ -75,7 +77,7 @@ func openTab(r *http.Request) string {
 	switch r.URL.Path {
 	case "/settings/huntscore":
 		return "you"
-	case "/settings/reports":
+	case "/settings/reports", "/settings/reports/content", "/settings/reports/clear-bodies":
 		return "reports"
 	case "/settings/timezone":
 		return "display"
@@ -250,6 +252,10 @@ func (s *server) renderSettings(w http.ResponseWriter, r *http.Request, status i
 	if err == nil && d.Tab == "reports" {
 		d.QuietDays, _ = s.quietAfter(r.Context())
 		d.QuietSet = d.QuietDays != reports.DefaultQuietDays
+		d.ReportSyncComments, err = s.Store.ReportSyncComments(r.Context())
+		if err == nil {
+			d.ReportSyncBody, err = s.Store.ReportSyncBody(r.Context())
+		}
 	}
 	if err != nil {
 		s.serverError(w, r, err)
@@ -580,4 +586,32 @@ func (s *server) saveReportSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(w, r, "/settings?tab=reports&msg=reports-saved", http.StatusSeeOther)
+}
+
+func (s *server) saveReportContentSettings(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "bad form", http.StatusBadRequest)
+		return
+	}
+	syncComments := r.PostFormValue("sync_comments") != ""
+	syncBody := r.PostFormValue("sync_body") != ""
+	if err := s.Store.SetReportSyncComments(r.Context(), syncComments); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if err := s.Store.SetReportSyncBody(r.Context(), syncBody); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	http.Redirect(w, r, "/settings?tab=reports&msg=report-content-saved", http.StatusSeeOther)
+}
+
+func (s *server) clearReportBodies(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
+	if _, err := s.Store.ClearStoredReportBodies(r.Context()); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	http.Redirect(w, r, "/settings?tab=reports&msg=report-bodies-cleared", http.StatusSeeOther)
 }

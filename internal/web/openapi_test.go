@@ -402,6 +402,10 @@ func TestReportDetailAPI(t *testing.T) {
 			SubmittedAt:   now.Add(-5 * 24 * time.Hour),
 			Detailed:      true,
 			Marker:        "m1",
+			Body:          "Write-up summary.",
+			PoC:           "curl https://example.com/1",
+			Impact:        "Privilege escalation.",
+			BodySynced:    true,
 			Events: []platform.ReportEvent{
 				{
 					At:         now.Add(-4 * 24 * time.Hour),
@@ -458,13 +462,21 @@ func TestReportDetailAPI(t *testing.T) {
 	if detail.Key != "rep-detail" || len(detail.Events) != 2 ||
 		detail.Events[0].Author != "triager1" || detail.Events[0].AuthorRole != platform.EventRoleTriage ||
 		detail.Events[0].Body != "Thanks, reproducing now." || detail.Events[0].ExternalID != "ev-1" ||
-		detail.Events[1].AuthorRole != platform.EventRoleYou {
+		detail.Events[1].AuthorRole != platform.EventRoleYou ||
+		detail.Body != "Write-up summary." || detail.PoC != "curl https://example.com/1" ||
+		detail.Impact != "Privilege escalation." || detail.BodySyncedAt == nil {
 		t.Fatalf("unexpected detail: %+v", detail)
 	}
 
-	// Report with no events must serialize events as [] rather than null.
+	// List endpoint must keep write-up bodies out of list payloads.
+	res, listBody := e.do(c, "GET", "/api/v1/reports", nil, nil)
+	if res.StatusCode != http.StatusOK || strings.Contains(listBody, "Write-up summary.") || strings.Contains(listBody, "Privilege escalation.") {
+		t.Errorf("GET /api/v1/reports leaked write-up body (status=%d)", res.StatusCode)
+	}
+
+	// Report with no events must serialize events as [] rather than null and omit empty write-up fields.
 	res, body = e.do(c, "GET", "/api/v1/reports/"+strconv.FormatInt(emptyEvents, 10), nil, nil)
-	if res.StatusCode != http.StatusOK || !strings.Contains(body, `"events": []`) {
+	if res.StatusCode != http.StatusOK || !strings.Contains(body, `"events": []`) || strings.Contains(body, `"body":`) {
 		t.Errorf("empty events report = %d: %s", res.StatusCode, body)
 	}
 

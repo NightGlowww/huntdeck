@@ -618,3 +618,112 @@ func TestReportDetailThreadAndSecurity(t *testing.T) {
 		t.Error("sync button rendered when SyncPlatformReports is nil")
 	}
 }
+
+func TestReportContentSettingsAndWriteupUI(t *testing.T) {
+	e := newTestEnv(t, func(d *Deps) {
+		d.SyncPlatformReports = func(context.Context, string) error { return nil }
+	})
+	c := e.client()
+	h := http.Header{"Origin": {e.srv.URL}}
+	ctx := context.Background()
+	now := e.store.Now()
+
+	// Seed a platform report without a write-up yet.
+	if _, err := e.store.SaveReports(ctx, "fake", []platform.Report{{
+		Key: "wu-1", ProgramHandle: "acme", Title: "Writeup opt-in check",
+		State: platform.ReportTriaged, SubmittedAt: now, Marker: "m1", Detailed: true,
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	rs, _ := e.store.MyReports(ctx, store.ReportFilter{Platform: "fake"})
+	repID := strconv.FormatInt(rs[0].ID, 10)
+
+	// Default Settings › Reports: sync_comments checked, sync_body unchecked.
+	_, sbody := e.do(c, "GET", "/settings?tab=reports", nil, nil)
+	if !strings.Contains(sbody, `name="sync_comments" value="1" checked`) {
+		t.Error("sync_comments should be checked by default")
+	}
+	if strings.Contains(sbody, `name="sync_body" value="1" checked`) {
+		t.Error("sync_body should be unchecked by default")
+	}
+
+	// Report page shows opt-in prompt linking to Settings › Reports.
+	_, rbody := e.do(c, "GET", "/reports/"+repID, nil, nil)
+	if !strings.Contains(rbody, "/settings?tab=reports#report-content") {
+		t.Error("report page missing opt-in link when sync_body is disabled")
+	}
+
+	// Enable sync_body via Settings › Reports form.
+	res, _ := e.do(c, "POST", "/settings/reports/content", url.Values{
+		"sync_comments": {"1"},
+		"sync_body":     {"1"},
+	}, h)
+	if res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != "/settings?tab=reports&msg=report-content-saved" {
+		t.Fatalf("content settings save = %d -> %q", res.StatusCode, res.Header.Get("Location"))
+	}
+	if on, err := e.store.ReportSyncBody(ctx); err != nil || !on {
+		t.Fatalf("ReportSyncBody = %v (%v), want true", on, err)
+	}
+	if markers, _ := e.store.ReportMarkers(ctx, "fake"); markers["wu-1"] != "" {
+		t.Fatalf("marker not cleared after enabling sync_body: %v", markers)
+	}
+
+	// With sync_body enabled and not yet synced, report page prompts to Sync now.
+	_, rbodyOn := e.do(c, "GET", "/reports/"+repID, nil, nil)
+	if !strings.Contains(rbodyOn, "Write-up not synced yet.") || !strings.Contains(rbodyOn, "Sync now") {
+		t.Error("report page missing Sync now prompt when sync_body is enabled")
+	}
+
+	// Save synced write-up (including XSS attempt and long lines) and verify rendering.
+	longBody := "## Summary\n" + strings.Repeat("Exploit detail paragraph.\n", 35) + "<script>alert(1)</script>"
+	if _, err := e.store.SaveReports(ctx, "fake", []platform.Report{{
+		Key: "wu-1", ProgramHandle: "acme", Title: "Writeup opt-in check",
+		State: platform.ReportTriaged, SubmittedAt: now, Marker: "m2", Detailed: true,
+		Body: longBody, PoC: "curl https://example.com/poc", Impact: "Admin takeover", BodySynced: true,
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	_, richBody := e.do(c, "GET", "/reports/"+repID, nil, nil)
+	for _, want := range []string{
+		`class="panel rwriteup"`,
+		`data-rwriteup`,
+		"Description",
+		"Proof of concept",
+		"Impact",
+		"Show full write-up",
+		"curl https://example.com/poc",
+		"Admin takeover",
+	} {
+		if !strings.Contains(richBody, want) {
+			t.Errorf("report page with write-up missing %q", want)
+		}
+	}
+	if strings.Contains(richBody, "<script>alert") {
+		t.Error("report write-up leaked raw script tag")
+	}
+
+	_, zhRich := e.do(c, "GET", "/reports/"+repID, nil, http.Header{"Accept-Language": {"zh-CN"}})
+	for _, want := range []string{"报告正文", "漏洞描述", "复现步骤 / PoC", "危害影响", "展开全文"} {
+		if !strings.Contains(zhRich, want) {
+			t.Errorf("zh report write-up missing %q", want)
+		}
+	}
+
+	// Clear stored write-ups wipes the body, poc and impact.
+	res, _ = e.do(c, "POST", "/settings/reports/clear-bodies", url.Values{}, h)
+	if res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != "/settings?tab=reports&msg=report-bodies-cleared" {
+		t.Fatalf("clear-bodies = %d -> %q", res.StatusCode, res.Header.Get("Location"))
+	}
+	gotRep, _ := e.store.MyReportByID(ctx, rs[0].ID)
+	if gotRep.Body != "" || gotRep.PoC != "" || gotRep.Impact != "" || gotRep.BodySyncedAt != nil {
+		t.Fatalf("clear-bodies did not wipe stored write-up: %+v", gotRep)
+	}
+
+	// ReadOnly blocks both settings endpoints with 403.
+	ro := newTestEnv(t, func(d *Deps) { d.ReadOnly = true })
+	for _, path := range []string{"/settings/reports/content", "/settings/reports/clear-bodies"} {
+		if rres, _ := ro.do(ro.client(), "POST", path, url.Values{}, http.Header{"Origin": {ro.srv.URL}}); rres.StatusCode != http.StatusForbidden {
+			t.Errorf("ReadOnly POST %s = %d, want 403", path, rres.StatusCode)
+		}
+	}
+}

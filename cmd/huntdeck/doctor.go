@@ -480,15 +480,24 @@ func checkScanner(ctx context.Context, s *store.Store, dir string, ok, warn func
 		warn("scanner: reachable but no node is registered: a handoff would have nowhere to go")
 		return
 	}
-	online, full, queued := 0, 0, 0
+	maxQueue := scanhandoff.MaxQueuePerNode
+	if scanCfg, serr := s.ScanConfigRow(ctx); serr == nil {
+		maxQueue = scanhandoff.EffectiveMaxQueue(scanCfg.MaxQueue)
+	}
+	online, ready, queued := 0, 0, 0
 	for _, n := range nodes {
 		if !n.Online() {
 			continue
 		}
 		online++
 		queued += n.QueueLen
-		if n.QueueLen >= scanhandoff.MaxQueuePerNode {
-			full++
+		if scanhandoff.NodeHealthy(n, maxQueue) {
+			ready++
+		}
+		if n.Stalled {
+			warn("scanner: node %s reports stalled: restart or check it before handing off work", n.Name)
+		} else if n.ContainerMem >= 90 && n.RunningCount() >= 1 {
+			warn("scanner: node %s container memory is at %.0f%% while running %d task(s): a handoff would be skipped", n.Name, n.ContainerMem, n.RunningCount())
 		}
 	}
 	// The other refusal: the scanner host is short of memory and the handoff
@@ -503,11 +512,11 @@ func checkScanner(ctx context.Context, s *store.Store, dir string, ok, warn func
 	switch {
 	case online == 0:
 		warn("scanner: %d node(s), none online: a handoff would wait", len(nodes))
-	case full == online:
-		warn("scanner: all %d online node(s) at their queue limit (their queues hold %d task(s)): a handoff would be refused", online, queued)
+	case ready == 0:
+		warn("scanner: all %d online node(s) are busy, stalled, or at their queue limit of %d (their queues hold %d task(s)): a handoff would be refused", online, maxQueue, queued)
 	default:
-		ok("scanner: %d of %d node(s) online, their queues hold %d task(s), %d node(s) with room",
-			online, len(nodes), queued, online-full)
+		ok("scanner: %d of %d node(s) online, their queues hold %d task(s), %d node(s) with room (cap %d)",
+			online, len(nodes), queued, ready, maxQueue)
 	}
 }
 

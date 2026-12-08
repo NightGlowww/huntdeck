@@ -13,11 +13,13 @@ import (
 // which template and node to scan with, how many targets per task, and which
 // kinds of target are worth scanning at all.
 type ScanConfig struct {
-	Enabled    bool
-	TemplateID string
-	NodeName   string
-	PerTask    int
-	Kinds      []string
+	Enabled     bool
+	TemplateID  string
+	NodeName    string
+	PerTask     int
+	MaxQueue    int
+	ScanProfile string
+	Kinds       []string
 }
 
 // ScanConfigRow reads the single config row; a fresh install has none.
@@ -26,8 +28,8 @@ func (s *Store) ScanConfigRow(ctx context.Context) (ScanConfig, error) {
 	var enabled int
 	var kinds, at string
 	err := s.db.R.QueryRowContext(ctx,
-		`SELECT enabled, template_id, node_name, per_task, kinds, updated_at FROM scan_config WHERE id = 1`).
-		Scan(&enabled, &c.TemplateID, &c.NodeName, &c.PerTask, &kinds, &at)
+		`SELECT enabled, template_id, node_name, per_task, max_queue, scan_profile, kinds, updated_at FROM scan_config WHERE id = 1`).
+		Scan(&enabled, &c.TemplateID, &c.NodeName, &c.PerTask, &c.MaxQueue, &c.ScanProfile, &kinds, &at)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ScanConfig{PerTask: 50}, nil
 	}
@@ -51,13 +53,20 @@ func (s *Store) SaveScanConfig(ctx context.Context, c ScanConfig) error {
 	if perTask <= 0 {
 		perTask = 50
 	}
+	maxQueue := c.MaxQueue
+	if maxQueue < 0 {
+		maxQueue = 0
+	}
+	profile := strings.TrimSpace(c.ScanProfile)
 	_, err := s.db.W.ExecContext(ctx, `INSERT INTO scan_config
-		(id, enabled, template_id, node_name, per_task, kinds, updated_at)
-		VALUES (1, ?, ?, ?, ?, ?, ?)
+		(id, enabled, template_id, node_name, per_task, max_queue, scan_profile, kinds, updated_at)
+		VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (id) DO UPDATE SET enabled = excluded.enabled,
 		 template_id = excluded.template_id, node_name = excluded.node_name,
-		 per_task = excluded.per_task, kinds = excluded.kinds, updated_at = excluded.updated_at`,
-		enabled, c.TemplateID, c.NodeName, perTask, strings.Join(c.Kinds, ","),
+		 per_task = excluded.per_task, max_queue = excluded.max_queue,
+		 scan_profile = excluded.scan_profile, kinds = excluded.kinds,
+		 updated_at = excluded.updated_at`,
+		enabled, c.TemplateID, c.NodeName, perTask, maxQueue, profile, strings.Join(c.Kinds, ","),
 		s.Now().UTC().Format(time.RFC3339))
 	return err
 }

@@ -33,8 +33,9 @@ const (
 )
 
 // Report is one of the account's own reports, as a platform shows it to its
-// author. Replies/comments on the timeline are synced; write-ups, PoCs and
-// internal notes are never read or stored.
+// author. Replies/comments on the timeline are synced by default; submitted
+// write-up fields (Body, PoC, Impact) are populated only when opted in via
+// ReportSyncOptions.
 type Report struct {
 	Key           string // the platform's ID for it
 	ProgramHandle string // as HuntDeck stores the program's handle, when it can be told
@@ -82,6 +83,13 @@ type Report struct {
 
 	// Raw is an allow-list of the platform's fields, never a write-up.
 	Raw json.RawMessage
+
+	// Opt-in submitted report content (populated only when ReportSyncOptions.IncludeBody
+	// is true, so default syncs never read or store write-ups/PoCs).
+	Body       string
+	PoC        string
+	Impact     string
+	BodySynced bool
 }
 
 // ReportPayment is money a report earned, in the currency awarded.
@@ -129,21 +137,35 @@ const (
 // MaxEventBodyBytes caps stored reply/comment text per event.
 const MaxEventBodyBytes = 64 * 1024
 
+// MaxReportBodyBytes caps each stored write-up section (body, poc, impact).
+const MaxReportBodyBytes = 256 * 1024
+
 // TrimEventBody normalizes line endings (\r\n and \r to \n), trims outer
 // whitespace, and safely truncates valid UTF-8 to MaxEventBodyBytes (appending
 // an ellipsis when truncated).
 func TrimEventBody(s string) string {
+	return trimUTF8Body(s, MaxEventBodyBytes)
+}
+
+// TrimReportBody normalizes line endings, trims outer whitespace, and safely
+// truncates valid UTF-8 to MaxReportBodyBytes (appending an ellipsis when
+// truncated).
+func TrimReportBody(s string) string {
+	return trimUTF8Body(s, MaxReportBodyBytes)
+}
+
+func trimUTF8Body(s string, maxBytes int) string {
 	s = strings.ReplaceAll(s, "\r\n", "\n")
 	s = strings.ReplaceAll(s, "\r", "\n")
 	s = strings.TrimSpace(s)
 	if !utf8.ValidString(s) {
 		s = strings.ToValidUTF8(s, "\uFFFD")
 	}
-	if len(s) <= MaxEventBodyBytes {
+	if len(s) <= maxBytes {
 		return s
 	}
 	const ellipsis = "…"
-	limit := MaxEventBodyBytes - len(ellipsis)
+	limit := maxBytes - len(ellipsis)
 	cut := 0
 	for i := range s {
 		if i > limit {
@@ -152,6 +174,30 @@ func TrimEventBody(s string) string {
 		cut = i
 	}
 	return s[:cut] + ellipsis
+}
+
+// ReportSyncOptions controls which parts of a report FetchReports extracts.
+// ReportSyncOptionsFrom defaults IncludeComments to true and IncludeBody to
+// false so existing callers preserve write-up privacy unless opted in.
+type ReportSyncOptions struct {
+	IncludeBody     bool
+	IncludeComments bool
+}
+
+type reportSyncOptionsKey struct{}
+
+// WithReportSyncOptions attaches opt to ctx for FetchReports implementations.
+func WithReportSyncOptions(ctx context.Context, opt ReportSyncOptions) context.Context {
+	return context.WithValue(ctx, reportSyncOptionsKey{}, opt)
+}
+
+// ReportSyncOptionsFrom reads ReportSyncOptions from ctx, defaulting to
+// comments included and write-up body omitted.
+func ReportSyncOptionsFrom(ctx context.Context) ReportSyncOptions {
+	if opt, ok := ctx.Value(reportSyncOptionsKey{}).(ReportSyncOptions); ok {
+		return opt
+	}
+	return ReportSyncOptions{IncludeComments: true}
 }
 
 // ReportsSaver stores a batch of reports as they're read.

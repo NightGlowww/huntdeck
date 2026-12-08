@@ -132,3 +132,58 @@ func TestFetchReportsNeedsLogin(t *testing.T) {
 		t.Error("no error without a web login")
 	}
 }
+
+func TestFetchReportsWithBodyAndCommentsOptions(t *testing.T) {
+	f := &fakeWeb{}
+	c := webClient(t, f, func(c *Client) error { return f.giveSSO(c) })
+
+	ctxBody := platform.WithReportSyncOptions(context.Background(), platform.ReportSyncOptions{
+		IncludeBody:     true,
+		IncludeComments: true,
+	})
+	var got []platform.Report
+	complete, err := c.FetchReports(ctxBody, nil, 10, func(_ context.Context, rs []platform.Report) error {
+		got = append(got, rs...)
+		return nil
+	})
+	if err != nil || !complete {
+		t.Fatalf("complete=%v err=%v", complete, err)
+	}
+	var ssrf platform.Report
+	for _, r := range got {
+		if r.Key == "ACME-AAAA1111" {
+			ssrf = r
+		}
+		b, _ := json.Marshal(r)
+		if s := string(b); strings.Contains(s, "192.0.2.1") || strings.Contains(s, "NEVER internal triage note") || strings.Contains(s, "triager") || strings.Contains(s, "hunter") {
+			t.Errorf("%s leaked PII or internal note even with IncludeBody: %s", r.Key, s)
+		}
+	}
+	if !ssrf.BodySynced || ssrf.Body != "WRITE-UP THAT MUST NEVER BE STORED" || ssrf.PoC != "NEVER" || ssrf.Impact != "NEVER" {
+		t.Fatalf("ssrf write-up = synced:%v body:%q poc:%q impact:%q", ssrf.BodySynced, ssrf.Body, ssrf.PoC, ssrf.Impact)
+	}
+
+	ctxNoComments := platform.WithReportSyncOptions(context.Background(), platform.ReportSyncOptions{
+		IncludeBody:     true,
+		IncludeComments: false,
+	})
+	var gotNoComments []platform.Report
+	if _, err := c.FetchReports(ctxNoComments, nil, 10, func(_ context.Context, rs []platform.Report) error {
+		gotNoComments = append(gotNoComments, rs...)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range gotNoComments {
+		if r.Key == "ACME-AAAA1111" {
+			if r.Comments == 0 {
+				t.Error("expected comment count preserved when IncludeComments=false")
+			}
+			for _, ev := range r.Events {
+				if ev.Body != "" {
+					t.Errorf("event %q retained body %q when IncludeComments=false", ev.ExternalID, ev.Body)
+				}
+			}
+		}
+	}
+}

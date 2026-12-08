@@ -25,7 +25,7 @@ func TestChooseNodeRespectsTheConfiguredNodeWhenItHasRoom(t *testing.T) {
 		{Name: "node-sh-01", State: "1", QueueLen: 4},
 		{Name: "node-tx-sh-02", State: "1", QueueLen: 0},
 	}}
-	got, err := chooseNode(context.Background(), f, "node-sh-01")
+	got, err := chooseNode(context.Background(), f, "node-sh-01", MaxQueuePerNode)
 	if err != nil || got != "node-sh-01" {
 		t.Fatalf("chose %q (%v), want node-sh-01", got, err)
 	}
@@ -39,7 +39,7 @@ func TestChooseNodeMovesOnWhenTheConfiguredOneIsFull(t *testing.T) {
 		{Name: "node-dev-02", State: "1", QueueLen: 3},
 		{Name: "node-tx-sh-02", State: "1", QueueLen: 0},
 	}}
-	got, err := chooseNode(context.Background(), f, "node-sh-01")
+	got, err := chooseNode(context.Background(), f, "node-sh-01", 5)
 	if err != nil || got != "node-tx-sh-02" {
 		t.Fatalf("chose %q (%v), want node-tx-sh-02", got, err)
 	}
@@ -51,7 +51,7 @@ func TestChooseNodeSkipsAnOfflineConfiguredNode(t *testing.T) {
 		{Name: "node-sh-01", State: "3", QueueLen: 0},
 		{Name: "node-dev-02", State: "1", QueueLen: 2},
 	}}
-	got, err := chooseNode(context.Background(), f, "node-sh-01")
+	got, err := chooseNode(context.Background(), f, "node-sh-01", MaxQueuePerNode)
 	if err != nil || got != "node-dev-02" {
 		t.Fatalf("chose %q (%v), want node-dev-02", got, err)
 	}
@@ -61,11 +61,11 @@ func TestChooseNodeSkipsAnOfflineConfiguredNode(t *testing.T) {
 // ErrBusy and the page says "wait".
 func TestChooseNodeReportsBusyWhenEveryNodeIsFull(t *testing.T) {
 	f := fakeNodes{nodes: []scopesentry.Node{
-		{Name: "a", State: "1", QueueLen: 5},
-		{Name: "b", State: "1", QueueLen: 7},
+		{Name: "a", State: "1", QueueLen: MaxQueuePerNode},
+		{Name: "b", State: "1", QueueLen: MaxQueuePerNode + 2},
 		{Name: "c", State: "3", QueueLen: 0},
 	}}
-	if _, err := chooseNode(context.Background(), f, "a"); !errors.Is(err, ErrBusy) {
+	if _, err := chooseNode(context.Background(), f, "a", MaxQueuePerNode); !errors.Is(err, ErrBusy) {
 		t.Fatalf("got %v, want ErrBusy", err)
 	}
 }
@@ -74,8 +74,20 @@ func TestChooseNodeReportsBusyWhenEveryNodeIsFull(t *testing.T) {
 // used and the scanner's own answer decides.
 func TestChooseNodeFallsBackWhenNodesCannotBeRead(t *testing.T) {
 	f := fakeNodes{err: errors.New("boom")}
-	got, err := chooseNode(context.Background(), f, "node-sh-01")
+	got, err := chooseNode(context.Background(), f, "node-sh-01", MaxQueuePerNode)
 	if err != nil || got != "node-sh-01" {
 		t.Fatalf("chose %q (%v), want the configured node", got, err)
+	}
+}
+
+func TestChooseNodeSkipsStalledAndHighContainerMemNodes(t *testing.T) {
+	f := fakeNodes{nodes: []scopesentry.Node{
+		{Name: "stalled-node", State: "1", QueueLen: 0, Stalled: true},
+		{Name: "oom-node", State: "1", QueueLen: 1, Running: "1", ContainerMem: 92.4},
+		{Name: "healthy-node", State: "1", QueueLen: 25, Running: "1", ContainerMem: 45.0},
+	}}
+	got, err := chooseNode(context.Background(), f, "stalled-node", MaxQueuePerNode)
+	if err != nil || got != "healthy-node" {
+		t.Fatalf("chose %q (%v), want healthy-node", got, err)
 	}
 }

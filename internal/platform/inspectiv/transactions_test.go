@@ -236,3 +236,64 @@ func TestInspectivSessionVerifyTTLCache(t *testing.T) {
 		t.Fatalf("/accounts/user hits after 401 invalidation = %d, want 4", got)
 	}
 }
+
+func TestFetchReportsWithBodyAndCommentsOptions(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/accounts/user":
+			_, _ = w.Write(readFixture(t, "user.json"))
+		case "/transactions/list/", "/transactions/researcher-pending/":
+			_, _ = w.Write([]byte(`{"next":null,"total_pages":1,"results":[]}`))
+		case "/submissions/list/":
+			_, _ = w.Write([]byte(`{"next":null,"total_pages":1,"results":[{
+				"uuid":"sub-w1","title":"XSS in comment","priority":3,"priority_display":"Medium",
+				"status":2,"status_display":"Triaged","date_created":"2026-10-01T10:00:00Z",
+				"program":{"uuid":"prog-1","title":"Acme"}
+			}]}`))
+		case "/submissions/sub-w1/":
+			_, _ = w.Write([]byte(`{
+				"description":"XSS in profile bio",
+				"proof_of_concept":"<svg onload=alert(1)>",
+				"impact":"Session hijack",
+				"comments":[{"uuid":"c-1","message":"Confirmed","created_at":"2026-10-02T10:00:00Z","author_role":"triage","author":{"username":"triager"}}]
+			}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	c := newTestClient(t, Options{BaseURL: srv.URL, Token: "0123456789abcdef0123456789abcdef01234567"})
+	var def []platform.Report
+	if _, err := c.FetchReports(context.Background(), nil, 10, func(_ context.Context, batch []platform.Report) error {
+		def = append(def, batch...)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(def) != 1 || def[0].Body != "" || def[0].BodySynced {
+		t.Fatalf("default sync stored write-up: %+v", def)
+	}
+
+	ctx := platform.WithReportSyncOptions(context.Background(), platform.ReportSyncOptions{
+		IncludeBody:     true,
+		IncludeComments: false,
+	})
+	var optIn []platform.Report
+	if _, err := c.FetchReports(ctx, nil, 10, func(_ context.Context, batch []platform.Report) error {
+		optIn = append(optIn, batch...)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(optIn) != 1 {
+		t.Fatalf("got %d reports, want 1", len(optIn))
+	}
+	r := optIn[0]
+	if !r.BodySynced || r.Body != "XSS in profile bio" || r.PoC != "<svg onload=alert(1)>" || r.Impact != "Session hijack" {
+		t.Fatalf("unexpected write-up: %+v", r)
+	}
+	if len(r.Events) != 1 || r.Events[0].Body != "" {
+		t.Fatalf("expected comment body omitted when IncludeComments=false: %+v", r.Events)
+	}
+}

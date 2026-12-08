@@ -55,15 +55,23 @@ type reportEventView struct {
 
 type reportView struct {
 	reportRow
-	CanSync        bool
-	Steps          []reportStep
-	Events         []reportEventView
-	ReplyCount     int
-	StatusCount    int
-	ProgramReplies int
-	YouReplies     int
-	DisplayReplies int
-	EditLabels     []string
+	CanSync         bool
+	SyncBodyEnabled bool
+	HasWriteup      bool
+	WriteupLong     bool
+	BodyHTML        template.HTML
+	PoCHTML         template.HTML
+	ImpactHTML      template.HTML
+	WriteupCopyText string
+	BodySyncedAt    *time.Time
+	Steps           []reportStep
+	Events          []reportEventView
+	ReplyCount      int
+	StatusCount     int
+	ProgramReplies  int
+	YouReplies      int
+	DisplayReplies  int
+	EditLabels      []string
 	// Snoozed is the date the report sleeps until, when it does.
 	Snoozed *time.Time
 }
@@ -103,12 +111,16 @@ func (s *server) myReport(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
+	syncBody, _ := s.Store.ReportSyncBody(r.Context())
 	now := s.Store.Now()
 	_, quiet := s.quietAfter(r.Context())
 	v := reportView{
-		reportRow: s.reportRow(rep, now, quiet),
-		CanSync:   rep.Source == store.ReportFromPlatform && s.SyncPlatformReports != nil,
+		reportRow:       s.reportRow(rep, now, quiet),
+		CanSync:         rep.Source == store.ReportFromPlatform && s.SyncPlatformReports != nil,
+		SyncBodyEnabled: syncBody,
+		BodySyncedAt:    rep.BodySyncedAt,
 	}
+	v.fillWriteup(rep)
 	if rep.SnoozedUntil != nil && rep.SnoozedUntil.After(now) {
 		v.Snoozed = rep.SnoozedUntil
 	}
@@ -147,6 +159,33 @@ func (s *server) myReport(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.render(w, r, http.StatusOK, "report", pageData{Title: rep.Title, Nav: "reports", Data: v})
+}
+
+func (v *reportView) fillWriteup(rep store.MyReport) {
+	body := strings.TrimSpace(rep.Body)
+	poc := strings.TrimSpace(rep.PoC)
+	impact := strings.TrimSpace(rep.Impact)
+	if body == "" && poc == "" && impact == "" {
+		return
+	}
+	v.HasWriteup = true
+	var copyParts []string
+	if body != "" {
+		v.BodyHTML = markdown(body)
+		copyParts = append(copyParts, "## Description\n\n"+body)
+	}
+	if poc != "" {
+		v.PoCHTML = markdown(poc)
+		copyParts = append(copyParts, "## Proof of concept\n\n"+poc)
+	}
+	if impact != "" {
+		v.ImpactHTML = markdown(impact)
+		copyParts = append(copyParts, "## Impact\n\n"+impact)
+	}
+	v.WriteupCopyText = strings.Join(copyParts, "\n\n")
+	rawLen := len(body) + len(poc) + len(impact)
+	lineCount := strings.Count(body, "\n") + strings.Count(poc, "\n") + strings.Count(impact, "\n")
+	v.WriteupLong = rawLen > 1600 || lineCount > 30
 }
 
 // reportTimeline is the report's steps with its payments among them: a

@@ -5,15 +5,16 @@
   const init = (root, signal) => {
     const scope = root || document;
     const thread = scope.querySelector("[data-rthread]");
-    if (!thread) return;
+    const writeup = scope.querySelector("[data-rwriteup]");
+    if (!thread && !writeup) return;
 
-    const list = thread.querySelector("[data-thread-list]");
-    const empty = thread.querySelector("[data-thread-empty]");
-    const emptyReplies = thread.querySelector("[data-thread-empty-replies]");
-    const emptyStatus = thread.querySelector("[data-thread-empty-status]");
-    const filterButtons = [...thread.querySelectorAll("[data-thread-filter]")];
-    const orderBtn = thread.querySelector("[data-thread-order]");
-    const orderLabel = thread.querySelector("[data-thread-order-label]");
+    const list = thread?.querySelector("[data-thread-list]");
+    const empty = thread?.querySelector("[data-thread-empty]");
+    const emptyReplies = thread?.querySelector("[data-thread-empty-replies]");
+    const emptyStatus = thread?.querySelector("[data-thread-empty-status]");
+    const filterButtons = thread ? [...thread.querySelectorAll("[data-thread-filter]")] : [];
+    const orderBtn = thread?.querySelector("[data-thread-order]");
+    const orderLabel = thread?.querySelector("[data-thread-order-label]");
 
     const items = () => (list ? [...list.querySelectorAll("[data-thread-item]")] : []);
 
@@ -82,10 +83,10 @@
       if (!ok) throw new Error("copy failed");
     };
 
-    thread.addEventListener("click", (e) => {
+    const handleActionClick = (e) => {
       const expandBtn = e.target.closest("[data-thread-expand]");
       if (expandBtn) {
-        const card = expandBtn.closest(".rcomment");
+        const card = expandBtn.closest(".rcomment, [data-rwriteup]");
         const wrap = card?.querySelector("[data-collapsible]");
         if (!wrap) return;
         const expanded = wrap.dataset.collapsed !== "false";
@@ -93,7 +94,9 @@
         expandBtn.setAttribute("aria-expanded", String(expanded));
         const label = expandBtn.querySelector("span");
         if (label) {
-          label.textContent = expanded ? t("Collapse reply") : t("Show full reply");
+          const expandTxt = expandBtn.dataset.labelExpand || t("Show full reply");
+          const collapseTxt = expandBtn.dataset.labelCollapse || t("Collapse reply");
+          label.textContent = expanded ? collapseTxt : expandTxt;
         }
         return;
       }
@@ -101,7 +104,7 @@
       const copyBtn = e.target.closest("[data-thread-copy]");
       if (!copyBtn) return;
       const sel = copyBtn.dataset.threadCopy;
-      const src = sel ? thread.querySelector(sel) || document.querySelector(sel) : null;
+      const src = sel ? (thread?.querySelector(sel) || writeup?.querySelector(sel) || document.querySelector(sel)) : null;
       if (!src) return;
       const raw = src.tagName === "TEMPLATE" ? src.content.textContent : src.textContent;
       const prevTitle = copyBtn.dataset.origTitle ?? copyBtn.getAttribute("title") ?? "";
@@ -129,11 +132,17 @@
       };
 
       copyText(raw).then(() => finish(true), () => finish(false));
-    }, { signal });
+    };
+
+    if (thread) thread.addEventListener("click", handleActionClick, { signal });
+    if (writeup) writeup.addEventListener("click", handleActionClick, { signal });
 
     signal?.addEventListener("abort", () => {
-      for (const btn of thread.querySelectorAll("[data-thread-copy]")) {
-        clearTimeout(copyTimers.get(btn));
+      for (const container of [thread, writeup]) {
+        if (!container) continue;
+        for (const btn of container.querySelectorAll("[data-thread-copy]")) {
+          clearTimeout(copyTimers.get(btn));
+        }
       }
     }, { once: true });
   };

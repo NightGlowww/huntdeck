@@ -543,3 +543,85 @@ func TestFetchReportsDetailFailureStillSavesListing(t *testing.T) {
 		t.Errorf("state = %q, want new", got[0].State)
 	}
 }
+
+func TestFetchReportsWithBodyAndCommentsOptions(t *testing.T) {
+	routes := map[string]reportRouteHandler{
+		"/v2/hunter/reports": func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write([]byte(`{
+				"pagination":{"nb_pages":1,"nb_results":1},
+				"items":[{
+					"id":101,
+					"local_id":"YWH-2026-0101",
+					"title":"SQL injection in search",
+					"program":{"slug":"acme","title":"Acme"},
+					"status":{"workflow_state":"triaged"},
+					"cvss":{"criticity":"high","score":8.0},
+					"reward":100000,
+					"currency":"EUR",
+					"marked_as":"R",
+					"created_at":"2026-10-01T10:00:00+00:00",
+					"changed_at":"2026-10-16T10:00:00+00:00"
+				}]
+			}`))
+		},
+		"/collaborator/reports": func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusNotFound)
+		},
+		"/reports/101": func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write([]byte(`{
+				"status":{"workflow_state":"triaged"},
+				"description":"## Summary\nSQLi via q param",
+				"poc":"sqlmap -u https://example.com/?q=1",
+				"impact":"Database read"
+			}`))
+		},
+		"/reports/101/logs": func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write([]byte(`{
+				"pagination":{"nb_pages":1},
+				"items":[
+					{"id":1,"created_at":"2026-10-02T10:00:00+00:00","type":"comment","message":"Reproduced","author":{"role":"triage","username":"triage_user"}},
+					{"id":2,"created_at":"2026-10-03T10:00:00+00:00","type":"comment","private":true,"message":"NEVER private log","author":{"role":"triage","username":"triage_user"}}
+				]
+			}`))
+		},
+	}
+	f := newReportFake(t, routes)
+	c := f.client(t, Options{Email: testEmail, Password: testPassword, TOTPSecret: testSecret})
+
+	ctxBody := platform.WithReportSyncOptions(context.Background(), platform.ReportSyncOptions{
+		IncludeBody:     true,
+		IncludeComments: true,
+	})
+	var got []platform.Report
+	complete, err := c.FetchReports(ctxBody, nil, 10, func(_ context.Context, rs []platform.Report) error {
+		got = append(got, rs...)
+		return nil
+	})
+	if err != nil || !complete || len(got) != 1 {
+		t.Fatalf("got=%d complete=%v err=%v", len(got), complete, err)
+	}
+	r := got[0]
+	if !r.BodySynced || r.Body != "## Summary\nSQLi via q param" || r.PoC != "sqlmap -u https://example.com/?q=1" || r.Impact != "Database read" {
+		t.Fatalf("unexpected write-up: %+v", r)
+	}
+	for _, ev := range r.Events {
+		if strings.Contains(ev.Body, "NEVER private log") {
+			t.Fatalf("private log leaked: %+v", ev)
+		}
+	}
+
+	ctxNoComments := platform.WithReportSyncOptions(context.Background(), platform.ReportSyncOptions{
+		IncludeBody:     true,
+		IncludeComments: false,
+	})
+	var noComments []platform.Report
+	if _, err := c.FetchReports(ctxNoComments, nil, 10, func(_ context.Context, rs []platform.Report) error {
+		noComments = append(noComments, rs...)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(noComments[0].Events) != 1 || noComments[0].Events[0].Body != "" || noComments[0].Comments != 1 {
+		t.Fatalf("expected comment metadata without body, got %+v", noComments[0].Events)
+	}
+}

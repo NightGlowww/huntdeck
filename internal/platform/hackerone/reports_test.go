@@ -183,3 +183,56 @@ func keysOf(rs []platform.Report) []string {
 	}
 	return out
 }
+
+func TestFetchReportsWithBodyAndCommentsOptions(t *testing.T) {
+	f := newFakeAPI(t)
+	f.reportRoutes()
+	c := f.client(t, "user", "token")
+
+	ctxBody := platform.WithReportSyncOptions(context.Background(), platform.ReportSyncOptions{
+		IncludeBody:     true,
+		IncludeComments: true,
+	})
+	var got []platform.Report
+	complete, err := c.FetchReports(ctxBody, nil, 10, func(_ context.Context, rs []platform.Report) error {
+		got = append(got, rs...)
+		return nil
+	})
+	if err != nil || !complete {
+		t.Fatalf("complete=%v err=%v", complete, err)
+	}
+	var xss platform.Report
+	for _, r := range got {
+		if r.Key == "5001" {
+			xss = r
+		}
+		b, _ := json.Marshal(r)
+		if strings.Contains(string(b), "NEVER internal") || strings.Contains(string(b), "NEVER@example.com") {
+			t.Errorf("report %s leaked internal/email even with IncludeBody: %s", r.Key, string(b))
+		}
+	}
+	if !xss.BodySynced || xss.Body != "WRITE-UP THAT MUST NEVER BE STORED" {
+		t.Fatalf("xss write-up = synced:%v body:%q", xss.BodySynced, xss.Body)
+	}
+
+	ctxNoComments := platform.WithReportSyncOptions(context.Background(), platform.ReportSyncOptions{
+		IncludeBody:     true,
+		IncludeComments: false,
+	})
+	var noComments []platform.Report
+	if _, err := c.FetchReports(ctxNoComments, nil, 10, func(_ context.Context, rs []platform.Report) error {
+		noComments = append(noComments, rs...)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range noComments {
+		if r.Key == "5001" {
+			for _, ev := range r.Events {
+				if ev.Body != "" {
+					t.Errorf("5001 retained comment body %q when IncludeComments=false", ev.Body)
+				}
+			}
+		}
+	}
+}

@@ -101,10 +101,11 @@ func (c *Client) ReportsConfigured() bool { return c.authenticated() }
 // FetchReports implements platform.ReportFetcher.
 // It iterates all 5 report type tabs, deduplicates by report ID, resolves
 // missing Enterprise SRC program titles via /hacker/vulnerability/projects/submitted,
-// converts UTC+8 timestamps to UTC, emits CNY payments, and fetches
+// converts UTC+8 timestamps to UTC, emits CNY payments, fetches
 // /hacker/bugs/comments?bug_id={id} (best-effort) for reports whose marker
-// changed up to maxDetails. It NEVER fetches write-up bodies (/hacker/bugs/detail/base)
-// or internal notes.
+// changed up to maxDetails, and when ReportSyncOptions.IncludeBody is enabled,
+// fetches write-ups from /hacker/bugs/detail/base?bug_id={id}. Internal notes
+// are never kept.
 func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxDetails int, save platform.ReportsSaver) (bool, error) {
 	if !c.authenticated() {
 		return false, platform.ErrNoWebLogin
@@ -129,6 +130,7 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 		return nil
 	}
 
+	opt := platform.ReportSyncOptionsFrom(ctx)
 	details := 0
 	for _, tab := range reportTabs {
 		for pageNo := 1; ; pageNo++ {
@@ -168,8 +170,21 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 						return false, cerr
 					}
 					if ok {
-						applyBugComments(&r, comments)
+						applyBugComments(&r, comments, opt.IncludeComments)
 						r.Detailed = true
+					}
+					if opt.IncludeBody {
+						body, poc, impact, wok, werr := c.fetchReportWriteup(ctx, id)
+						if werr != nil {
+							_ = flush()
+							return false, werr
+						}
+						if wok {
+							r.Body = platform.TrimReportBody(body)
+							r.PoC = platform.TrimReportBody(poc)
+							r.Impact = platform.TrimReportBody(impact)
+							r.BodySynced = true
+						}
 					}
 				}
 				batch = append(batch, r)
@@ -470,7 +485,65 @@ func decodeBugComments(raw json.RawMessage) ([]bugCommentJSON, bool) {
 	return nil, false
 }
 
-func applyBugComments(r *platform.Report, comments []bugCommentJSON) {
+type bugWriteupJSON struct {
+	BugDetail   string `json:"bug_detail"`
+	Detail      string `json:"detail"`
+	Description string `json:"description"`
+	BugDesc     string `json:"bug_desc"`
+	Content     string `json:"content"`
+	Body        string `json:"body"`
+	BugPoc      string `json:"bug_poc"`
+	Poc         string `json:"poc"`
+	Proof       string `json:"proof"`
+	Repro       string `json:"reproduction"`
+	BugHarm     string `json:"bug_harm"`
+	Harm        string `json:"harm"`
+	Impact      string `json:"impact"`
+}
+
+func cleanVulboxRichText(s string) string {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return ""
+	}
+	if strings.Contains(s, "<") && strings.Contains(s, ">") {
+		if md := strings.TrimSpace(htmlToMarkdown(s)); md != "" {
+			return md
+		}
+	}
+	return s
+}
+
+func (c *Client) fetchReportWriteup(ctx context.Context, bugID int64) (body, poc, impact string, ok bool, err error) {
+	path := fmt.Sprintf("/hacker/bugs/detail/base?bug_id=%d", bugID)
+	var raw json.RawMessage
+	if err := c.getJSON(ctx, path, nil, &raw); err != nil {
+		if errors.Is(err, ErrSessionExpired) || errorsIsVulboxAuth(err) || ctx.Err() != nil {
+			return "", "", "", false, err
+		}
+		c.log.Debug("vulbox: writeup fetch unavailable", "bug_id", bugID, "err", err)
+		return "", "", "", false, nil
+	}
+	var flat bugWriteupJSON
+	var wrapped struct {
+		Data *bugWriteupJSON `json:"data"`
+	}
+	if json.Unmarshal(raw, &wrapped) == nil && wrapped.Data != nil {
+		flat = *wrapped.Data
+	} else {
+		_ = json.Unmarshal(raw, &flat)
+	}
+	return cleanVulboxRichText(firstNonEmpty(flat.BugDetail, flat.Detail, flat.Description, flat.BugDesc, flat.Content, flat.Body)),
+		cleanVulboxRichText(firstNonEmpty(flat.BugPoc, flat.Poc, flat.Proof, flat.Repro)),
+		cleanVulboxRichText(firstNonEmpty(flat.BugHarm, flat.Harm, flat.Impact)),
+		true, nil
+}
+
+func errorsIsVulboxAuth(err error) bool {
+	return errors.Is(err, ErrMFARequired) || errors.Is(err, ErrInitPassword)
+}
+
+func applyBugComments(r *platform.Report, comments []bugCommentJSON, includeBodies bool) {
 	if len(comments) == 0 {
 		return
 	}
@@ -499,7 +572,10 @@ func applyBugComments(r *platform.Report, comments []bugCommentJSON) {
 			cm.Type.String(), authorRoleHint, userRoleHint,
 		))
 		kind, role := classifyBugCommentRole(cm, roleStr)
-		body := platform.TrimEventBody(firstNonEmpty(cm.Content, cm.Comment, cm.Body, cm.Message, cm.Text))
+		body := ""
+		if includeBodies {
+			body = platform.TrimEventBody(firstNonEmpty(cm.Content, cm.Comment, cm.Body, cm.Message, cm.Text))
+		}
 		extID := strings.TrimSpace(cm.UUID.String())
 		if extID == "" {
 			if id := cm.ID.Int64(); id > 0 {

@@ -66,7 +66,17 @@ type bcDetailJSON struct {
 		} `json:"reward"`
 	} `json:"submissionHeader"`
 	SubmissionData struct {
-		ActivityFeedURL string `json:"activityFeedUrl"`
+		ActivityFeedURL       string `json:"activityFeedUrl"`
+		SubmissionDetailProps *struct {
+			Submission *struct {
+				Description    string `json:"description"`
+				ProofOfConcept string `json:"proofOfConcept"`
+				ProofSnake     string `json:"proof_of_concept"`
+				Impact         string `json:"impact"`
+				ExtraInfo      string `json:"extraInfo"`
+				ExtraInfoSnake string `json:"extra_info"`
+			} `json:"submission"`
+		} `json:"submissionDetailProps"`
 	} `json:"submissionData"`
 }
 
@@ -259,6 +269,16 @@ func (c *Client) addBCDetail(ctx context.Context, r *platform.Report) error {
 		return err
 	}
 	r.Detailed, r.PaymentsKnown = true, true
+	opt := platform.ReportSyncOptionsFrom(ctx)
+	if opt.IncludeBody {
+		if d.SubmissionData.SubmissionDetailProps != nil && d.SubmissionData.SubmissionDetailProps.Submission != nil {
+			sub := d.SubmissionData.SubmissionDetailProps.Submission
+			r.Body = platform.TrimReportBody(firstNonEmpty(strings.TrimSpace(sub.Description), strings.TrimSpace(sub.ExtraInfo), strings.TrimSpace(sub.ExtraInfoSnake)))
+			r.PoC = platform.TrimReportBody(firstNonEmpty(strings.TrimSpace(sub.ProofOfConcept), strings.TrimSpace(sub.ProofSnake)))
+			r.Impact = platform.TrimReportBody(strings.TrimSpace(sub.Impact))
+		}
+		r.BodySynced = true
+	}
 	r.ClosedAt = bcTime(d.SubmissionHeader.ClosedAt)
 	slices.SortStableFunc(acts, func(a, b bcActivityJSON) int { return strings.Compare(str(a.CreatedAt), str(b.CreatedAt)) })
 	changed := false
@@ -287,12 +307,15 @@ func (c *Client) addBCDetail(ctx context.Context, r *platform.Report) error {
 		if a.Actor != nil {
 			author = firstNonEmpty(strings.TrimSpace(a.Actor.Username), strings.TrimSpace(a.Actor.Name))
 		}
-		body := platform.TrimEventBody(firstNonEmpty(
-			strings.TrimSpace(str(a.Params.Message)),
-			strings.TrimSpace(str(a.Params.Body)),
-			strings.TrimSpace(str(a.Params.Comment)),
-			strings.TrimSpace(str(a.Params.Reason)),
-		))
+		body := ""
+		if opt.IncludeComments {
+			body = platform.TrimEventBody(firstNonEmpty(
+				strings.TrimSpace(str(a.Params.Message)),
+				strings.TrimSpace(str(a.Params.Body)),
+				strings.TrimSpace(str(a.Params.Comment)),
+				strings.TrimSpace(str(a.Params.Reason)),
+			))
+		}
 		switch a.Key {
 		case "comment.created":
 			kind := platform.EventCommentYou

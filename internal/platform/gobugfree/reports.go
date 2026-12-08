@@ -72,9 +72,10 @@ func (c *Client) ReportsConfigured() bool {
 
 // FetchReports implements platform.ReportFetcher.
 // It fetches report metadata from GET /reports?size=100&page=1..N, payout
-// metadata from GET /payouts (if exposed), and best-effort comments from
-// GET /reports/{id}/comments up to maxDetails when markers change. It NEVER
-// fetches write-ups (/writeup) or internal notes.
+// metadata from GET /payouts (if exposed), best-effort comments from
+// GET /reports/{id}/comments up to maxDetails when markers change, and when
+// ReportSyncOptions.IncludeBody is enabled, best-effort write-ups from
+// GET /reports/{id}/writeup. Internal notes are never kept.
 func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxDetails int, save platform.ReportsSaver) (bool, error) {
 	if !c.authenticated() {
 		return false, platform.ErrNoWebLogin
@@ -164,6 +165,7 @@ func (c *Client) saveReportItems(ctx context.Context, items []reportItemJSON, pa
 		batch = nil
 		return nil
 	}
+	opt := platform.ReportSyncOptionsFrom(ctx)
 	details := 0
 	for _, item := range ordered {
 		id := strings.TrimSpace(item.ID)
@@ -179,8 +181,21 @@ func (c *Client) saveReportItems(ctx context.Context, items []reportItemJSON, pa
 				return err
 			}
 			if ok {
-				applyReportComments(&r, comments)
+				applyReportComments(&r, comments, opt.IncludeComments)
 				r.Detailed = true
+			}
+			if opt.IncludeBody {
+				body, poc, impact, wok, werr := c.fetchReportWriteup(ctx, id)
+				if werr != nil {
+					_ = flush()
+					return werr
+				}
+				if wok {
+					r.Body = platform.TrimReportBody(body)
+					r.PoC = platform.TrimReportBody(poc)
+					r.Impact = platform.TrimReportBody(impact)
+					r.BodySynced = true
+				}
 			}
 		}
 		batch = append(batch, r)
@@ -507,7 +522,59 @@ func decodeCommentItems(raw json.RawMessage) ([]reportCommentJSON, bool) {
 	return nil, false
 }
 
-func applyReportComments(r *platform.Report, comments []reportCommentJSON) {
+type reportWriteupJSON struct {
+	Description         string `json:"description"`
+	Body                string `json:"body"`
+	Writeup             string `json:"writeup"`
+	Content             string `json:"content"`
+	Markdown            string `json:"markdown"`
+	PoC                 string `json:"poc"`
+	ProofOfConcept      string `json:"proofOfConcept"`
+	ProofOfConceptSnake string `json:"proof_of_concept"`
+	Reproduction        string `json:"reproduction"`
+	Steps               string `json:"steps"`
+	Impact              string `json:"impact"`
+}
+
+func (c *Client) fetchReportWriteup(ctx context.Context, reportID string) (body, poc, impact string, ok bool, err error) {
+	path := fmt.Sprintf("/reports/%s/writeup", url.PathEscape(reportID))
+	var raw json.RawMessage
+	if err := c.getJSON(ctx, path, &raw); err != nil {
+		if errors.Is(err, ErrSessionExpired) || ctx.Err() != nil {
+			return "", "", "", false, err
+		}
+		if errors.Is(err, errNotFound) {
+			return "", "", "", true, nil
+		}
+		var ae *apiError
+		if errors.As(err, &ae) && (ae.Status == 403 || ae.Status == 404 || ae.Status == 405) {
+			return "", "", "", true, nil
+		}
+		c.log.Debug("gobugfree: writeup fetch unavailable", "report", reportID, "err", err)
+		return "", "", "", false, nil
+	}
+	var flat reportWriteupJSON
+	var wrapped struct {
+		Data    *reportWriteupJSON `json:"data"`
+		Writeup *reportWriteupJSON `json:"writeup"`
+	}
+	if json.Unmarshal(raw, &wrapped) == nil {
+		switch {
+		case wrapped.Data != nil:
+			flat = *wrapped.Data
+		case wrapped.Writeup != nil:
+			flat = *wrapped.Writeup
+		default:
+			_ = json.Unmarshal(raw, &flat)
+		}
+	}
+	return firstNonEmpty(flat.Description, flat.Body, flat.Writeup, flat.Content, flat.Markdown),
+		firstNonEmpty(flat.PoC, flat.ProofOfConcept, flat.ProofOfConceptSnake, flat.Reproduction, flat.Steps),
+		flat.Impact,
+		true, nil
+}
+
+func applyReportComments(r *platform.Report, comments []reportCommentJSON, includeBodies bool) {
 	if len(comments) == 0 {
 		return
 	}
@@ -534,7 +601,10 @@ func applyReportComments(r *platform.Report, comments []reportCommentJSON) {
 		author := firstNonEmpty(actor.Username, actor.Handle, actor.DisplayName, actor.Name)
 		roleStr := strings.ToLower(firstNonEmpty(cm.AuthorRole, cm.UserRole, cm.Role, actor.Role, actor.Type, cm.Type))
 		kind, role := classifyCommentRole(actor, roleStr)
-		body := platform.TrimEventBody(firstNonEmpty(cm.Body, cm.Comment, cm.Message, cm.Content, cm.Text))
+		body := ""
+		if includeBodies {
+			body = platform.TrimEventBody(firstNonEmpty(cm.Body, cm.Comment, cm.Message, cm.Content, cm.Text))
+		}
 		extID := strings.Trim(strings.TrimSpace(string(cm.ID)), `"`)
 		if extID == "null" {
 			extID = ""

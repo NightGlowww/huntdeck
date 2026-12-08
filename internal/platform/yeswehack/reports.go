@@ -77,14 +77,18 @@ type reportJSON struct {
 }
 
 type reportDetailJSON struct {
-	Status      *reportStatusJSON `json:"status"`
-	CVSS        *reportCVSSJSON   `json:"cvss"`
-	Reward      *int64            `json:"reward"`
-	Currency    string            `json:"currency"`
-	AcceptedAt  *string           `json:"accepted_at"`
-	ResolvedAt  *string           `json:"resolved_at"`
-	ClosedAt    *string           `json:"closed_at"`
-	DuplicateOf json.RawMessage   `json:"duplicate_of"`
+	Status            *reportStatusJSON `json:"status"`
+	CVSS              *reportCVSSJSON   `json:"cvss"`
+	Reward            *int64            `json:"reward"`
+	Currency          string            `json:"currency"`
+	AcceptedAt        *string           `json:"accepted_at"`
+	ResolvedAt        *string           `json:"resolved_at"`
+	ClosedAt          *string           `json:"closed_at"`
+	DuplicateOf       json.RawMessage   `json:"duplicate_of"`
+	Description       string            `json:"description"`
+	PoC               string            `json:"poc"`
+	Impact            string            `json:"impact"`
+	ReproductionSteps string            `json:"reproduction_steps"`
 }
 
 type logActorJSON struct {
@@ -186,7 +190,7 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 				}
 				detailErr = fmt.Errorf("yeswehack: report %s: %w", r.Key, err)
 			} else {
-				addReportDetail(&r, detail, logs, lr.rewardCents, lr.currency)
+				addReportDetail(&r, detail, logs, lr.rewardCents, lr.currency, platform.ReportSyncOptionsFrom(ctx))
 			}
 		}
 		batch = append(batch, r)
@@ -378,7 +382,13 @@ func convertReport(rj reportJSON) listedReport {
 	return listedReport{report: r, rewardCents: rewardCents, currency: currency}
 }
 
-func addReportDetail(r *platform.Report, d reportDetailJSON, logs []reportLogJSON, rewardCents int64, currency string) {
+func addReportDetail(r *platform.Report, d reportDetailJSON, logs []reportLogJSON, rewardCents int64, currency string, opt platform.ReportSyncOptions) {
+	if opt.IncludeBody {
+		r.Body = platform.TrimReportBody(d.Description)
+		r.PoC = platform.TrimReportBody(firstNonEmpty(d.PoC, d.ReproductionSteps))
+		r.Impact = platform.TrimReportBody(d.Impact)
+		r.BodySynced = true
+	}
 	if d.Status != nil && d.Status.WorkflowState != "" {
 		ws := d.Status.WorkflowState
 		r.State = ywhReportState(ws)
@@ -454,11 +464,14 @@ func addReportDetail(r *platform.Report, d reportDetailJSON, logs []reportLogJSO
 		role := logActorRole(l)
 		actor := logActor(role)
 		author := logActorName(l)
-		body := platform.TrimEventBody(firstNonEmpty(
-			strings.TrimSpace(l.Message),
-			strings.TrimSpace(l.Body),
-			strings.TrimSpace(l.Comment),
-		))
+		body := ""
+		if opt.IncludeComments {
+			body = platform.TrimEventBody(firstNonEmpty(
+				strings.TrimSpace(l.Message),
+				strings.TrimSpace(l.Body),
+				strings.TrimSpace(l.Comment),
+			))
+		}
 		extID := strings.TrimSpace(l.ID.String())
 		switch actor {
 		case "program":

@@ -28,17 +28,21 @@ type TaskState struct {
 func (c *Client) State(ctx context.Context, id string) (TaskState, error) {
 	raw, err := c.Call(ctx, "get_task", map[string]any{"id": id})
 	if err != nil {
+		if isUnknownTaskError(err) {
+			return TaskState{}, ErrUnknownTask
+		}
 		return TaskState{}, err
 	}
 	if strings.TrimSpace(raw) == "" {
 		return TaskState{}, fmt.Errorf("scopesentry: get_task %s answered nothing", id)
 	}
 	var body struct {
-		ID       string `json:"id"`
-		Name     string `json:"name"`
-		Status   int    `json:"status"`
-		Progress int    `json:"progress"`
-		EndTime  string `json:"endTime"`
+		ID            string `json:"id"`
+		Name          string `json:"name"`
+		Status        int    `json:"status"`
+		Progress      int    `json:"progress"`
+		EndTime       string `json:"endTime"`
+		StoppedByUser bool   `json:"stoppedByUser"`
 	}
 	if err := json.Unmarshal([]byte(raw), &body); err != nil {
 		return TaskState{}, fmt.Errorf("scopesentry: get_task %s: %w", id, err)
@@ -48,13 +52,35 @@ func (c *Client) State(ctx context.Context, id string) (TaskState, error) {
 		// or an error result the transport passed through as text.
 		return TaskState{}, ErrUnknownTask
 	}
-	st := TaskState{ID: body.ID, Name: body.Name, Status: body.Status, Progress: body.Progress}
+	// ScopeSentry records user-paused tasks via stoppedByUser alongside status;
+	// reflect that as paused unless the task already reached a terminal state.
+	status := body.Status
+	if body.StoppedByUser && status != 3 && status != 4 {
+		status = 2
+	}
+	st := TaskState{ID: body.ID, Name: body.Name, Status: status, Progress: body.Progress}
 	if body.EndTime != "" {
 		if at, err := parseTaskTime(body.EndTime); err == nil {
 			st.EndedAt = &at
 		}
 	}
 	return st, nil
+}
+
+func isUnknownTaskError(err error) bool {
+	if err == nil {
+		return false
+	}
+	if errors.Is(err, ErrUnknownTask) {
+		return true
+	}
+	msg := strings.ToLower(err.Error())
+	for _, m := range []string{"任务不存在", "task not found", "no documents in result"} {
+		if strings.Contains(msg, m) {
+			return true
+		}
+	}
+	return false
 }
 
 // parseTaskTime reads the scanner's own timestamp format.

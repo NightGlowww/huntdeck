@@ -42,6 +42,61 @@
   </ol>
 </section>
 
+{{if .HasWriteup}}
+<section class="panel rwriteup" data-rwriteup>
+  <div class="panel-head rwriteup-head">
+    <div class="rthread-title">
+      <h2>{{T "Report content"}}</h2>
+      {{if .BodyHTML}}<span class="chip req">{{T "Description"}}</span>{{end}}
+      {{if .PoCHTML}}<span class="chip req">{{T "Proof of concept"}}</span>{{end}}
+      {{if .ImpactHTML}}<span class="chip req">{{T "Impact"}}</span>{{end}}
+    </div>
+    <div class="rwriteup-actions">
+      {{with .BodySyncedAt}}<span class="aside" title="{{datetime .}}">{{TF "Synced %s" (ago .)}}</span>{{end}}
+      <button type="button" class="icon-btn rcomment-copy" data-thread-copy="#writeup-raw" title="{{T "Copy write-up"}}" aria-label="{{T "Copy write-up"}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg></button>
+      <span id="writeup-raw" hidden>{{.WriteupCopyText}}</span>
+    </div>
+  </div>
+  <div class="rwriteup-body-wrap"{{if .WriteupLong}} data-collapsible data-collapsed="true"{{end}}>
+    <div class="rwriteup-sections">
+      {{if .BodyHTML}}
+      <div class="rwriteup-sec">
+        <div class="rwriteup-sec-label">{{T "Description"}}</div>
+        <div class="md rcomment-body">{{.BodyHTML}}</div>
+      </div>
+      {{end}}
+      {{if .PoCHTML}}
+      <div class="rwriteup-sec">
+        <div class="rwriteup-sec-label">{{T "Proof of concept"}}</div>
+        <div class="md rcomment-body">{{.PoCHTML}}</div>
+      </div>
+      {{end}}
+      {{if .ImpactHTML}}
+      <div class="rwriteup-sec">
+        <div class="rwriteup-sec-label">{{T "Impact"}}</div>
+        <div class="md rcomment-body">{{.ImpactHTML}}</div>
+      </div>
+      {{end}}
+    </div>
+  </div>
+  {{if .WriteupLong}}
+  <div class="rcomment-more rwriteup-more"><button type="button" class="button ghost small" data-thread-expand data-label-expand="{{T "Show full write-up"}}" data-label-collapse="{{T "Collapse write-up"}}" aria-expanded="false"><svg class="i" aria-hidden="true"><use href="#i-chev-down"/></svg><span>{{T "Show full write-up"}}</span></button></div>
+  {{end}}
+</section>
+{{else if eq .Source "platform"}}
+<section class="panel rwriteup is-empty">
+  <div class="rwriteup-off">
+    {{if not .SyncBodyEnabled}}
+    <div class="rwriteup-off-text"><b>{{T "Report write-ups aren't synced by default."}}</b> <span class="muted">{{T "Enable opt-in write-up sync to view your submitted description, proof of concept and impact alongside the timeline."}}</span></div>
+    <a class="button secondary small" href="/settings?tab=reports#report-content">{{T "Enable in Settings › Reports"}}</a>
+    {{else}}
+    <div class="rwriteup-off-text"><b>{{T "Write-up not synced yet."}}</b> <span class="muted">{{T "Sync now to pull this report's submitted description, proof of concept and impact from the platform."}}</span></div>
+    {{if .CanSync}}<form method="post" action="/reports/{{.ID}}/sync" data-busy="{{T "Syncing…"}}"><button class="button secondary small" type="submit"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg><span>{{T "Sync now"}}</span></button></form>{{end}}
+    {{end}}
+  </div>
+</section>
+{{end}}
+
 <section class="panel rthread" data-rthread>
   <div class="panel-head rthread-head">
     <div class="rthread-title">

@@ -120,10 +120,11 @@ otherwise), paged with `limit` (default 100, max 1000) and `offset`, each with i
 state (normalised, and the platform's own as `platform_state`), severities,
 dates, who it waits on, its payments and earnings per currency.
 `/api/v1/reports/{id}` returns one report with its `events` timeline,
-including synced replies (`author`, `author_role`, `body`, `external_id`).
+including synced replies (`author`, `author_role`, `body`, `external_id`), and
+when opted in under Settings › Reports, its stored write-up (`body`, `poc`,
+`impact`, `body_synced_at`).
 `/api/v1/reports/analytics` is the Analytics page as numbers (`range`, or
-`from` and `to` months). They hold titles, states, timeline events and
-report replies/comments only — never write-ups, PoCs or internal notes.
+`from` and `to` months). Internal platform notes are never stored or returned.
 
 Target filters: `kind` (wildcards, domains, urls, ips, cidrs, `roots` for
 root domains, `all`, or an asset type such as apps, android, ios or hardware), `scope=out`,

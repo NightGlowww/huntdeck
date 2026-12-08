@@ -150,6 +150,16 @@ func (s *server) scanSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	perTask, _ := strconv.Atoi(strings.TrimSpace(r.PostFormValue("per_task")))
+	maxQueue, _ := strconv.Atoi(strings.TrimSpace(r.PostFormValue("max_queue")))
+	if maxQueue < 0 {
+		maxQueue = 0
+	} else if maxQueue > 500 {
+		maxQueue = 500
+	}
+	scanProfile := strings.TrimSpace(r.PostFormValue("scan_profile"))
+	if scanProfile != "" && scanProfile != "recon" {
+		scanProfile = ""
+	}
 	var kinds []string
 	for _, k := range strings.Split(r.PostFormValue("kinds"), ",") {
 		if k = strings.TrimSpace(k); k != "" {
@@ -157,11 +167,13 @@ func (s *server) scanSave(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	cfg := store.ScanConfig{
-		Enabled:    r.PostFormValue("enabled") != "",
-		TemplateID: strings.TrimSpace(r.PostFormValue("template_id")),
-		NodeName:   strings.TrimSpace(r.PostFormValue("node_name")),
-		PerTask:    perTask,
-		Kinds:      kinds,
+		Enabled:     r.PostFormValue("enabled") != "",
+		TemplateID:  strings.TrimSpace(r.PostFormValue("template_id")),
+		NodeName:    strings.TrimSpace(r.PostFormValue("node_name")),
+		PerTask:     perTask,
+		MaxQueue:    maxQueue,
+		ScanProfile: scanProfile,
+		Kinds:       kinds,
 	}
 	if err := s.Store.SaveScanConfig(r.Context(), cfg); err != nil {
 		s.serverError(w, r, err)

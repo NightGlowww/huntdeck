@@ -74,7 +74,7 @@ func TestScanBusyBannerDecodesQueueLimitWithoutRawErrBusyPrefix(t *testing.T) {
 		case "list_scan_templates":
 			text = `{"list":[{"id":"tpl","name":"Example template"}]}`
 		case "list_nodes":
-			text = `{"list":[{"name":"node","state":"1","queueLen":5}]}`
+			text = `{"list":[{"name":"node","state":"1","queueLen":40}]}`
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"jsonrpc": "2.0", "id": 1,

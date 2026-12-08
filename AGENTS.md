@@ -11,7 +11,7 @@ pulls programs and scope, **including private invites**, from HackerOne,
 Bugcrowd, Intigriti and YesWeHack with the user's own credentials, stores
 everything in embedded SQLite, tracks changes over time, collects public
 program stats, reads the user's own reports (titles, states, dates,
-bounties, timeline events and synced replies/comments only: never write-ups, PoCs or internal notes) for Reports and Analytics,
+bounties, timeline events and synced replies/comments, plus optional submitted report write-ups when enabled in Settings › Reports; internal notes are never kept) for Reports and Analytics,
 and serves a web UI, a REST API and plain-text exports.
 
 It has **no accounts, by design**: it's a personal tool reached only from the

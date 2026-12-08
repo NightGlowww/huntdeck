@@ -72,13 +72,23 @@
       <label class="scan-row"><span>{{T "Node"}}</span>
         <select name="node_name">
           <option value="">{{T "pick one"}}</option>
-          {{range .Nodes}}<option value="{{.Name}}"{{if eq .Name $.Data.Config.NodeName}} selected{{end}}>{{.Name}}{{if not .Online}} ({{T "offline"}}){{end}} · {{.Version}}{{if .QueueLen}} · {{TF "%d queued" .QueueLen}}{{end}}</option>{{end}}
+          {{range .Nodes}}<option value="{{.Name}}"{{if eq .Name $.Data.Config.NodeName}} selected{{end}}>{{.Name}}{{if not .Online}} ({{T "offline"}}){{end}} · {{.Version}}{{if .QueueLen}} · {{TF "%d queued" .QueueLen}}{{end}}{{if .Stalled}} · {{T "stalled"}}{{end}}{{if and (ge .ContainerMem 90.0) (gt .RunningCount 0)}} · {{TF "mem %.0f%%" .ContainerMem}}{{end}}</option>{{end}}
         </select></label>
       <label class="scan-row"><span>{{T "Targets per task"}}</span>
         <span class="scan-control-stack">
           <input type="number" name="per_task" min="1" max="500" value="{{.Config.PerTask}}">
           <span class="muted small">{{T "one scan task per batch"}}</span>
         </span></label>
+      <label class="scan-row"><span>{{T "Max queue per node"}}</span>
+        <span class="scan-control-stack">
+          <input type="number" name="max_queue" min="0" max="500" value="{{.Config.MaxQueue}}">
+          <span class="muted small">{{T "0 uses the scanner default (40)"}}</span>
+        </span></label>
+      <label class="scan-row"><span>{{T "Scan profile"}}</span>
+        <select name="scan_profile">
+          <option value="">{{T "Full (use template)"}}</option>
+          <option value="recon"{{if eq .Config.ScanProfile "recon"}} selected{{end}}>{{T "Recon only (skip nuclei and dirscan)"}}</option>
+        </select></label>
       <label class="scan-row"><span>{{T "Kinds"}}</span>
         <input type="text" name="kinds" value="{{join .Config.Kinds ","}}" placeholder="{{T "wildcard, domain, url, ip, cidr (empty: every kind)"}}"></label>
       <div class="scan-form-foot"><button type="submit" class="small">{{T "Save"}}</button></div>

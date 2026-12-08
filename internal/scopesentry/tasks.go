@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strconv"
+	"strings"
 )
 
 // Template is one scan template on the ScopeSentry side.
@@ -12,20 +14,31 @@ type Template struct {
 	Name string `json:"name"`
 }
 
-// Node is one scan node. ScopeSentry reports everything as strings, and
+// Node is one scan node. ScopeSentry reports most fields as strings, and
 // "state" is its online flag (1 online, 0 offline).
 type Node struct {
-	Name    string `json:"name"`
-	State   string `json:"state"`
-	Version string `json:"version"`
-	Running string `json:"running"`
-	// QueueLen is how many tasks are waiting for this node. The scanner caps
-	// it at five and refuses more, so the handoff reads it before choosing.
+	Name         string  `json:"name"`
+	State        string  `json:"state"`
+	Version      string  `json:"version"`
+	Running      string  `json:"running"`
+	ContainerMem float64 `json:"containerMem"`
+	Stalled      bool    `json:"stalled"`
+	// QueueLen is how many tasks are waiting for this node. ScopeSentry caps it
+	// per node (TASK_QUEUE_MAX_PER_NODE, default 40) and refuses more.
 	QueueLen int `json:"queueLen"`
 }
 
 // Online reports whether the node is up.
 func (n Node) Online() bool { return n.State == "1" }
+
+// RunningCount parses the scanner's running-task string into an integer count.
+func (n Node) RunningCount() int {
+	v, err := strconv.Atoi(strings.TrimSpace(n.Running))
+	if err != nil || v < 0 {
+		return 0
+	}
+	return v
+}
 
 // Templates lists the scan templates a task can name.
 func (c *Client) Templates(ctx context.Context) ([]Template, error) {
@@ -45,9 +58,21 @@ func (c *Client) Nodes(ctx context.Context) ([]Node, error) {
 	return decodeList[Node](raw, "list", "nodes", "data")
 }
 
+// CreateOptions configures optional parameters passed to create_scan_task.
+type CreateOptions struct {
+	ScanProfile string // "" for full template scan, "recon" for asset discovery only
+}
+
 // CreateTask creates a scan task for the given targets and returns its id.
 // template is a template id from Templates; node is a node name from Nodes.
 func (c *Client) CreateTask(ctx context.Context, name, template, node string, targets []string) (string, error) {
+	return c.CreateTaskWithOptions(ctx, name, template, node, targets, CreateOptions{})
+}
+
+// CreateTaskWithOptions creates a scan task with optional profile parameters.
+// Note that ScopeSentry's create_scan_task already enqueues the task immediately;
+// callers should not follow it with StartTask unless resuming a paused task.
+func (c *Client) CreateTaskWithOptions(ctx context.Context, name, template, node string, targets []string, opt CreateOptions) (string, error) {
 	if len(targets) == 0 {
 		return "", fmt.Errorf("scopesentry: no targets")
 	}
@@ -57,6 +82,9 @@ func (c *Client) CreateTask(ctx context.Context, name, template, node string, ta
 		"template":     template,
 		"target":       joinTargets(targets),
 		"targetSource": "general",
+	}
+	if p := strings.TrimSpace(opt.ScanProfile); p != "" {
+		args["scanProfile"] = p
 	}
 	raw, err := c.Call(ctx, "create_scan_task", args)
 	if err != nil {
