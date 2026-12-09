@@ -98,7 +98,7 @@ func (s *server) renderAPIDocsResult(w http.ResponseWriter, r *http.Request, new
 	if zh && o.zh.Info != "" {
 		description = o.zh.Info
 	}
-	d := apiDocsData{Base: baseURL(r), Version: o.spec.Info.Version, Description: description, Password: s.auth != nil}
+	d := apiDocsData{Base: baseURL(r), Version: o.spec.Info.Version, Description: description, Password: s.currentAuth() != nil}
 	// Path examples use a real program, so a GET sent from the page finds one.
 	platform, handle := "hackerone", "acme"
 	if progs, _, err := s.Store.Programs(r.Context(), store.ProgramFilter{State: "open", Sort: "huntscore", Limit: 1}); err == nil && len(progs) > 0 {

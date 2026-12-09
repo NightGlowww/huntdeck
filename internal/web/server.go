@@ -223,7 +223,7 @@ type server struct {
 	messages *i18n.Bundle
 	// auth checks HUNTDECK_PASSWORD and the sessions it hands out; nil when
 	// the install is open.
-	auth *auth
+	auth atomic.Pointer[auth]
 	// openapi is the API's description, served and shown as the API page.
 	openapi *openAPI
 	zone    atomic.Pointer[time.Location] // nil until first read; see location
@@ -247,6 +247,18 @@ type server struct {
 	scanCache *scanMetaCache
 }
 
+func (s *server) currentAuth() *auth {
+	return s.auth.Load()
+}
+
+func (s *server) setAuth(password string) {
+	if password == "" {
+		s.auth.Store(nil)
+		return
+	}
+	s.auth.Store(newAuth(password))
+}
+
 // NewHandler returns the root HTTP handler.
 func NewHandler(d Deps) (http.Handler, error) {
 	if d.ReadOnly { // never anything of the account's, whatever the caller passed
@@ -259,9 +271,7 @@ func NewHandler(d Deps) (http.Handler, error) {
 		return nil, err
 	}
 	s.messages = messages
-	if d.Password != "" {
-		s.auth = newAuth(d.Password)
-	}
+	s.setAuth(d.Password)
 	if _, err := fs.Stat(staticFS, "static/og.png"); err == nil {
 		s.ogImage = true
 	}
@@ -451,11 +461,11 @@ func NewHandler(d Deps) (http.Handler, error) {
 	if s.Metrics != nil {
 		inner = s.Metrics.middleware(s.Log, inner)
 	}
-	if s.auth != nil { // the access password, when one is set (auth.go)
-		// A bearer token is another key to the same gate; it is checked first so a
-		// script never needs a cookie jar.
-		inner = s.tokenGate(inner, s.auth.middleware(inner))
-	}
+	// The access password gate, when one is set (auth.go). A bearer token is
+	// another key to the same gate; it is checked first so a script never
+	// needs a cookie jar. Both read s.currentAuth() dynamically so password
+	// changes take effect immediately.
+	inner = s.tokenGate(inner, s.authMiddleware(inner))
 	// A panic becomes a logged 500 rather than a dropped connection; the
 	// recoverer sits inside the security headers so its error page carries them.
 	return securityHeaders(s.indexable(), s.recoverer(compress(hostGuard(d.AllowedHosts, csrf.Handler(inner))))), nil
@@ -660,7 +670,7 @@ func (s *server) render(w http.ResponseWriter, r *http.Request, status int, page
 		pd.Title = s.messages.T(lang, pd.Title)
 	}
 	pd.Langs = s.langLinks(lang)
-	pd.Auth = s.auth != nil
+	pd.Auth = s.currentAuth() != nil
 	pd.Path = r.URL.Path // the page itself: a language switch comes back here, without another page's filters
 	pd.Version = s.Version
 	if s.ReadOnly {

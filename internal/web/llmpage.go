@@ -21,7 +21,7 @@ func (s *server) renderLLM(w http.ResponseWriter, r *http.Request, status int, p
 	d := llmPageData{CanSave: s.Accounts != nil, BackURL: accountReturn(r)}
 	if s.Restart != nil {
 		if pending, runs := s.Restart.Pending(r.Context()); pending {
-			d.Restart = &restartState{Waiting: runs}
+			d.Restart = &restartState{Waiting: runs, Return: "/llm"}
 		}
 	}
 	if s.Accounts == nil {

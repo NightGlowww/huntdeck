@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/http/cookiejar"
 	"net/url"
 	"strings"
 	"testing"
@@ -255,7 +256,7 @@ func TestConnectionChangesPreserveOtherCredentialsAndLimits(t *testing.T) {
 }
 
 func TestAccessPasswordWhitespaceAndPendingState(t *testing.T) {
-	e, saved, _ := newAccountsEnv(t)
+	e, saved, rs := newAccountsEnv(t)
 	password := "  fixture access password  "
 	res, _ := e.do(e.client(), http.MethodPost, "/settings/accounts", url.Values{"group": {config.GroupAccess}, "HUNTDECK_PASSWORD": {password}, "confirm_HUNTDECK_PASSWORD": {"different"}}, nil)
 	if res.StatusCode != http.StatusBadRequest {
@@ -272,6 +273,9 @@ func TestAccessPasswordWhitespaceAndPendingState(t *testing.T) {
 	if res.StatusCode != http.StatusSeeOther {
 		t.Fatalf("password save: %d", res.StatusCode)
 	}
+	if len(rs.asked) != 0 {
+		t.Fatalf("saving only the access password triggered a restart: %v", rs.asked)
+	}
 	cfg, err = saved.Config(context.Background())
 	if err != nil {
 		t.Fatal(err)
@@ -279,9 +283,19 @@ func TestAccessPasswordWhitespaceAndPendingState(t *testing.T) {
 	if cfg.Password.Reveal() != password {
 		t.Fatal("password whitespace changed during saving")
 	}
-	_, body := e.do(e.client(), http.MethodGet, "/settings?tab=application", nil, nil)
-	if strings.Contains(body, password) || !strings.Contains(body, `id="acct-access" data-config-state="Waiting to apply"`) {
-		t.Fatal("password displayed or claimed active before application")
+	res, _ = e.do(e.client(), http.MethodGet, "/settings?tab=application", nil, nil)
+	if res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != "/login?next=%2Fsettings%3Ftab%3Dapplication" {
+		t.Fatalf("password did not take effect immediately: %d %q", res.StatusCode, res.Header.Get("Location"))
+	}
+	jar, _ := cookiejar.New(nil)
+	authed := &http.Client{Jar: jar, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	res, _ = e.do(authed, http.MethodPost, "/login", url.Values{"password": {password}, "next": {"/settings?tab=application"}}, nil)
+	if res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != "/settings?tab=application" {
+		t.Fatalf("login with saved password failed: %d %q", res.StatusCode, res.Header.Get("Location"))
+	}
+	res, body := e.do(authed, http.MethodGet, "/settings?tab=application", nil, nil)
+	if res.StatusCode != http.StatusOK || strings.Contains(body, password) || strings.Contains(body, "data-restart") || !strings.Contains(body, `id="acct-access" data-config-state="Password protection enabled"`) {
+		t.Fatalf("password displayed, pending restart shown, or access state not active: status=%d", res.StatusCode)
 	}
 }
 

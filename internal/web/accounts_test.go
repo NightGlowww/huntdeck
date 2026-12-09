@@ -195,6 +195,47 @@ func TestAccountsTab(t *testing.T) {
 	}
 }
 
+func TestRestartNowSafeReturn(t *testing.T) {
+	e, saved, rs := newAccountsEnv(t)
+	c := e.client()
+	for _, target := range []string{"/settings?tab=application", "/settings?tab=accounts", "/settings", "/email/setup", "/llm"} {
+		before := len(rs.asked)
+		res, _ := e.do(c, http.MethodPost, "/settings/restart", url.Values{"return": {target}}, nil)
+		if res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != target {
+			t.Errorf("POST /settings/restart return=%q -> %d %q, want 303 %q", target, res.StatusCode, res.Header.Get("Location"), target)
+		}
+		if len(rs.asked) != before+1 || !rs.asked[len(rs.asked)-1] {
+			t.Errorf("Restart(true) not recorded for %q: %v", target, rs.asked)
+		}
+	}
+	for _, unsafe := range []string{"", "https://evil.example/", "//evil.example/settings", "/programs", "/settings?tab=application&evil=1", "/settings\r\nX-Test: 1"} {
+		res, _ := e.do(c, http.MethodPost, "/settings/restart", url.Values{"return": {unsafe}}, nil)
+		if res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != "/settings?tab=accounts" {
+			t.Errorf("unsafe return %q -> %d %q, want default /settings?tab=accounts", unsafe, res.StatusCode, res.Header.Get("Location"))
+		}
+	}
+
+	s := &server{Deps: Deps{Accounts: saved, Restart: rs, Store: e.store}}
+	for _, tc := range []struct{ tab, want string }{
+		{"accounts", "/settings?tab=accounts"},
+		{"application", "/settings?tab=application"},
+		{"email", "/email/setup"},
+	} {
+		data, err := s.accountsTab(context.Background(), nil, tc.tab)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if data.Restart == nil || data.Restart.Return != tc.want {
+			t.Errorf("accountsTab(%q).Restart.Return = %+v, want %q", tc.tab, data.Restart, tc.want)
+		}
+	}
+	// Verify /llm renders the restart bar when a restart is pending.
+	res, body := e.do(c, http.MethodGet, "/llm", nil, nil)
+	if res.StatusCode != http.StatusOK || !strings.Contains(body, "data-restart") {
+		t.Fatalf("GET /llm while restart pending = %d", res.StatusCode)
+	}
+}
+
 func TestAccountsWorkbenchAndPollingSignInCSS(t *testing.T) {
 	e, _, _ := newAccountsEnv(t)
 	c := e.client()

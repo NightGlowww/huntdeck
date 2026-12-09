@@ -236,10 +236,12 @@ func loginOpenPaths(path string) bool {
 	return strings.HasPrefix(path, "/static/")
 }
 
-// middleware turns away requests without a session.
-func (a *auth) middleware(next http.Handler) http.Handler {
+// authMiddleware turns away requests without a session when an access
+// password is active.
+func (s *server) authMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if loginOpenPaths(r.URL.Path) {
+		a := s.currentAuth()
+		if a == nil || loginOpenPaths(r.URL.Path) {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -251,8 +253,8 @@ func (a *auth) middleware(next http.Handler) http.Handler {
 			writeJSONError(w, http.StatusUnauthorized, "unauthorized: this HuntDeck asks for its access password")
 			return
 		}
-		next := r.URL.RequestURI()
-		http.Redirect(w, r, "/login?next="+url.QueryEscape(next), http.StatusSeeOther)
+		target := r.URL.RequestURI()
+		http.Redirect(w, r, "/login?next="+url.QueryEscape(target), http.StatusSeeOther)
 	})
 }
 
@@ -351,6 +353,10 @@ func safeNext(next string) string {
 // it takes nothing else away.
 func (s *server) tokenGate(open, guarded http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if s.currentAuth() == nil {
+			open.ServeHTTP(w, r)
+			return
+		}
 		header := r.Header.Get("Authorization")
 		if !strings.HasPrefix(header, "Bearer ") {
 			guarded.ServeHTTP(w, r)

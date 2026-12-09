@@ -76,6 +76,7 @@ type mailStatus struct {
 
 type restartState struct {
 	Waiting []store.Run // the polls it waits for
+	Return  string      // safe path to return to after triggering restart
 }
 
 // accountGroups are the groups' keys in order, platforms first.
@@ -132,7 +133,7 @@ func (s *server) accountsTab(ctx context.Context, rows []platformRow, tab string
 	d := &accountsData{Tab: tab, BackURL: accountReturnFromContext(ctx), KeyUnavailable: locked}
 	if s.Restart != nil {
 		if pending, runs := s.Restart.Pending(ctx); pending {
-			d.Restart = &restartState{Waiting: runs}
+			d.Restart = &restartState{Waiting: runs, Return: restartReturnForTab(tab)}
 		}
 	}
 	groups := append([]string(nil), accountGroups...)
@@ -360,16 +361,48 @@ func (s *server) applyAccounts(w http.ResponseWriter, r *http.Request, group str
 		s.accountProblem(w, r, group, validationDraft(r, fields, group, nil), http.StatusInternalServerError, code)
 		return
 	}
+	pwVal, pwChanged := changes["HUNTDECK_PASSWORD"]
+	onlyPassword := pwChanged && len(changes) == 1
+	if pwChanged {
+		newPassword := ""
+		if cfg, err := s.Accounts.Config(r.Context()); err == nil {
+			newPassword = cfg.Password.Reveal()
+		} else if pwVal != nil {
+			newPassword = *pwVal
+		}
+		s.setAuth(newPassword)
+		clearSession(w, r)
+	}
 	if slices.Contains(accountPlatforms, group) && r.PostFormValue("disconnect") != "1" {
 		if err := s.Accounts.PollAfterRestart(r.Context(), group); err != nil {
 			s.Log.Warn("accounts: platform not marked to poll after the restart", "platform", group, "err", err)
 			msg = "accounts-check-unavailable"
 		}
 	}
-	if s.Restart != nil {
+	if !onlyPassword && s.Restart != nil {
 		s.Restart.Restart(false)
 	}
 	s.accountRedirect(w, r, group, msg)
+}
+
+func restartReturnForTab(tab string) string {
+	switch tab {
+	case "application":
+		return "/settings?tab=application"
+	case "email":
+		return "/email/setup"
+	default:
+		return "/settings?tab=accounts"
+	}
+}
+
+func safeRestartReturn(raw string) string {
+	switch raw {
+	case "/settings?tab=application", "/settings?tab=accounts", "/settings", "/email/setup", "/llm":
+		return raw
+	default:
+		return "/settings?tab=accounts"
+	}
 }
 
 // restartNow restarts without waiting for running polls.
@@ -378,8 +411,10 @@ func (s *server) restartNow(w http.ResponseWriter, r *http.Request) {
 		s.renderSettings(w, r, http.StatusServiceUnavailable, "HuntDeck can't restart itself in this process.")
 		return
 	}
+	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
+	ret := safeRestartReturn(r.PostFormValue("return"))
 	s.Restart.Restart(true)
-	http.Redirect(w, r, "/settings?tab=accounts", http.StatusSeeOther)
+	http.Redirect(w, r, ret, http.StatusSeeOther)
 }
 
 // restartStatus tells the Accounts tab's script whether the restart is

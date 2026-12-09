@@ -53,11 +53,11 @@ try {
   await viewport(1280);await ev('window.scrollTo(0,0)');check('desktop application settings fit the viewport',await ev('document.documentElement.scrollWidth<=1281'));await shot('application-1280');
   await viewport(390,844);await fill('HUNTDECK_PASSWORD','fixture access password');await fill('confirm_HUNTDECK_PASSWORD','different');await click('#config-access button[type=submit]');
   check('password errors stay in the application tab with the draft',await until("document.querySelector('#config-access [data-config-feedback]').classList.contains('bad')")&&await ev("new URLSearchParams(location.search).get('tab')==='application'&&document.querySelector('[name=HUNTDECK_PASSWORD]').value==='fixture access password'"));
-  await fill('confirm_HUNTDECK_PASSWORD','fixture access password');await click('#config-access button[type=submit]');await until("location.search.includes('accounts-saved')&&document.readyState==='complete'");
-  check('saving access settings returns to the application tab and original selection',await ev(`new URLSearchParams(location.search).get('tab')==='application'&&new URLSearchParams(location.search).get('from')===${JSON.stringify(back)}`));
-  await control('apply');check('password application opens sign-in',await until("location.pathname==='/login'"));
+  await fill('confirm_HUNTDECK_PASSWORD','fixture access password');await click('#config-access button[type=submit]');
+  check('saving access password immediately opens sign-in without waiting for restart',await until("location.pathname==='/login'")&&await ev("new URLSearchParams(location.search).get('next')?.includes('tab=application')"));
+  const accessState=await state();check('saving access password does not leave a pending restart',accessState.password_saved&&!accessState.pending);
   await ev("document.querySelector('[name=password]').value='fixture access password'");await click('form button[type=submit]');
-  check('sign-in restores application settings and the selected workflow',await until("location.pathname==='/settings'&&document.readyState==='complete'")&&await ev(`new URLSearchParams(location.search).get('tab')==='application'&&new URLSearchParams(location.search).get('from')===${JSON.stringify(back)}`));
+  check('sign-in restores application settings and the selected workflow',await until("location.pathname==='/settings'&&document.readyState==='complete'")&&await ev(`new URLSearchParams(location.search).get('tab')==='application'&&new URLSearchParams(location.search).get('from')===${JSON.stringify(back)}&&document.querySelector('#acct-access').dataset.configState==='Password protection enabled'`));
   await fill('HUNTDECK_LANGUAGE','zh');await click('#config-display button[type=submit]');await until("location.search.includes('accounts-saved')&&document.readyState==='complete'");
   check('application preference save stays on its own tab',await ev("new URLSearchParams(location.search).get('tab')==='application'&&location.hash==='#acct-display'&&document.querySelector('[name=HUNTDECK_LANGUAGE]').value==='zh'"));
   await apply();
@@ -101,10 +101,11 @@ try {
  await navigate('/settings?tab=application');check('language, diagnostics and browser modes use choice controls',await ev("['HUNTDECK_LANGUAGE','HUNTDECK_LOG_LEVEL','HUNTDECK_LOG_FORMAT','HUNTDECK_VNC'].every(n=>document.querySelector('[name='+n+']')?.tagName==='SELECT')"));
  await viewport(390);await fill('HUNTDECK_PASSWORD','fixture access password');await fill('confirm_HUNTDECK_PASSWORD','different');await click('#config-access button[type=submit]');
  check('password confirmation errors preserve the draft',await until("document.querySelector('#config-access [data-config-feedback]').classList.contains('bad')")&&await ev("document.querySelector('[name=HUNTDECK_PASSWORD]').value==='fixture access password'"));
- await fill('confirm_HUNTDECK_PASSWORD','fixture access password');await click('#config-access button[type=submit]');await until("location.search.includes('accounts-saved')");s=await state();check('a changed access password remains pending until application',s.password_saved&&s.pending&&await ev("document.querySelector('#acct-access').dataset.configState==='Waiting to apply'"));
- await control('apply');check('password application leads to sign-in, not an endless restart spinner',await until("location.pathname==='/login'"));
+ await fill('confirm_HUNTDECK_PASSWORD','fixture access password');await click('#config-access button[type=submit]');
+ check('saving access password immediately opens sign-in without a pending restart',await until("location.pathname==='/login'"));
+ s=await state();check('access password applies immediately without waiting for restart',s.password_saved&&!s.pending);
  await ev("document.querySelector('[name=password]').value='fixture access password'");await click('form button[type=submit]');
- check('sign-in returns to application settings',await until("location.pathname==='/settings'&&new URLSearchParams(location.search).get('tab')==='application'&&document.readyState==='complete'"));
+ check('sign-in returns to application settings with password protection active',await until("location.pathname==='/settings'&&new URLSearchParams(location.search).get('tab')==='application'&&document.readyState==='complete'")&&await ev("document.querySelector('#acct-access').dataset.configState==='Password protection enabled'"));
  await shot('mobile-settings');
  }
  check('browser made no external request',external===0);

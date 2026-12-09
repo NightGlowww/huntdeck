@@ -16,12 +16,13 @@ type loginData struct {
 
 func (s *server) loginPage(w http.ResponseWriter, r *http.Request) {
 	next := safeNext(r.URL.Query().Get("next"))
-	if s.auth == nil { // no password set: there is nothing to sign in to
+	a := s.currentAuth()
+	if a == nil { // no password set: there is nothing to sign in to
 		//nolint:gosec // next is safeNext's: a path on this site, never another host
 		http.Redirect(w, r, next, http.StatusSeeOther)
 		return
 	}
-	if c, err := r.Cookie(sessionCookieName); err == nil && s.auth.valid(c.Value) {
+	if c, err := r.Cookie(sessionCookieName); err == nil && a.valid(c.Value) {
 		//nolint:gosec // next is safeNext's: a path on this site, never another host
 		http.Redirect(w, r, next, http.StatusSeeOther)
 		return
@@ -30,7 +31,8 @@ func (s *server) loginPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) loginSubmit(w http.ResponseWriter, r *http.Request) {
-	if s.auth == nil {
+	a := s.currentAuth()
+	if a == nil {
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return
 	}
@@ -39,7 +41,7 @@ func (s *server) loginSubmit(w http.ResponseWriter, r *http.Request) {
 	// parse a large form, however many times it asks.
 	ip := s.clientIP(r)
 	next := safeNext(r.URL.Query().Get("next"))
-	if s.auth.tooMany(ip) || s.auth.spraying() {
+	if a.tooMany(ip) || a.spraying() {
 		s.renderLogin(w, r, http.StatusTooManyRequests, loginData{
 			Next:  next,
 			Error: s.T(r, "Too many attempts. Wait a few minutes, then try again."),
@@ -54,16 +56,16 @@ func (s *server) loginSubmit(w http.ResponseWriter, r *http.Request) {
 	if v := safeNext(r.PostFormValue("next")); v != "" {
 		next = v
 	}
-	if !s.auth.check(r.PostFormValue("password")) {
-		s.auth.failed(ip)
+	if !a.check(r.PostFormValue("password")) {
+		a.failed(ip)
 		s.renderLogin(w, r, http.StatusUnauthorized, loginData{
 			Next:  next,
 			Error: s.T(r, "Wrong password. Try again."),
 		})
 		return
 	}
-	s.auth.succeeded(ip)
-	setSession(w, r, s.auth.token())
+	a.succeeded(ip)
+	setSession(w, r, a.token())
 	//nolint:gosec // next is safeNext's: a path on this site, never another host
 	http.Redirect(w, r, next, http.StatusSeeOther)
 }
