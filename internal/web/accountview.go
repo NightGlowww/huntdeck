@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/mdpsec/huntdeck/internal/config"
 	"github.com/mdpsec/huntdeck/internal/huntmail/setup"
@@ -21,6 +22,9 @@ type accountField struct {
 	Options                    []accountOption
 	Provider, PlaceholderKey   string
 	Multiline, AdvancedControl bool
+	OTPCode                    string
+	OTPRemaining               int
+	OTPPlatform                string
 }
 
 type accountDraft struct {
@@ -66,6 +70,74 @@ func fieldView(f overrides.FieldState, draft *accountDraft) accountField {
 	}
 	v.prepareControl()
 	return v
+}
+
+func isConfiguredTOTPField(f accountField) bool {
+	return f.Set && !f.Unreadable && !f.KeyUnavailable && strings.HasSuffix(f.Name, "_TOTP_SECRET")
+}
+
+func (s *server) populateAccountGroupOTPs(ctx context.Context, groups []accountGroup) {
+	if s.ReadOnly || s.Accounts == nil || len(groups) == 0 {
+		return
+	}
+	hasTOTP := false
+	for i := range groups {
+		if slicesHasConfiguredTOTP(groups[i].Fields) || slicesHasConfiguredTOTP(groups[i].Website) {
+			hasTOTP = true
+			break
+		}
+		for j := range groups[i].Modes {
+			if slicesHasConfiguredTOTP(groups[i].Modes[j].Fields) {
+				hasTOTP = true
+				break
+			}
+		}
+		if hasTOTP {
+			break
+		}
+	}
+	if !hasTOTP {
+		return
+	}
+	snaps, err := s.Accounts.TOTPCodes(ctx, time.Now())
+	if err != nil || len(snaps) == 0 {
+		return
+	}
+	byField := make(map[string]overrides.TOTPSnapshot, len(snaps))
+	for _, snap := range snaps {
+		byField[snap.Field] = snap
+	}
+	for i := range groups {
+		applyFieldOTPs(groups[i].Fields, byField)
+		applyFieldOTPs(groups[i].Website, byField)
+		for j := range groups[i].Modes {
+			applyFieldOTPs(groups[i].Modes[j].Fields, byField)
+		}
+	}
+}
+
+func slicesHasConfiguredTOTP(fields []accountField) bool {
+	for _, f := range fields {
+		if isConfiguredTOTPField(f) {
+			return true
+		}
+	}
+	return false
+}
+
+func applyFieldOTPs(fields []accountField, byField map[string]overrides.TOTPSnapshot) {
+	for i := range fields {
+		if !isConfiguredTOTPField(fields[i]) {
+			continue
+		}
+		snap, ok := byField[fields[i].Name]
+		if !ok {
+			continue
+		}
+		fields[i].OTPCode = snap.Formatted
+		fields[i].OTPRemaining = snap.Remaining
+		fields[i].OTPPlatform = fields[i].Group
+	}
 }
 
 func isAccountPlatform(group string) bool {

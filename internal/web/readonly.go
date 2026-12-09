@@ -21,7 +21,7 @@ import (
 // user's own reports and mail are never shown there. Their main pages are
 // a tour instead (ownTours): what they show in your own copy, as a picture
 // of made-up data; nothing behind them is read.
-var readOnlyHidden = []string{"/novnc", "/api/v1/invites", "/api/v2/invites", "/settings/restart", "/reports", "/standing", "/reports.csv", "/api/v1/reports", "/email",
+var readOnlyHidden = []string{"/novnc", "/api/v1/invites", "/api/v2/invites", "/settings/restart", "/settings/totp", "/settings/browser/clipboard", "/reports", "/standing", "/reports.csv", "/api/v1/reports", "/email",
 	"/api/v1/programs/*/credentials"}
 
 // testCredentialsPath says whether path is a program's test credentials

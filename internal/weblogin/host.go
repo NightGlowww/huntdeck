@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -80,6 +81,9 @@ func (h *Host) Chrome() Chrome { return h.chrome }
 
 // ErrLoginRunning means a login is using the browser just now.
 var ErrLoginRunning = errors.New("a login is running in the browser")
+
+// ErrNotRunning means the shared login browser is not open right now.
+var ErrNotRunning = errors.New("the login browser is not running")
 
 // Running reports whether the browser is open.
 func (h *Host) Running() bool {
@@ -263,4 +267,147 @@ func (h *Host) cookies(ctx context.Context) ([]*http.Cookie, error) {
 		return nil, errors.New("the browser closed")
 	}
 	return b.Cookies(ctx)
+}
+
+// activeTab returns the currently focused or visible page in the running
+// browser, or ErrNotRunning when the browser is closed.
+func (h *Host) activeTab(ctx context.Context) (*browser.Page, error) {
+	h.mu.Lock()
+	if !h.alive() {
+		h.mu.Unlock()
+		return nil, ErrNotRunning
+	}
+	b := h.b
+	tracked := make([]*browser.Page, 0, len(h.tabs))
+	seenPages := map[*browser.Page]bool{}
+	for _, name := range h.order {
+		if p := h.tabs[name]; p != nil && !seenPages[p] {
+			tracked = append(tracked, p)
+			seenPages[p] = true
+		}
+	}
+	for _, p := range h.tabs {
+		if p != nil && !seenPages[p] {
+			tracked = append(tracked, p)
+			seenPages[p] = true
+		}
+	}
+	h.mu.Unlock()
+
+	open, err := b.Tabs(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if len(open) == 0 {
+		return nil, ErrNotRunning
+	}
+	openIDs := make(map[string]bool, len(open))
+	for _, t := range open {
+		openIDs[t.ID] = true
+	}
+
+	var liveTracked []*browser.Page
+	trackedIDs := make(map[string]bool, len(tracked))
+	for _, p := range tracked {
+		if openIDs[p.ID()] {
+			liveTracked = append(liveTracked, p)
+			trackedIDs[p.ID()] = true
+		}
+	}
+
+	var visible *browser.Page
+	for _, p := range liveTracked {
+		switch tabFocusScore(ctx, p) {
+		case 2:
+			return p, nil
+		case 1:
+			if visible == nil {
+				visible = p
+			}
+		}
+	}
+	if visible != nil {
+		return visible, nil
+	}
+
+	var firstNonDevtools *browser.Page
+	for _, t := range open {
+		if trackedIDs[t.ID] || strings.HasPrefix(t.URL, "devtools://") {
+			continue
+		}
+		p, err := b.AttachPage(ctx, t.ID)
+		if err != nil {
+			continue
+		}
+		if firstNonDevtools == nil {
+			firstNonDevtools = p
+		}
+		switch tabFocusScore(ctx, p) {
+		case 2:
+			return p, nil
+		case 1:
+			if visible == nil {
+				visible = p
+			}
+		}
+	}
+	if visible != nil {
+		return visible, nil
+	}
+	if len(liveTracked) > 0 {
+		return liveTracked[0], nil
+	}
+	if firstNonDevtools != nil {
+		return firstNonDevtools, nil
+	}
+	return b.AttachPage(ctx, open[0].ID)
+}
+
+func tabFocusScore(ctx context.Context, p *browser.Page) int {
+	var score int
+	if err := p.Eval(ctx, `(() => (document.hasFocus() ? 2 : (document.visibilityState === 'visible' ? 1 : 0)))()`, &score); err != nil {
+		return 0
+	}
+	return score
+}
+
+// PasteText inserts text into the focused element on the active browser tab.
+func (h *Host) PasteText(ctx context.Context, text string) error {
+	p, err := h.activeTab(ctx)
+	if err != nil {
+		return err
+	}
+	return p.InsertText(ctx, text)
+}
+
+const copySelectionJS = `(() => {
+	const el = document.activeElement;
+	if (el) {
+		const tag = (el.tagName || '').toLowerCase();
+		if (tag === 'input' && (el.type || '').toLowerCase() === 'password') {
+			return '';
+		}
+		if (tag === 'textarea' || tag === 'input') {
+			const start = el.selectionStart;
+			const end = el.selectionEnd;
+			if (typeof start === 'number' && typeof end === 'number' && end > start) {
+				return String(el.value || '').slice(start, end);
+			}
+		}
+	}
+	return window.getSelection ? String(window.getSelection().toString() || '') : '';
+})()`
+
+// CopySelection reads the currently selected non-password text from the active
+// browser tab. It never reads masked password inputs.
+func (h *Host) CopySelection(ctx context.Context) (string, error) {
+	p, err := h.activeTab(ctx)
+	if err != nil {
+		return "", err
+	}
+	var out string
+	if err := p.Eval(ctx, copySelectionJS, &out); err != nil {
+		return "", err
+	}
+	return out, nil
 }
