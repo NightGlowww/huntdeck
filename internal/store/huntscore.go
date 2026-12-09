@@ -99,10 +99,25 @@ type ScoreProgram struct {
 	RewardedDays       *int
 	Paid90d            *float64
 	AvgBounty          *float64
+	AvgBountyLow       *float64
 	TopBounty          *float64 // advertised listing maximum, independent of stats age
 	Efficiency         *int
 	FirstResponseHours *float64
 	ValidationHours    *float64
+	TriageHours        *float64
+	BountyHours        *float64
+	Hunters            *int
+	HackersThanked     *int
+	Hunters90d         *int
+	RewardedReports    *int
+	ResolvedReports    *int
+	AcceptedTotal      *int
+	TotalReports       *int
+	KnownIssues        *int
+	KnownIssuesUnique  *int
+	PayableAccepted90d *int
+	ShownBounties90d   *float64
+	Paid90dEstimated   bool
 }
 
 // ScoreEntry is an in-scope entry added recently.
@@ -151,6 +166,7 @@ type ScoreData struct {
 // bounty table changes since since (the scoring window's start).
 func (s *Store) ScoreData(ctx context.Context, since time.Time) (ScoreData, error) {
 	var d ScoreData
+	sinceTS := ts(since)
 	//nolint:gosec // constant fragments; values are bound parameters
 	rows, err := s.db.R.QueryContext(ctx, `
 		SELECT p.id, p.platform, p.private, p.state, p.offers_bounty, p.ignored, COALESCE(p.invite_pending, 0), p.scope_unavailable_at IS NOT NULL, p.started_at, p.joined_at, p.invited_at,
@@ -160,15 +176,18 @@ func (s *Store) ScoreData(ctx context.Context, since time.Time) (ScoreData, erro
 			p.n_in_scope, p.n_wildcards, p.n_domains, p.n_urls, p.n_ips, p.n_cidrs, p.rewards,
 			COALESCE(NULLIF(p.currency, ''), ps.currency, ''), COALESCE(ps.currency, ''), ps.captured_at, p.stats_at, p.accepted_synced_at,
 			ps.reports_90d, ps.reports_7d, ps.reports_month,
-			CASE WHEN p.accepted_since IS NOT NULL THEN (SELECT COUNT(*) FROM accepted_reports a WHERE a.before_window = 0 AND a.program_id = p.id AND a.accepted_at >= ?) END,
-			ps.bounties_paid_90d, ps.avg_bounty_high, p.bounty_max, ps.top_bounty_high, ps.response_efficiency, ps.first_response_hours, ps.validation_hours,
+			CASE WHEN p.accepted_since IS NOT NULL AND p.accepted_since <= ? THEN (SELECT COUNT(*) FROM accepted_reports a WHERE a.before_window = 0 AND a.program_id = p.id AND a.accepted_at >= ?) END,
+			`+paidAcceptedExpr+`,
+			CASE WHEN p.accepted_since IS NOT NULL AND p.accepted_since <= ? THEN (SELECT SUM(a.bounty) FROM accepted_reports a WHERE a.before_window = 0 AND a.program_id = p.id AND a.accepted_at >= ? AND a.bounty > 0) END,
+			ps.bounties_paid_90d, ps.avg_bounty_low, ps.avg_bounty_high, p.bounty_max, ps.top_bounty_high, ps.response_efficiency, ps.first_response_hours, ps.triage_hours, ps.bounty_hours, ps.validation_hours,
 			ps.rewarded_90d, ps.counted_days,
+			ps.hunters, ps.hackers_thanked, ps.hunters_90d, ps.rewarded_reports, ps.resolved_reports, ps.accepted_reports, ps.total_reports, ps.known_issues, ps.known_issues_unique,
 			p.first_seen_at, p.scope_history_at, p.scope_synced_at IS NOT NULL,
 			EXISTS (SELECT 1 FROM scope_entries e WHERE e.program_id = p.id AND e.platform_created_at IS NOT NULL)
 		FROM programs p
 		LEFT JOIN program_public_stats ps ON ps.program_id = p.id AND ps.captured_at = p.stats_at
 		WHERE p.removed_at IS NULL
-		ORDER BY p.id`, ts(since))
+		ORDER BY p.id`, sinceTS, sinceTS, sinceTS, sinceTS, sinceTS, sinceTS)
 	if err != nil {
 		return d, err
 	}
@@ -176,12 +195,15 @@ func (s *Store) ScoreData(ctx context.Context, since time.Time) (ScoreData, erro
 	for rows.Next() {
 		var p ScoreProgram
 		var started, joined, invited, added, resumed, rewards, statsAt, sourceAt, acceptedAt, firstSeen, scopeHistory sql.NullString
-		var r90, r7, rm, acc, counted sql.NullInt64
-		var paid, avg, top, statsTop, frh, val, rewarded90 sql.NullFloat64
+		var r90, r7, rm, acc, payAcc, counted sql.NullInt64
+		var hunters, thanked, hunters90, rewardedRep, resolvedRep, accTotal, totalRep, knownIss, knownIssUniq sql.NullInt64
+		var shownBounties, paid, avgLow, avg, top, statsTop, frh, triage, bountyH, val, rewarded90 sql.NullFloat64
 		var eff sql.NullInt64
 		if err := rows.Scan(&p.ID, &p.Platform, &p.Private, &p.State, &p.OffersBounty, &p.Ignored, &p.InvitePending, &p.ScopeUnavailable, &started, &joined, &invited,
 			&added, &resumed, &p.InScope, &p.Wildcards, &p.Domains, &p.URLs, &p.IPs, &p.CIDRs, &rewards,
-			&p.Currency, &p.StatsCurrency, &statsAt, &sourceAt, &acceptedAt, &r90, &r7, &rm, &acc, &paid, &avg, &top, &statsTop, &eff, &frh, &val, &rewarded90, &counted,
+			&p.Currency, &p.StatsCurrency, &statsAt, &sourceAt, &acceptedAt, &r90, &r7, &rm, &acc, &payAcc, &shownBounties,
+			&paid, &avgLow, &avg, &top, &statsTop, &eff, &frh, &triage, &bountyH, &val, &rewarded90, &counted,
+			&hunters, &thanked, &hunters90, &rewardedRep, &resolvedRep, &accTotal, &totalRep, &knownIss, &knownIssUniq,
 			&firstSeen, &scopeHistory, &p.ScopeSynced, &p.HasPlatformDates); err != nil {
 			return d, err
 		}
@@ -202,11 +224,15 @@ func (s *Store) ScoreData(ctx context.Context, since time.Time) (ScoreData, erro
 		p.StatsAt, p.StatsSourceAt, p.AcceptedAt = parseTSPtr(statsAt), parseTSPtr(sourceAt), parseTSPtr(acceptedAt)
 		p.StatsTopBounty = floatPtr(statsTop)
 		p.Reports90d, p.Reports7d, p.ReportsMonth, p.Accepted90d = intPtr(r90), intPtr(r7), intPtr(rm), intPtr(acc)
+		p.PayableAccepted90d, p.ShownBounties90d = intPtr(payAcc), floatPtr(shownBounties)
 		if rewarded90.Valid {
 			p.Rewarded90d, p.RewardedDays = floatPtr(rewarded90), intPtr(counted)
 		}
-		p.Paid90d, p.AvgBounty, p.TopBounty = floatPtr(paid), floatPtr(avg), floatPtr(top)
-		p.Efficiency, p.FirstResponseHours, p.ValidationHours = intPtr(eff), floatPtr(frh), floatPtr(val)
+		p.Paid90d, p.AvgBountyLow, p.AvgBounty, p.TopBounty = floatPtr(paid), floatPtr(avgLow), floatPtr(avg), floatPtr(top)
+		p.Efficiency, p.FirstResponseHours, p.TriageHours, p.BountyHours, p.ValidationHours = intPtr(eff), floatPtr(frh), floatPtr(triage), floatPtr(bountyH), floatPtr(val)
+		p.Hunters, p.HackersThanked, p.Hunters90d = intPtr(hunters), intPtr(thanked), intPtr(hunters90)
+		p.RewardedReports, p.ResolvedReports, p.AcceptedTotal, p.TotalReports = intPtr(rewardedRep), intPtr(resolvedRep), intPtr(accTotal), intPtr(totalRep)
+		p.KnownIssues, p.KnownIssuesUnique = intPtr(knownIss), intPtr(knownIssUniq)
 		d.Programs = append(d.Programs, p)
 	}
 	if err := rows.Err(); err != nil {

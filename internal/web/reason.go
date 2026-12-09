@@ -36,14 +36,28 @@ var reasonShapes = []reasonShape{
 		zh: "最高赏金 %s（%s 前 %s%%）", alt: swap(1, 2)},
 	{re: regexp.MustCompile(`^Top bounty (.+?) \(top (\d+)% on ([\w.-]+)\)$`),
 		zh: "最高赏金 %s（%s 前 %s%%）", alt: swap(1, 2)},
+	{re: regexp.MustCompile(`^≈(.+?) estimated paid in the last (\d+) days \(top (\d+)% on ([\w.-]+)\)$`),
+		zh: "≈%s 估算支出（近 %s 天，%s 前 %s%%）", alt: paidAlt},
 	{re: regexp.MustCompile(`^(.+?) paid in the last (\d+) days \(top (\d+)% on ([\w.-]+)\)$`),
 		zh: "%s 支出（近 %s 天，%s 前 %s%%）", alt: paidAlt},
-	{re: regexp.MustCompile(`^(\d+) reports in (\d+) days for (\d+) in-scope assets: (busier|quieter) than (\d+)% of ([\w.-]+) programs$`),
+	{re: regexp.MustCompile(`^(\d+) reports? in (\d+) days for (\d+) in-scope assets?: (busier|quieter) than (\d+)% of ([\w.-]+) programs$`),
 		zh: "%s 天 %s 份报告 / %s 个范围内资产：比 %s 的 %s%% 项目更%s", alt: compareAlt},
-	{re: regexp.MustCompile(`^(\d+) accepted reports in (\d+) days for (\d+) in-scope assets: (busier|quieter) than (\d+)% of ([\w.-]+) programs$`),
+	{re: regexp.MustCompile(`^(\d+) accepted reports? in (\d+) days for (\d+) in-scope assets?: (busier|quieter) than (\d+)% of ([\w.-]+) programs$`),
 		zh: "%s 天 %s 份已接受报告 / %s 个范围内资产：比 %s 的 %s%% 项目更%s", alt: compareAlt},
-	{re: regexp.MustCompile(`^≈(\d+) rewarded reports in (\d+) days \(from (\d+) days of saved counts\) for (\d+) in-scope assets: (busier|quieter) than (\d+)% of ([\w.-]+) programs$`),
+	{re: regexp.MustCompile(`^≈(\d+) rewarded reports? in (\d+) days \(from (\d+) days of saved counts\) for (\d+) in-scope assets?: (busier|quieter) than (\d+)% of ([\w.-]+) programs$`),
 		zh: "≈%s 份有赏金报告（%s 天，依据 %s 天已保存计数）/ %s 个范围内资产：比 %s 的 %s%% 项目更%s", alt: compareAltLong},
+	{re: regexp.MustCompile(`^(\d+) rewarded reports? in 90 days for (\d+) in-scope assets?: (busier|quieter) than (\d+)% of ([\w.-]+) programs$`),
+		zh: "90 天 %s 份有赏金报告 / %s 个范围内资产：比 %s 的 %s%% 项目更%s", alt: compareAlt5},
+	{re: regexp.MustCompile(`^(\d+) reports? in the last 7 days for (\d+) in-scope assets?: (busier|quieter) than (\d+)% of ([\w.-]+) programs$`),
+		zh: "近 7 天 %s 份报告 / %s 个范围内资产：比 %s 的 %s%% 项目更%s", alt: compareAlt5},
+	{re: regexp.MustCompile(`^(\d+) reports? this month for (\d+) in-scope assets?: (busier|quieter) than (\d+)% of ([\w.-]+) programs$`),
+		zh: "本月 %s 份报告 / %s 个范围内资产：比 %s 的 %s%% 项目更%s", alt: compareAlt5},
+	{re: regexp.MustCompile(`^(\d+) hunters for (\d+) in-scope assets?: (busier|quieter) than (\d+)% of ([\w.-]+) programs$`),
+		zh: "%s 位研究者 / %s 个范围内资产：比 %s 的 %s%% 项目更%s", alt: compareAlt5},
+	{re: regexp.MustCompile(`^(\d+) historical findings for (\d+) in-scope assets?: (busier|quieter) than (\d+)% of ([\w.-]+) programs$`),
+		zh: "%s 份历史有效报告 / %s 个范围内资产：比 %s 的 %s%% 项目更%s", alt: compareAlt5},
+	{re: regexp.MustCompile(`^(\d+) unique known issues recorded$`), zh: "已记录 %s 个独立已知问题"},
+	{re: regexp.MustCompile(`^Most reports triaged within (.+)$`), zh: "多数报告在 %s 内完成分诊"},
 	{re: regexp.MustCompile(`^([\w.-]+) doesn't share report volume$`), zh: "%s 不公开报告量"},
 	{re: regexp.MustCompile(`^([\w.-]+) doesn't share response times$`), zh: "%s 不公开响应时间"},
 	{re: regexp.MustCompile(`^Private: invite-only, far fewer hunters$`), zh: "私有：仅限邀请，竞争者少得多"},
@@ -102,6 +116,15 @@ func paidAlt(g []string) []string {
 		return g
 	}
 	return []string{g[0], g[1], g[3], g[2]}
+}
+
+// compareAlt5 handles the comparisons that name no window: groups are
+// [count, assets, busier|quieter, pct, platform].
+func compareAlt5(g []string) []string {
+	if len(g) < 5 {
+		return g
+	}
+	return []string{g[0], g[1], g[4], g[3], mood(g[2])}
 }
 
 func compareAltLong(g []string) []string {

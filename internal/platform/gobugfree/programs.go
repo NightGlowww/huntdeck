@@ -143,16 +143,18 @@ func (c *Client) toProgram(item engagementItemJSON, raw json.RawMessage, public 
 	currency := strings.ToUpper(strings.TrimSpace(item.RewardCurrency))
 
 	p := platform.Program{
-		Handle:         handle,
-		PlatformID:     makePlatformID(orgSlug, slug),
-		Name:           name,
-		URL:            c.engagementURL(orgSlug, slug, public),
-		Private:        private,
-		State:          mapProgramStateWithBadges(item.Status, item.Badges),
-		OffersBounty:   offersBounty,
-		Currency:       currency,
-		Industry:       strings.TrimSpace(item.Industry),
-		Policy:         strings.TrimSpace(item.Summary),
+		Handle:       handle,
+		PlatformID:   makePlatformID(orgSlug, slug),
+		Name:         name,
+		URL:          c.engagementURL(orgSlug, slug, public),
+		Private:      private,
+		State:        mapProgramStateWithBadges(item.Status, item.Badges),
+		OffersBounty: offersBounty,
+		Currency:     currency,
+		Industry:     strings.TrimSpace(item.Industry),
+		// Leave Policy empty: store uses COALESCE(NULLIF(excluded.policy, ''), policy),
+		// so setting Summary here would overwrite the full policy saved by FetchScopeDetail.
+		Policy:         "",
 		StartedAt:      parseTime(item.StartsOn),
 		ScopeChangedAt: parseTime(item.UpdatedAt),
 		Raw:            raw,

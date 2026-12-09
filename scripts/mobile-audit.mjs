@@ -359,6 +359,60 @@ try {
     await key('Escape');
   }
 
+  // Common phone widths between the 320 floor and the 700 breakpoint: Pixel 7
+  // portrait (412), compact (360), a wide phone or folded foldable (560) and a
+  // landscape phone (667). The bottom dock must be a fixed grid at every one of them
+  // and gone on tablet/desktop; it was an unstyled static block from 521px to 700px.
+  await ev("document.cookie='hd_lang=zh;path=/;max-age=31536000';localStorage.removeItem('huntdeck-fs')");
+  const dockState = () => ev(`(() => {
+    const el = document.querySelector('.mob-dock');
+    if (!el) return {present:false};
+    const cs = getComputedStyle(el), r = el.getBoundingClientRect();
+    return {present:true,position:cs.position,display:cs.display,visible:el.getClientRects().length>0,
+      bottomGap:Math.abs(innerHeight-r.bottom),width:r.width,viewport:innerWidth,height:r.height};
+  })()`);
+  for (const [width, height] of [[360, 800], [412, 915], [560, 844], [667, 375], [768, 900], [1280, 900]]) {
+    await viewport(width, height);
+    await navigate('/');
+    const dock = await dockState();
+    if (!dock.present) { skip(`${width}: mobile dock absent on this page`); continue; }
+    if (width <= 700) {
+      check(`${width}: bottom dock is a fixed full-width grid`, dock.position === 'fixed' && dock.display === 'grid' && dock.visible && dock.bottomGap <= 1 && Math.abs(dock.width - dock.viewport) <= 1, dock);
+      // The last row of a page must clear the dock instead of hiding behind it.
+      const clearance = await ev(`(() => { const p=document.querySelector('.page'); return p ? parseFloat(getComputedStyle(p).paddingBottom) : 0; })()`);
+      check(`${width}: page keeps room under the dock`, clearance >= dock.height - 1, { clearance, dock: dock.height });
+    } else {
+      check(`${width}: bottom dock is hidden`, !dock.visible && dock.display === 'none', dock);
+    }
+  }
+
+  // The accounts rail sits above its cards on a phone; its desktop sticky offset
+  // (72px) once pushed it down over the first card.
+  for (const width of [360, 412, 560]) {
+    await viewport(width, width === 560 ? 844 : 915);
+    await navigate('/settings?tab=accounts');
+    const rail = await ev(`(() => {
+      const rail=document.querySelector('.acct-rail'), card=document.querySelector('.acct');
+      if (!rail || !card) return null;
+      const a=rail.getBoundingClientRect(), b=card.getBoundingClientRect(), cs=getComputedStyle(rail);
+      return {position:cs.position,railTop:a.top,railBottom:a.bottom,cardTop:b.top,overlap:a.bottom-b.top,pageWidth:document.documentElement.scrollWidth};
+    })()`);
+    if (!rail) { skip(`${width}: accounts rail or card unavailable on this fixture`); continue; }
+    check(`${width}: accounts rail does not overlap the account cards`, rail.position !== 'sticky' && rail.overlap <= 1, rail);
+    await screenshot(`accounts-${width}`);
+  }
+
+  // The pages a hunter opens first must never scroll sideways at a real phone width.
+  for (const width of [360, 412, 560, 667]) {
+    await viewport(width, width === 667 ? 375 : width === 360 ? 800 : width === 412 ? 915 : 844);
+    for (const path of ['/', '/queue', '/programs', '/settings?tab=accounts']) {
+      await navigate(path);
+      const g = await geometry();
+      check(`${path}-${width}: no horizontal overflow`, g.pageWidth <= width + 1, { pageWidth: g.pageWidth, viewport: width });
+      if (width === 412 || width === 560) await screenshot(`${path.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'home'}-${width}`);
+    }
+  }
+
   await viewport(320, 740);
   await navigate('/_mobile-audit-no-such-page');
   const errorState = await ev(`(() => {

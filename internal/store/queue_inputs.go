@@ -13,18 +13,24 @@ type QueueInput struct {
 	ProgramPays                                            bool
 	Platform, Handle, Name, Kind, Value, Apex              string
 	TargetScore                                            float64
-	ProgramValue, PayoutUSD, SpeedDays                     float64
-	Disclosed365, InScope, Flips                           int
+	ProgramValue, PayoutUSD, TypicalPayoutUSD, SpeedDays   float64
+	HighOnlyTiers, ZeroRecentPayout                        bool
+	Disclosed365, Reports90d, HuntersCount                 int
+	KnownIssuesUnique, InScope, Flips                      int
 	AddedAt                                                time.Time
 	HandedOff                                              bool
 	ScanState                                              string
 	NeedsCreds, NoAutomation                               bool
 	ProgramKnown, PayoutKnown, BountyKnown, BountyEligible bool
-	PayoutBasis                                            string
-	SpeedKnown, DisclosuresKnown, PersonalKnown            bool
+	PayoutBasis, SpeedBasis                                string
+	SpeedKnown, DisclosuresKnown, DupKnown, PersonalKnown  bool
 	AccessKnown, NeedsAccessReview                         bool
 	ReqMinSignal                                           float64
 	ReqIDVerified, ReqCleared, ReqApplication, ReqEEA      bool
+	IDVerifiedMet, IDVerifiedUnmet                         bool
+	SignalMet, SignalUnmet                                 bool
+	ReportQuotaExhausted                                   bool
+	StandardsExclusions                                    int
 	DupRank, SpeedRank                                     float64
 	DupRankKnown, SpeedRankKnown                           bool
 	DupSamples, SpeedSamples, ValidReports, SubmittedTotal int
@@ -32,15 +38,21 @@ type QueueInput struct {
 
 func (in QueueInput) ScoringInputs(now time.Time) huntqueue.Inputs {
 	return huntqueue.Inputs{
-		Kind: in.Kind, ProgramValue: in.ProgramValue, PayoutUSD: in.PayoutUSD, MedianDays: in.SpeedDays,
-		Disclosed365: in.Disclosed365, InScope: in.InScope, AddedAt: in.AddedAt, Now: now,
-		Flips: in.Flips, NeedsCreds: in.NeedsCreds, NoAutomation: in.NoAutomation,
+		Kind: in.Kind, ProgramValue: in.ProgramValue, PayoutUSD: in.PayoutUSD,
+		TypicalPayoutUSD: in.TypicalPayoutUSD, HighOnlyTiers: in.HighOnlyTiers, ZeroRecentPayout: in.ZeroRecentPayout,
+		MedianDays: in.SpeedDays, Disclosed365: in.Disclosed365, Reports90d: in.Reports90d,
+		HuntersCount: in.HuntersCount, KnownIssuesUnique: in.KnownIssuesUnique, InScope: in.InScope,
+		AddedAt: in.AddedAt, Now: now, Flips: in.Flips, NeedsCreds: in.NeedsCreds, NoAutomation: in.NoAutomation,
 		HandedOff: in.HandedOff, ScanState: in.ScanState, ProgramKnown: in.ProgramKnown,
 		PayoutKnown: in.PayoutKnown, BountyKnown: in.BountyKnown, BountyEligible: in.BountyEligible,
-		PayoutBasis: in.PayoutBasis, SpeedKnown: in.SpeedKnown, DisclosuresKnown: in.DisclosuresKnown,
-		PersonalKnown: in.PersonalKnown, AccessKnown: in.AccessKnown, NeedsAccessReview: in.NeedsAccessReview,
+		PayoutBasis: in.PayoutBasis, SpeedKnown: in.SpeedKnown, SpeedBasis: in.SpeedBasis,
+		DisclosuresKnown: in.DisclosuresKnown, DupKnown: in.DupKnown, PersonalKnown: in.PersonalKnown,
+		AccessKnown: in.AccessKnown, NeedsAccessReview: in.NeedsAccessReview,
 		ReqMinSignal: in.ReqMinSignal, ReqIDVerified: in.ReqIDVerified, ReqCleared: in.ReqCleared,
 		ReqApplication: in.ReqApplication, ReqEEA: in.ReqEEA,
+		IDVerifiedMet: in.IDVerifiedMet, IDVerifiedUnmet: in.IDVerifiedUnmet,
+		SignalMet: in.SignalMet, SignalUnmet: in.SignalUnmet,
+		ReportQuotaExhausted: in.ReportQuotaExhausted, StandardsExclusions: in.StandardsExclusions,
 		DupRank: in.DupRank, SpeedRank: in.SpeedRank, DupRankKnown: in.DupRankKnown, SpeedRankKnown: in.SpeedRankKnown,
 		DupSamples: in.DupSamples, SpeedSamples: in.SpeedSamples, ValidReports: in.ValidReports, SubmittedTotal: in.SubmittedTotal,
 	}

@@ -27,6 +27,11 @@ func TestQueueDroppedCountsTheFloor(t *testing.T) {
 		added: now.AddDate(0, 0, -200),
 	})
 	q.seed(t, rows)
+	// Require manual testing, background clearance, and application on globex so the
+	// 200-day-old URL scores below MinQueueScore while the recent globex domain stays above it.
+	if _, err := q.s.db.W.ExecContext(ctx, `UPDATE programs SET test_no_automation=1, testing_known=1, req_known=1, req_cleared=1, req_application=1 WHERE handle='globex'`); err != nil {
+		t.Fatal(err)
+	}
 	if n, err := q.s.QueueDropped(ctx); err != nil || n != 0 {
 		t.Fatalf("before any rebuild: %d, %v", n, err)
 	}

@@ -316,6 +316,7 @@ func NewHandler(d Deps) (http.Handler, error) {
 	mux.HandleFunc("POST /scan/clear-queued", s.scanClearQueued)
 	mux.HandleFunc("POST /scan/read", s.scanReadNow)
 	mux.HandleFunc("POST /programs/{platform}/{handle}/policy-check", s.programPolicyCheck)
+	mux.HandleFunc("POST /programs/{platform}/{handle}/scan", s.programScanNow)
 	mux.HandleFunc("POST /methodology/check", s.methodologyCheck)
 	mux.HandleFunc("GET /pojia", s.pojiaPage)
 	mux.HandleFunc("GET /pojia/report", s.pojiaReport)

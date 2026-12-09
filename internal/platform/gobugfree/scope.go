@@ -1,7 +1,9 @@
 package gobugfree
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -9,6 +11,7 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
+	"sort"
 	"strings"
 
 	"github.com/mdpsec/huntdeck/internal/platform"
@@ -42,6 +45,11 @@ type engagementDetailJSON struct {
 	BountyLevels              []bountyEntryJSON `json:"bountyLevels"`
 	Rewards                   []bountyEntryJSON `json:"rewards"`
 	Program                   programBodyJSON   `json:"program"`
+	AccessData                flexibleText      `json:"accessData"`
+	TestAccounts              flexibleText      `json:"testAccounts"`
+	SafeHarbor                string            `json:"safeHarbor"`
+	RulesText                 string            `json:"rulesText"`
+	Notes                     string            `json:"notes"`
 	Leaderboard               []leaderboardJSON `json:"leaderboard"`
 }
 
@@ -66,20 +74,169 @@ type bountyEntryJSON struct {
 	Text     string  `json:"text"`
 }
 
+type extraSectionJSON struct {
+	Heading string `json:"heading"`
+	Body    string `json:"body"`
+}
+
+// flexibleText unmarshals string, []string, or arbitrary JSON objects/arrays
+// (such as credential card objects) into clean Markdown text.
+type flexibleText string
+
+func (f *flexibleText) UnmarshalJSON(b []byte) error {
+	trimmed := bytes.TrimSpace(b)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
+		*f = ""
+		return nil
+	}
+	var s string
+	if err := json.Unmarshal(trimmed, &s); err == nil {
+		*f = flexibleText(strings.TrimSpace(s))
+		return nil
+	}
+	var lines []string
+	if err := json.Unmarshal(trimmed, &lines); err == nil {
+		var kept []string
+		for _, ln := range lines {
+			if ln = strings.TrimSpace(ln); ln != "" {
+				kept = append(kept, ln)
+			}
+		}
+		*f = flexibleText(strings.Join(kept, "\n"))
+		return nil
+	}
+	var v any
+	if err := json.Unmarshal(trimmed, &v); err != nil {
+		return err
+	}
+	*f = flexibleText(formatFlexibleValue(v, trimmed))
+	return nil
+}
+
+func formatFlexibleValue(v any, raw []byte) string {
+	switch val := v.(type) {
+	case nil:
+		return ""
+	case map[string]any:
+		if len(val) == 0 {
+			return ""
+		}
+		if card, ok := formatCredentialMap(val); ok {
+			return card
+		}
+		return formatIndentedJSONFence(raw)
+	case []any:
+		if len(val) == 0 {
+			return ""
+		}
+		var cards []string
+		allCards := true
+		for _, el := range val {
+			if el == nil {
+				continue
+			}
+			m, ok := el.(map[string]any)
+			if !ok {
+				allCards = false
+				break
+			}
+			card, flat := formatCredentialMap(m)
+			if !flat {
+				allCards = false
+				break
+			}
+			if card != "" {
+				cards = append(cards, card)
+			}
+		}
+		if allCards {
+			return strings.Join(cards, "\n\n")
+		}
+		return formatIndentedJSONFence(raw)
+	default:
+		return strings.TrimSpace(fmt.Sprint(val))
+	}
+}
+
+func formatCredentialMap(m map[string]any) (string, bool) {
+	preferred := []string{
+		"description",
+		"accessRightsDescription",
+		"role",
+		"username",
+		"email",
+		"password",
+		"url",
+		"notes",
+	}
+	seen := make(map[string]bool, len(preferred))
+	var extraKeys []string
+	for k, v := range m {
+		switch v.(type) {
+		case map[string]any, []any:
+			return "", false
+		}
+		if !slices.Contains(preferred, k) {
+			extraKeys = append(extraKeys, k)
+		}
+	}
+	sort.Strings(extraKeys)
+
+	var lines []string
+	appendKV := func(k string) {
+		if seen[k] {
+			return
+		}
+		seen[k] = true
+		rawVal, ok := m[k]
+		if !ok || rawVal == nil {
+			return
+		}
+		valStr := strings.TrimSpace(fmt.Sprint(rawVal))
+		if valStr == "" {
+			return
+		}
+		lines = append(lines, k+": "+valStr)
+	}
+	for _, k := range preferred {
+		appendKV(k)
+	}
+	for _, k := range extraKeys {
+		appendKV(k)
+	}
+	if len(lines) == 0 {
+		return "", true
+	}
+	return "```\n" + strings.Join(lines, "\n") + "\n```", true
+}
+
+func formatIndentedJSONFence(raw []byte) string {
+	var buf bytes.Buffer
+	if err := json.Indent(&buf, raw, "", "  "); err != nil {
+		return "```\n" + strings.TrimSpace(string(raw)) + "\n```"
+	}
+	return "```json\n" + strings.TrimSpace(buf.String()) + "\n```"
+}
+
 type programBodyJSON struct {
-	Summary           string   `json:"summary"`
-	ScopeNotes        string   `json:"scopeNotes"`
-	RulesText         string   `json:"rulesText"`
-	Rules             string   `json:"rules"`
-	TestingAllowed    []string `json:"testingAllowed"`
-	TestingDisallowed []string `json:"testingDisallowed"`
-	QualifiedText     string   `json:"qualifiedText"`
-	QualifiedVulns    []string `json:"qualifiedVulns"`
-	NonQualifiedText  string   `json:"nonQualifiedText"`
-	NonQualifiedVulns []string `json:"nonQualifiedVulns"`
-	Procedure         []string `json:"procedure"`
-	Notes             string   `json:"notes"`
-	SafeHarbor        string   `json:"safeHarbor"`
+	Summary           string             `json:"summary"`
+	ScopeNotes        string             `json:"scopeNotes"`
+	RulesText         string             `json:"rulesText"`
+	Rules             string             `json:"rules"`
+	TestingAllowed    []string           `json:"testingAllowed"`
+	TestingDisallowed []string           `json:"testingDisallowed"`
+	QualifiedText     string             `json:"qualifiedText"`
+	QualifiedVulns    []string           `json:"qualifiedVulns"`
+	NonQualifiedText  string             `json:"nonQualifiedText"`
+	NonQualifiedVulns []string           `json:"nonQualifiedVulns"`
+	Procedure         []string           `json:"procedure"`
+	AccessData        flexibleText       `json:"accessData"`
+	TestAccounts      flexibleText       `json:"testAccounts"`
+	Credentials       flexibleText       `json:"credentials"`
+	AccessDataText    flexibleText       `json:"accessDataText"`
+	Notes             string             `json:"notes"`
+	SafeHarbor        string             `json:"safeHarbor"`
+	ExtraSections     []extraSectionJSON `json:"extraSections"`
 }
 
 type leaderboardJSON struct {
@@ -147,7 +304,11 @@ func (c *Client) fetchEngagementDetail(ctx context.Context, orgSlug, slug string
 	normalizeEngagementDetail(&d)
 
 	needsSSR := (!d.Locked || d.BriefingAccessible) &&
-		(len(d.Scope) == 0 || (len(d.Bounty) == 0 && strings.TrimSpace(d.Program.SafeHarbor) == "" && strings.TrimSpace(d.Program.RulesText) == ""))
+		(len(d.Scope) == 0 ||
+			len(d.Bounty) == 0 ||
+			strings.TrimSpace(d.Program.SafeHarbor) == "" ||
+			strings.TrimSpace(d.Program.RulesText) == "" ||
+			strings.TrimSpace(string(d.Program.AccessData)) == "")
 	if !needsSSR {
 		return d, nil
 	}
@@ -161,7 +322,11 @@ func (c *Client) fetchEngagementDetail(ctx context.Context, orgSlug, slug string
 func (c *Client) fetchSSRDetail(ctx context.Context, authPath, publicPath string) (engagementDetailJSON, bool) {
 	hasContent := func(p engagementDetailJSON) bool {
 		return !p.Locked || len(p.Scope) > 0 || len(p.Bounty) > 0 ||
-			strings.TrimSpace(p.Program.RulesText) != "" || strings.TrimSpace(p.Program.SafeHarbor) != ""
+			strings.TrimSpace(p.Program.RulesText) != "" ||
+			strings.TrimSpace(p.Program.SafeHarbor) != "" ||
+			strings.TrimSpace(string(p.Program.AccessData)) != "" ||
+			len(p.Program.ExtraSections) > 0 ||
+			strings.TrimSpace(p.Program.Notes) != ""
 	}
 	for _, path := range []string{authPath, publicPath} {
 		if path == "" {
@@ -203,7 +368,17 @@ func normalizeEngagementDetail(d *engagementDetailJSON) {
 			d.Bounty = d.Rewards
 		}
 	}
-	d.Program.RulesText = firstNonEmpty(d.Program.RulesText, d.Program.Rules)
+	d.Program.RulesText = firstNonEmpty(d.Program.RulesText, d.Program.Rules, d.RulesText)
+	d.Program.SafeHarbor = firstNonEmpty(d.Program.SafeHarbor, d.SafeHarbor)
+	d.Program.Notes = firstNonEmpty(d.Program.Notes, d.Notes)
+	d.Program.AccessData = flexibleText(firstNonEmpty(
+		string(d.Program.AccessData),
+		string(d.Program.TestAccounts),
+		string(d.Program.Credentials),
+		string(d.Program.AccessDataText),
+		string(d.AccessData),
+		string(d.TestAccounts),
+	))
 }
 
 func mergeEngagementDetail(dst *engagementDetailJSON, src engagementDetailJSON) {
@@ -251,8 +426,35 @@ func mergeEngagementDetail(dst *engagementDetailJSON, src engagementDetailJSON) 
 	if len(dst.Program.Procedure) == 0 && len(src.Program.Procedure) > 0 {
 		dst.Program.Procedure = src.Program.Procedure
 	}
+	dst.Program.AccessData = flexibleText(firstNonEmpty(string(dst.Program.AccessData), string(src.Program.AccessData)))
 	dst.Program.Notes = firstNonEmpty(dst.Program.Notes, src.Program.Notes)
 	dst.Program.SafeHarbor = firstNonEmpty(dst.Program.SafeHarbor, src.Program.SafeHarbor)
+	appendExtraSections(&dst.Program.ExtraSections, src.Program.ExtraSections)
+}
+
+func appendExtraSections(dst *[]extraSectionJSON, src []extraSectionJSON) {
+	if len(src) == 0 {
+		return
+	}
+	seen := make(map[string]bool, len(*dst))
+	for _, s := range *dst {
+		if k := strings.ToLower(strings.TrimSpace(s.Heading)); k != "" {
+			seen[k] = true
+		}
+	}
+	for _, s := range src {
+		h := strings.TrimSpace(s.Heading)
+		b := strings.TrimSpace(s.Body)
+		if h == "" || b == "" {
+			continue
+		}
+		k := strings.ToLower(h)
+		if seen[k] {
+			continue
+		}
+		seen[k] = true
+		*dst = append(*dst, extraSectionJSON{Heading: h, Body: b})
+	}
 }
 
 var (
@@ -517,8 +719,14 @@ func buildPolicy(d engagementDetailJSON) string {
 	addBullets("## Qualified Vulnerabilities", d.Program.QualifiedText, d.Program.QualifiedVulns)
 	addBullets("## Non-Qualified Vulnerabilities", d.Program.NonQualifiedText, d.Program.NonQualifiedVulns)
 	addBullets("## Procedure", "", d.Program.Procedure)
+	addText("## Access Data & Test Accounts", string(d.Program.AccessData))
 	addText("## Notes", d.Program.Notes)
 	addText("## Safe Harbor", d.Program.SafeHarbor)
+	for _, sec := range d.Program.ExtraSections {
+		if h := strings.TrimSpace(sec.Heading); h != "" {
+			addText("## "+h, sec.Body)
+		}
+	}
 
 	return strings.Join(parts, "\n\n")
 }

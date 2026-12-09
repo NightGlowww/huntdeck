@@ -203,6 +203,13 @@ func TestPublicModeProgramsAndScope(t *testing.T) {
 	if !acme.OffersBounty || listing.Programs[1].OffersBounty {
 		t.Errorf("unexpected OffersBounty flags: acme=%v globex=%v", acme.OffersBounty, listing.Programs[1].OffersBounty)
 	}
+	// Regression guard: ListPrograms must leave Policy empty so quick polls never overwrite
+	// the full policy saved by FetchScopeDetail via COALESCE(NULLIF(excluded.policy, ''), policy).
+	for _, p := range listing.Programs {
+		if p.Policy != "" {
+			t.Errorf("ListPrograms(public) set Policy=%q on %s, want empty string", p.Policy, p.Handle)
+		}
+	}
 
 	entries, detail, err := c.FetchScopeDetail(context.Background(), acme)
 	if err != nil {
@@ -285,6 +292,11 @@ func TestAuthenticatedPaginationRefreshAndPartialFailure(t *testing.T) {
 		priv := byHandle["globex--globex-private"]
 		if !priv.Private || priv.State != platform.StatePaused || priv.Currency != "EUR" {
 			t.Errorf("unexpected private program: %+v", priv)
+		}
+		for _, p := range listing.Programs {
+			if p.Policy != "" {
+				t.Errorf("ListPrograms(auth) set Policy=%q on %s, want empty string", p.Policy, p.Handle)
+			}
 		}
 	})
 
@@ -1023,7 +1035,16 @@ func TestAuthenticatedSSREnrichmentAndFallbacks(t *testing.T) {
 				"locked": false,
 				"scopeEntries": [{"target": "api.example.com", "assetType": "api", "inScope": true}],
 				"bountyLevels": [{"severity": "high", "min": 500, "max": 1000, "currency": "CHF"}],
-				"program": {"rules": "Follow disclosure rules."}
+				"program": {
+					"rules": "Follow disclosure rules.",
+					"safeHarbor": "Authorized research is permitted.",
+					"testAccounts": [{
+						"description": "Demo portal login",
+						"accessRightsDescription": "Standard user",
+						"username": "DemoUser",
+						"password": "demo-pass"
+					}]
+				}
 			}`))
 		}))
 		defer srv.Close()
@@ -1039,8 +1060,179 @@ func TestAuthenticatedSSREnrichmentAndFallbacks(t *testing.T) {
 		if len(entries) != 1 || entries[0].Identifier != "api.example.com" || entries[0].AssetType != scope.AssetAPI {
 			t.Errorf("unexpected entries: %+v", entries)
 		}
-		if len(detail.Rewards) != 1 || detail.Rewards[0].High.Max != 1000 || !strings.Contains(detail.Policy, "Follow disclosure rules.") {
+		if len(detail.Rewards) != 1 || detail.Rewards[0].High.Max != 1000 ||
+			!strings.Contains(detail.Policy, "Follow disclosure rules.") ||
+			!strings.Contains(detail.Policy, "## Safe Harbor") ||
+			!strings.Contains(detail.Policy, "## Access Data & Test Accounts") ||
+			!strings.Contains(detail.Policy, "DemoUser") ||
+			!strings.Contains(detail.Policy, "demo-pass") {
 			t.Errorf("unexpected detail: %+v", detail)
+		}
+	})
+
+	t.Run("triggers SSR when auth JSON has scope and bounty but lacks safeHarbor or accessData", func(t *testing.T) {
+		var authHTMLHits atomic.Int32
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path != "/engagements/acme/acme-bounty" {
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+			if strings.Contains(r.Header.Get("Accept"), "text/html") {
+				authHTMLHits.Add(1)
+				w.Header().Set("Content-Type", "text/html; charset=utf-8")
+				_, _ = w.Write([]byte(`<!doctype html><html><body>
+					<section>
+						<h2>Access Data and Test Accounts</h2>
+						<h3>Staging Portal</h3>
+						<pre>username: DemoUser
+password: demo-pass</pre>
+					</section>
+					<section>
+						<h2>Safe Harbor</h2>
+						<p>Authorized research in scope is covered.</p>
+					</section>
+					<section>
+						<h2>Testing Environment</h2>
+						<p>Use staging at *.example.net only.</p>
+					</section>
+				</body></html>`))
+				return
+			}
+			_, _ = w.Write([]byte(`{
+				"orgSlug": "acme",
+				"slug": "acme-bounty",
+				"kind": "bug_bounty",
+				"locked": false,
+				"scope": [{"pattern": "app.example.com", "kind": "web", "inScope": true}],
+				"bounty": [{"severity": "high", "min": 500, "max": 1000, "currency": "CHF"}],
+				"program": {"rulesText": "JSON rules."}
+			}`))
+		}))
+		defer srv.Close()
+
+		c := newTestClient(t, Options{BaseURL: srv.URL, Token: "sample-access"})
+		entries, detail, err := c.FetchScopeDetail(context.Background(), platform.Program{Handle: "acme--acme-bounty"})
+		if err != nil {
+			t.Fatalf("FetchScopeDetail: %v", err)
+		}
+		if authHTMLHits.Load() != 1 {
+			t.Fatalf("expected SSR HTML fetch when safeHarbor/accessData missing, got %d hits", authHTMLHits.Load())
+		}
+		if len(entries) != 1 || entries[0].Identifier != "app.example.com" {
+			t.Errorf("unexpected scope entries: %+v", entries)
+		}
+		if detail.Facts == nil || detail.Facts.SafeHarbor != "full" {
+			t.Errorf("expected SafeHarbor=full from SSR merge, got %+v", detail.Facts)
+		}
+		for _, want := range []string{
+			"## Rules",
+			"JSON rules.",
+			"## Access Data & Test Accounts",
+			"### Staging Portal",
+			"username: DemoUser",
+			"password: demo-pass",
+			"## Safe Harbor",
+			"Authorized research in scope is covered.",
+			"## Testing Environment",
+			"Use staging at *.example.net only.",
+		} {
+			if !strings.Contains(detail.Policy, want) {
+				t.Errorf("Policy missing %q:\n%s", want, detail.Policy)
+			}
+		}
+	})
+}
+
+func TestFlexibleTextMergeAndStatsProfile(t *testing.T) {
+	t.Run("flexibleText accepts string, string slice, credential cards, and nested objects", func(t *testing.T) {
+		var s struct {
+			Str   flexibleText `json:"str"`
+			Slice flexibleText `json:"slice"`
+			Card  flexibleText `json:"card"`
+			Cards flexibleText `json:"cards"`
+			Nest  flexibleText `json:"nest"`
+			Empty flexibleText `json:"empty"`
+		}
+		raw := `{
+			"str": "  DemoUser / demo-pass  ",
+			"slice": ["line 1", "", "  line 2  "],
+			"card": {"username": "DemoUser", "password": "demo-pass", "description": "Admin", "accessRightsDescription": "Full"},
+			"cards": [{"username": "UserA", "password": "pwA"}, {"username": "UserB", "password": "pwB"}],
+			"nest": {"env": "staging", "endpoints": ["https://api.example.net"]},
+			"empty": []
+		}`
+		if err := json.Unmarshal([]byte(raw), &s); err != nil {
+			t.Fatalf("json.Unmarshal: %v", err)
+		}
+		if s.Str != "DemoUser / demo-pass" {
+			t.Errorf("Str = %q", s.Str)
+		}
+		if s.Slice != "line 1\nline 2" {
+			t.Errorf("Slice = %q", s.Slice)
+		}
+		for _, want := range []string{"```", "description: Admin", "accessRightsDescription: Full", "username: DemoUser", "password: demo-pass"} {
+			if !strings.Contains(string(s.Card), want) {
+				t.Errorf("Card missing %q: %q", want, s.Card)
+			}
+		}
+		if !strings.Contains(string(s.Cards), "UserA") || !strings.Contains(string(s.Cards), "UserB") {
+			t.Errorf("Cards = %q", s.Cards)
+		}
+		if !strings.Contains(string(s.Nest), "```json") || !strings.Contains(string(s.Nest), "https://api.example.net") {
+			t.Errorf("Nest = %q", s.Nest)
+		}
+		if s.Empty != "" {
+			t.Errorf("Empty = %q, want empty", s.Empty)
+		}
+	})
+
+	t.Run("mergeEngagementDetail deduplicates ExtraSections and stats keeps SafeHarbor/AccessData out of FAQ", func(t *testing.T) {
+		dst := engagementDetailJSON{
+			AccessData: "DemoUser / demo-pass",
+			SafeHarbor: "Top-level safe harbor",
+			RulesText:  "Top-level rules",
+			Notes:      "Top-level notes",
+			Program: programBodyJSON{
+				Procedure: []string{"Step 1"},
+				ExtraSections: []extraSectionJSON{
+					{Heading: "Lab Setup", Body: "JSON lab setup"},
+				},
+			},
+		}
+		normalizeEngagementDetail(&dst)
+		src := engagementDetailJSON{
+			Program: programBodyJSON{
+				AccessData: "SSR access ignored because dst populated",
+				ExtraSections: []extraSectionJSON{
+					{Heading: "  lab setup ", Body: "Duplicate SSR lab setup"},
+					{Heading: "Custom FAQ", Body: "SSR custom faq"},
+				},
+			},
+		}
+		mergeEngagementDetail(&dst, src)
+
+		if string(dst.Program.AccessData) != "DemoUser / demo-pass" {
+			t.Errorf("AccessData = %q", dst.Program.AccessData)
+		}
+		if dst.Program.SafeHarbor != "Top-level safe harbor" || dst.Program.RulesText != "Top-level rules" || dst.Program.Notes != "Top-level notes" {
+			t.Errorf("normalized top-level fields missing: %+v", dst.Program)
+		}
+		if len(dst.Program.ExtraSections) != 2 || dst.Program.ExtraSections[0].Body != "JSON lab setup" || dst.Program.ExtraSections[1].Heading != "Custom FAQ" {
+			t.Errorf("unexpected ExtraSections: %+v", dst.Program.ExtraSections)
+		}
+
+		st, ok := convertProgramStats(dst, false)
+		if !ok {
+			t.Fatal("expected convertProgramStats ok=true")
+		}
+		if st.Facts == nil || st.Facts.SafeHarbor != "full" {
+			t.Errorf("unexpected Facts: %+v", st.Facts)
+		}
+		if strings.Contains(st.Profile.FAQ, "Safe harbor") || strings.Contains(st.Profile.FAQ, "DemoUser") {
+			t.Errorf("FAQ should not duplicate SafeHarbor or AccessData: %q", st.Profile.FAQ)
+		}
+		if !strings.Contains(st.Profile.FAQ, "Step 1") || !strings.Contains(st.Profile.FAQ, "Top-level notes") {
+			t.Errorf("unexpected FAQ: %q", st.Profile.FAQ)
 		}
 	})
 }

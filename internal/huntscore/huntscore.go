@@ -48,7 +48,7 @@ const vdpFactor = 0.75
 
 // unknownScore is what a part scores when the platform gives nothing to
 // judge it by.
-const unknownScore = 45
+const unknownScore = 35
 
 // Part keys, in display order.
 const (
@@ -141,13 +141,13 @@ func Compute(d store.ScoreData, now time.Time, preset Preset) []store.HuntScore 
 		parts := []store.HuntPart{
 			fresh(p, entries[p.ID], raised[p.ID], now),
 			competition(p, r, now),
-			payout(p, r),
+			payout(p, r, now),
 			response(p, r),
 		}
 		source := d.Programs[i]
 		det := store.HuntDetail{Parts: parts, Preset: preset.Key, At: now.UTC(), Model: ModelVersion,
 			StatsStatus: evidenceStatus(source.StatsAt, now, StatsMaxAge), StatsAt: source.StatsAt, StatsSourceAt: source.StatsSourceAt}
-		if source.AcceptedAt != nil || source.Accepted90d != nil {
+		if source.AcceptedAt != nil || source.Accepted90d != nil || source.PayableAccepted90d != nil || source.ShownBounties90d != nil {
 			det.AcceptedStatus, det.AcceptedAt = evidenceStatus(source.AcceptedAt, now, AcceptedMaxAge), source.AcceptedAt
 		}
 		if warning := evidenceWarning(source, now, false); warning != "" && hasDynamicStatistics(source) {
@@ -161,7 +161,7 @@ func Compute(d store.ScoreData, now time.Time, preset Preset) []store.HuntScore 
 				}
 			}
 		}
-		if source.Accepted90d != nil && p.Accepted90d == nil {
+		if (source.Accepted90d != nil && p.Accepted90d == nil) || (source.PayableAccepted90d != nil && p.PayableAccepted90d == nil) || (source.ShownBounties90d != nil && p.ShownBounties90d == nil) {
 			warning := evidenceWarning(source, now, true)
 			if !det.Parts[1].Known {
 				det.Parts[1].Reasons = []string{warning}
@@ -177,10 +177,18 @@ func Compute(d store.ScoreData, now time.Time, preset Preset) []store.HuntScore 
 			det.Score += w * det.Parts[i].Score
 			total += w
 			if det.Parts[i].Known {
-				known += w
+				if det.Parts[i].Key == Payout && len(det.Parts[i].Comparisons) == 1 && det.Parts[i].Comparisons[0].Metric == "top" {
+					known += 0.5 * w
+				} else {
+					known += w
+				}
 			}
 		}
 		det.Score /= total
+		if det.Parts[1].Known && det.Parts[1].Score < 25 {
+			det.Score *= 0.70 + 0.30*(det.Parts[1].Score/25.0)
+			det.Parts[1].Reasons = append(det.Parts[1].Reasons, "Heavy crowding dampens overall HuntScore")
+		}
 		if !p.OffersBounty {
 			det.Score *= vdpFactor
 		}

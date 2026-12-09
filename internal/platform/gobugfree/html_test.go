@@ -259,3 +259,127 @@ func TestParseEngagementHTML_RulesAcceptanceAndScopeEdgeCases(t *testing.T) {
 		t.Errorf("accepted requirements = %+v", det2.Requirements)
 	}
 }
+
+func TestParseEngagementHTML_AccessDataExtraSectionsAndProse(t *testing.T) {
+	raw := `<!doctype html><html><body>
+		<section>
+			<h2>Scope</h2>
+			<div data-program-scope>
+				<h3>In Scope</h3>
+				<div data-scope-asset="app.example.com"><span class="gbf-tag">Web</span></div>
+			</div>
+		</section>
+		<section>
+			<h2>Access Data and Test Accounts</h2>
+			<div class="gbf-prose">
+				<h3>Admin Accounts</h3>
+				<pre>
+  username: DemoUser
+  password: demo-pass
+  url: https://portal.example.net
+				</pre>
+			</div>
+		</section>
+		<section>
+			<h2>Test Environment Setup</h2>
+			<div class="gbf-prose">
+				<p>Please use:
+				  <strong>v1</strong>
+				  endpoints.</p>
+				<dl>
+					<dt>Required Header</dt>
+					<dd>X-BugBounty: DemoUser</dd>
+				</dl>
+			</div>
+		</section>
+		<section>
+			<h2>Safe Harbor</h2>
+			<div class="gbf-prose"><p>Research conducted in good faith is authorized.</p></div>
+		</section>
+		<section>
+			<h2>Leaderboard</h2>
+			<div><p>Top hunters table</p></div>
+		</section>
+		<section>
+			<h2>Recent Activity</h2>
+			<div><p>Recent submissions</p></div>
+		</section>
+	</body></html>`
+
+	d, err := parseEngagementHTML([]byte(raw))
+	if err != nil {
+		t.Fatalf("parseEngagementHTML: %v", err)
+	}
+	if len(d.Scope) != 1 || d.Scope[0].Pattern != "app.example.com" {
+		t.Fatalf("expected section wrapping data-program-scope to extract scope, got %+v", d.Scope)
+	}
+	access := string(d.Program.AccessData)
+	for _, want := range []string{"### Admin Accounts", "```", "  username: DemoUser", "  password: demo-pass", "  url: https://portal.example.net"} {
+		if !strings.Contains(access, want) {
+			t.Errorf("AccessData missing %q:\n%s", want, access)
+		}
+	}
+	if d.Program.SafeHarbor != "Research conducted in good faith is authorized." {
+		t.Errorf("unexpected SafeHarbor: %q", d.Program.SafeHarbor)
+	}
+	if len(d.Program.ExtraSections) != 1 {
+		t.Fatalf("got %d ExtraSections, want 1 (ignored Leaderboard/Recent Activity): %+v", len(d.Program.ExtraSections), d.Program.ExtraSections)
+	}
+	sec := d.Program.ExtraSections[0]
+	if sec.Heading != "Test Environment Setup" {
+		t.Errorf("ExtraSection heading = %q", sec.Heading)
+	}
+	if !strings.Contains(sec.Body, "Please use: v1 endpoints.") {
+		t.Errorf("expected multiline inline spacing preserved, got %q", sec.Body)
+	}
+	if !strings.Contains(sec.Body, "Required Header") || !strings.Contains(sec.Body, "X-BugBounty: DemoUser") {
+		t.Errorf("expected dl/dt/dd content in ExtraSection body, got %q", sec.Body)
+	}
+
+	policy := buildPolicy(d)
+	for _, want := range []string{
+		"## Access Data & Test Accounts",
+		"### Admin Accounts",
+		"## Safe Harbor",
+		"## Test Environment Setup",
+	} {
+		if !strings.Contains(policy, want) {
+			t.Errorf("buildPolicy missing %q:\n%s", want, policy)
+		}
+	}
+
+	// Test div/article container with leading h2 and data-program-credentials attribute.
+	divHTML := `<!doctype html><html><body>
+		<article>
+			<header><h2>Test Credentials</h2></header>
+			<p>Account: DemoUser / demo-pass</p>
+		</article>
+		<div class="wrapper">
+			<section><h2>Custom Section</h2><p>Wrapped inside outer div</p></section>
+		</div>
+	</body></html>`
+	dDiv, err := parseEngagementHTML([]byte(divHTML))
+	if err != nil {
+		t.Fatalf("parseEngagementHTML div/article: %v", err)
+	}
+	if !strings.Contains(string(dDiv.Program.AccessData), "Account: DemoUser / demo-pass") {
+		t.Errorf("expected article leading h2 to populate AccessData, got %q", dDiv.Program.AccessData)
+	}
+	if len(dDiv.Program.ExtraSections) != 1 || dDiv.Program.ExtraSections[0].Heading != "Custom Section" {
+		t.Errorf("expected Custom Section extracted, got %+v", dDiv.Program.ExtraSections)
+	}
+
+	attrHTML := `<!doctype html><html><body>
+		<div data-program-access-data>
+			<h4>Staging</h4>
+			<pre>token=demo-pass</pre>
+		</div>
+	</body></html>`
+	dAttr, err := parseEngagementHTML([]byte(attrHTML))
+	if err != nil {
+		t.Fatalf("parseEngagementHTML attr: %v", err)
+	}
+	if !strings.Contains(string(dAttr.Program.AccessData), "#### Staging") || !strings.Contains(string(dAttr.Program.AccessData), "token=demo-pass") {
+		t.Errorf("expected data-program-access-data to populate AccessData, got %q", dAttr.Program.AccessData)
+	}
+}

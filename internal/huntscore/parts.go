@@ -13,12 +13,22 @@ import (
 	"github.com/mdpsec/huntdeck/internal/store"
 )
 
-// volume is how many reports a program got in about 90 days, from
-// whatever the platform shares, and what that is.
-func volume(p store.ScoreProgram) (float64, string, bool) {
+// submissionVolume is how many reports were submitted in about 90 days.
+func submissionVolume(p store.ScoreProgram) (float64, string, bool) {
 	switch {
 	case p.Reports90d != nil && *p.Reports90d >= 0:
 		return float64(*p.Reports90d), strconv.Itoa(*p.Reports90d) + " reports in 90 days", true
+	case p.Reports7d != nil && *p.Reports7d >= 0:
+		return float64(*p.Reports7d) * 90 / 7, strconv.Itoa(*p.Reports7d) + " reports in the last 7 days", true
+	case p.ReportsMonth != nil && *p.ReportsMonth >= 0:
+		return float64(*p.ReportsMonth) * 3, strconv.Itoa(*p.ReportsMonth) + " reports this month", true
+	}
+	return 0, "", false
+}
+
+// acceptedVolume is how many valid/rewarded reports appeared in about 90 days.
+func acceptedVolume(p store.ScoreProgram) (float64, string, bool) {
+	switch {
 	case p.Accepted90d != nil && *p.Accepted90d >= 0:
 		return float64(*p.Accepted90d), strconv.Itoa(*p.Accepted90d) + " accepted reports in 90 days", true
 	case p.Rewarded90d != nil && nonnegative(*p.Rewarded90d):
@@ -29,51 +39,165 @@ func volume(p store.ScoreProgram) (float64, string, bool) {
 			return *p.Rewarded90d, "≈" + n + " rewarded reports in 90 days (from " + strconv.Itoa(*p.RewardedDays) + " days of saved counts)", true
 		}
 		return *p.Rewarded90d, n + " rewarded reports in 90 days", true
-	case p.Reports7d != nil && *p.Reports7d >= 0:
-		return float64(*p.Reports7d) * 90 / 7, strconv.Itoa(*p.Reports7d) + " reports in the last 7 days", true
-	case p.ReportsMonth != nil && *p.ReportsMonth >= 0:
-		return float64(*p.ReportsMonth) * 3, strconv.Itoa(*p.ReportsMonth) + " reports this month", true
 	}
 	return 0, "", false
 }
 
-// crowding is report volume for the size of the scope: wildcards count
-// most, and big scopes count less than linearly (hunters cluster).
-func crowding(p store.ScoreProgram) (float64, bool) {
-	v, _, ok := volume(p)
-	if !ok {
-		return 0, false
+// volume returns submission volume first, then accepted volume, for diagnostics and tests.
+func volume(p store.ScoreProgram) (float64, string, bool) {
+	if v, what, ok := submissionVolume(p); ok {
+		return v, what, true
 	}
-	surface := 1 + 4*float64(max(0, p.Wildcards)) + float64(max(0, p.Domains)) + 0.5*float64(max(0, p.URLs)) + float64(max(0, p.IPs)) + 2*float64(max(0, p.CIDRs))
-	return v / math.Log(math.E+surface), true
+	return acceptedVolume(p)
+}
+
+func maxPositiveInt(ptrs ...*int) (int, bool) {
+	best := 0
+	for _, p := range ptrs {
+		if p != nil && *p > best {
+			best = *p
+		}
+	}
+	return best, best > 0
+}
+
+func hunterCount(p store.ScoreProgram) (int, bool) {
+	return maxPositiveInt(p.Hunters, p.HackersThanked, p.Hunters90d)
+}
+
+func saturationCount(p store.ScoreProgram) (int, bool) {
+	var knownScaled *int
+	if p.KnownIssuesUnique != nil && *p.KnownIssuesUnique > 0 {
+		v := 2 * *p.KnownIssuesUnique
+		knownScaled = &v
+	}
+	return maxPositiveInt(p.RewardedReports, p.ResolvedReports, p.AcceptedTotal, p.TotalReports, knownScaled)
+}
+
+// scopeSurface measures attack surface size: wildcards count most, non-web
+// assets remain visible, and big scopes count sub-linearly (hunters cluster).
+func scopeSurface(p store.ScoreProgram) float64 {
+	web := max(0, p.Wildcards) + max(0, p.Domains) + max(0, p.URLs) + max(0, p.IPs) + max(0, p.CIDRs)
+	other := max(0, p.InScope-web)
+	return 1 + 4*float64(max(0, p.Wildcards)) + float64(max(0, p.Domains)) + 0.5*float64(max(0, p.URLs)) + float64(max(0, p.IPs)) + 2*float64(max(0, p.CIDRs)) + float64(other)
+}
+
+func isMature(p store.ScoreProgram, now time.Time) bool {
+	if p.StartedAt == nil || p.StartedAt.IsZero() || p.StartedAt.After(now) {
+		return true
+	}
+	return now.Sub(*p.StartedAt) > 30*24*time.Hour
+}
+
+func cmpLabel(pct float64) string {
+	if pct < 0.5 {
+		return fmt.Sprintf("quieter than %d%%", int(math.Round((1-pct)*100)))
+	}
+	return fmt.Sprintf("busier than %d%%", int(math.Round(pct*100)))
+}
+
+type compSignal struct {
+	metric string
+	weight float64
+	pct    float64
 }
 
 func competition(p store.ScoreProgram, r ranks, now time.Time) store.HuntPart {
 	part := store.HuntPart{Key: Competition, Score: unknownScore}
-	pct, hasCrowding := r.pct("crowding", p)
+	mature := isMature(p, now)
+	var signals []compSignal
+
+	crowdingPct, hasCrowding := r.pct("crowding", p)
+	var subWhat string
 	if hasCrowding {
-		part.Known = true
-		part.Comparisons = []store.HuntComparison{r.comparison("crowding", p)}
-		part.Score = 100 * (1 - pct)
-		_, what, _ := volume(p)
-		cmp := fmt.Sprintf("busier than %d%%", int(math.Round(pct*100)))
-		if pct < 0.5 {
-			cmp = fmt.Sprintf("quieter than %d%%", int(math.Round((1-pct)*100)))
+		var subVol float64
+		subVol, subWhat, _ = submissionVolume(p)
+		if subVol == 0 && mature {
+			crowdingPct = math.Max(crowdingPct, 0.55)
 		}
-		part.Reasons = append(part.Reasons, fmt.Sprintf("%s for %s: %s of %s programs",
-			what, plural(p.InScope, "in-scope asset", "in-scope assets"), cmp, platformLabel(p.Platform)))
+		signals = append(signals, compSignal{metric: "crowding", weight: 0.50, pct: crowdingPct})
+		part.Comparisons = append(part.Comparisons, r.comparison("crowding", p))
+	}
+
+	accPct, hasAccepted := r.pct("acceptedCrowding", p)
+	var accWhat string
+	lowAcceptedFloored := false
+	if hasAccepted {
+		var accVol float64
+		accVol, accWhat, _ = acceptedVolume(p)
+		if accVol <= 3 && mature {
+			accPct = math.Max(accPct, 0.50)
+			lowAcceptedFloored = true
+		}
+		signals = append(signals, compSignal{metric: "acceptedCrowding", weight: 0.25, pct: accPct})
+		part.Comparisons = append(part.Comparisons, r.comparison("acceptedCrowding", p))
+	}
+
+	huntersPct, hasHunters := r.pct("hunters", p)
+	if hasHunters {
+		signals = append(signals, compSignal{metric: "hunters", weight: 0.35, pct: huntersPct})
+		part.Comparisons = append(part.Comparisons, r.comparison("hunters", p))
+	}
+
+	satPct, hasSaturation := r.pct("saturation", p)
+	if hasSaturation {
+		signals = append(signals, compSignal{metric: "saturation", weight: 0.25, pct: satPct})
+		part.Comparisons = append(part.Comparisons, r.comparison("saturation", p))
+	}
+
+	var effCrowd float64
+	if len(signals) > 0 {
+		var maxPct, sumW, sumWPct float64
+		for _, s := range signals {
+			maxPct = math.Max(maxPct, s.pct)
+			sumW += s.weight
+			sumWPct += s.weight * s.pct
+		}
+		effCrowd = 0.70*maxPct + 0.30*(sumWPct/sumW)
+		part.Known = true
+		part.Score = 100 * (1 - effCrowd)
+
+		assets := plural(p.InScope, "in-scope asset", "in-scope assets")
+		plat := platformLabel(p.Platform)
+		if hasCrowding {
+			part.Reasons = append(part.Reasons, fmt.Sprintf("%s for %s: %s of %s programs", subWhat, assets, cmpLabel(crowdingPct), plat))
+		} else if hasAccepted {
+			part.Reasons = append(part.Reasons, fmt.Sprintf("%s for %s: %s of %s programs", accWhat, assets, cmpLabel(accPct), plat))
+			if lowAcceptedFloored {
+				part.Reasons = append(part.Reasons, "Low accepted volume alone does not confirm low competition")
+			}
+		}
+		if hasHunters {
+			hc, _ := hunterCount(p)
+			part.Reasons = append(part.Reasons, fmt.Sprintf("%d hunters for %s: %s of %s programs", hc, assets, cmpLabel(huntersPct), plat))
+		}
+		if p.KnownIssuesUnique != nil && *p.KnownIssuesUnique >= 10 {
+			part.Reasons = append(part.Reasons, fmt.Sprintf("%d unique known issues recorded", *p.KnownIssuesUnique))
+		} else if hasSaturation && !hasCrowding && !hasHunters {
+			sc, _ := saturationCount(p)
+			part.Reasons = append(part.Reasons, fmt.Sprintf("%d historical findings for %s: %s of %s programs", sc, assets, cmpLabel(satPct), plat))
+		}
 	} else {
 		part.Reasons = append(part.Reasons, platformLabel(p.Platform)+" doesn't share report volume")
 	}
+
 	if p.Private && (!p.ScopeUnavailable || p.InScope > 0) {
-		part.Score += 30
+		if part.Known {
+			part.Score += 30
+		} else {
+			part.Score += 15
+		}
 		part.Reasons = append(part.Reasons, "Private: invite-only, far fewer hunters")
 	}
 	if p.StartedAt != nil && !p.StartedAt.IsZero() && !p.StartedAt.After(now) {
 		switch age := now.Sub(*p.StartedAt); {
 		case age < 180*24*time.Hour:
-			if !hasCrowding || pct < 0.5 {
-				part.Score += 10
+			if !part.Known || effCrowd < 0.5 {
+				if part.Known {
+					part.Score += 10
+				} else {
+					part.Score += 5
+				}
 				part.Reasons = append(part.Reasons, "Launched "+ago(age)+": not picked over yet")
 			}
 		case age > 4*365*24*time.Hour:
@@ -105,7 +229,23 @@ func topAmount(rows []platform.RewardRow) float64 {
 	return anyMax
 }
 
-func payout(p store.ScoreProgram, r ranks) store.HuntPart {
+func isHighOnlyTiers(rows []platform.RewardRow) bool {
+	if len(rows) == 0 {
+		return false
+	}
+	hasHigh := false
+	for _, r := range rows {
+		if (nonnegative(r.Low.Max) && r.Low.Max > 0) || (nonnegative(r.Medium.Max) && r.Medium.Max > 0) {
+			return false
+		}
+		if (nonnegative(r.High.Max) && r.High.Max > 0) || (nonnegative(r.Critical.Max) && r.Critical.Max > 0) {
+			hasHigh = true
+		}
+	}
+	return hasHigh
+}
+
+func payout(p store.ScoreProgram, r ranks, now time.Time) store.HuntPart {
 	part := store.HuntPart{Key: Payout}
 	if !p.OffersBounty {
 		part.Known = true
@@ -113,27 +253,44 @@ func payout(p store.ScoreProgram, r ranks) store.HuntPart {
 		return part
 	}
 	var sum, weight float64
+	var hasPaid90, hasAvg bool
+	var paid90Val float64
 	add := func(metric string, w float64, reason func(v float64, currency string) string) {
 		pct, ok := r.pct(metric, p)
 		if !ok {
 			return
 		}
+		v, _ := metricValue(metric, p)
+		part.Comparisons = append(part.Comparisons, r.comparison(metric, p))
+		if metric == "paid90" {
+			hasPaid90 = true
+			paid90Val = v
+			if v == 0 {
+				weight += w
+				part.Reasons = append(part.Reasons, "No payouts recorded in the last 90 days")
+				return
+			}
+		}
+		if metric == "avg" {
+			hasAvg = true
+		}
 		sum += w * pct
 		weight += w
-		part.Comparisons = append(part.Comparisons, r.comparison(metric, p))
-		v, _ := metricValue(metric, p)
 		part.Reasons = append(part.Reasons, fmt.Sprintf("%s (top %d%% on %s)", reason(v, metricCurrency(metric, p)), max(1, int(math.Round((1-pct)*100))), platformLabel(p.Platform)))
 	}
-	add("top", 0.5, func(v float64, currency string) string {
+	add("top", 0.25, func(v float64, currency string) string {
 		if v > topAmount(p.Rewards) {
 			return "Top bounty " + humanize.Money(v, currency) // from its stats or listing, past its table
 		}
 		return "Bounties up to " + humanize.Money(v, currency)
 	})
-	add("paid90", 0.3, func(v float64, currency string) string {
+	add("paid90", 0.40, func(v float64, currency string) string {
+		if p.Paid90dEstimated {
+			return "≈" + humanize.Money(v, currency) + " estimated paid in the last 90 days"
+		}
 		return humanize.Money(v, currency) + " paid in the last 90 days"
 	})
-	add("avg", 0.2, func(v float64, currency string) string { return "Average bounty " + humanize.Money(v, currency) })
+	add("avg", 0.35, func(v float64, currency string) string { return "Average bounty " + humanize.Money(v, currency) })
 	if weight == 0 {
 		part.Score = unknownScore
 		part.Reasons = []string{"Pays bounties; " + platformLabel(p.Platform) + " doesn't publish the amounts"}
@@ -144,6 +301,21 @@ func payout(p store.ScoreProgram, r ranks) store.HuntPart {
 	}
 	part.Known = true
 	part.Score = 100 * sum / weight
+	mature := isMature(p, now)
+	if !hasPaid90 && !hasAvg {
+		part.Score = 0.35*part.Score + 0.65*unknownScore
+		part.Reasons = append(part.Reasons, "Advertised ceiling only; no recent payout history")
+		if p.RewardedReports != nil && *p.RewardedReports == 0 && mature {
+			part.Score *= 0.65
+			part.Reasons = append(part.Reasons, "No rewarded reports recorded; advertised ceiling unverified")
+		}
+	} else if hasPaid90 && paid90Val == 0 && mature {
+		part.Score *= 0.65
+	}
+	if isHighOnlyTiers(p.Rewards) {
+		part.Score *= 0.85
+		part.Reasons = append(part.Reasons, "Only high and critical severities pay bounties")
+	}
 	return part
 }
 
@@ -164,6 +336,9 @@ func response(p store.ScoreProgram, r ranks) store.HuntPart {
 	if p.FirstResponseHours != nil {
 		add("firstResponse", "First response in about "+humanize.Hours(*p.FirstResponseHours))
 	}
+	if p.TriageHours != nil {
+		add("triage", "Most reports triaged within "+humanize.Hours(*p.TriageHours))
+	}
 	if p.ValidationHours != nil {
 		add("validation", "Most reports validated within "+humanize.Hours(*p.ValidationHours))
 	}
@@ -181,7 +356,29 @@ func response(p store.ScoreProgram, r ranks) store.HuntPart {
 func metricValue(metric string, p store.ScoreProgram) (float64, bool) {
 	switch metric {
 	case "crowding":
-		return crowding(p)
+		v, _, ok := submissionVolume(p)
+		if !ok {
+			return 0, false
+		}
+		return v / math.Log(math.E+scopeSurface(p)), true
+	case "acceptedCrowding":
+		v, _, ok := acceptedVolume(p)
+		if !ok {
+			return 0, false
+		}
+		return v / math.Log(math.E+scopeSurface(p)), true
+	case "hunters":
+		v, ok := hunterCount(p)
+		if !ok {
+			return 0, false
+		}
+		return float64(v) / math.Log(math.E+scopeSurface(p)), true
+	case "saturation":
+		v, ok := saturationCount(p)
+		if !ok {
+			return 0, false
+		}
+		return float64(v) / math.Log(math.E+scopeSurface(p)), true
 	case "top":
 		if !p.OffersBounty {
 			return 0, false
@@ -197,7 +394,7 @@ func metricValue(metric string, p store.ScoreProgram) (float64, bool) {
 		if !p.OffersBounty || metricCurrency(metric, p) == "" {
 			return 0, false
 		}
-		return finiteValue(p.AvgBounty, true)
+		return avgBountyValue(p)
 	case "efficiency":
 		if p.Efficiency == nil || *p.Efficiency < 0 || *p.Efficiency > 100 {
 			return 0, false
@@ -206,6 +403,9 @@ func metricValue(metric string, p store.ScoreProgram) (float64, bool) {
 	case "firstResponse":
 		v, ok := finiteValue(p.FirstResponseHours, true)
 		return -v, ok
+	case "triage":
+		v, ok := finiteValue(p.TriageHours, true)
+		return -v, ok
 	case "validation":
 		v, ok := finiteValue(p.ValidationHours, true)
 		return -v, ok
@@ -213,17 +413,23 @@ func metricValue(metric string, p store.ScoreProgram) (float64, bool) {
 	return 0, false
 }
 
-var rankedMetrics = []string{"crowding", "top", "paid90", "avg", "efficiency", "firstResponse", "validation"}
+var rankedMetrics = []string{
+	"crowding", "acceptedCrowding", "hunters", "saturation",
+	"top", "paid90", "avg",
+	"efficiency", "firstResponse", "triage", "validation",
+}
 
 // ranks holds, per metric, platform and (for money) currency, each program's percentile: the
 // share of the platform's programs with that metric that it beats (ties
-// count half).
+// count half), shrunk toward 0.5 for small cohorts.
 type rankValue struct {
 	percentile float64
 	peers      int
 	currency   string
 }
 type ranks map[string]map[int64]rankValue
+
+const priorPeers = 2.0
 
 func newRanks(programs []store.ScoreProgram) ranks {
 	r := ranks{}
@@ -246,10 +452,13 @@ func newRanks(programs []store.ScoreProgram) ranks {
 			}
 			sorted := slices.Clone(vals)
 			sort.Float64s(sorted)
+			n := len(sorted)
 			for i, p := range ps {
 				below := sort.SearchFloat64s(sorted, vals[i])
 				equal := sort.SearchFloat64s(sorted, math.Nextafter(vals[i], math.Inf(1))) - below
-				r[m][p.ID] = rankValue{percentile: (float64(below) + float64(equal)/2) / float64(len(sorted)), peers: len(sorted), currency: metricCurrency(m, p)}
+				rawPct := (float64(below) + float64(equal)/2) / float64(n)
+				pct := (float64(n)*rawPct + priorPeers*0.5) / (float64(n) + priorPeers)
+				r[m][p.ID] = rankValue{percentile: pct, peers: n, currency: metricCurrency(m, p)}
 			}
 		}
 	}

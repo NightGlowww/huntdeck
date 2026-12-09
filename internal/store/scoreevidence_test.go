@@ -221,3 +221,118 @@ func TestScoreDataScansTrackingProvenanceAndSyncedEmpty(t *testing.T) {
 		t.Errorf("dated provenance = %+v", dated)
 	}
 }
+
+func TestScoreDataReadsExtendedStatsAndGuardsPartialAcceptedWindow(t *testing.T) {
+	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
+	since := now.Add(-90 * 24 * time.Hour)
+	s := newTestStore(t, func() time.Time { return now })
+	ctx := context.Background()
+
+	var fullID, partialID int64
+	if err := s.Write(ctx, func(tx *Tx) error {
+		var err error
+		fullID, err = tx.UpsertProgram(ctx, "bugcrowd", platform.Program{Handle: "full-window", Name: "Full", State: "open", OffersBounty: true, Currency: "USD"})
+		if err != nil {
+			return err
+		}
+		partialID, err = tx.UpsertProgram(ctx, "bugcrowd", platform.Program{Handle: "partial-window", Name: "Partial", State: "open", OffersBounty: true, Currency: "USD"})
+		if err != nil {
+			return err
+		}
+		hunters, thanked, hunters90 := 120, 95, 42
+		rewarded, resolved, acceptedAll, total := 80, 90, 100, 350
+		known, knownUniq := 25, 14
+		avgLow, avgHigh, triage, bountyH := 250.0, 750.0, 12.5, 48.0
+		return tx.RecordProgramStats(ctx, fullID, platform.ProgramStats{
+			Currency:          "USD",
+			Hunters:           &hunters,
+			HackersThanked:    &thanked,
+			Hunters90d:        &hunters90,
+			RewardedReports:   &rewarded,
+			ResolvedReports:   &resolved,
+			AcceptedReports:   &acceptedAll,
+			TotalReports:      &total,
+			KnownIssues:       &known,
+			KnownIssuesUnique: &knownUniq,
+			AvgBountyLow:      &avgLow,
+			AvgBountyHigh:     &avgHigh,
+			TriageHours:       &triage,
+			BountyHours:       &bountyH,
+		})
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	fullSince := ts(since.Add(-24 * time.Hour))
+	partialSince := ts(since.Add(30 * 24 * time.Hour))
+	accAt := ts(now.Add(-5 * 24 * time.Hour))
+	scoreExec(t, s, `UPDATE programs SET accepted_since='`+fullSince+`', accepted_synced_at='`+ts(now)+`' WHERE id=`+itoa64(fullID))
+	scoreExec(t, s, `UPDATE programs SET accepted_since='`+partialSince+`', accepted_synced_at='`+ts(now)+`' WHERE id=`+itoa64(partialID))
+	// Full-window program: 2 payable reports ($500, $300), 1 priority-5 informational report, 1 before_window=1 report.
+	if _, err := s.db.W.ExecContext(ctx, `INSERT INTO accepted_reports(program_id,report_id,accepted_at,priority,bounty,before_window,first_seen_at,updated_at) VALUES
+		(?,?,?,?,?,?,?,?),
+		(?,?,?,?,?,?,?,?),
+		(?,?,?,?,?,?,?,?),
+		(?,?,?,?,?,?,?,?)`,
+		fullID, "r1", accAt, 2, 500.0, 0, accAt, accAt,
+		fullID, "r2", accAt, nil, 300.0, 0, accAt, accAt,
+		fullID, "r3", accAt, 5, nil, 0, accAt, accAt,
+		fullID, "r4-old", accAt, 2, 999.0, 1, accAt, accAt,
+	); err != nil {
+		t.Fatal(err)
+	}
+	// Partial-window program: accepted_since is after since, so 90d aggregates must stay nil.
+	if _, err := s.db.W.ExecContext(ctx, `INSERT INTO accepted_reports(program_id,report_id,accepted_at,priority,bounty,before_window,first_seen_at,updated_at) VALUES
+		(?,?,?,?,?,?,?,?)`,
+		partialID, "p1", accAt, 2, 400.0, 0, accAt, accAt,
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	d, err := s.ScoreData(ctx, since)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byID := map[int64]ScoreProgram{}
+	for _, p := range d.Programs {
+		byID[p.ID] = p
+	}
+	full := byID[fullID]
+	if full.Hunters == nil || *full.Hunters != 120 || full.HackersThanked == nil || *full.HackersThanked != 95 ||
+		full.Hunters90d == nil || *full.Hunters90d != 42 || full.RewardedReports == nil || *full.RewardedReports != 80 ||
+		full.ResolvedReports == nil || *full.ResolvedReports != 90 || full.AcceptedTotal == nil || *full.AcceptedTotal != 100 ||
+		full.TotalReports == nil || *full.TotalReports != 350 || full.KnownIssues == nil || *full.KnownIssues != 25 ||
+		full.KnownIssuesUnique == nil || *full.KnownIssuesUnique != 14 || full.AvgBountyLow == nil || *full.AvgBountyLow != 250 ||
+		full.TriageHours == nil || *full.TriageHours != 12.5 || full.BountyHours == nil || *full.BountyHours != 48 {
+		t.Errorf("extended stats not scanned accurately: %+v", full)
+	}
+	if full.Accepted90d == nil || *full.Accepted90d != 3 {
+		t.Errorf("full window Accepted90d = %v, want 3", full.Accepted90d)
+	}
+	if full.PayableAccepted90d == nil || *full.PayableAccepted90d != 2 {
+		t.Errorf("full window PayableAccepted90d = %v, want 2", full.PayableAccepted90d)
+	}
+	if full.ShownBounties90d == nil || *full.ShownBounties90d != 800 {
+		t.Errorf("full window ShownBounties90d = %v, want 800", full.ShownBounties90d)
+	}
+
+	partial := byID[partialID]
+	if partial.Accepted90d != nil || partial.PayableAccepted90d != nil || partial.ShownBounties90d != nil {
+		t.Errorf("partial accepted_since masqueraded as full 90d counts: acc=%v payAcc=%v shown=%v",
+			partial.Accepted90d, partial.PayableAccepted90d, partial.ShownBounties90d)
+	}
+}
+
+func itoa64(v int64) string {
+	if v == 0 {
+		return "0"
+	}
+	var buf [20]byte
+	i := len(buf)
+	for v > 0 {
+		i--
+		buf[i] = byte('0' + v%10)
+		v /= 10
+	}
+	return string(buf[i:])
+}

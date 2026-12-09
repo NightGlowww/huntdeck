@@ -168,7 +168,7 @@
         <div class="mrules-formula">Score = Σ(wᵢ × 分项ᵢ) × (无赏金 ? 0.75 : 1.0)</div>
         <div class="mrule-chips">
           <span class="mrule-chip"><b>同平台内排名</b></span>
-          <span class="mrule-chip"><b>未知项 = 45</b></span>
+          <span class="mrule-chip"><b>未知项 = 35</b></span>
           <span class="mrule-chip"><b>VDP ×0.75</b></span>
           <span class="mrule-chip"><b>暂停/关闭</b> 不进推荐</span>
           <span class="mrule-chip"><b>不含个人报告</b></span>
@@ -184,15 +184,15 @@
       </div>
       <div class="mdim-card comp">
         <div class="mdim-head"><h3>竞争度</h3><span>默认 30%</span></div>
-        <p>相对范围规模收到的报告量，在同平台内排名（报告越少分越高），私有项目有加成。H1 用近 90 天报告数，YWH/Intigriti 用推算值，BC 用 CrowdStream（或已奖励增量折算）。</p>
+        <p>模型 <code>huntscore-v4</code>。最多四个信号，各自相对范围规模在同平台内排名：近 90 天提交的报告数、近 90 天已接受（有效）报告数、参与研究者数、历史发现数（已知问题、获赏、已解决或已接受的累计数）。只计入项目公开了的信号，并按软最大值合成：<code>0.70 × 最拥挤的信号 + 0.30 × 加权平均</code>，因此某一个拥挤信号不会被其他冷清信号平均掉。小样本向中位收缩（相当于两个 0.5 的虚拟对手），私有项目有加成。已运营一段时间的项目若有效报告仅 0–3 份，拥挤度至少按 50% 计：仅凭较低的有效报告数不能确认竞争度低。该分项低于 25 时，总分另乘 0.70–1.00（严重拥挤压低系数），并在理由中说明。完全没有信号时该项未知，按 <code>35</code> 分计。</p>
       </div>
       <div class="mdim-card payout">
         <div class="mdim-head"><h3>赏金</h3><span>默认 25%</span></div>
-        <p>最高赏金、近 90 天支出、平均赏金，各自在同平台、同币种的比较群体内排名。不付赏金的项目该项计 0，且总分整体乘以 <code>0.75</code>。</p>
+        <p>最高赏金、近 90 天支出、平均赏金，各自在同平台、同币种的比较群体内排名（有数据的指标按 0.25、0.40、0.35 取权重）。实际发放的赏金比宣传金额更有分量：只展示最高赏金的项目，该排名只占 35%、未知分占 65%；若项目已运营一段时间且没有任何获赏报告记录，再乘 0.65；已运营一段时间但近 90 天无任何支出的项目，其宣传金额再乘 0.65。仅高危与严重级别发放赏金的赏金表乘 0.85。仅有最高赏金时置信度只按一半计，由获赏报告推算的总额以 ≈ 标注。不付赏金的项目该项计 0，且总分整体乘以 <code>0.75</code>。</p>
       </div>
       <div class="mdim-card resp">
         <div class="mdim-head"><h3>响应</h3><span>默认 10%</span></div>
-        <p>按时回复比例、首次响应时间、验证时间，在同平台内排名。某项无数据可依据时按 <code>45</code> 分计并标记为未知，未知项越多置信度越低。</p>
+        <p>按时回复比例、首次响应时间、分诊时间、验证时间，在同平台内排名（越快分越高），小样本向中位收缩。某项无数据可依据时按 <code>35</code> 分计并标记为未知，未知项越多置信度越低。</p>
       </div>
     </div>
 
@@ -250,44 +250,44 @@
         <h3 class="msub-title">八个乘法因子（几何加权）</h3>
         <div class="mfactors">
           <div class="mfactor-row">
-            <div class="mfactor-top"><span class="mfactor-name">质量</span><span class="mfactor-wt">28% · w=0.28</span></div>
-            <div class="mfactor-track"><div class="mfactor-fill mw-100"></div></div>
-            <p class="mfactor-desc">将狩猎评分的非新鲜度分项按剩余权重归一化；完全缺失质量时使用 45/100。</p>
+            <div class="mfactor-top"><span class="mfactor-name">质量</span><span class="mfactor-wt">24% · w=0.24</span></div>
+            <div class="mfactor-track"><div class="mfactor-fill 100"></div></div>
+            <p class="mfactor-desc">将狩猎评分（<code>huntscore-v4</code>）的非新鲜度分项按剩余权重归一化；完全缺失质量时使用 45/100。</p>
           </div>
           <div class="mfactor-row">
-            <div class="mfactor-top"><span class="mfactor-name">金额</span><span class="mfactor-wt">24% · w=0.24</span></div>
-            <div class="mfactor-track"><div class="mfactor-fill mw-83"></div></div>
-            <p class="mfactor-desc">根据目标赏金资格、严重程度上限与赏金表解析结果取证：统一赏金表或精确匹配的资产/档位可直接认定，但未匹配目标的多档位项目整体上限仍视为未确认的目标依据。支持的币种按固定近似汇率换算；未知币种不当美元，明确零奖励也不等于数据缺失。</p>
+            <div class="mfactor-top"><span class="mfactor-name">金额</span><span class="mfactor-wt">22% · w=0.22</span></div>
+            <div class="mfactor-track"><div class="mfactor-fill 83"></div></div>
+            <p class="mfactor-desc">根据目标赏金资格、严重程度上限与赏金表解析结果取证；已知典型（平均）赏金时，与最高情形各占一半。统一赏金表或精确匹配的资产/档位可直接认定，未匹配目标的多档位项目整体上限仍视为未确认的目标依据，按 0.35 计。仅高危与严重级别发放赏金乘 0.85，已运营一段时间的付费项目若近 90 天无任何支出乘 0.65。支持的币种使用固定的近似美元换算；未知单位不当作美元，已记录的零赏金也不等于缺失数据。</p>
           </div>
           <div class="mfactor-row">
-            <div class="mfactor-top"><span class="mfactor-name">速度</span><span class="mfactor-wt">14% · w=0.14</span></div>
-            <div class="mfactor-track"><div class="mfactor-fill mw-50"></div></div>
-            <p class="mfactor-desc">使用接受中位时间，在同平台的不同项目间比较；少于 3 个有数据项目时采用中性排名，并明确显示未知依据。</p>
+            <div class="mfactor-top"><span class="mfactor-name">速度</span><span class="mfactor-wt">12% · w=0.12</span></div>
+            <div class="mfactor-track"><div class="mfactor-fill 50"></div></div>
+            <p class="mfactor-desc">在同平台、同口径下按项目比较接受或响应用时：优先用项目自身的已接受报告中位数，否则用较新的公开分诊、验证或首次响应时间（理由中会写明口径）。少于 3 个有数据项目时采用中性排名，并明确显示未知依据。</p>
           </div>
           <div class="mfactor-row">
-            <div class="mfactor-top"><span class="mfactor-name">重复</span><span class="mfactor-wt">14% · w=0.14</span></div>
-            <div class="mfactor-track"><div class="mfactor-fill mw-50"></div></div>
-            <p class="mfactor-desc">以范围规模对应的披露密度衡量，在同平台按项目比较。只有 30 天内完整同步过，零披露才算已观测；缺少覆盖不代表竞争少。</p>
+            <div class="mfactor-top"><span class="mfactor-name">重复</span><span class="mfactor-wt">16% · w=0.16</span></div>
+            <div class="mfactor-track"><div class="mfactor-fill 75"></div></div>
+            <p class="mfactor-desc">四个拥挤度信号，各自相对范围规模并在同平台按项目排名：披露数、近 90 天报告数、研究者数与已知问题数，按 <code>0.70 × 最拥挤 + 0.30 × 平均</code> 合成。只有 30 天内完整同步过，零披露才算已观测；缺少覆盖不代表竞争少。</p>
           </div>
           <div class="mfactor-row">
             <div class="mfactor-top"><span class="mfactor-name">新鲜度</span><span class="mfactor-wt">10% · w=0.10</span></div>
-            <div class="mfactor-track"><div class="mfactor-fill mw-35"></div></div>
+            <div class="mfactor-track"><div class="mfactor-fill 35"></div></div>
             <p class="mfactor-desc">已知目标日期按 21 天半衰期衰减；缺失或未来日期使用 0.5，不获得新目标加成。</p>
           </div>
           <div class="mfactor-row">
-            <div class="mfactor-top"><span class="mfactor-name">攻击面</span><span class="mfactor-wt">5% · w=0.05</span></div>
-            <div class="mfactor-track"><div class="mfactor-fill mw-17"></div></div>
-            <p class="mfactor-desc">按资产类型衡量攻击面广度（<code>通配符 &gt; 网段 &gt; 移动应用 &gt; 域名 &gt; IP &gt; URL</code>，即 <code>wildcard &gt; cidr &gt; mobile apps &gt; domain &gt; ip &gt; url</code>），优先考虑覆盖面更广的目标。</p>
+            <div class="mfactor-top"><span class="mfactor-name">攻击面</span><span class="mfactor-wt">7% · w=0.07</span></div>
+            <div class="mfactor-track"><div class="mfactor-fill 30"></div></div>
+            <p class="mfactor-desc">按资产类型衡量攻击面广度（<code>通配符 &gt; 网段 &gt; 移动应用 &gt; 域名 &gt; IP &gt; URL</code>），偏向更广或更丰富的入口而非单个端点。</p>
           </div>
           <div class="mfactor-row">
-            <div class="mfactor-top"><span class="mfactor-name">就绪度</span><span class="mfactor-wt">5% · w=0.05</span></div>
-            <div class="mfactor-track"><div class="mfactor-fill mw-17"></div></div>
-            <p class="mfactor-desc">反映已记录的准备条件：未知或待核对参与条件为 0.7，待申请凭据为 0.7，仅限手工为 0.5，反复暂停/开放再乘 0.8；不表示个人资格已获确认。</p>
+            <div class="mfactor-top"><span class="mfactor-name">就绪度</span><span class="mfactor-wt">9% · w=0.09</span></div>
+            <div class="mfactor-track"><div class="mfactor-fill 35"></div></div>
+            <p class="mfactor-desc">反映已记录的准备条件：未知或待核对参与条件为 0.7，待申请凭据为 0.7，仅限手工为 0.5，已退出平台标准为 0.75，反复暂停/开放再乘 0.8；你自己的研究者数据显示低于 Signal 门槛时再乘 0.35。这些并不表示个人资格已获确认。</p>
           </div>
           <div class="mfactor-row">
             <div class="mfactor-top"><span class="mfactor-name">个人先验</span><span class="mfactor-wt">无历史时 ×0.75</span></div>
-            <div class="mfactor-track"><div class="mfactor-fill prior mw-75"></div></div>
-            <p class="mfactor-desc">将个人有效/总报告数向 25% 的先验收缩，先验权重相当于 8 份报告；乘数再除以理论最大值 1.2。无个人历史时为 0.75，最终分数保持在 0–100。</p>
+            <div class="mfactor-track"><div class="mfactor-fill prior 75"></div></div>
+            <p class="mfactor-desc">将个人有效/总报告数（你的报告与项目自身的统计合并，不重复计数）向 25% 的先验收缩，先验权重相当于 4 份报告：<code>0.50 + 0.50 × 命中率 ÷ (命中率 + 0.25)</code>。无个人历史时为 0.75，最终分数保持在 0–100。若要求身份验证而你尚未满足，或报告额度已用尽，研究者数据会直接把目标挡在队列之外。</p>
           </div>
         </div>
       </div>
@@ -300,10 +300,12 @@
             <span class="mq-ready warn">未知或待核对 <b>0.7</b></span>
             <span class="mq-ready bad">禁用自动化 <b>0.5</b></span>
             <span class="mq-ready warn">反复暂停/开放 <b>×0.8</b></span>
+            <span class="mq-ready warn">已退出平台标准 <b>×0.75</b></span>
+            <span class="mq-ready bad">未达 Signal 门槛 <b>×0.35</b></span>
           </div>
           <div class="mq-callout">
             <h4>实时条件与候选覆盖</h4>
-            <p>列表与计数会复核项目和范围的最新状态。阻碍区解释已保存候选中的已知问题，不等于列出了所有不可访问项目。所有候选先评分再择优保留，各项目代表优先；页面同时显示低分排除与容量截断。</p>
+            <p>模型 <code>huntqueue-v4</code>。列表与计数会复核项目和范围的最新状态。阻碍区解释已保存候选中的已知问题，不等于列出了所有不可访问项目。所有候选先评分再择优保留，各项目代表优先；页面同时显示低分排除与容量截断。</p>
           </div>
           <div class="mq-callout">
             <h4>有历史不等于已验证</h4>

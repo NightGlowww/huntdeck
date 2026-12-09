@@ -157,7 +157,7 @@ func (f Flow) next(ctx context.Context, p Page, after string) (string, error) {
 		at, err := p.WaitFor(stepCtx, f.Step, wait)
 		if err != nil {
 			if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil && lastAt != "" {
-				return "", fmt.Errorf("%s: the page didn't move on from %s (still at %q after %s)", f.Who, cmp.Or(after, "the start"), lastAt, wait)
+				return "", fmt.Errorf("%s: the page didn't move on from %s (still at %q after %s%s)", f.Who, cmp.Or(after, "the start"), lastAt, wait, stuckHint(ctx, p))
 			}
 			return "", fmt.Errorf("%s: the page didn't move on from %s: %w", f.Who, cmp.Or(after, "the start"), err)
 		}
@@ -167,11 +167,52 @@ func (f Flow) next(ctx context.Context, p Page, after string) (string, error) {
 		lastAt = at
 		if err := f.pause(stepCtx, 700*time.Millisecond); err != nil {
 			if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil && lastAt != "" {
-				return "", fmt.Errorf("%s: the page didn't move on from %s (still at %q after %s)", f.Who, cmp.Or(after, "the start"), lastAt, wait)
+				return "", fmt.Errorf("%s: the page didn't move on from %s (still at %q after %s%s)", f.Who, cmp.Or(after, "the start"), lastAt, wait, stuckHint(ctx, p))
 			}
 			return "", err
 		}
 	}
+}
+
+// stuckHint reads strictly structural, credential-free clues from a page that
+// timed out waiting to advance (challenge widgets, disabled submit, path/title).
+func stuckHint(ctx context.Context, p Page) string {
+	probeCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	var res struct {
+		Captcha  bool   `json:"captcha"`
+		Disabled bool   `json:"disabled"`
+		Path     string `json:"path"`
+		Title    string `json:"title"`
+	}
+	if err := p.Eval(probeCtx, `(() => {
+		const vis = s => [...document.querySelectorAll(s)].some(e => e.getClientRects().length > 0 || e.offsetParent !== null);
+		return {
+			captcha: vis('iframe[src*="challenges.cloudflare.com"], iframe[src*="turnstile"], iframe[src*="recaptcha"], iframe[src*="hcaptcha"], iframe[src*="arkoselabs"], .cf-turnstile, .g-recaptcha, .h-captcha'),
+			disabled: vis('button[type=submit]:disabled, input[type=submit]:disabled, input[name=commit]:disabled'),
+			path: location.pathname || '',
+			title: (document.title || '').trim().slice(0, 60)
+		};
+	})()`, &res); err != nil {
+		return ""
+	}
+	var notes []string
+	if res.Captcha {
+		notes = append(notes, "captcha challenge visible")
+	}
+	if res.Disabled {
+		notes = append(notes, "submit button disabled")
+	}
+	if res.Path != "" {
+		notes = append(notes, "path "+res.Path)
+	}
+	if res.Title != "" {
+		notes = append(notes, fmt.Sprintf("title %q", res.Title))
+	}
+	if len(notes) == 0 {
+		return ""
+	}
+	return "; " + strings.Join(notes, ", ")
 }
 
 // keepCookies copies the Sites' cookies from Chrome into jar, host-only,

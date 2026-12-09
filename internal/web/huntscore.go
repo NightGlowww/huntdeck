@@ -23,7 +23,7 @@ var huntLabels = map[string]string{
 // huntHints say what each part measures.
 var huntHints = map[string]string{
 	huntscore.Fresh:       "New attack surface: recently added assets, invites, launches, reopenings, raised bounties",
-	huntscore.Competition: "How few others are likely hunting it: report volume for the scope's size, invite-only programs",
+	huntscore.Competition: "How few others are likely hunting it: report volume, accepted volume, hunters and past findings for the scope's size, invite-only programs",
 	huntscore.Payout:      "Bounty amounts and recent payouts, compared with the platform's other programs",
 	huntscore.Response:    "How quickly and reliably the program answers",
 }
@@ -42,6 +42,8 @@ var huntMetricLabels = map[string]string{
 	"crowding": "Competition", "top": "Top bounty", "paid90": "Paid · 90 days",
 	"avg": "Average bounty", "efficiency": "Response efficiency",
 	"firstResponse": "First response", "validation": "Validation time",
+	"acceptedCrowding": "Accepted volume", "hunters": "Hunter crowd",
+	"saturation": "Historical saturation", "triage": "Triage time",
 }
 
 // huntBand is a CSS class for a score: hi, mid or lo.

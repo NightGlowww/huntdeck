@@ -56,7 +56,7 @@
           {{range .Tags}}<a class="chip tag" href="/programs?tag={{.}}">{{.}}</a>{{end}}
         </div></td>
         <td class="c-hunt num" data-label="{{T "HuntScore"}}">{{template "m-hunt" .}}</td>
-        <td class="c-bounty num nowrap">{{template "m-bounty" .}}{{with avgBounty .ProgramListItem}}<span class="avg-under" title="{{avgBountyTitle $p.ProgramListItem}}">{{T "avg"}} {{.}}</span>{{end}}</td>
+        <td class="c-bounty num nowrap" data-label="{{T "Bounty"}}">{{template "m-bounty" .}}{{with avgBounty .ProgramListItem}}<span class="avg-under" title="{{avgBountyTitle $p.ProgramListItem}}">{{T "avg"}} {{.}}</span>{{end}}</td>
         <td class="c-ptotal num nowrap" data-label="{{T "Total paid"}}">{{template "m-ptotal" .}}</td>
         <td class="c-avg num nowrap" data-label="{{T "Avg bounty"}}">{{template "m-avg" .}}</td>
         <td class="c-paid num nowrap{{.Trends.Paid.CellClass}}{{if .Paid90dIsEstimate}} est{{end}}" data-label="{{T "Paid · 90d"}}"><span class="v">{{template "m-paid" .}}</span>{{template "trend" .Trends.Paid}}</td>
@@ -70,7 +70,7 @@
         <td class="c-changed num nowrap" data-label="{{T "Scope changed"}}">{{with .ScopeChangedAt}}<span class="when{{if fresh .}} fresh{{end}}" data-ago data-at="{{iso .}}" title="{{datetime .}}">{{ago .}}</span>{{else}}<span class="zero" title="{{T "No dated scope change yet"}}">{{T "none"}}</span>{{end}}</td>
         <td class="c-discl num" data-label="{{T "Disclosed"}}">{{if .Disclosed}}<a class="link" href="/programs/{{.Platform}}/{{.Handle}}?tab=stats#disclosed">{{num .Disclosed}}</a>{{else if .Discloses}}<span class="zero">0</span>{{else}}{{template "nodata" .}}{{end}}</td>
         <td class="c-req">{{$reqs := requires .Platform .Requirements}}{{if or $reqs .Credentials}}{{$n := notes $reqs .Credentials}}<span class="chips">{{with $n.First}}<span class="chip {{if eq .Label "creds"}}creds{{else}}req{{end}}" title="{{reqTitle .Title}}">{{T .Label}}</span>{{end}}{{if $n.More}}<span class="chip req more" title="{{$n.MoreTitle}}">+{{$n.More}}</span>{{end}}</span>{{else if .Requirements.Known}}<span class="zero" title="{{T "None: anyone with an account can submit"}}">—</span>{{else}}<span class="zero" title="{{T "Not known yet"}}{{if eq .Platform "hackerone"}}{{T "; comes with the program stats"}}{{end}}">?</span>{{end}}</td>
-        <td class="c-open">{{with $.Data.Accept $i}}{{template "accept-invite" .}}{{end}}{{template "open-ext" .}}</td>
+        <td class="c-open">{{with $.Data.Accept $i}}{{template "accept-invite" .}}{{end}}{{template "open-ext" .}}{{if and (not readOnly) (eq .State "open") (not .RemovedAt) (not .Ignored) (not .InvitePending) (gt .InScope 0)}}<a class="open-ext scan-ext" href="/scan?program={{.Platform}}/{{.Handle}}&amp;from=/programs" title="{{T "Scan in ScopeSentry"}}" aria-label="{{TF "Scan %s in ScopeSentry" .Name}}"><svg class="i" aria-hidden="true"><use href="#i-radar"/></svg></a>{{end}}</td>
       </tr>
     {{end}}
     </tbody>

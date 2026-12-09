@@ -138,7 +138,7 @@ func TestQueueV2SavedAndFreshExplainKeepTheirEvidence(t *testing.T) {
 	}
 	found := false
 	for _, line := range strings.Split(fresh.String(), "\n") {
-		if strings.Contains(line, "readiness") && strings.Contains(line, "value 0.50") {
+		if strings.Contains(line, "readiness") && strings.Contains(line, "value 0.42") {
 			found = true
 		}
 	}

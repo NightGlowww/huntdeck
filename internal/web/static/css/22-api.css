@@ -287,7 +287,8 @@ table.tokens td, table.tokens th { white-space: nowrap; }
   .try button { min-height: 44px; }
   .api-resource { min-height: 38px; }
   .ep-summary-main b { white-space: normal; }
-  .ep-path { flex-wrap: wrap; gap: 6px 8px; }
+  .ep-path { flex-wrap: wrap; align-items: flex-start; gap: 5px 8px; }
+  .ep-path code { flex: 1 1 100%; min-width: 0; max-width: 100%; font-size: calc(12.5px * var(--fs, 1)); line-height: 1.45; overflow-wrap: anywhere; }
   .console-tabs { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
   .console-tabs::-webkit-scrollbar { display: none; }
   .console-tab, .console-copy { min-height: 40px; padding: 0 12px; flex: none; }

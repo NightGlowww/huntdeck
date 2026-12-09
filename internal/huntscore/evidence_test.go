@@ -159,7 +159,7 @@ func TestEvidenceAgeBoundariesAndModel(t *testing.T) {
 			p.StatsAt = tc.at
 			p.Reports90d = ptr(1)
 			d := score(t, store.ScoreData{Programs: []store.ScoreProgram{p}})[1]
-			if d.Model != "huntscore-v3" || d.StatsStatus != tc.status || part(d, Competition).Known != tc.known {
+			if d.Model != "huntscore-v4" || d.StatsStatus != tc.status || part(d, Competition).Known != tc.known {
 				t.Errorf("model/evidence=%q/%q/%v", d.Model, d.StatsStatus, part(d, Competition).Known)
 			}
 		})
@@ -194,7 +194,7 @@ func TestMoneySourcesKeepTheirUnitsAndZeroPaidIsObserved(t *testing.T) {
 		t.Errorf("mixed source units lost: %+v", got.Comparisons)
 	}
 	text := strings.Join(got.Reasons, " ")
-	if !strings.Contains(text, "$1k") || strings.Contains(text, "$10k") || !strings.Contains(text, "€0 paid") {
+	if !strings.Contains(text, "$1k") || strings.Contains(text, "$10k") || !strings.Contains(text, "No payouts recorded in the last 90 days") {
 		t.Errorf("original source amounts/units were changed: %q", text)
 	}
 	if p.Currency != " usd " || p.StatsCurrency != "eur" {

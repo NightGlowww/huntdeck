@@ -244,7 +244,9 @@ func (c *Client) browserLogin(ctx context.Context) error {
 			if (document.title.includes('Just a moment')) return 'check';
 			const vis = s => { const e = document.querySelector(s); return e && e.offsetParent !== null };
 			if (!location.pathname.startsWith('/users/')) return 'in';
-			const err = [...document.querySelectorAll('form .error, form [role=alert], .flash-messages, .alert-danger, .flash-error')]
+			const shown = e => e && (e.offsetParent !== null || e.getClientRects().length > 0) && !e.classList.contains('sr-only') && e.getAttribute('aria-hidden') !== 'true';
+			const err = [...document.querySelectorAll('form .error, form [role=alert], [role=alert], .flash-messages, .flash-alert, .alert-danger, .flash-error, .daisy-helper-text--error, .spec-error-message, [data-testid*="error-message"]')]
+				.filter(shown)
 				.map(e => e.innerText.trim()).filter(Boolean)[0];
 			if (vis('#sign_in_totp_code')) return err ? 'error:' + err : '2fa';
 			if (vis('#sign_in_password')) return err ? 'error:' + err : 'login';
@@ -274,21 +276,53 @@ func (c *Client) browserLogin(ctx context.Context) error {
 				p.Tick(ctx, "#user_remember_me")
 				p.Remember(ctx)
 
-				return p.Press(ctx)
+				return clickHackerOneSubmit(ctx, p, "#sign_in_password")
 			}},
 			"2fa": {Sends: "the 2FA code", Do: func(ctx context.Context, p weblogin.Page) error {
 				code, err := s.account.Code(ctx)
 				if err != nil {
 					return err
 				}
+				p.Remember(ctx)
 				if err := p.Fill(ctx, "#sign_in_totp_code", code); err != nil {
 					return err
 				}
-				p.Remember(ctx)
 
-				return p.Press(ctx)
+				return clickHackerOneSubmit(ctx, p, "#sign_in_totp_code")
 			}},
 		},
 	}
 	return f.Run(ctx, s.host, Name, s.jar)
+}
+
+const findHackerOneSubmitJS = `((fieldSel) => {
+	const field = document.querySelector(fieldSel);
+	const scope = (field && field.closest('form')) || document;
+	const ok = e => !!e && e.getClientRects().length > 0 && !e.disabled && e.getAttribute('aria-disabled') !== 'true';
+	const explicit = [...scope.querySelectorAll('button[type=submit], input[type=submit], input[name=commit], button[name=commit], [data-testid="sign-in-button"]')].find(ok);
+	if (explicit) return explicit;
+	const implicit = [...scope.querySelectorAll('button')].find(e => ok(e) && e.type === 'submit' && !/oauth|google|github|gitlab|apple|saml|sso|show|hide|toggle|password|visibility/i.test((e.getAttribute('aria-label') || '') + ' ' + (e.title || '') + ' ' + (e.innerText || '')));
+	return implicit || null;
+})`
+
+// clickHackerOneSubmit submits HackerOne's form by clicking its enabled submit
+// control (the Remember-me tick before it can move focus off the input, leaving
+// Enter ignored). It falls back to refocusing the field and pressing Enter when
+// no enabled submit control can be found.
+func clickHackerOneSubmit(ctx context.Context, p weblogin.Page, fieldSel string) error {
+	q, _ := json.Marshal(fieldSel)
+	_, _ = p.WaitFor(ctx, findHackerOneSubmitJS+`(`+string(q)+`) ? 'ready' : ''`, 6*time.Second)
+	var marked bool
+	_ = p.Eval(ctx, `(() => {
+		for (const old of document.querySelectorAll('[data-huntdeck-h1-submit]')) old.removeAttribute('data-huntdeck-h1-submit');
+		const btn = `+findHackerOneSubmitJS+`(`+string(q)+`);
+		if (!btn) return false;
+		btn.setAttribute('data-huntdeck-h1-submit', '1');
+		return true;
+	})()`, &marked)
+	if marked {
+		return p.Click(ctx, `[data-huntdeck-h1-submit="1"]`)
+	}
+	_ = p.Focus(ctx, fieldSel)
+	return p.Press(ctx)
 }

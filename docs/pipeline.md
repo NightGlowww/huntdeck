@@ -83,6 +83,47 @@ capacity, node, confirmation and record-before-start guards still apply.
 - Selected-scope CLI tests cover the same host in two programs, empty selectors,
   and a confirm-first opinion that a program selection alone cannot approve.
 
+### Direct handoff from the program page
+
+`POST /programs/{platform}/{handle}/scan` (`internal/web/programscan.go`) is the
+Program head's "Scan in ScopeSentry" button: the same selected handoff as
+`/scan/now`, started where the hunter already is. It is not a second path:
+the handler calls `handOffSelection` → `scanhandoff.RunWith` (headroom, node,
+second opinion, project binding, recheck, record-before-start) and then
+`notify.ReportHandoff`, so a block, a confirm and a busy scanner behave exactly
+as on /scan.
+
+- **Opening the page never calls the scanner.** `programScanView` reads only
+  HuntDeck's tables (`ScanConfigRow`, `ScanSelectedCandidates`,
+  `ProgramScanHandoffCount`) and mints the return token; the button, the
+  "Scanned N" link and the setup link are all drawn from that. The scanner is
+  asked only when the form is posted.
+- **Only that program's reviewed, exact targets can go.** The form carries the
+  targets the page showed, `exact=1`, `program` and a `return_context` bound to
+  that list (`readScanPostContext`, purpose `handoff`). The handler refuses
+  with 400, before anything is created, a tampered or mismatched token, a
+  widened or narrowed list, another program's name, a missing `exact`, and an
+  empty target list. A program name alone never becomes "everything the
+  program has", and nothing falls back to the global backlog.
+- **Shown only when it could work.** Open, listed, not ignored, no pending
+  invite, scope visible and in-scope entries; a program whose rules forbid
+  automated testing shows a disabled button, and a stale form posted for it is
+  refused without calling the scanner. A read-only copy shows nothing and the
+  POST is 403.
+- **The result comes back to the same page** (same tab and filters) as
+  `scan_created` + `scan_targets`, `scan_busy` or `scan_error`, bounded to
+  `maxScanResultText` of valid UTF-8. The request drops those parameters
+  after reading them (`dropScanFlash`, and `cleanBackURL`), so a message never
+  rides along in a tab, a handoff link or the form's `from`.
+
+Guards (`internal/web/program_scan_test.go`): `TestProgramScanHandsOverExactTargetsAndComesBack`
+(zero scanner calls on GET, exactly the two in-scope targets plus the
+out-of-scope `ignore` on POST, records, flash and "Scanned 2"),
+`TestProgramScanRefusesAnythingButTheReviewedSelection` (removing the
+exact/targets guard turns it red: two tasks reach the scanner),
+`TestProgramScanButtonStates`, `TestProgramScanSecondOpinionAndBusyScannerCreateNothing`,
+`TestProgramScanFlashIsBounded`.
+
 ## 4. The report (internal/notify/handoff.go)
 
 `ReportHandoff` turns a `Summary` (or the error that stopped the batch) into
@@ -100,6 +141,7 @@ the page call it; the CLI prints to stdout instead.
 - /queue — the score, the reasons, and the "already handed to the scanner" marker.
 - /match — a scope check links to the queue and the scan page.
 - /programs/{p}/{h}?tab=scope — links to the queue (platform-filtered) and /scan.
+- /programs/{p}/{h} (every tab) — the head's Scan button hands that program's waiting targets over in place, and says "Scanned N" afterwards.
 - `huntdeck doctor` — the handoff line: nothing handed over yet / last handoff /
   stuck for N hours.
 - Notifications — two event kinds, routed by each channel's rules.
@@ -138,3 +180,11 @@ finished task again (removing that skip turns it red).
 | target rekey treated as delete + add | migrated identifier lost `added_at` and emitted fake `scope_added` | rekey preserves `added_at` without `scope_added` + `TestRekeyPreservesAddedAtWithoutFakeScopeAdded` |
 | first web sign-in after public listing | existing private programs and their scope marked new | sign-in after public listing keeps baseline + `TestFirstSignInAfterPublicListingDoesNotMarkExistingPrivatesNew` |
 | initial batch contamination in stored scope dates | old baseline assets appeared newly added in `fresh` and queue | migration repair clears contaminated batch dates + `TestMigration0087RepairsInitialBatchContamination` |
+| Bugcrowd's sparse accepted count read as a quiet program | a crowded program with few public accepted reports scored as low competition | competition is a soft maximum over submissions, accepted volume, hunters and saturation, with a low-accepted floor + `TestV4CrowdedBugcrowdGiantVsQuietSmallProgram` |
+| advertised-ceiling illusion | a large top bounty with no payout history outranked programs that actually pay | observed payouts outweigh the ceiling; no-payout and high-only dampeners + `TestV4AdvertisedCeilingVsActivePayerAndConfidence`, `TestV4ZeroRewardedMatureCeilingAndHighOnlyTiers` |
+| queue blind spots (own history, Signal, ID, quota, speed and duplicate cohorts) | targets ranked on a partial view: reports counted twice or not at all, trial-report programs ranked as open, one-signal cohorts | merged personal history, researcher-stats gates and multi-signal cohorts + `TestQueueV4MyReportsMergeAndNoDoubleCount`, `TestQueueV4ResearcherStatsGatingSignalAndID`, `TestQueueV4MultiSignalDuplicatesAndStaleGuard`, `TestQueueV4MultiSourceSpeedCohorts` |
+| a new reason or pill with no Chinese entry | a Chinese queue row showed an English sentence | catalog keys for every static and `%s` reason and pill + `TestQueueReasonsAreTranslated`, `TestParameterisedQueueReasonsAreTranslated`, `TestHuntScoreStaticReasonsAreTranslated`, `TestQueueTagsV4Pills` |
+| GObugfree quick poll overwrote the saved policy | the listing's one-line summary replaced the full policy fetched with the scope detail | the listing leaves `Policy` empty so the store keeps the stored one (`COALESCE(NULLIF(excluded.policy, ''), policy)`) + `internal/platform/gobugfree` tests |
+| program-page scan button widened to the program's whole backlog | a form with a program name but no reviewed targets scanned everything the program had, or another program's targets | handler requires this program, `exact=1` and named targets before any call + `TestProgramScanRefusesAnythingButTheReviewedSelection` |
+| opening a program page woke the scanner | the head asked ScopeSentry for templates or nodes on every GET | `programScanView` reads only HuntDeck tables + `TestProgramScanHandsOverExactTargetsAndComesBack` (scanner request count is 0 after GETs) |
+| scan outcome copied into links | the scope tab's handoff link and the form's `from` carried `scan_created`, so a stale message came back | `dropScanFlash` + `cleanBackURL` + the same test (no `scan_*` anywhere in the follow-up page) |

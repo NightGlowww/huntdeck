@@ -36,6 +36,10 @@ func TestSignInLines(t *testing.T) {
 			[]string{"ok ok API token: accepted", "ok ok Website login: signed in, renewed"}},
 		{"website rejected", nil, &platform.WebSession{Stuck: true, Failure: "bad password.", LastFailure: ago(time.Hour)}, nil,
 			[]string{"failed rejected Website login: refused | The service did not accept these credentials. Check the account details and save to retry."}},
+		{"website login stalled", []platform.Credential{{Name: "Website login", LastFail: ago(time.Minute), Failure: `hackerone: website login: the page didn't move on from login (still at "login" after 1m30s)`}}, nil, nil,
+			[]string{"failed failed Website login: failed | The login page did not advance. Open the login browser to check or finish signing in, then try again."}},
+		{"website login captcha", []platform.Credential{{Name: "Website login", LastFail: ago(time.Minute), Failure: `hackerone: website login: the page didn't move on from login (still at "login" after 1m30s; captcha challenge visible)`}}, nil, nil,
+			[]string{"failed failed Website login: failed | Complete the verification in the login browser, then try again."}},
 	}
 	s := &server{}
 	for _, tt := range tests {

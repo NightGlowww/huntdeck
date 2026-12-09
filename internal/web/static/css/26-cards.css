@@ -39,6 +39,9 @@
     background: var(--surface); font-size: calc(12px * var(--fs, 1)); line-height: 1.35; overflow-wrap: anywhere;
   }
   table.cards td[data-label]::before { content: attr(data-label); color: var(--muted); font: 500 calc(11px * var(--fs, 1)) var(--sans); flex: none; }
+  /* A badge value (state, project, type) is already a pill: the cell around it
+     drops its own border so the card doesn't show a pill inside a pill. */
+  table.cards td[data-label]:has(> .chip) { border-color: transparent; background: transparent; padding: 2px 0; gap: 6px; }
 }
 
 /* Mobile shell alignment, comfortable touch targets, and horizontally scrollable rails. */
@@ -60,4 +63,28 @@
   :is(.tabs, .stabs, .ptabs, .segs, .rsubnav)::-webkit-scrollbar { display: none; }
   :is(.tabs, .stabs, .ptabs, .segs, .rsubnav) > * { flex: none; white-space: nowrap; }
   .segs { width: max-content; max-width: 100%; }
+}
+
+/* Edge fades on the horizontal rails: a rail that scrolls shows a soft edge on the
+   side that has more. A mask on the rail itself, driven by its own scroll position,
+   so nothing is added to its width, no colour has to match the surface behind it
+   and every tap lands where it did. Sticky .ptabs is excluded because masking a
+   sticky bar makes its backdrop transparent and lets scrolled cards peek through.
+   Browsers without scroll-driven animations keep the plain rail. */
+@property --rail-l { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --rail-r { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes rail-fade {
+  0%   { --rail-l: 0px;  --rail-r: 28px; }
+  4%   { --rail-l: 28px; }
+  96%  { --rail-r: 28px; }
+  100% { --rail-l: 28px; --rail-r: 0px; }
+}
+@media (max-width: 700px) {
+  @supports (animation-timeline: scroll(self inline)) {
+    :is(.tabs, .stabs, .queue-filters, .rsubnav, .chipbar, .scope-bar nav.seg) {
+      animation: rail-fade linear both; animation-timeline: scroll(self inline);
+      -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--rail-l), #000 calc(100% - var(--rail-r)), transparent 100%);
+      mask-image: linear-gradient(to right, transparent 0, #000 var(--rail-l), #000 calc(100% - var(--rail-r)), transparent 100%);
+    }
+  }
 }

@@ -109,12 +109,12 @@ func (s *server) signInsWithContext(ctx context.Context, p PlatformInfo, latest 
 func credentialLine(c platform.Credential, poll *time.Time) signIn {
 	line := signIn{NameKey: c.Name}
 	switch {
-	case c.Failure != "":
+	case c.Failure != "" && c.Stuck:
 		line.State, line.LabelKey, line.Problem = "failed", "rejected", c.Failure
-		line.Parts = []signPart{{TextKey: "refused", When: c.LastFail}}
-		if c.Stuck {
-			line.Parts = append(line.Parts, signPart{TextKey: "save the connection settings to retry"})
-		}
+		line.Parts = []signPart{{TextKey: "refused", When: c.LastFail}, {TextKey: "save the connection settings to retry"}}
+	case c.Failure != "":
+		line.State, line.LabelKey, line.Problem = "failed", "failed", c.Failure
+		line.Parts = []signPart{{TextKey: "failed", When: c.LastFail}}
 	case c.LastOK != nil:
 		line.State, line.LabelKey, line.Parts = "ok", "ok", []signPart{{TextKey: "accepted", When: c.LastOK}}
 		if c.SignedIn != nil {
@@ -181,6 +181,9 @@ func connectionProblem(line *signIn, platformName string) {
 		}
 	case strings.Contains(problem, "captcha") || strings.Contains(problem, "challenge"):
 		line.ProblemKey = "Complete the verification in the login browser, then try again."
+		line.ActionKey, line.ActionURL = "Open login browser", "/settings?tab=browser"
+	case strings.Contains(problem, "didn't move on") || strings.Contains(problem, "still at "):
+		line.ProblemKey = "The login page did not advance. Open the login browser to check or finish signing in, then try again."
 		line.ActionKey, line.ActionURL = "Open login browser", "/settings?tab=browser"
 	case strings.Contains(problem, "password") || strings.Contains(problem, "credential") || strings.Contains(problem, "401") || strings.Contains(problem, "403"):
 		line.ProblemKey = "The service did not accept these credentials. Check the account details and save to retry."

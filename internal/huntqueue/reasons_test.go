@@ -1,6 +1,7 @@
 package huntqueue
 
 import (
+	"math"
 	"slices"
 	"testing"
 )
@@ -55,14 +56,14 @@ func TestSpecificAccessRequirementReasonsAndReadiness(t *testing.T) {
 	in.DisclosuresKnown = false
 
 	res := Score(in)
-	if got := readiness(in); got != 0.7 {
-		t.Fatalf("readiness with specific reqs = %v, want 0.7", got)
+	if got := readiness(in); math.Abs(got-0.15) > 1e-12 {
+		t.Fatalf("readiness with specific reqs = %v, want 0.15", got)
 	}
 	// Specific reqs alone without NeedsAccessReview also lower readiness identically.
 	inNoReview := in
 	inNoReview.NeedsAccessReview = false
-	if got := readiness(inNoReview); got != 0.7 {
-		t.Fatalf("readiness without NeedsAccessReview = %v, want 0.7", got)
+	if got := readiness(inNoReview); math.Abs(got-0.15) > 1e-12 {
+		t.Fatalf("readiness without NeedsAccessReview = %v, want 0.15", got)
 	}
 
 	for _, want := range []struct {

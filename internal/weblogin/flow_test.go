@@ -443,3 +443,59 @@ func TestPageFillClearsPrefilledValue(t *testing.T) {
 		t.Fatalf("Fill on pre-filled input: %v", err)
 	}
 }
+
+func TestFlowNextStepWaitReportsStuckHint(t *testing.T) {
+	if _, err := browser.Find(""); err != nil {
+		t.Skip("no Chrome:", err)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<!doctype html><title>Sign in</title><body><form>
+			<input id="u" value="secret-email@example.com">
+			<input type="password" id="p" value="super-secret-password">
+			<div class="cf-turnstile" style="width:300px;height:65px">Turnstile</div>
+			<button type="submit" disabled>Sign in</button>
+		</form></body>`)
+	}))
+	defer srv.Close()
+
+	ctx := context.Background()
+	host := NewHost(Chrome{Headless: true})
+	defer func() { _ = host.Close() }()
+
+	f := Flow{
+		Who:      "test: login",
+		Start:    srv.URL + "/users/sign_in",
+		Step:     "document.getElementById('p') ? 'login' : ''",
+		StepWait: 1200 * time.Millisecond,
+		Timeout:  10 * time.Second,
+		Pause: func(ctx context.Context, d time.Duration) error {
+			tm := time.NewTimer(min(d, 100*time.Millisecond))
+			defer tm.Stop()
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-tm.C:
+				return nil
+			}
+		},
+		Acts: map[string]Act{
+			"login": {Do: func(context.Context, Page) error { return nil }},
+		},
+	}
+	err := f.Run(ctx, host, "stuck-hint", nil)
+	if err == nil {
+		t.Fatal("expected StepWait timeout error, got nil")
+	}
+	msg := err.Error()
+	for _, want := range []string{"captcha challenge visible", "submit button disabled", "path /users/sign_in", `title "Sign in"`} {
+		if !strings.Contains(msg, want) {
+			t.Errorf("error %q missing %q", msg, want)
+		}
+	}
+	for _, leak := range []string{"secret-email@example.com", "super-secret-password"} {
+		if strings.Contains(msg, leak) {
+			t.Errorf("error leaked credential/input value %q: %q", leak, msg)
+		}
+	}
+}

@@ -21,17 +21,17 @@ import (
 // Weights of the geometric mean. They read as "how much a factor costs when it
 // is ten times worse": w=0.15 means 0.1^0.15 ≈ 0.71, a 29% cut.
 const (
-	wQuality   = 0.28
-	wMoney     = 0.24
-	wSpeed     = 0.14
-	wDup       = 0.14
+	wQuality   = 0.24
+	wMoney     = 0.22
+	wDup       = 0.16
+	wSpeed     = 0.12
 	wFresh     = 0.10
-	wSurface   = 0.05
-	wReadiness = 0.05
+	wReadiness = 0.09
+	wSurface   = 0.07
 )
 
 // ModelVersion identifies the evidence and normalization contract of this ranking.
-const ModelVersion = "huntqueue-v3"
+const ModelVersion = "huntqueue-v4"
 
 // PayoutCapUSD is where the money factor saturates: $10,000 scores 1.0.
 const PayoutCapUSD = 10000
@@ -51,34 +51,48 @@ const (
 
 // Inputs is one target on one program, as the store already has it.
 type Inputs struct {
-	Kind              string
-	ProgramValue      float64 // HuntScore without the freshness part, 0..100
-	PayoutUSD         float64 // supported best case for this target, in USD
-	ProgramKnown      bool
-	PayoutKnown       bool // true includes a documented zero payout
-	BountyKnown       bool
-	BountyEligible    bool
-	PayoutBasis       string // target, program, unknown_currency, or unknown
-	SpeedKnown        bool   // zero days is a known same-day acceptance, not missing
-	DisclosuresKnown  bool   // a complete, recent disclosure history was fetched
-	PersonalKnown     bool
-	AccessKnown       bool
-	NeedsAccessReview bool
-	ReqMinSignal      float64
-	ReqIDVerified     bool
-	ReqCleared        bool
-	ReqApplication    bool
-	ReqEEA            bool
-	MedianDays        float64 // median days to accept; 0 when unknown
-	Disclosed365      int     // disclosed reports in the last year
-	InScope           int     // assets in scope in this program
-	AddedAt           time.Time
-	Now               time.Time
-	Flips             int    // pause/reopen flips in the window
-	NeedsCreds        bool   // credentials must be requested
-	NoAutomation      bool   // automation banned: hand testing only
-	HandedOff         bool   // the scanner already has this target
-	ScanState         string // what it said last: running, done, failed, gone, or "" unread
+	Kind                 string
+	ProgramValue         float64 // HuntScore without the freshness part, 0..100
+	PayoutUSD            float64 // supported best case for this target, in USD
+	TypicalPayoutUSD     float64 // typical/average payout for this target or program, in USD
+	HighOnlyTiers        bool    // only High/Critical severities pay bounties
+	ZeroRecentPayout     bool    // mature paying program with zero recent payouts recorded
+	ProgramKnown         bool
+	PayoutKnown          bool // true includes a documented zero payout
+	BountyKnown          bool
+	BountyEligible       bool
+	PayoutBasis          string // target, program, unknown_currency, or unknown
+	SpeedKnown           bool   // zero days is a known same-day acceptance, not missing
+	SpeedBasis           string // accepted, triage, validation, first_response, or ""
+	DisclosuresKnown     bool   // a complete, recent disclosure history was fetched
+	DupKnown             bool   // at least one fresh duplicate/competition signal is known
+	PersonalKnown        bool
+	AccessKnown          bool
+	NeedsAccessReview    bool
+	ReqMinSignal         float64
+	ReqIDVerified        bool
+	ReqCleared           bool
+	ReqApplication       bool
+	ReqEEA               bool
+	IDVerifiedMet        bool
+	IDVerifiedUnmet      bool
+	SignalMet            bool
+	SignalUnmet          bool
+	ReportQuotaExhausted bool
+	StandardsExclusions  int
+	MedianDays           float64 // median days to accept (or fallback response/triage days); 0 when unknown
+	Disclosed365         int     // disclosed reports in the last year
+	Reports90d           int     // reports submitted in the last 90 days
+	HuntersCount         int     // active/thanked hunters on the program
+	KnownIssuesUnique    int     // distinct known issues (saturation)
+	InScope              int     // assets in scope in this program
+	AddedAt              time.Time
+	Now                  time.Time
+	Flips                int    // pause/reopen flips in the window
+	NeedsCreds           bool   // credentials must be requested
+	NoAutomation         bool   // automation banned: hand testing only
+	HandedOff            bool   // the scanner already has this target
+	ScanState            string // what it said last: running, done, failed, gone, or "" unread
 
 	// Platform ranks, 0..1, when the caller has them (1 = cleanest / fastest).
 	// Zero means "no rank": the absolute value is used instead.
@@ -113,8 +127,8 @@ type Result struct {
 // personalPrior is the hit rate assumed before anyone has reported here.
 const personalPrior = 0.25
 
-// shrinkage: eight reports weigh as much as the prior.
-const priorWeight = 8
+// shrinkage: four reports weigh as much as the prior.
+const priorWeight = 4
 
 // Score ranks one target. A gated target gets Gate set and Score 0: it is
 // listed with its reason instead of being ranked.
@@ -128,11 +142,13 @@ func Score(in Inputs) Result {
 }
 
 func gateOf(in Inputs) Gate {
-	// Only "there is nothing to hunt" is a gate here. A program whose score
-	// minus its freshness part comes out negative (a fresh program scoring low)
-	// is still huntable: it must score low, not disappear.
+	// Gate when there is nothing in scope, or when personal platform gates
+	// (exhausted report quota or unmet mandatory ID verification) block submission.
 	if in.InScope <= 0 {
 		return GateNoScope
+	}
+	if in.ReportQuotaExhausted || in.IDVerifiedUnmet {
+		return GateRequirements
 	}
 	return GateNone
 }
@@ -235,25 +251,64 @@ func hasSpecificAccessReqs(in Inputs) bool {
 		(in.ReqMinSignal > 0 && !math.IsInf(in.ReqMinSignal, 0))
 }
 
-// readiness: 1.0 open, 0.7 credentials or access requirements to satisfy,
-// 0.5 hand testing only, and a further 0.8 when the program keeps flipping
-// between paused and open: a target that may be gone tomorrow is not ready to
-// start today.
+func hasUnmetSpecificAccessReqs(in Inputs) bool {
+	return (in.ReqIDVerified && !in.IDVerifiedMet) ||
+		in.ReqCleared ||
+		in.ReqApplication ||
+		in.ReqEEA ||
+		(in.ReqMinSignal > 0 && !math.IsInf(in.ReqMinSignal, 0) && !in.SignalMet)
+}
+
+// readiness applies multiplicative blockers floored at 0.15, keeping confirmed
+// requirements and unmet standing distinct from uncertain access metadata.
 func readiness(in Inputs) float64 {
 	r := 1.0
-	if !in.AccessKnown || in.NeedsAccessReview || hasSpecificAccessReqs(in) {
-		r = 0.7
+	unmetReq := false
+	if in.ReqIDVerified && !in.IDVerifiedMet {
+		r *= 0.70
+		unmetReq = true
+	}
+	if in.ReqCleared {
+		r *= 0.65
+		unmetReq = true
+	}
+	if in.ReqApplication {
+		r *= 0.65
+		unmetReq = true
+	}
+	if in.ReqEEA {
+		r *= 0.70
+		unmetReq = true
+	}
+	if in.ReqMinSignal > 0 && !math.IsInf(in.ReqMinSignal, 0) && !in.SignalMet {
+		if in.SignalUnmet {
+			r *= 0.35
+		} else {
+			r *= 0.70
+		}
+		unmetReq = true
+	}
+	appliedReview := false
+	if !unmetReq && !in.IDVerifiedMet && !in.SignalMet && in.NeedsAccessReview {
+		r *= 0.70
+		appliedReview = true
+	}
+	if !unmetReq && !appliedReview && !in.AccessKnown {
+		r *= 0.85
 	}
 	if in.NeedsCreds {
-		r = 0.7
-	}
-	if in.Flips >= 4 {
-		r *= 0.8
+		r *= 0.70
 	}
 	if in.NoAutomation {
-		r = math.Min(r, 0.5)
+		r *= 0.50
 	}
-	return r
+	if in.Flips >= 4 {
+		r *= 0.80
+	}
+	if in.StandardsExclusions > 0 {
+		r *= 0.75
+	}
+	return math.Max(0.15, r)
 }
 
 // personal is a multiplier that is constant until the hunter has a record
@@ -263,9 +318,7 @@ func personal(in Inputs) float64 {
 	n := max(0, in.SubmittedTotal)
 	valid := max(0, min(in.ValidReports, n))
 	rate := (float64(valid) + priorWeight*personalPrior) / (float64(n) + priorWeight)
-	// Dividing by the maximum multiplier preserves relative preferences while
-	// bounding every factor at 1. The old multiplier could produce 117.8/100.
-	return (0.8 + 0.4*rate) / 1.2
+	return 0.50 + 0.50*(rate/(rate+personalPrior))
 }
 
 func reasons(in Inputs) []Reason {
@@ -294,8 +347,8 @@ func reasons(in Inputs) []Reason {
 	if in.NeedsCreds {
 		out = append(out, Reason{Key: "credentials have to be requested"})
 	}
-	hasReq := hasSpecificAccessReqs(in)
-	if in.ReqIDVerified {
+	hasUnmetReq := hasUnmetSpecificAccessReqs(in)
+	if in.ReqIDVerified && !in.IDVerifiedMet {
 		out = append(out, Reason{Key: "identity verification required"})
 	}
 	if in.ReqApplication {
@@ -307,18 +360,26 @@ func reasons(in Inputs) []Reason {
 	if in.ReqCleared {
 		out = append(out, Reason{Key: "background check required"})
 	}
-	if in.ReqMinSignal > 0 && !math.IsInf(in.ReqMinSignal, 0) {
-		out = append(out, Reason{Key: "minimum signal %s required", Args: []string{strconv.FormatFloat(in.ReqMinSignal, 'f', -1, 64)}})
+	if in.ReqMinSignal > 0 && !math.IsInf(in.ReqMinSignal, 0) && !in.SignalMet {
+		sig := strconv.FormatFloat(in.ReqMinSignal, 'f', -1, 64)
+		if in.SignalUnmet {
+			out = append(out, Reason{Key: "below minimum signal %s: trial reports only", Args: []string{sig}})
+		} else {
+			out = append(out, Reason{Key: "minimum signal %s required", Args: []string{sig}})
+		}
 	}
-	if !in.NoAutomation && !in.NeedsCreds && !hasReq {
+	if !in.NoAutomation && !in.NeedsCreds && !hasUnmetReq {
 		switch {
-		case in.NeedsAccessReview:
+		case in.NeedsAccessReview && !in.IDVerifiedMet && !in.SignalMet:
 			out = append(out, Reason{Key: "check the program's access requirements before testing"})
 		case !in.AccessKnown:
 			out = append(out, Reason{Key: "access requirements are unknown: check the program first"})
 		default:
 			out = append(out, Reason{Key: "no additional access requirements are recorded"})
 		}
+	}
+	if in.StandardsExclusions > 0 {
+		out = append(out, Reason{Key: "opted out of %s platform standards", Args: []string{fmt.Sprint(in.StandardsExclusions)}})
 	}
 	switch {
 	case in.BountyKnown && !in.BountyEligible:
@@ -336,14 +397,36 @@ func reasons(in Inputs) []Reason {
 	default:
 		out = append(out, Reason{Key: "target reward is unknown"})
 	}
+	if in.HighOnlyTiers {
+		out = append(out, Reason{Key: "only high and critical severities pay bounties"})
+	}
+	if in.ZeroRecentPayout {
+		out = append(out, Reason{Key: "no payouts recorded in the last 90 days"})
+	}
 	switch {
-	case in.SpeedKnown || in.MedianDays > 0:
-		out = append(out, Reason{Key: "accepted in a median of %s days", Args: []string{fmt.Sprintf("%.0f", in.MedianDays)}})
+	case (in.SpeedKnown || in.MedianDays > 0) && !math.IsNaN(in.MedianDays) && !math.IsInf(in.MedianDays, 0) && in.MedianDays >= 0:
+		key := "accepted in a median of %s days"
+		switch in.SpeedBasis {
+		case "triage":
+			key = "triaged in about %s days"
+		case "validation":
+			key = "validated in about %s days"
+		case "first_response":
+			key = "first response in about %s days"
+		}
+		out = append(out, Reason{Key: key, Args: []string{fmt.Sprintf("%.0f", in.MedianDays)}})
 	case in.SpeedRank > 0:
 		out = append(out, Reason{Key: "acceptance speed not published: platform median used"})
 	}
-	if in.Disclosed365 > 0 && in.InScope > 0 {
-		out = append(out, Reason{Key: "%s disclosures over %s assets: expect duplicates", Args: []string{fmt.Sprint(in.Disclosed365), fmt.Sprint(in.InScope)}})
+	if in.InScope > 0 {
+		switch {
+		case in.Disclosed365 > 0:
+			out = append(out, Reason{Key: "%s disclosures over %s assets: expect duplicates", Args: []string{fmt.Sprint(in.Disclosed365), fmt.Sprint(in.InScope)}})
+		case in.Reports90d > 0:
+			out = append(out, Reason{Key: "%s reports in 90 days over %s assets", Args: []string{fmt.Sprint(in.Reports90d), fmt.Sprint(in.InScope)}})
+		case in.HuntersCount > 0:
+			out = append(out, Reason{Key: "%s hunters over %s assets", Args: []string{fmt.Sprint(in.HuntersCount), fmt.Sprint(in.InScope)}})
+		}
 	}
 	if !in.AddedAt.IsZero() && !in.Now.IsZero() && in.AddedAt.After(in.Now) {
 		out = append(out, Reason{Key: "target date is in the future: freshness is unknown"})
@@ -351,8 +434,12 @@ func reasons(in Inputs) []Reason {
 		days := int(in.Now.Sub(in.AddedAt).Hours() / 24)
 		out = append(out, Reason{Key: "target added %s days ago", Args: []string{fmt.Sprint(max(days, 0))}})
 	}
-	if !in.DisclosuresKnown {
+	if !in.DisclosuresKnown && !in.DupKnown {
 		out = append(out, Reason{Key: "disclosure coverage is incomplete: absence is not low competition"})
+	}
+	if in.SubmittedTotal > 0 {
+		valid := max(0, min(in.ValidReports, in.SubmittedTotal))
+		out = append(out, Reason{Key: "your history here: %s valid of %s reports", Args: []string{fmt.Sprint(valid), fmt.Sprint(in.SubmittedTotal)}})
 	}
 	return out
 }
@@ -429,11 +516,22 @@ func Explain(in Inputs) (float64, []Factor) {
 // stored score disagree with its factor breakdown.
 func evaluate(in Inputs) (float64, []Factor) {
 	m := money(in.PayoutUSD)
+	if in.TypicalPayoutUSD > 0 && !math.IsNaN(in.TypicalPayoutUSD) && !math.IsInf(in.TypicalPayoutUSD, 0) {
+		m = 0.50*m + 0.50*money(in.TypicalPayoutUSD)
+	}
 	if in.PayoutBasis == "program" {
 		m = 0.35
 	}
 	if (in.BountyKnown && !in.BountyEligible) || (in.PayoutKnown && in.PayoutUSD == 0) {
 		m = 0.01
+	}
+	if m > 0.01 {
+		if in.HighOnlyTiers {
+			m *= 0.85
+		}
+		if in.ZeroRecentPayout {
+			m *= 0.65
+		}
 	}
 	quality := in.ProgramValue
 	if !in.ProgramKnown && quality == 0 {
@@ -443,11 +541,11 @@ func evaluate(in Inputs) (float64, []Factor) {
 	factors := []Factor{
 		{Name: "quality", Value: clamp01(quality / 100), Weight: wQuality, Known: in.ProgramKnown},
 		{Name: "money", Value: m, Weight: wMoney, Known: in.PayoutKnown || (in.PayoutUSD > 0 && in.PayoutBasis == "") || (in.BountyKnown && !in.BountyEligible)},
-		{Name: "speed", Value: speed(in), Weight: wSpeed, Known: in.SpeedKnown || in.MedianDays > 0, Samples: in.SpeedSamples},
-		{Name: "duplicates", Value: duplicates(in), Weight: wDup, Known: in.DisclosuresKnown, Samples: in.DupSamples},
+		{Name: "speed", Value: speed(in), Weight: wSpeed, Known: in.SpeedKnown || in.SpeedRankKnown || in.MedianDays > 0, Samples: in.SpeedSamples},
+		{Name: "duplicates", Value: duplicates(in), Weight: wDup, Known: in.DupKnown || in.DisclosuresKnown || in.DupRankKnown, Samples: in.DupSamples},
 		{Name: "freshness", Value: freshness(in), Weight: wFresh, Known: !in.AddedAt.IsZero() && !in.Now.IsZero() && !in.AddedAt.After(in.Now)},
 		{Name: "surface", Value: surf, Weight: wSurface, Known: surfKnown},
-		{Name: "readiness", Value: readiness(in), Weight: wReadiness, Known: in.AccessKnown || in.NoAutomation || in.NeedsCreds || hasSpecificAccessReqs(in)},
+		{Name: "readiness", Value: readiness(in), Weight: wReadiness, Known: in.AccessKnown || in.NoAutomation || in.NeedsCreds || hasSpecificAccessReqs(in) || in.StandardsExclusions > 0},
 		{Name: "personal", Value: personal(in), Weight: 1, Known: in.PersonalKnown || in.SubmittedTotal > 0, Samples: max(0, in.SubmittedTotal)},
 	}
 	score := 100.0

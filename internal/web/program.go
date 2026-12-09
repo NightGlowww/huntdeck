@@ -123,6 +123,10 @@ type programData struct {
 	// and TermsReturn is the local page URL to redirect back to after accepting.
 	AcceptsTerms bool
 	TermsReturn  string
+	// Scan is the head's ScopeSentry action, read from HuntDeck's own tables
+	// only; nil in a read-only copy. ScanFlash is what a scan POST reported.
+	Scan      *programScanView
+	ScanFlash programScanFlash
 }
 
 // programTab is one of a program page's tabs.
@@ -219,6 +223,11 @@ func (s *server) program(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	d.splitEntries()
+	// The scan outcome is read once, here, and then dropped from the request:
+	// every link built from the request below (the scope tab's handoff link,
+	// the feedback address) then comes out without a stale message.
+	d.Scan, d.ScanFlash = s.programScanView(ctx, r, &d)
+	dropScanFlash(r)
 	// The Notes tab's text and when it was last saved: kept by HuntDeck, so it
 	// survives a browser or a second device.
 	if note, at, err := s.Store.ProgramNote(ctx, p.ID); err == nil {
@@ -461,6 +470,10 @@ func cleanBackURL(r *http.Request) string {
 	q := r.URL.Query()
 	q.Del("msg")
 	q.Del("err")
+	// The scan outcome is a one-time message: never part of a link back.
+	for _, k := range programScanFlashKeys {
+		q.Del(k)
+	}
 	if enc := q.Encode(); enc != "" {
 		return r.URL.Path + "?" + enc
 	}

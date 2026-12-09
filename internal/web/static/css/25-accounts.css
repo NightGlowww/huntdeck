@@ -221,7 +221,7 @@
 }
 @media (max-width: 959px) {
   .acct-workbench { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-  .acct-rail { position: relative; display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; overflow-x: auto;
+  .acct-rail { position: relative; top: auto; z-index: auto; display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; overflow-x: auto;
     max-width: 100%; padding: 8px; scrollbar-width: none; -webkit-overflow-scrolling: touch;
     scroll-snap-type: x proximity; scroll-padding-inline: 8px 36px; }
   .acct-rail::-webkit-scrollbar { display: none; }

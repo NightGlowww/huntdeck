@@ -113,10 +113,10 @@ func TestCompetitionRanksCrowdingWithinThePlatform(t *testing.T) {
 	if c(6).Score != 50 {
 		t.Errorf("alone on its platform ranks in the middle, got %v", c(6).Score)
 	}
-	if r := c(1).Reasons[0]; r != "10 reports in 90 days for 10 in-scope assets: quieter than 88% of HackerOne programs" {
+	if r := c(1).Reasons[0]; r != "10 reports in 90 days for 10 in-scope assets: quieter than 75% of HackerOne programs" {
 		t.Errorf("reason = %q", r)
 	}
-	if r := c(2).Reasons[0]; r != "300 reports in 90 days for 10 in-scope assets: busier than 75% of HackerOne programs" {
+	if r := c(2).Reasons[0]; r != "300 reports in 90 days for 10 in-scope assets: busier than 67% of HackerOne programs" {
 		t.Errorf("busy reason = %q", r)
 	}
 }
@@ -151,7 +151,7 @@ func TestPayoutAndResponse(t *testing.T) {
 	rich.ValidationHours, poor.ValidationHours = ptr(24.0), ptr(240.0)
 	vdp.OffersBounty = false
 	s := score(t, store.ScoreData{Programs: []store.ScoreProgram{rich, poor, vdp, silent}})
-	if p := part(s[1], Payout); p.Score != 75 || p.Reasons[0] != "Bounties up to $15k (top 25% on Bugcrowd)" {
+	if p := part(s[1], Payout); p.Score != 37.9 || p.Reasons[0] != "Bounties up to $15k (top 38% on Bugcrowd)" {
 		t.Errorf("rich payout = %+v", p)
 	}
 	paidMore := prog(5, "yeswehack")
@@ -341,10 +341,10 @@ func TestCompetitionBusyRecentLaunchDoesNotGetQuietBoost(t *testing.T) {
 	if strings.Contains(strings.Join(bc.Reasons, "|"), "not picked over yet") {
 		t.Errorf("busy recent launch contradicted high crowding: %+v", bc)
 	}
-	if bc.Score != 25 {
-		t.Errorf("busy recent launch score = %v, want 25 (no +10 boost)", bc.Score)
+	if bc.Score != 37.5 {
+		t.Errorf("busy recent launch score = %v, want 37.5 (no +10 boost)", bc.Score)
 	}
-	if !strings.Contains(strings.Join(uc.Reasons, "|"), "not picked over yet") || uc.Score != unknownScore+10 {
+	if !strings.Contains(strings.Join(uc.Reasons, "|"), "not picked over yet") || uc.Score != unknownScore+5 {
 		t.Errorf("unknown crowding recent launch should keep boost: %+v", uc)
 	}
 }

@@ -73,6 +73,9 @@ type scoredQueueInput struct {
 }
 
 func betterQueueInput(a, b scoredQueueInput) bool {
+	if (a.Result.Gate == huntqueue.GateNone) != (b.Result.Gate == huntqueue.GateNone) {
+		return a.Result.Gate == huntqueue.GateNone
+	}
 	if a.Result.Score != b.Result.Score {
 		return a.Result.Score > b.Result.Score
 	}
@@ -230,7 +233,7 @@ func (s *Store) eachQueueCandidate(ctx context.Context, now time.Time, visit fun
 		if err := json.Unmarshal([]byte(raw), &entries); err != nil {
 			return nil, fmt.Errorf("queue scope evidence: %w", err)
 		}
-		candidate.PayoutUSD, candidate.PayoutKnown, candidate.BountyEligible, candidate.PayoutBasis = queueReward(p, in.Value, entries)
+		candidate.PayoutUSD, candidate.TypicalPayoutUSD, candidate.PayoutKnown, candidate.BountyEligible, candidate.HighOnlyTiers, candidate.PayoutBasis = queueReward(p, in.Value, entries)
 		candidate.BountyKnown = true
 		if err := visit(candidate); err != nil {
 			return nil, err

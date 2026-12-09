@@ -136,15 +136,17 @@
 .plist-table th.c-new { width: 80px; }
 .plist-table th.c-req { width: 124px; }
 /* The last column opens the program on its platform. */
-.plist-table th.c-open { width: 40px; }
-.plist-table td.c-open { padding-left: 4px; padding-right: 10px; text-align: center; }
+/* Room for the ScopeSentry link beside the platform link. */
+.plist-table th.c-open { width: 68px; }
+.plist-table td.c-open { padding-left: 4px; padding-right: 10px; text-align: center; white-space: nowrap; }
 /* A pending invitation's Accept button, labelled at every width (as on
    the hunt board), with the link out beside it. */
 .accept-form { display: inline-flex; vertical-align: middle; }
-.plist-table.has-accept th.c-open { width: 140px; }
+.plist-table.has-accept th.c-open { width: 168px; }
 .plist-table.has-accept td.c-open { text-align: right; white-space: nowrap; }
 .plist-table .accept-btn { width: auto; padding: 0 9px; }
 .plist-table .accept-form + .open-ext { display: inline-grid; margin-left: 4px; vertical-align: middle; }
+.plist-table td.c-open .open-ext + .open-ext { margin-left: 2px; vertical-align: middle; }
 .open-ext { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; color: var(--muted); }
 .open-ext:hover { background: var(--row-hover); color: var(--accent); }
 .open-ext .i { width: 15px; height: 15px; }
@@ -269,6 +271,7 @@
   .plist-table.cards td.charted .v { display: inline; }
   .plist-table.cards td:has(> .v > .zero:only-child) { display: none; }
   .plist-table.cards .avg-under { display: inline; margin-left: 6px; }
+  .plist-table.cards tr:has(td.c-bounty .avg-under) td.c-avg { display: none; } /* the Bounty line already carries the average */
   .plist-table.cards .h90 { display: inline; margin-left: 6px; }
 }
 /* The Targets list's tick column (select all, copy the ticked ones). */
@@ -293,7 +296,7 @@
 
 /* A chip row's own label (the Scope tab's two rows: type, then when it was
    added), so the second row reads as a filter rather than more types. */
-.chipbar-label { align-self: center; margin-right: 2px; color: var(--muted); font-size: calc(12px * var(--fs, 1)); }
+.chipbar-label { flex: none; align-self: center; margin-right: 2px; white-space: nowrap; color: var(--muted); font-size: calc(12px * var(--fs, 1)); }
 
 /* A quick-filter chip's count (Scope changes N): separated, and a little
    quieter than the label, so the label doesn't read as one word. */
@@ -315,6 +318,8 @@
   .activef .quick, .activef .sorts { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; max-width: 100%; padding-bottom: 2px; }
   .activef .quick::-webkit-scrollbar, .activef .sorts::-webkit-scrollbar { display: none; }
   .activef .qv, .activef .sortopt { flex: none; white-space: nowrap; min-height: 34px; display: inline-flex; align-items: center; }
+  .activef :is(button.link, a.link), .activef .tb-menu > summary { min-height: 38px; display: inline-flex; align-items: center; padding: 4px 10px; }
+  .tb-menu .menu :is(a, button) { min-height: 42px; display: flex; align-items: center; }
   .plist-table tbody td { padding-block: 0; }
   .plist-table.cards tbody tr { gap: 8px 10px; padding: 14px; }
   .plist-table.cards td[data-label] { padding: 4px 8px; border: 1px solid var(--border); border-radius: var(--radius-badge); background: var(--surface-2); font-size: calc(12px * var(--fs, 1)); }

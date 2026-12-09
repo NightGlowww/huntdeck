@@ -25,10 +25,12 @@
 .md blockquote { padding: 2px 0 2px 14px; border-left: 3px solid var(--border-2); color: var(--text-2); }
 .md table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; }
 .md th, .md td { padding: 5px 10px; border: 1px solid var(--border); }
-/* A policy's tables fit a phone: headings wrap like cells (the tables
-   stylesheet keeps them on one line), and long words break. */
-.md th { white-space: normal; }
-.md th, .md td { overflow-wrap: anywhere; }
+/* A policy's tables scroll sideways inside their own box rather than squeezing
+   a heading or a word into one letter per line: headings keep their line, cells
+   wrap between words and break only a word that cannot fit (a long link). */
+.md th { white-space: nowrap; background: var(--surface-2); }
+.md td { overflow-wrap: break-word; word-break: normal; }
+.md td a { overflow-wrap: anywhere; }
 .md hr { border: 0; border-top: 1px solid var(--border); margin: 1.2em 0; }
 .exclusions { margin: 0; padding: 4px 18px 14px 36px; }
 .exclusions li { padding: 6px 0; }
@@ -48,6 +50,8 @@ td.notes details .pre { margin-top: 6px; }
 .when.fresh, .fresh { color: var(--good); }
 @media (max-width: 700px) {
   td.asset, td.notes { min-width: 0; }
+  .md th, .md td { padding: 6px 10px; font-size: calc(12.5px * var(--fs, 1)); }
+  .md td { min-width: 84px; }
   .pstats .kv > div { padding: 10px 14px; }
   .pstats .kv dd { white-space: normal; overflow-wrap: anywhere; }
 }

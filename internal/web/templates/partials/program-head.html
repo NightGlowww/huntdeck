@@ -60,9 +60,26 @@
       {{else}}<button type="submit" name="ignored" value="1" class="ghost" title="{{T "Leave it out of lists, target exports, HuntScore picks and alerts"}}">{{T "Ignore"}}</button>{{end}}
     </form>
     {{if and $own (not $p.RemovedAt)}}<a class="button secondary" href="/programs/independent/{{$p.Handle}}/edit"><svg class="i" aria-hidden="true"><use href="#i-edit"/></svg>{{T "Edit"}}</a>{{end}}
+    {{with .Scan}}{{if .Show}}{{if .ManualOnly}}<button type="button" class="button secondary scan-cta" disabled title="{{T "This program's rules forbid automated testing, so HuntDeck will not hand it to a scanner"}}"><svg class="i" aria-hidden="true"><use href="#i-radar"/></svg>{{T "Scan in ScopeSentry"}}</button>
+    {{else if .Ready}}<form class="scan-now-form" method="post" action="/programs/{{$p.Platform}}/{{$p.Handle}}/scan" data-busy="{{T "Handing over…"}}" data-stay-busy>
+      <input type="hidden" name="return_context" value="{{.ReturnContext}}">
+      <input type="hidden" name="selected" value="1">
+      <input type="hidden" name="exact" value="1">
+      <input type="hidden" name="program" value="{{.Program}}">
+      {{range .Targets}}<input type="hidden" name="target" value="{{.}}">{{end}}
+      <input type="hidden" name="from" value="{{.BackURL}}">
+      <button type="submit" class="button scan-cta" title="{{T "Hand this program's waiting in-scope targets to ScopeSentry as scan tasks, once"}}" data-confirm="{{TF "Create scan tasks for these %d targets now?" .Waiting}}"><svg class="i" aria-hidden="true"><use href="#i-radar"/></svg>{{T "Scan in ScopeSentry"}} <em>{{num .Waiting}}</em></button>
+    </form>
+    {{else if and .ConfigReady (gt .HandedOff 0)}}<a class="button secondary scan-done" href="{{.PreviewURL}}" title="{{T "This program's targets already handed to ScopeSentry: open the handoff history"}}"><svg class="i" aria-hidden="true"><use href="#i-radar"/></svg>{{T "Scanned"}} <em>{{num .HandedOff}}</em></a>
+    {{else}}<a class="button secondary scan-setup" href="{{.PreviewURL}}" title="{{if .ConfigReady}}{{T "Nothing of this program is waiting for a scan"}}{{else}}{{T "Connect ScopeSentry and choose a template and node to scan from here"}}{{end}}"><svg class="i" aria-hidden="true"><use href="#i-radar"/></svg>{{if .ConfigReady}}{{T "Scan in ScopeSentry"}}{{else}}{{T "Set up scanning"}}{{end}}</a>
+    {{end}}{{end}}{{end}}
     <a class="button" href="{{$p.URL}}" target="_blank" rel="noopener noreferrer nofollow">{{if $own}}{{T "Open program page"}}{{else}}{{TF "Open on %s" (platformLabel $p.Platform)}}{{end}}<svg class="i" aria-hidden="true"><use href="#i-external"/></svg></a>
   </div>
 </header>
+{{with .ScanFlash}}{{if gt .Created 0}}<p class="flash ok" role="status">{{TF "Created %d scan task(s) for %d target(s)." .Created .Targets}} <a class="link" href="{{if $.Data.Scan}}{{$.Data.Scan.PreviewURL}}{{else}}/scan{{end}}">{{T "Scan handoff"}}</a></p>
+{{else if .Zero}}<p class="flash warn" role="status">{{T "No scan task was created: these targets were already handed over or are no longer eligible."}}</p>{{end}}
+{{if .BusyKey}}<p class="flash warn" role="status">{{TF "The scanner is queued, so nothing was created: %s" (T .BusyKey)}}</p>{{else if .Busy}}<p class="flash warn" role="status">{{TF "The scanner is queued, so nothing was created: %s" .Busy}}</p>{{end}}
+{{if .Error}}<p class="flash err" role="status">{{TF "The handoff did not run: %s" (T .Error)}} <a class="link" href="{{if $.Data.Scan}}{{$.Data.Scan.PreviewURL}}{{else}}/scan{{end}}">{{T "Scan handoff"}}</a></p>{{end}}{{end}}
 {{with $p.ScopeUnavailableAt}}<p class="flash err" role="status">{{TF "%s didn't show this program's scope when last checked (%s)." (platformLabel $p.Platform) (ago .)}}{{if $.Data.InScope}} {{T "This is the last scope HuntDeck saw."}}{{end}}
   {{T "This usually means its terms or a compliance step need accepting on the platform. Full polls keep checking."}}</p>{{end}}
 {{end}}{{end}}

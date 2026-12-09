@@ -133,26 +133,53 @@ func parseEngagementHTML(body []byte) (engagementDetailJSON, error) {
 				}
 				return
 			}
+			if hasAnyAttr(n, "data-program-access", "data-program-access-data", "data-program-test-accounts", "data-program-credentials") {
+				if txt := extractSectionBodyText(n); txt != "" {
+					d.Program.AccessData = flexibleText(firstNonEmpty(string(d.Program.AccessData), txt))
+				}
+				return
+			}
 
 			// Heading-identified sections without data-* attributes.
-			if n.Data == "section" {
+			if n.Data == "section" && !hasHandledDescendant(n) {
 				h2 := firstH2Text(n)
-				switch strings.ToLower(h2) {
-				case "how it works":
+				lowH2 := strings.ToLower(h2)
+				switch {
+				case lowH2 == "how it works":
 					if items := collectListItems(n); len(items) > 0 && len(d.Program.Procedure) == 0 {
 						d.Program.Procedure = items
 					} else if txt := extractSectionBodyText(n); txt != "" {
 						d.Program.Notes = firstNonEmpty(d.Program.Notes, txt)
 					}
 					return
-				case "legal safe harbor", "safe harbor":
+				case lowH2 == "legal safe harbor" || lowH2 == "safe harbor":
 					if txt := extractSectionBodyText(n); txt != "" {
 						d.Program.SafeHarbor = firstNonEmpty(d.Program.SafeHarbor, txt)
 					}
 					return
-				case "additional information":
+				case lowH2 == "additional information":
 					if txt := extractSectionBodyText(n); txt != "" {
 						d.Program.Notes = firstNonEmpty(d.Program.Notes, txt)
+					}
+					return
+				case isAccessDataHeading(lowH2):
+					if txt := extractSectionBodyText(n); txt != "" {
+						d.Program.AccessData = flexibleText(firstNonEmpty(string(d.Program.AccessData), txt))
+					}
+					return
+				default:
+					if h2 != "" && !isIgnoredExtraHeading(lowH2) {
+						if txt := extractSectionBodyText(n); txt != "" {
+							appendExtraSections(&d.Program.ExtraSections, []extraSectionJSON{{Heading: h2, Body: txt}})
+						}
+						return
+					}
+				}
+			}
+			if (n.Data == "div" || n.Data == "article") && !hasHandledDescendant(n) {
+				if h2 := directOrLeadingH2Text(n); isAccessDataHeading(strings.ToLower(h2)) {
+					if txt := extractSectionBodyText(n); txt != "" {
+						d.Program.AccessData = flexibleText(firstNonEmpty(string(d.Program.AccessData), txt))
 					}
 					return
 				}
@@ -646,10 +673,128 @@ func parseBountyAmount(raw string) (float64, bool) {
 	return v * mult, true
 }
 
+func isAccessDataHeading(low string) bool {
+	switch strings.TrimSpace(low) {
+	case "access data and test accounts", "access data & test accounts",
+		"access data", "test accounts", "test credentials", "credentials":
+		return true
+	default:
+		return false
+	}
+}
+
+func isIgnoredExtraHeading(low string) bool {
+	switch strings.TrimSpace(low) {
+	case "sign in to request access", "by invitation only",
+		"about", "scope", "in scope", "out of scope",
+		"rules", "rules of engagement",
+		"bounty", "bounties", "bounty table", "rewards",
+		"leaderboard", "hall of fame", "activity", "recent activity",
+		"qualified vulnerabilities", "non-qualified vulnerabilities":
+		return true
+	default:
+		return false
+	}
+}
+
+func hasHandledDescendant(n *html.Node) bool {
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if c.Type != html.ElementNode {
+			continue
+		}
+		if hasAnyAttr(c,
+			"data-program-about",
+			"data-program-scope",
+			"data-program-rules",
+			"data-program-qualified",
+			"data-program-non-qualified",
+			"data-program-notes",
+			"data-program-access",
+			"data-program-access-data",
+			"data-program-test-accounts",
+			"data-program-credentials",
+			"data-bounty-table",
+			"data-public-locked",
+		) || hasHandledDescendant(c) {
+			return true
+		}
+	}
+	return false
+}
+
+func directOrLeadingH2Node(n *html.Node) *html.Node {
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if c.Type == html.ElementNode && c.Data == "h2" {
+			return c
+		}
+	}
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if c.Type != html.ElementNode {
+			continue
+		}
+		if c.Data != "header" && c.Data != "div" {
+			return nil
+		}
+		if hasBlockBodyDescendant(c) {
+			return nil
+		}
+		for gc := c.FirstChild; gc != nil; gc = gc.NextSibling {
+			if gc.Type == html.ElementNode && gc.Data == "h2" {
+				return gc
+			}
+		}
+		return nil
+	}
+	return nil
+}
+
+func directOrLeadingH2Text(n *html.Node) string {
+	h2 := directOrLeadingH2Node(n)
+	if h2 == nil {
+		return ""
+	}
+	return collapseSpaces(inlineText(h2))
+}
+
+func hasBlockBodyDescendant(n *html.Node) bool {
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if c.Type != html.ElementNode {
+			continue
+		}
+		switch c.Data {
+		case "p", "pre", "ul", "ol", "table", "section", "article", "dl":
+			return true
+		}
+		if hasBlockBodyDescendant(c) {
+			return true
+		}
+	}
+	return false
+}
+
+func containsNode(root, target *html.Node) bool {
+	if root == target {
+		return true
+	}
+	for c := root.FirstChild; c != nil; c = c.NextSibling {
+		if containsNode(c, target) {
+			return true
+		}
+	}
+	return false
+}
+
 func extractSectionBodyText(sec *html.Node) string {
+	leadingH2 := directOrLeadingH2Node(sec)
 	var parts []string
 	for c := sec.FirstChild; c != nil; c = c.NextSibling {
 		if c.Type == html.ElementNode && c.Data == "h2" {
+			continue
+		}
+		if leadingH2 != nil && containsNode(c, leadingH2) {
+			if t := extractProseSkipping(c, leadingH2); t != "" {
+				parts = append(parts, t)
+			}
 			continue
 		}
 		if t := extractProse(c); t != "" {
@@ -714,13 +859,28 @@ func inlineText(n *html.Node) string {
 }
 
 func extractProse(root *html.Node) string {
+	return extractProseSkipping(root, nil)
+}
+
+func extractProseSkipping(root, skip *html.Node) string {
 	var b strings.Builder
 	var walk func(*html.Node)
 	walk = func(n *html.Node) {
+		if skip != nil && n == skip {
+			return
+		}
 		if n.Type == html.TextNode {
 			txt := normalizeTextRun(n.Data)
 			if txt != "" {
-				b.WriteString(txt)
+				if strings.HasPrefix(txt, " ") {
+					cur := b.String()
+					if cur == "" || strings.HasSuffix(cur, " ") || strings.HasSuffix(cur, "\n") {
+						txt = txt[1:]
+					}
+				}
+				if txt != "" {
+					b.WriteString(txt)
+				}
 			}
 			return
 		}
@@ -736,6 +896,35 @@ func extractProse(root *html.Node) string {
 		case "br":
 			b.WriteByte('\n')
 			return
+		case "pre":
+			if code := preText(n); code != "" {
+				if b.Len() > 0 {
+					ensureBlankLine(&b)
+				}
+				fence := "```"
+				if strings.Contains(code, "```") {
+					fence = "````"
+				}
+				b.WriteString(fence)
+				b.WriteByte('\n')
+				b.WriteString(code)
+				b.WriteByte('\n')
+				b.WriteString(fence)
+				ensureBlankLine(&b)
+			}
+			return
+		case "h3", "h4", "h5", "h6":
+			if txt := collapseSpaces(inlineText(n)); txt != "" {
+				if b.Len() > 0 {
+					ensureBlankLine(&b)
+				}
+				level := int(n.Data[1] - '0')
+				b.WriteString(strings.Repeat("#", level))
+				b.WriteByte(' ')
+				b.WriteString(txt)
+				ensureBlankLine(&b)
+			}
+			return
 		case "li":
 			if txt := collapseSpaces(inlineText(n)); txt != "" {
 				ensureNewline(&b)
@@ -744,7 +933,8 @@ func extractProse(root *html.Node) string {
 				b.WriteByte('\n')
 			}
 			return
-		case "p", "div", "blockquote", "pre", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "tr":
+		case "p", "div", "blockquote", "h1", "h2", "ul", "ol", "tr",
+			"dl", "dt", "dd", "article", "section", "header", "footer", "table":
 			before := b.Len()
 			if before > 0 {
 				ensureBlankLine(&b)
@@ -765,32 +955,46 @@ func extractProse(root *html.Node) string {
 	return cleanProseOutput(b.String())
 }
 
+func preText(n *html.Node) string {
+	var b strings.Builder
+	var walk func(*html.Node)
+	walk = func(cur *html.Node) {
+		if cur.Type == html.TextNode {
+			b.WriteString(cur.Data)
+			return
+		}
+		if cur.Type == html.ElementNode {
+			switch cur.Data {
+			case "script", "style", "noscript", "svg", "template":
+				return
+			case "br":
+				b.WriteByte('\n')
+				return
+			}
+		}
+		for c := cur.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(n)
+	s := strings.ReplaceAll(b.String(), "\r\n", "\n")
+	s = strings.ReplaceAll(s, "\r", "\n")
+	s = strings.Trim(s, "\n")
+	s = strings.TrimRight(s, " \t\n")
+	if strings.TrimSpace(s) == "" {
+		return ""
+	}
+	return s
+}
+
 func normalizeTextRun(s string) string {
 	if s == "" {
 		return ""
 	}
-	lines := strings.Split(s, "\n")
-	if len(lines) == 1 {
-		return collapseHorizontalSpaces(s)
-	}
-	var kept []string
-	for _, ln := range lines {
-		c := strings.TrimSpace(collapseHorizontalSpaces(ln))
-		if c != "" {
-			kept = append(kept, c)
-		}
-	}
-	if len(kept) == 0 {
-		return ""
-	}
-	return strings.Join(kept, "\n")
-}
-
-func collapseHorizontalSpaces(s string) string {
 	var b strings.Builder
 	inSpace := false
 	for _, r := range s {
-		if r == ' ' || r == '\t' || r == '\r' || r == '\f' || r == '\v' {
+		if r == ' ' || r == '\t' || r == '\n' || r == '\r' || r == '\f' || r == '\v' {
 			if !inSpace {
 				b.WriteByte(' ')
 				inSpace = true
@@ -827,9 +1031,30 @@ func cleanProseOutput(s string) string {
 	lines := strings.Split(s, "\n")
 	var out []string
 	blanks := 0
+	activeFence := ""
 	for _, ln := range lines {
-		ln = strings.TrimSpace(ln)
-		if ln == "" {
+		if activeFence != "" {
+			if strings.TrimSpace(ln) == activeFence {
+				out = append(out, activeFence)
+				activeFence = ""
+				blanks = 0
+				continue
+			}
+			out = append(out, strings.TrimRight(ln, "\r"))
+			continue
+		}
+		trimmed := strings.TrimSpace(ln)
+		if strings.HasPrefix(trimmed, "```") {
+			fenceLen := 0
+			for fenceLen < len(trimmed) && trimmed[fenceLen] == '`' {
+				fenceLen++
+			}
+			activeFence = trimmed[:fenceLen]
+			blanks = 0
+			out = append(out, trimmed)
+			continue
+		}
+		if trimmed == "" {
 			if len(out) > 0 && blanks == 0 {
 				out = append(out, "")
 				blanks = 1
@@ -837,7 +1062,7 @@ func cleanProseOutput(s string) string {
 			continue
 		}
 		blanks = 0
-		out = append(out, ln)
+		out = append(out, trimmed)
 	}
 	return strings.TrimSpace(strings.Join(out, "\n"))
 }
@@ -858,6 +1083,15 @@ func attrValue(n *html.Node, name string) (string, bool) {
 func hasAttr(n *html.Node, name string) bool {
 	_, ok := attrValue(n, name)
 	return ok
+}
+
+func hasAnyAttr(n *html.Node, names ...string) bool {
+	for _, name := range names {
+		if hasAttr(n, name) {
+			return true
+		}
+	}
+	return false
 }
 
 func hasClass(n *html.Node, class string) bool {

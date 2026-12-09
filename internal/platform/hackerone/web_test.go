@@ -13,8 +13,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mdpsec/huntdeck/internal/browser"
 	"github.com/mdpsec/huntdeck/internal/httpclient"
 	"github.com/mdpsec/huntdeck/internal/platform"
+	"github.com/mdpsec/huntdeck/internal/totp"
+	"github.com/mdpsec/huntdeck/internal/weblogin"
 )
 
 // fakeSite is hackerone.com's website: pages carry a CSRF token for the
@@ -289,4 +292,119 @@ func TestStatsUseTheSession(t *testing.T) {
 	if _, err := jarless.ListInvites(context.Background()); !errors.Is(err, platform.ErrNoWebLogin) {
 		t.Errorf("ListInvites without a website login: %v, want ErrNoWebLogin", err)
 	}
+}
+
+func TestHackerOneBrowserLoginClicksSubmitAfterRememberMe(t *testing.T) {
+	if _, err := browser.Find(""); err != nil {
+		t.Skip("no Chrome:", err)
+	}
+	const secret = "JBSWY3DPEHPK3PXP"
+	t.Run("submits password and 2fa by clicking submit when checkbox holds focus", func(t *testing.T) {
+		var mu sync.Mutex
+		var reachedHome bool
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_ = r.ParseForm()
+			switch {
+			case r.Method == http.MethodPost && r.URL.Path == "/users/sign_in":
+				if r.Form.Get("email") != "hunter@example.com" || r.Form.Get("password") != "hunter2" || r.Form.Get("remember_me") == "" {
+					http.Error(w, "missing credentials", http.StatusBadRequest)
+					return
+				}
+				http.Redirect(w, r, "/users/totp", http.StatusSeeOther)
+			case r.Method == http.MethodGet && r.URL.Path == "/users/sign_in":
+				w.Header().Set("Content-Type", "text/html")
+				_, _ = w.Write([]byte(`<!doctype html><html><body>
+					<form id="login-form" method="post" action="/users/sign_in">
+						<input id="sign_in_email" name="email" type="email">
+						<input id="sign_in_password" name="password" type="password">
+						<input id="user_remember_me" name="remember_me" type="checkbox">
+						<button type="submit" id="sign-in-btn">Sign in</button>
+					</form>
+					<script>
+						// Reproduce focus moving onto the checkbox (which does not submit on Enter).
+						document.getElementById('user_remember_me').addEventListener('click', function() { this.focus(); });
+						document.getElementById('login-form').addEventListener('keydown', function(e) {
+							if (e.key === 'Enter' && e.target.id === 'user_remember_me') e.preventDefault();
+						});
+					</script>
+				</body></html>`))
+			case r.Method == http.MethodGet && r.URL.Path == "/users/totp":
+				w.Header().Set("Content-Type", "text/html")
+				_, _ = w.Write([]byte(`<!doctype html><html><body>
+					<form id="totp-form" method="post" action="/users/totp">
+						<input id="sign_in_totp_code" name="totp" type="text">
+						<button type="submit" id="totp-btn">Verify</button>
+					</form>
+				</body></html>`))
+			case r.Method == http.MethodPost && r.URL.Path == "/users/totp":
+				now, before := time.Now(), time.Now().Add(-totp.Period)
+				cur, _ := totp.Code(secret, now)
+				prev, _ := totp.Code(secret, before)
+				if r.Form.Get("totp") != cur && r.Form.Get("totp") != prev {
+					http.Error(w, "bad code", http.StatusBadRequest)
+					return
+				}
+				http.Redirect(w, r, csrfPage, http.StatusSeeOther)
+			case r.URL.Path == csrfPage:
+				mu.Lock()
+				reachedHome = true
+				mu.Unlock()
+				_, _ = w.Write([]byte(`<html><head><meta name="csrf-token" content="tok-1"></head><body>Signed in</body></html>`))
+			default:
+				http.NotFound(w, r)
+			}
+		}))
+		defer srv.Close()
+
+		jar, _ := cookiejar.New(nil)
+		opts := httpclient.Options{RatePerSecond: 1000, Burst: 100, MaxAttempts: 1, Sleep: func(context.Context, time.Duration) error { return nil }, Jar: jar}
+		host := weblogin.NewHost(weblogin.Chrome{Headless: true})
+		defer func() { _ = host.Close() }()
+		c, err := New(Options{
+			Username: "user", Token: "token", BaseURL: srv.URL, GraphQLURL: srv.URL + "/graphql",
+			ScopesPerMinute: 1e6, StatsPerSecond: 1e6,
+			HTTP: httpclient.New(opts), WebHTTP: httpclient.New(opts), Jar: jar, WebURL: srv.URL,
+			Email: "hunter@example.com", Password: "hunter2", TOTPSecret: secret, Browser: host,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := c.browserLogin(context.Background()); err != nil {
+			t.Fatalf("browserLogin failed: %v", err)
+		}
+		mu.Lock()
+		ok := reachedHome
+		mu.Unlock()
+		if !ok {
+			t.Fatal("browserLogin returned nil without reaching signed-in home page")
+		}
+	})
+
+	t.Run("captures top-level role=alert outside form", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "text/html")
+			_, _ = w.Write([]byte(`<!doctype html><html><body>
+				<div role="alert">Verify your device before continuing</div>
+				<form><input id="sign_in_email"><input id="sign_in_password" type="password"><button type="submit">Sign in</button></form>
+			</body></html>`))
+		}))
+		defer srv.Close()
+		jar, _ := cookiejar.New(nil)
+		opts := httpclient.Options{RatePerSecond: 1000, Burst: 100, MaxAttempts: 1, Sleep: func(context.Context, time.Duration) error { return nil }, Jar: jar}
+		host := weblogin.NewHost(weblogin.Chrome{Headless: true})
+		defer func() { _ = host.Close() }()
+		c, err := New(Options{
+			Username: "user", Token: "token", BaseURL: srv.URL, GraphQLURL: srv.URL + "/graphql",
+			ScopesPerMinute: 1e6, StatsPerSecond: 1e6,
+			HTTP: httpclient.New(opts), WebHTTP: httpclient.New(opts), Jar: jar, WebURL: srv.URL,
+			Email: "hunter@example.com", Password: "hunter2", TOTPSecret: secret, Browser: host,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = c.browserLogin(context.Background())
+		if err == nil || !strings.Contains(err.Error(), "Verify your device before continuing") {
+			t.Fatalf("err = %v, want top-level role=alert text", err)
+		}
+	})
 }

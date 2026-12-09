@@ -268,3 +268,9 @@ td.acts .open-ext { width: 28px; height: 28px; }
    line box and lands a few pixels below the amount in the next cell, which
    is a flex block. An explicit line height gives both the same 18px box. */
 table.surface td.c-kind { line-height: 18px; }
+
+/* The hunt board's row actions (copy, open on the platform) are a finger's target
+   on a phone and on any touch screen, not the 28px a mouse needs. */
+@media (max-width: 700px), (pointer: coarse) {
+  table.surface td.acts .icon-btn, table.surface td.acts .open-ext { width: 40px; height: 40px; min-width: 40px; min-height: 40px; }
+}

@@ -256,6 +256,26 @@ func queueTags(reasons []huntqueue.Reason, t func(string, ...string) string) []q
 
 		case "accepted in a median of %s days":
 			tags = append(tags, queueTag{Class: "tag-speed", Text: t("~%sd triage", r.Args...), Title: t(r.Key, r.Args...)})
+		case "below minimum signal %s: trial reports only":
+			tags = append(tags, queueTag{Class: "tag-warn", Text: t("Signal < %s", r.Args...), Title: t(r.Key, r.Args...)})
+		case "opted out of %s platform standards":
+			tags = append(tags, queueTag{Class: "tag-warn", Text: t("%s std opt-outs", r.Args...), Title: t(r.Key, r.Args...)})
+		case "only high and critical severities pay bounties":
+			tags = append(tags, queueTag{Class: "tag-note", Text: t("High/Crit only"), Title: t(r.Key, r.Args...)})
+		case "no payouts recorded in the last 90 days":
+			tags = append(tags, queueTag{Class: "tag-warn", Text: t("$0 / 90d"), Title: t(r.Key, r.Args...)})
+		case "triaged in about %s days":
+			tags = append(tags, queueTag{Class: "tag-speed", Text: t("~%sd triage", r.Args...), Title: t(r.Key, r.Args...)})
+		case "validated in about %s days":
+			tags = append(tags, queueTag{Class: "tag-speed", Text: t("~%sd validate", r.Args...), Title: t(r.Key, r.Args...)})
+		case "first response in about %s days":
+			tags = append(tags, queueTag{Class: "tag-speed", Text: t("~%sd reply", r.Args...), Title: t(r.Key, r.Args...)})
+		case "%s reports in 90 days over %s assets":
+			tags = append(tags, queueTag{Class: "tag-crowd", Text: t("%s / %s (90d)", r.Args...), Title: t(r.Key, r.Args...)})
+		case "%s hunters over %s assets":
+			tags = append(tags, queueTag{Class: "tag-crowd", Text: t("%s hunters / %s", r.Args...), Title: t(r.Key, r.Args...)})
+		case "your history here: %s valid of %s reports":
+			tags = append(tags, queueTag{Class: "tag-note", Text: t("You: %s/%s", r.Args...), Title: t(r.Key, r.Args...)})
 		case "acceptance speed not published: platform median used":
 			continue
 

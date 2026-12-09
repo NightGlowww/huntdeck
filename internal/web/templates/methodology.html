@@ -168,7 +168,7 @@
         <div class="mrules-formula">Score = Σ(wᵢ × Partᵢ) × (VDP ? 0.75 : 1.0)</div>
         <div class="mrule-chips">
           <span class="mrule-chip"><b>Within platform</b> ranked</span>
-          <span class="mrule-chip"><b>Unknown part = 45</b></span>
+          <span class="mrule-chip"><b>Unknown part = 35</b></span>
           <span class="mrule-chip"><b>VDP ×0.75</b></span>
           <span class="mrule-chip"><b>Paused/closed</b> gated</span>
           <span class="mrule-chip"><b>Own reports</b> excluded</span>
@@ -184,15 +184,15 @@
       </div>
       <div class="mdim-card comp">
         <div class="mdim-head"><h3>Competition</h3><span>30% default</span></div>
-        <p>Report volume for scope size, ranked within the platform (fewer reports scores higher), with a boost for private programs. Uses H1 90d reports, YWH/Intigriti derived 90d, BC CrowdStream 90d (or rewarded delta scaled if private).</p>
+        <p>Model <code>huntscore-v4</code>. Up to four signals, each ranked within the platform for the scope's size: reports submitted in 90 days, accepted (valid) reports in 90 days, hunters on the program, and historical findings (known issues, rewarded, resolved or accepted totals). Only the signals a program publishes count. They are combined as a soft maximum, <code>0.70 × the busiest signal + 0.30 × the weighted average</code>, so one crowded signal is not averaged away by quiet ones. Small cohorts shrink toward the middle (two phantom peers at 0.5), and private programs get a boost. A mature program showing 0–3 accepted reports is floored at 50% crowded: few accepted reports alone does not confirm low competition. When this part scores under 25, the overall score is also multiplied by 0.70–1.00 (the severe-crowding dampener) and the reasons say so. With no signal at all the part is unknown and scores <code>35</code>.</p>
       </div>
       <div class="mdim-card payout">
         <div class="mdim-head"><h3>Payout</h3><span>25% default</span></div>
-        <p>Top bounty, bounties paid in 90 days, and average bounty ranked within the same platform and currency for each metric. Non-paying (VDP) programs score 0 here and have their overall HuntScore multiplied by <code>0.75</code>.</p>
+        <p>Top bounty, bounties paid in 90 days, and average bounty, each ranked within the same platform and currency (weights 0.25, 0.40 and 0.35 of the metrics present). Observed payouts outweigh advertised ones: a program with only a top bounty on show gets 35% of that ranking and 65% of the unknown score, and ×0.65 more if it is mature and has no rewarded reports on record; a mature program that paid nothing in 90 days is ×0.65 on what it advertises. A table where only high and critical severities pay is ×0.85. A top bounty alone counts as half-known for confidence, and a total estimated from rewarded reports is marked ≈. Non-paying (VDP) programs score 0 here and have their overall HuntScore multiplied by <code>0.75</code>.</p>
       </div>
       <div class="mdim-card resp">
         <div class="mdim-head"><h3>Response</h3><span>10% default</span></div>
-        <p>Share of reports answered on time, time to first response, and time to validate, ranked within the platform. Missing metrics default to <code>45</code> (unknown) and reduce score confidence.</p>
+        <p>Share of reports answered on time, time to first response, time to triage and time to validate, ranked within the platform (faster scores higher); small cohorts shrink toward the middle. Missing metrics default to <code>35</code> (unknown) and reduce score confidence.</p>
       </div>
     </div>
 
@@ -250,44 +250,44 @@
         <h3 class="msub-title">8 Multiplicative Factors (Geometric Mean)</h3>
         <div class="mfactors">
           <div class="mfactor-row">
-            <div class="mfactor-top"><span class="mfactor-name">Quality</span><span class="mfactor-wt">28% · w=0.28</span></div>
-            <div class="mfactor-track"><div class="mfactor-fill mw-100"></div></div>
-            <p class="mfactor-desc">The non-fresh HuntScore components, normalized by their remaining weights. Fully missing quality uses 45/100.</p>
+            <div class="mfactor-top"><span class="mfactor-name">Quality</span><span class="mfactor-wt">24% · w=0.24</span></div>
+            <div class="mfactor-track"><div class="mfactor-fill 100"></div></div>
+            <p class="mfactor-desc">The non-fresh HuntScore components (<code>huntscore-v4</code>), normalized by their remaining weights. Fully missing quality uses 45/100.</p>
           </div>
           <div class="mfactor-row">
-            <div class="mfactor-top"><span class="mfactor-name">Money</span><span class="mfactor-wt">24% · w=0.24</span></div>
-            <div class="mfactor-track"><div class="mfactor-fill mw-83"></div></div>
-            <p class="mfactor-desc">Target-level bounty eligibility, severity cap and reward-table resolution. Uniform tables or rows matching the target resolve directly, whereas a multi-tier program ceiling without target matching remains unconfirmed target evidence. Supported currencies use a fixed approximate USD conversion; unknown units are not dollars, and a documented zero reward is not missing data.</p>
+            <div class="mfactor-top"><span class="mfactor-name">Money</span><span class="mfactor-wt">22% · w=0.22</span></div>
+            <div class="mfactor-track"><div class="mfactor-fill 83"></div></div>
+            <p class="mfactor-desc">Target-level bounty eligibility, severity cap and reward-table resolution, blended 50/50 with the typical (average) payout when one is known. Uniform tables or rows matching the target resolve directly, whereas a multi-tier program ceiling without target matching stays at 0.35 as unconfirmed target evidence. A table where only high and critical severities pay is ×0.85, and a mature paying program with no payout in the last 90 days ×0.65. Supported currencies use a fixed approximate USD conversion; unknown units are not dollars, and a documented zero reward is not missing data.</p>
           </div>
           <div class="mfactor-row">
-            <div class="mfactor-top"><span class="mfactor-name">Speed</span><span class="mfactor-wt">14% · w=0.14</span></div>
-            <div class="mfactor-track"><div class="mfactor-fill mw-50"></div></div>
-            <p class="mfactor-desc">Median acceptance time compared within a platform, using distinct programs. Fewer than 3 observed programs yields a neutral rank; unknown speed remains explicit.</p>
+            <div class="mfactor-top"><span class="mfactor-name">Speed</span><span class="mfactor-wt">12% · w=0.12</span></div>
+            <div class="mfactor-track"><div class="mfactor-fill 50"></div></div>
+            <p class="mfactor-desc">Median days compared within a platform and within the same basis, using distinct programs: the program's own accepted-report median first, else a fresh public triage, validation or first-response time (the reason says which). Fewer than 3 observed programs yields a neutral rank; unknown speed remains explicit.</p>
           </div>
           <div class="mfactor-row">
-            <div class="mfactor-top"><span class="mfactor-name">Duplicates</span><span class="mfactor-wt">14% · w=0.14</span></div>
-            <div class="mfactor-track"><div class="mfactor-fill mw-50"></div></div>
-            <p class="mfactor-desc">Disclosure density relative to scope size, compared by program within each platform. A complete sync within 30 days is needed to treat zero disclosures as observed; absent coverage is not low competition.</p>
+            <div class="mfactor-top"><span class="mfactor-name">Duplicates</span><span class="mfactor-wt">16% · w=0.16</span></div>
+            <div class="mfactor-track"><div class="mfactor-fill 75"></div></div>
+            <p class="mfactor-desc">Four crowding signals, each relative to scope size and ranked by program within each platform: disclosures, reports in 90 days, hunters and known issues. They combine as <code>0.70 × the busiest + 0.30 × the average</code>. A complete sync within 30 days is needed to treat zero disclosures as observed; absent coverage is not low competition.</p>
           </div>
           <div class="mfactor-row">
             <div class="mfactor-top"><span class="mfactor-name">Freshness</span><span class="mfactor-wt">10% · w=0.10</span></div>
-            <div class="mfactor-track"><div class="mfactor-fill mw-35"></div></div>
+            <div class="mfactor-track"><div class="mfactor-fill 35"></div></div>
             <p class="mfactor-desc">Known target age with a 21-day half-life; missing or future dates use 0.5, not a fresh-target bonus.</p>
           </div>
           <div class="mfactor-row">
-            <div class="mfactor-top"><span class="mfactor-name">Surface</span><span class="mfactor-wt">5% · w=0.05</span></div>
-            <div class="mfactor-track"><div class="mfactor-fill mw-17"></div></div>
+            <div class="mfactor-top"><span class="mfactor-name">Surface</span><span class="mfactor-wt">7% · w=0.07</span></div>
+            <div class="mfactor-track"><div class="mfactor-fill 30"></div></div>
             <p class="mfactor-desc">Attack-surface breadth by asset kind (<code>wildcard &gt; cidr &gt; mobile apps &gt; domain &gt; ip &gt; url</code>), favoring broader or richer entry points over single endpoints.</p>
           </div>
           <div class="mfactor-row">
-            <div class="mfactor-top"><span class="mfactor-name">Readiness</span><span class="mfactor-wt">5% · w=0.05</span></div>
-            <div class="mfactor-track"><div class="mfactor-fill mw-17"></div></div>
-            <p class="mfactor-desc">Recorded practical constraints: unknown or unconfirmed access uses 0.7, credentials to request 0.7, manual-only testing 0.5, and repeated state flips multiply by 0.8. These are not proof of personal eligibility.</p>
+            <div class="mfactor-top"><span class="mfactor-name">Readiness</span><span class="mfactor-wt">9% · w=0.09</span></div>
+            <div class="mfactor-track"><div class="mfactor-fill 35"></div></div>
+            <p class="mfactor-desc">Recorded practical constraints: unknown or unconfirmed access uses 0.7, credentials to request 0.7, manual-only testing 0.5, opted-out platform standards 0.75, and repeated state flips multiply by 0.8. A Signal minimum you are below, from your own researcher stats, multiplies by 0.35. These are not proof of personal eligibility.</p>
           </div>
           <div class="mfactor-row">
             <div class="mfactor-top"><span class="mfactor-name">Personal prior</span><span class="mfactor-wt">×0.75 with no history</span></div>
-            <div class="mfactor-track"><div class="mfactor-fill prior mw-75"></div></div>
-            <p class="mfactor-desc">Valid/total personal reports are shrunk toward a 25% prior with eight reports of prior weight. The multiplier is divided by its maximum 1.2; no history gives 0.75, and the total score stays within 0–100.</p>
+            <div class="mfactor-track"><div class="mfactor-fill prior 75"></div></div>
+            <p class="mfactor-desc">Valid/total personal reports (your reports and the program's own counts, merged without double counting) are shrunk toward a 25% prior with four reports of prior weight: <code>0.50 + 0.50 × rate ÷ (rate + 0.25)</code>. No history gives 0.75, and the total score stays within 0–100. Your researcher stats also gate a target outright when ID verification is required and unmet or the report quota is used up.</p>
           </div>
         </div>
       </div>
@@ -300,10 +300,12 @@
             <span class="mq-ready warn">Unknown / access review <b>0.7</b></span>
             <span class="mq-ready bad">No-automation <b>0.5</b></span>
             <span class="mq-ready warn">Flip-flopping <b>×0.8</b></span>
+            <span class="mq-ready warn">Opted-out standards <b>×0.75</b></span>
+            <span class="mq-ready bad">Signal minimum unmet <b>×0.35</b></span>
           </div>
           <div class="mq-callout">
             <h4>Live eligibility and honest coverage</h4>
-            <p>Rows and counts recheck current program and scope state. The blocked list explains known blockers among stored rows, not every inaccessible program. Every eligible candidate is scored before representative selection; coverage reports retained programs, below-floor exclusions and capacity truncation.</p>
+            <p>Model <code>huntqueue-v4</code>. Rows and counts recheck current program and scope state. The blocked list explains known blockers among stored rows, not every inaccessible program. Every eligible candidate is scored before representative selection; coverage reports retained programs, below-floor exclusions and capacity truncation.</p>
           </div>
           <div class="mq-callout">
             <h4>History is evidence, not a validation pass</h4>

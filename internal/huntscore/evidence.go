@@ -10,7 +10,7 @@ import (
 
 // ModelVersion identifies the deterministic scoring semantics, independently of
 // the application release or the selected weighting preset.
-const ModelVersion = "huntscore-v3"
+const ModelVersion = "huntscore-v4"
 
 // Public statistics normally refresh daily (syncer.statsMaxAge is 20 hours).
 // Seven days allows temporary platform outages, but never treats an entirely
@@ -49,11 +49,35 @@ func prepareEvidence(p store.ScoreProgram, now time.Time) store.ScoreProgram {
 	if evidenceStatus(p.StatsAt, now, StatsMaxAge) != evidenceCurrent {
 		p.Reports90d, p.Reports7d, p.ReportsMonth = nil, nil, nil
 		p.Rewarded90d, p.RewardedDays = nil, nil
-		p.Paid90d, p.AvgBounty, p.StatsTopBounty = nil, nil, nil
-		p.Efficiency, p.FirstResponseHours, p.ValidationHours = nil, nil, nil
+		p.Paid90d, p.AvgBounty, p.AvgBountyLow, p.StatsTopBounty = nil, nil, nil, nil
+		p.Efficiency, p.FirstResponseHours, p.TriageHours, p.BountyHours, p.ValidationHours = nil, nil, nil, nil, nil
+		p.Hunters, p.HackersThanked, p.Hunters90d = nil, nil, nil
+		p.RewardedReports, p.ResolvedReports, p.AcceptedTotal, p.TotalReports = nil, nil, nil, nil
+		p.KnownIssues, p.KnownIssuesUnique = nil, nil
 	}
 	if evidenceStatus(p.AcceptedAt, now, AcceptedMaxAge) != evidenceCurrent {
-		p.Accepted90d = nil
+		p.Accepted90d, p.PayableAccepted90d, p.ShownBounties90d = nil, nil, nil
+	}
+	if p.OffersBounty && p.Paid90d == nil && p.PayableAccepted90d != nil && *p.PayableAccepted90d >= 0 {
+		cur := currencyKey(p.StatsCurrency)
+		if cur == "" {
+			cur = currencyKey(p.Currency)
+		}
+		if cur != "" {
+			switch {
+			case p.ShownBounties90d != nil && nonnegative(*p.ShownBounties90d) && *p.ShownBounties90d > 0:
+				v := *p.ShownBounties90d
+				p.Paid90d, p.Paid90dEstimated, p.StatsCurrency = &v, true, cur
+			case *p.PayableAccepted90d == 0:
+				v := 0.0
+				p.Paid90d, p.Paid90dEstimated, p.StatsCurrency = &v, true, cur
+			default:
+				if avg, ok := avgBountyValue(p); ok && p.StatsCurrency == cur {
+					v := float64(*p.PayableAccepted90d) * avg
+					p.Paid90d, p.Paid90dEstimated = &v, true
+				}
+			}
+		}
 	}
 	return p
 }
@@ -134,20 +158,37 @@ func metricCurrency(metric string, p store.ScoreProgram) string {
 	return ""
 }
 
+func avgBountyValue(p store.ScoreProgram) (float64, bool) {
+	high, okHigh := finiteValue(p.AvgBounty, true)
+	if !okHigh {
+		return 0, false
+	}
+	if low, okLow := finiteValue(p.AvgBountyLow, true); okLow && low <= high {
+		return (low + high) / 2, true
+	}
+	return high, true
+}
+
 func hasDynamicStatistics(p store.ScoreProgram) bool {
 	return p.Reports90d != nil || p.Reports7d != nil || p.ReportsMonth != nil || p.Rewarded90d != nil ||
-		p.Paid90d != nil || p.AvgBounty != nil || p.StatsTopBounty != nil || p.Efficiency != nil ||
-		p.FirstResponseHours != nil || p.ValidationHours != nil
+		p.Hunters != nil || p.HackersThanked != nil || p.Hunters90d != nil ||
+		p.RewardedReports != nil || p.ResolvedReports != nil || p.AcceptedTotal != nil || p.TotalReports != nil ||
+		p.KnownIssues != nil || p.KnownIssuesUnique != nil ||
+		p.Paid90d != nil || p.AvgBounty != nil || p.AvgBountyLow != nil || p.StatsTopBounty != nil ||
+		p.Efficiency != nil || p.FirstResponseHours != nil || p.TriageHours != nil || p.BountyHours != nil || p.ValidationHours != nil
 }
 
 func statsForPart(p store.ScoreProgram, key string) bool {
 	switch key {
 	case Competition:
-		return p.Reports90d != nil || p.Reports7d != nil || p.ReportsMonth != nil || p.Rewarded90d != nil
+		return p.Reports90d != nil || p.Reports7d != nil || p.ReportsMonth != nil || p.Rewarded90d != nil ||
+			p.Hunters != nil || p.HackersThanked != nil || p.Hunters90d != nil ||
+			p.RewardedReports != nil || p.ResolvedReports != nil || p.AcceptedTotal != nil || p.TotalReports != nil ||
+			p.KnownIssues != nil || p.KnownIssuesUnique != nil
 	case Payout:
-		return p.Paid90d != nil || p.AvgBounty != nil || p.StatsTopBounty != nil
+		return p.Paid90d != nil || p.AvgBounty != nil || p.AvgBountyLow != nil || p.StatsTopBounty != nil || p.RewardedReports != nil
 	case Response:
-		return p.Efficiency != nil || p.FirstResponseHours != nil || p.ValidationHours != nil
+		return p.Efficiency != nil || p.FirstResponseHours != nil || p.TriageHours != nil || p.BountyHours != nil || p.ValidationHours != nil
 	}
 	return false
 }

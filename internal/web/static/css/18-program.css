@@ -8,6 +8,13 @@
 .ph .metaline { margin-top: 7px; }
 .ph-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .ph-actions form { margin: 0; }
+.ph-actions .scan-now-form { display: inline-flex; margin: 0; }
+/* ScopeSentry scan: an accent-tinted pill, apart from the solid "Open on platform" button. */
+.ph-actions .button.scan-cta { display: inline-flex; align-items: center; gap: 6px; border: 1px solid color-mix(in srgb, var(--accent) 42%, var(--border));
+  background: var(--accent-weak); color: var(--accent); font-weight: 600; }
+.ph-actions .button.scan-cta:hover:not(:disabled) { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.ph-actions :is(.scan-cta, .scan-done) em { padding: 1px 6px; border-radius: 999px; background: color-mix(in srgb, currentColor 14%, transparent);
+  font: 600 calc(11px * var(--fs, 1))/1.4 var(--mono); font-style: normal; font-variant-numeric: tabular-nums; }
 .ph-actions button.ghost { border-color: var(--border-2); color: var(--text-2); }
 .ph-actions button.ghost:hover { border-color: var(--muted); background: var(--surface-3); color: var(--text); }
 .ph .decision-back { display: inline-flex; align-items: center; gap: 4px; }
@@ -212,12 +219,16 @@ nav.seg em, .fchip em { color: var(--muted); font: calc(11px * var(--fs, 1)) var
   .scope-table th.sc-bounty { width: 84px; }
   .scope-table th.sc-sev { width: 84px; }
 }
-@container scope (max-width: 759px) {
-  .scope-table:has(th.sc-bounty):has(th.sc-sev) .sc-added { display: none; }
-}
-@container scope (max-width: 599px) {
-  .scope-table:has(th.sc-bounty, th.sc-sev) .sc-added { display: none; }
-  .scope-table:has(th.sc-bounty):has(th.sc-sev) .sc-notes { display: none; }
+/* Only the table layout drops columns: at 700px and below each row is a card
+   that keeps Added and Notes, so these never apply there. */
+@media (min-width: 701px) {
+  @container scope (max-width: 759px) {
+    .scope-table:has(th.sc-bounty):has(th.sc-sev) .sc-added { display: none; }
+  }
+  @container scope (max-width: 599px) {
+    .scope-table:has(th.sc-bounty, th.sc-sev) .sc-added { display: none; }
+    .scope-table:has(th.sc-bounty):has(th.sc-sev) .sc-notes { display: none; }
+  }
 }
 @media (max-width: 700px) {
   /* A phone keeps the decision-making fields visible as compact cards. */
@@ -225,15 +236,18 @@ nav.seg em, .fchip em { color: var(--muted); font: calc(11px * var(--fs, 1)) var
   .scope-bar nav.seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
   .scope-bar nav.seg::-webkit-scrollbar { display: none; }
   .scope-bar nav.seg a { min-height: 38px; padding: 6px 12px; }
-  .scope-bar :is(button.link, a.link) { min-height: 36px; display: inline-flex; align-items: center; }
+  .scope-bar :is(button.link, a.link) { min-height: 36px; display: inline-flex; align-items: center; padding: 4px 10px;
+    border: 1px solid var(--border); border-radius: var(--radius-badge); background: var(--surface-2); text-decoration: none; }
   .scope-table thead { display: none; }
   .scope-table, .scope-table tbody, .scope-table tr, .scope-table td { display: block; width: auto; }
   .scope-table tr { padding: 12px 14px; border-top: 1px solid var(--border); }
   .scope-table tr:first-child { border-top: 0; }
   .scope-table td { display: grid; grid-template-columns: minmax(84px, auto) minmax(0, 1fr); gap: 8px; align-items: start; padding: 5px 0; border: 0; }
   .scope-table td::before { content: attr(data-label); color: var(--muted); font-size: calc(10.5px * var(--fs, 1)); font-weight: 650; letter-spacing: .05em; text-transform: uppercase; }
-  .scope-table td.asset { grid-template-columns: minmax(0, 1fr); gap: 4px; font-weight: 600; padding-bottom: 6px; }
-  .scope-table td.asset::before { font-weight: 650; }
+  .scope-table td { justify-items: start; } /* chips, severities and dates keep their own width */
+  .scope-table td.asset { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px 8px; font-weight: 600; padding-bottom: 6px; }
+  .scope-table td.asset::before { flex: 1 0 100%; font-weight: 650; }
+  .scope-table td.asset .expands { flex: 1 0 100%; }
   .scope-table td.notes { white-space: normal; }
   .scope-table td.notes .note1, .scope-table td.notes .note > summary { white-space: normal; overflow-wrap: anywhere; }
   .scope-bar nav.seg em { display: none; } /* the counts are on the tab and the type chips */
@@ -348,7 +362,9 @@ nav.seg em, .fchip em { color: var(--muted); font: calc(11px * var(--fs, 1)) var
   .ph { padding: 14px; gap: 12px; }
   .ph-main { flex-basis: 100%; }
   .ph h1 { font-size: calc(19.5px * var(--fs, 1)); }
-  .ph-actions { width: 100%; }
+  .ph-actions { width: 100%; gap: 8px; }
+  .ph-actions .tb-menu > summary .muted { display: none; } /* "Burp / ZAP / Caido" stays in the menu */
+  .ph-actions .tb-menu .menu :is(a, button) { min-height: 42px; display: flex; align-items: center; padding: 8px 12px; }
   .ph-actions > :is(a.button, button), .ph-actions > form button, .ph-actions > details > summary.button { min-height: 42px; padding: 0 12px; }
   .policy-check-form { flex-direction: column; align-items: stretch; }
   .ph .metaline { gap: 4px 12px; }

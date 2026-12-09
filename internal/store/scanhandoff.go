@@ -345,6 +345,20 @@ func (s *Store) ScanHandoffCount(ctx context.Context) (int, time.Time, error) {
 	return n, last, nil
 }
 
+// ProgramScanHandoffCount is how many of a program's current in-scope targets
+// have been handed to a scanner (skipped ones, dismissed by the user, do not
+// count): the program page says "scanned" from it without calling the scanner.
+func (s *Store) ProgramScanHandoffCount(ctx context.Context, programID int64) (int, error) {
+	var n int
+	err := s.db.R.QueryRowContext(ctx, `
+SELECT COUNT(DISTINCT e.identifier)
+  FROM scope_entries e
+  JOIN scan_handoffs h ON h.target = e.identifier
+ WHERE e.program_id = ? AND e.in_scope = 1 AND e.removed_at IS NULL
+   AND h.state != 'skipped'`, programID).Scan(&n)
+	return n, err
+}
+
 // ClearHandoffs forgets that targets were handed off, so they become candidates
 // again. With names set it clears only the targets whose task matches one of
 // them; without it clears everything. Returns how many rows went.

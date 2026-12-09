@@ -101,7 +101,7 @@ table.qlist .why-score .factors .fval { grid-column: 2; grid-row: 1; max-width: 
 table.qlist .why-score .factors .fbar { grid-column: 1 / -1; grid-row: 2; }
 .qlist .qtarget-link code, .qstrip .qtarget-link code { display: block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 700px) {
-  .qlist .qtarget-link code { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
+  .qlist .qtarget-link code, .qstrip .qtarget-link code { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
 }
 @media (max-width: 900px) {
   .evidence-sections { grid-template-columns: minmax(0, 1fr); }
@@ -111,6 +111,7 @@ table.qlist .why-score .factors .fbar { grid-column: 1 / -1; grid-row: 2; }
   table.cards.qlist td.c-qscore .qscore-wrap { padding: 5px 10px; border: 1px solid color-mix(in srgb, var(--accent) 24%, transparent); border-radius: var(--radius-badge); background: var(--accent-weak); }
   table.cards.qlist td.c-wide[data-label] { display: block; min-width: 0; flex-basis: 100%; }
   table.cards.qlist td.c-wide[data-label]::before { display: block; margin-bottom: 5px; }
+  table.cards.qlist td.c-wide[data-label] { border: 0; border-top: 1px solid var(--border); border-radius: 0; background: transparent; padding: 8px 0 0; }
   .qlist .why-score > summary { min-height: 44px; padding: 0 12px; }
 }
 @media (max-width: 520px) {

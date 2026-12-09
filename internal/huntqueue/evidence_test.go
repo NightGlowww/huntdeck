@@ -73,8 +73,8 @@ func TestEvidenceUnknownReadinessAndFutureDates(t *testing.T) {
 	unknown.AccessKnown = false
 	review := known
 	review.NeedsAccessReview = true
-	if readiness(known) != 1 || readiness(unknown) != .7 || readiness(review) != .7 {
-		t.Fatal("unknown or unverified access received maximum readiness")
+	if readiness(known) != 1 || readiness(unknown) != .85 || readiness(review) != .7 {
+		t.Fatalf("readiness known=%.2f unknown=%.2f review=%.2f", readiness(known), readiness(unknown), readiness(review))
 	}
 	future := known
 	future.AddedAt = future.Now.AddDate(0, 0, 1)

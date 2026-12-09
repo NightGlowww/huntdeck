@@ -166,6 +166,55 @@ func TestQueueTagsMappingAndOmissions(t *testing.T) {
 	}
 }
 
+// TestQueueTagsV4Pills pins the compact pill and the full tooltip of each
+// huntqueue-v4 reason in both languages, so a key renamed in huntqueue.go or
+// dropped from the catalog turns the pill into a raw English sentence here.
+func TestQueueTagsV4Pills(t *testing.T) {
+	bundle, err := i18n.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	trFor := func(lang string) func(string, ...string) string {
+		return func(msg string, args ...string) string {
+			out := bundle.T(lang, msg)
+			for _, a := range args {
+				out = strings.Replace(out, "%s", a, 1)
+			}
+			return out
+		}
+	}
+	tests := []struct {
+		key              string
+		args             []string
+		class            string
+		enText, zhText   string
+		enTitle, zhTitle string
+	}{
+		{"below minimum signal %s: trial reports only", []string{"2.5"}, "tag-warn", "Signal < 2.5", "低于 Signal 2.5", "below minimum signal 2.5: trial reports only", "低于最低 Signal 2.5：仅限试用报告"},
+		{"opted out of %s platform standards", []string{"3"}, "tag-warn", "3 std opt-outs", "退出 3 项标准", "opted out of 3 platform standards", "已退出 3 项平台标准"},
+		{"only high and critical severities pay bounties", nil, "tag-note", "High/Crit only", "仅高危/严重有赏", "only high and critical severities pay bounties", "仅高危与严重级别发放赏金"},
+		{"no payouts recorded in the last 90 days", nil, "tag-warn", "$0 / 90d", "近 90 天无支出", "no payouts recorded in the last 90 days", "近 90 天无赏金支出记录"},
+		{"triaged in about %s days", []string{"4"}, "tag-speed", "~4d triage", "约 4 天分诊", "triaged in about 4 days", "分诊约 4 天"},
+		{"validated in about %s days", []string{"6"}, "tag-speed", "~6d validate", "约 6 天验证", "validated in about 6 days", "验证约 6 天"},
+		{"first response in about %s days", []string{"2"}, "tag-speed", "~2d reply", "约 2 天响应", "first response in about 2 days", "首次响应约 2 天"},
+		{"%s reports in 90 days over %s assets", []string{"40", "8"}, "tag-crowd", "40 / 8 (90d)", "近 90 天 40 / 8", "40 reports in 90 days over 8 assets", "近 90 天 40 份报告 / 8 个资产"},
+		{"%s hunters over %s assets", []string{"90", "9"}, "tag-crowd", "90 hunters / 9", "90 研究者 / 9", "90 hunters over 9 assets", "90 位研究者 / 9 个资产"},
+		{"your history here: %s valid of %s reports", []string{"2", "5"}, "tag-note", "You: 2/5", "历史 2/5", "your history here: 2 valid of 5 reports", "你的历史记录：2 份有效 / 共 5 份报告"},
+	}
+	for _, tt := range tests {
+		reasons := []huntqueue.Reason{{Key: tt.key, Args: tt.args}}
+		for lang, w := range map[string][3]string{"en": {tt.class, tt.enText, tt.enTitle}, "zh": {tt.class, tt.zhText, tt.zhTitle}} {
+			tags := queueTags(reasons, trFor(lang))
+			if len(tags) != 1 {
+				t.Fatalf("%s %q: %d tags, want 1", lang, tt.key, len(tags))
+			}
+			if tags[0].Class != w[0] || tags[0].Text != w[1] || tags[0].Title != w[2] {
+				t.Errorf("%s %q = %+v, want class=%q text=%q title=%q", lang, tt.key, tags[0], w[0], w[1], w[2])
+			}
+		}
+	}
+}
+
 func TestQueueAndDashboardRenderTagsAndEvidence(t *testing.T) {
 	e := newTestEnv(t, func(*Deps) {})
 	if err := e.store.RefreshHuntQueue(context.Background(), time.Now()); err != nil {

@@ -740,3 +740,466 @@ func TestQueueV3RewardTiersAndSpecificRequirements(t *testing.T) {
 		t.Errorf("materialized reasons = %q", savedReasons)
 	}
 }
+
+func TestQueueV4MyReportsMergeAndNoDoubleCount(t *testing.T) {
+	q := newQueueTest(t)
+	now := q.s.Now()
+	q.seed(t, []queueSeed{
+		{"acme", "domain", "a.example.com", 80, "", now},
+		{"initech", "domain", "b.example.net", 80, "", now},
+	})
+	queueV2Programs(t, q)
+
+	// acme: 2 decided my_reports (1 via program_id, 1 via fallback platform + lower(handle)) + 1 new/triaged/gone ignored;
+	// program_user_stats has reports=2, valid=0 -> tie prefers my_reports (total=2, valid=2).
+	if _, err := q.s.db.W.ExecContext(q.ctx, `INSERT INTO program_user_stats(program_id,captured_at,reports,valid_reports,bounty_earned) VALUES(?,?,2,0,0)`, q.ids["acme"], ts(now)); err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range []struct {
+		key, handle, state string
+		pid                any
+		gone               any
+	}{
+		{"r1", "", "resolved", q.ids["acme"], nil},
+		{"r2", "ACME", "accepted_risk", nil, nil},
+		{"r3", "acme", "new", q.ids["acme"], nil},
+		{"r4", "acme", "triaged", q.ids["acme"], nil},
+		{"r5", "acme", "duplicate", q.ids["acme"], ts(now)},
+	} {
+		if _, err := q.s.db.W.ExecContext(q.ctx, `INSERT INTO my_reports(platform,report_key,program_id,program_handle,state,submitted_at,gone_at,first_seen_at,updated_at) VALUES('hackerone',?,?,?,?,?,?,?,?)`,
+			r.key, r.pid, r.handle, r.state, ts(now), r.gone, ts(now), ts(now)); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// initech: 1 my_report (valid), program_user_stats has 5 total (3 valid) -> picks larger total (5, 3), never sums to 6!
+	if _, err := q.s.db.W.ExecContext(q.ctx, `INSERT INTO program_user_stats(program_id,captured_at,reports,valid_reports,bounty_earned) VALUES(?,?,5,3,0)`, q.ids["initech"], ts(now)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := q.s.db.W.ExecContext(q.ctx, `INSERT INTO my_reports(platform,report_key,program_id,program_handle,state,submitted_at,first_seen_at,updated_at) VALUES('bugcrowd','r6',?,'initech','accepted',?,?,?)`,
+		q.ids["initech"], ts(now), ts(now), ts(now)); err != nil {
+		t.Fatal(err)
+	}
+
+	cands, err := q.s.QueueCandidates(q.ctx, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byHandle := map[string]QueueInput{}
+	for _, c := range cands {
+		byHandle[c.Handle] = c
+	}
+	if a := byHandle["acme"]; !a.PersonalKnown || a.SubmittedTotal != 2 || a.ValidReports != 2 {
+		t.Fatalf("acme merge failed (want tie->my_reports 2/2): %+v", a)
+	}
+	if b := byHandle["initech"]; !b.PersonalKnown || b.SubmittedTotal != 5 || b.ValidReports != 3 {
+		t.Fatalf("initech merge failed (want larger user_stats 5/3): %+v", b)
+	}
+}
+
+func TestQueueV4ResearcherStatsGatingSignalAndID(t *testing.T) {
+	q := newQueueTest(t)
+	now := q.s.Now()
+	if err := q.s.Write(q.ctx, func(tx *Tx) error {
+		for _, p := range []struct{ plat, handle string }{
+			{"intigriti", "inti-sig"},
+			{"yeswehack", "ywh-quota"},
+		} {
+			id, err := tx.UpsertProgram(q.ctx, p.plat, platform.Program{Handle: p.handle, Name: p.handle, State: "open", OffersBounty: true})
+			if err != nil {
+				return err
+			}
+			q.ids[p.handle] = id
+			q.pays[p.handle] = true
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	q.seed(t, []queueSeed{
+		{"acme", "domain", "idmet.example.com", 80, "", now},
+		{"initech", "domain", "idunmet.example.net", 80, "", now},
+		{"inti-sig", "domain", "sigunmet.example.org", 80, "", now},
+		{"ywh-quota", "domain", "quota.example.org", 80, "", now},
+	})
+	queueV2Programs(t, q)
+	if _, err := q.s.db.W.ExecContext(q.ctx, `UPDATE programs SET req_known=1,testing_known=1,req_id_verified=1,req_min_signal=3 WHERE id=?`, q.ids["acme"]); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := q.s.db.W.ExecContext(q.ctx, `UPDATE programs SET req_known=1,testing_known=1,req_id_verified=1 WHERE id=?`, q.ids["initech"]); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := q.s.db.W.ExecContext(q.ctx, `UPDATE programs SET req_known=1,testing_known=1,req_min_signal=5 WHERE id=?`, q.ids["inti-sig"]); err != nil {
+		t.Fatal(err)
+	}
+
+	verifiedTrue := true
+	verifiedFalse := false
+	sigPastYear := 3.5
+	sigLow := 2.0
+	subjFalse := false
+	remZero := 0
+	remFive := 5
+	if err := q.s.SaveResearcherStats(q.ctx, "hackerone", platform.ResearcherStats{
+		Verified:           &verifiedTrue,
+		SubjectToSignalReq: &subjFalse,
+		RemainingReports:   &remFive,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := q.s.SaveResearcherStats(q.ctx, "bugcrowd", platform.ResearcherStats{
+		Verified: &verifiedFalse,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := q.s.SaveResearcherStats(q.ctx, "intigriti", platform.ResearcherStats{
+		PastYear: platform.ResearcherWindowStats{Signal: &sigLow},
+		AllTime:  platform.ResearcherWindowStats{Signal: &sigPastYear},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := q.s.SaveResearcherStats(q.ctx, "yeswehack", platform.ResearcherStats{
+		RemainingReports: &remZero,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	cands, err := q.s.QueueCandidates(q.ctx, 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byHandle := map[string]QueueInput{}
+	for _, c := range cands {
+		byHandle[c.Handle] = c
+	}
+	if a := byHandle["acme"]; !a.IDVerifiedMet || a.IDVerifiedUnmet || !a.SignalMet || a.SignalUnmet || a.ReportQuotaExhausted {
+		t.Fatalf("acme researcher standing = %+v", a)
+	}
+	if b := byHandle["initech"]; !b.IDVerifiedUnmet || b.IDVerifiedMet {
+		t.Fatalf("initech ID unmet not wired = %+v", b)
+	}
+	if c := byHandle["inti-sig"]; !c.SignalUnmet || c.SignalMet {
+		t.Fatalf("inti-sig signal unmet not wired = %+v", c)
+	}
+	if d := byHandle["ywh-quota"]; !d.ReportQuotaExhausted {
+		t.Fatalf("ywh-quota exhausted not wired = %+v", d)
+	}
+
+	if err := q.s.RefreshHuntQueue(q.ctx, now); err != nil {
+		t.Fatal(err)
+	}
+	ranked, _, err := q.s.HuntQueueTop(q.ctx, QueueFilter{}, 20, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ranked) != 2 {
+		t.Fatalf("expected 2 ranked (acme + inti-sig), got %d: %+v", len(ranked), ranked)
+	}
+	gated, err := q.s.HuntQueueGated(q.ctx, QueueFilter{}, 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(gated) != 2 {
+		t.Fatalf("expected 2 gated (initech + ywh-quota), got %d: %+v", len(gated), gated)
+	}
+	for _, g := range gated {
+		if g.Gate != string(huntqueue.GateRequirements) {
+			t.Fatalf("gated row %s gate=%q, want %q", g.Handle, g.Gate, huntqueue.GateRequirements)
+		}
+	}
+}
+
+func TestQueueV4TestCredentialsAndStandardsExclusions(t *testing.T) {
+	q := newQueueTest(t)
+	now := q.s.Now()
+	q.seed(t, []queueSeed{
+		{"acme", "domain", "held.example.com", 80, "", now},
+		{"initech", "domain", "offered.example.net", 80, "", now},
+		{"globex", "domain", "revoked.example.org", 80, "", now},
+	})
+	queueV2Programs(t, q)
+
+	// acme: profile has credential_scopes AND standards_exclusions (2), AND has a non-revoked held credential -> NeedsCreds=false!
+	if _, err := q.s.db.W.ExecContext(q.ctx, `UPDATE programs SET profile=? WHERE id=?`,
+		`{"credential_scopes":["s1"],"standards_exclusions":[{"name":"ex1"},{"name":"ex2"}]}`, q.ids["acme"]); err != nil {
+		t.Fatal(err)
+	}
+	if err := q.s.SaveTestCredentials(q.ctx, q.ids["acme"], []TestCredentialRow{
+		{ScopeID: "s1", Scope: "held.example.com", Offered: true, Held: true, Revoked: false, FirstSeenAt: now},
+	}, now); err != nil {
+		t.Fatal(err)
+	}
+
+	// initech: offered=1, not held -> NeedsCreds=true!
+	if err := q.s.SaveTestCredentials(q.ctx, q.ids["initech"], []TestCredentialRow{
+		{ScopeID: "s2", Scope: "offered.example.net", Offered: true, Held: false, FirstSeenAt: now},
+	}, now); err != nil {
+		t.Fatal(err)
+	}
+
+	// globex: credential_pool object AND held=1 BUT revoked=1 -> NeedsCreds=true!
+	if _, err := q.s.db.W.ExecContext(q.ctx, `UPDATE programs SET profile=? WHERE id=?`,
+		`{"credential_pool":{"available":true,"max":1}}`, q.ids["globex"]); err != nil {
+		t.Fatal(err)
+	}
+	if err := q.s.SaveTestCredentials(q.ctx, q.ids["globex"], []TestCredentialRow{
+		{ScopeID: "s3", Scope: "revoked.example.org", Offered: true, Held: true, Revoked: true, FirstSeenAt: now},
+	}, now); err != nil {
+		t.Fatal(err)
+	}
+
+	cands, err := q.s.QueueCandidates(q.ctx, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byHandle := map[string]QueueInput{}
+	for _, c := range cands {
+		byHandle[c.Handle] = c
+	}
+	if a := byHandle["acme"]; a.NeedsCreds || a.StandardsExclusions != 2 {
+		t.Fatalf("acme creds/standards = %+v", a)
+	}
+	if b := byHandle["initech"]; !b.NeedsCreds {
+		t.Fatalf("initech offered creds should set NeedsCreds=true: %+v", b)
+	}
+	if g := byHandle["globex"]; !g.NeedsCreds {
+		t.Fatalf("globex revoked creds should set NeedsCreds=true: %+v", g)
+	}
+}
+
+func TestQueueV4MultiSignalDuplicatesAndStaleGuard(t *testing.T) {
+	q := newQueueTest(t)
+	now := q.s.Now()
+	if err := q.s.Write(q.ctx, func(tx *Tx) error {
+		for _, handle := range []string{"clean", "crowded", "quiet", "stale"} {
+			id, err := tx.UpsertProgram(q.ctx, "hackerone", platform.Program{Handle: handle, Name: handle, State: "open", OffersBounty: true})
+			if err != nil {
+				return err
+			}
+			q.ids[handle] = id
+			q.pays[handle] = true
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	q.seed(t, []queueSeed{
+		{"clean", "domain", "clean.example.com", 80, "", now},
+		{"crowded", "domain", "crowded.example.com", 80, "", now},
+		{"quiet", "domain", "quiet.example.com", 80, "", now},
+		{"stale", "domain", "stale.example.com", 80, "", now},
+	})
+	queueV2Programs(t, q)
+
+	// clean, crowded, quiet have fresh stats (<7d) and 0 disclosures; stale has 10d-old stats.
+	// crowded has reports_90d=200, hunters=500, known_issues_unique=30 -> soft-min catches it even with 0 disclosures.
+	freshAt := ts(now.AddDate(0, 0, -2))
+	staleAt := ts(now.AddDate(0, 0, -10))
+	stats := []struct {
+		handle, at            string
+		r90, hunters, kUnique int
+	}{
+		{"clean", freshAt, 5, 10, 1},
+		{"crowded", freshAt, 200, 500, 30},
+		{"quiet", freshAt, 20, 50, 5},
+		{"stale", staleAt, 999, 999, 99},
+	}
+	for _, st := range stats {
+		id := q.ids[st.handle]
+		if _, err := q.s.db.W.ExecContext(q.ctx, `INSERT INTO program_public_stats(program_id,captured_at,currency,reports_90d,hunters,known_issues_unique) VALUES(?,?,'USD',?,?,?)`,
+			id, st.at, st.r90, st.hunters, st.kUnique); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := q.s.db.W.ExecContext(q.ctx, `UPDATE programs SET stats_at=? WHERE id=?`, st.at, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	cands, err := q.s.QueueCandidates(q.ctx, 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byHandle := map[string]QueueInput{}
+	for _, c := range cands {
+		byHandle[c.Handle] = c
+	}
+	if st := byHandle["stale"]; st.DupKnown || st.DupRankKnown || st.Reports90d != 0 || st.HuntersCount != 0 || st.KnownIssuesUnique != 0 {
+		t.Fatalf("stale stats leaked into dup signals: %+v", st)
+	}
+	cl, qt, cr := byHandle["clean"], byHandle["quiet"], byHandle["crowded"]
+	if !cl.DupKnown || !cl.DupRankKnown || cl.DupSamples != 3 {
+		t.Fatalf("clean dup metadata wrong: %+v", cl)
+	}
+	if !(cl.DupRank > qt.DupRank && qt.DupRank > cr.DupRank) {
+		t.Fatalf("multi-signal dup ordering broken: clean=%.3f quiet=%.3f crowded=%.3f", cl.DupRank, qt.DupRank, cr.DupRank)
+	}
+}
+
+func TestQueueV4MultiSourceSpeedCohorts(t *testing.T) {
+	q := newQueueTest(t)
+	now := q.s.Now()
+	if err := q.s.Write(q.ctx, func(tx *Tx) error {
+		for _, handle := range []string{"acc1", "acc2", "acc3", "tri1", "tri2", "tri3"} {
+			id, err := tx.UpsertProgram(q.ctx, "hackerone", platform.Program{Handle: handle, Name: handle, State: "open", OffersBounty: true})
+			if err != nil {
+				return err
+			}
+			q.ids[handle] = id
+			q.pays[handle] = true
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	q.seed(t, []queueSeed{
+		{"acc1", "domain", "a1.example.com", 80, "", now},
+		{"acc2", "domain", "a2.example.com", 80, "", now},
+		{"acc3", "domain", "a3.example.com", 80, "", now},
+		{"tri1", "domain", "t1.example.com", 80, "", now},
+		{"tri2", "domain", "t2.example.com", 80, "", now},
+		{"tri3", "domain", "t3.example.com", 80, "", now},
+	})
+	queueV2Programs(t, q)
+
+	// accepted_reports cohort (1d, 5d, 10d) vs triage_hours cohort (24h=1d, 72h=3d, 240h=10d).
+	for i, h := range []string{"acc1", "acc2", "acc3"} {
+		days := []int{1, 5, 10}[i]
+		acc := now.Add(-24 * time.Hour)
+		sub := acc.Add(-time.Duration(days) * 24 * time.Hour)
+		if _, err := q.s.db.W.ExecContext(q.ctx, `INSERT INTO accepted_reports(program_id,report_id,submitted_at,accepted_at,first_seen_at,updated_at) VALUES(?,'r',?,?,?,?)`,
+			q.ids[h], ts(sub), ts(acc), ts(now), ts(now)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	freshAt := ts(now.AddDate(0, 0, -1))
+	for i, h := range []string{"tri1", "tri2", "tri3"} {
+		hrs := []float64{24, 72, 240}[i]
+		id := q.ids[h]
+		if _, err := q.s.db.W.ExecContext(q.ctx, `INSERT INTO program_public_stats(program_id,captured_at,currency,triage_hours) VALUES(?,?,'USD',?)`,
+			id, freshAt, hrs); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := q.s.db.W.ExecContext(q.ctx, `UPDATE programs SET stats_at=? WHERE id=?`, freshAt, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	cands, err := q.s.QueueCandidates(q.ctx, 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byHandle := map[string]QueueInput{}
+	for _, c := range cands {
+		byHandle[c.Handle] = c
+	}
+	if byHandle["acc1"].SpeedBasis != "accepted" || byHandle["acc1"].SpeedSamples != 3 {
+		t.Fatalf("accepted cohort wrong: %+v", byHandle["acc1"])
+	}
+	if byHandle["tri1"].SpeedBasis != "triage" || byHandle["tri1"].SpeedDays != 1 || byHandle["tri1"].SpeedSamples != 3 {
+		t.Fatalf("triage cohort wrong: %+v", byHandle["tri1"])
+	}
+	if !(byHandle["tri1"].SpeedRank > byHandle["tri2"].SpeedRank && byHandle["tri2"].SpeedRank > byHandle["tri3"].SpeedRank) {
+		t.Fatalf("triage speed rank broken: %v > %v > %v", byHandle["tri1"].SpeedRank, byHandle["tri2"].SpeedRank, byHandle["tri3"].SpeedRank)
+	}
+}
+
+func TestQueueV4RewardsUniformInScopeTypicalHighOnlyAndZeroRecentPayout(t *testing.T) {
+	if !isUniformRewardScope("In Scope") || !isUniformRewardScope("All In-Scope Targets") || isUniformRewardScope("*.example.net") {
+		t.Fatalf("isUniformRewardScope behavior broken")
+	}
+
+	q := newQueueTest(t)
+	now := q.s.Now()
+	if err := q.s.Write(q.ctx, func(tx *Tx) error {
+		for _, handle := range []string{"inscope-tbl", "highonly-tbl", "avg-fallback", "immature"} {
+			id, err := tx.UpsertProgram(q.ctx, "hackerone", platform.Program{Handle: handle, Name: handle, State: "open", OffersBounty: true})
+			if err != nil {
+				return err
+			}
+			q.ids[handle] = id
+			q.pays[handle] = true
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	q.seed(t, []queueSeed{
+		{"inscope-tbl", "domain", "a.example.com", 80, "", now},
+		{"highonly-tbl", "domain", "b.example.com", 80, "", now},
+		{"avg-fallback", "domain", "c.example.com", 80, "", now},
+		{"immature", "domain", "d.example.com", 80, "", now},
+	})
+	queueV2Programs(t, q)
+
+	// 1. "In Scope" uniform table with Medium=400..600 (mid 500) and High=1500..2500 (mid 2000) -> TypicalPayoutUSD = 1250.
+	if _, err := q.s.db.W.ExecContext(q.ctx, `UPDATE programs SET currency='USD',rewards='[{"scope":"In Scope","low":{"max":100},"medium":{"min":400,"max":600},"high":{"min":1500,"max":2500},"critical":{"max":10000}}]' WHERE id=?`, q.ids["inscope-tbl"]); err != nil {
+		t.Fatal(err)
+	}
+	// 2. HighOnlyTiers + mature ZeroRecentPayout via fresh bounties_paid_90d=0.
+	freshAt := ts(now.AddDate(0, 0, -1))
+	if _, err := q.s.db.W.ExecContext(q.ctx, `UPDATE programs SET currency='USD',started_at=?,stats_at=?,rewards='[{"scope":"In-Scope Targets","high":{"max":2000},"critical":{"max":5000}}]' WHERE id=?`,
+		ts(now.AddDate(0, 0, -90)), freshAt, q.ids["highonly-tbl"]); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := q.s.db.W.ExecContext(q.ctx, `INSERT INTO program_public_stats(program_id,captured_at,currency,bounties_paid_90d) VALUES(?,?,'USD',0)`, q.ids["highonly-tbl"], freshAt); err != nil {
+		t.Fatal(err)
+	}
+	// 3. avg-fallback: Low+Critical row (no Medium/High) falls back to fresh AvgBounty in EUR (1000 EUR * 1.08 = 1080 USD) + full-window CrowdStream zero payout.
+	if _, err := q.s.db.W.ExecContext(q.ctx, `UPDATE programs SET currency='USD',started_at=NULL,accepted_since=?,accepted_synced_at=?,stats_at=?,rewards='[{"scope":"","low":{"max":100},"critical":{"max":10000}}]' WHERE id=?`,
+		ts(now.AddDate(0, 0, -120)), freshAt, freshAt, q.ids["avg-fallback"]); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := q.s.db.W.ExecContext(q.ctx, `INSERT INTO program_public_stats(program_id,captured_at,currency,avg_bounty_high) VALUES(?,?,'EUR',1000)`, q.ids["avg-fallback"], freshAt); err != nil {
+		t.Fatal(err)
+	}
+	// 4. immature (<30d started_at) with bounties_paid_90d=0 must NOT get ZeroRecentPayout=true.
+	if _, err := q.s.db.W.ExecContext(q.ctx, `UPDATE programs SET started_at=?,stats_at=? WHERE id=?`,
+		ts(now.AddDate(0, 0, -10)), freshAt, q.ids["immature"]); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := q.s.db.W.ExecContext(q.ctx, `INSERT INTO program_public_stats(program_id,captured_at,currency,bounties_paid_90d) VALUES(?,?,'USD',0)`, q.ids["immature"], freshAt); err != nil {
+		t.Fatal(err)
+	}
+
+	cands, err := q.s.QueueCandidates(q.ctx, 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byHandle := map[string]QueueInput{}
+	for _, c := range cands {
+		byHandle[c.Handle] = c
+	}
+
+	ins := byHandle["inscope-tbl"]
+	if !ins.PayoutKnown || ins.PayoutBasis != "target" || ins.PayoutUSD != 10000 || math.Abs(ins.TypicalPayoutUSD-1250) > 1e-9 || ins.HighOnlyTiers {
+		t.Fatalf("inscope-tbl rewards wrong: %+v", ins)
+	}
+	ho := byHandle["highonly-tbl"]
+	if !ho.HighOnlyTiers || !ho.ZeroRecentPayout {
+		t.Fatalf("highonly-tbl flags wrong: %+v", ho)
+	}
+	af := byHandle["avg-fallback"]
+	if math.Abs(af.TypicalPayoutUSD-1080) > 1e-9 || !af.ZeroRecentPayout {
+		t.Fatalf("avg-fallback wrong: %+v", af)
+	}
+	imm := byHandle["immature"]
+	if imm.ZeroRecentPayout {
+		t.Fatalf("immature program got ZeroRecentPayout=true: %+v", imm)
+	}
+
+	// Verify ScoringInputs & Explain agreement on every candidate.
+	for _, c := range cands {
+		sc := huntqueue.Score(c.ScoringInputs(now))
+		ex, _ := huntqueue.Explain(c.ScoringInputs(now))
+		if sc.Score != ex {
+			t.Fatalf("%s Score %.1f != Explain %.1f", c.Handle, sc.Score, ex)
+		}
+	}
+
+	// Verify GateNone sorts ahead of gated in betterQueueInput even if Score == 0.
+	gateNone := scoredQueueInput{Input: QueueInput{ProgramID: 2, Kind: "url", Value: "z"}, Result: huntqueue.Result{Score: 0, Gate: huntqueue.GateNone}}
+	gatedRow := scoredQueueInput{Input: QueueInput{ProgramID: 1, Kind: "wildcard", Value: "a"}, Result: huntqueue.Result{Score: 0, Gate: huntqueue.GateRequirements}}
+	if !betterQueueInput(gateNone, gatedRow) || betterQueueInput(gatedRow, gateNone) {
+		t.Fatalf("betterQueueInput did not sort GateNone ahead of gated row")
+	}
+}
