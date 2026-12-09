@@ -56,14 +56,27 @@ func code(secret string, step int64, digits int) (string, error) {
 }
 
 func decode(secret string) ([]byte, error) {
-	s := strings.ToUpper(strings.NewReplacer(" ", "", "-", "", "\t", "").Replace(strings.TrimSpace(secret)))
+	if strings.HasPrefix(strings.ToLower(strings.TrimSpace(secret)), "otpauth://") {
+		parsed, err := ParseInput(secret)
+		if err != nil {
+			return nil, err
+		}
+		_, key, err := decodeBase32(parsed.Secret)
+		return key, err
+	}
+	_, key, err := decodeBase32(secret)
+	return key, err
+}
+
+func decodeBase32(secret string) (string, []byte, error) {
+	s := strings.ToUpper(strings.NewReplacer(" ", "", "-", "", "\t", "", "\r", "", "\n", "").Replace(strings.TrimSpace(secret)))
 	s = strings.TrimRight(s, "=")
 	if s == "" {
-		return nil, ErrBadSecret
+		return "", nil, ErrBadSecret
 	}
 	key, err := base32.StdEncoding.WithPadding(base32.NoPadding).DecodeString(s)
 	if err != nil || len(key) == 0 {
-		return nil, ErrBadSecret
+		return "", nil, ErrBadSecret
 	}
-	return key, nil
+	return s, key, nil
 }
