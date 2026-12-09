@@ -6,7 +6,10 @@
   data-unreachable-message="{{T "The connection has not returned yet. Your settings are saved; try reconnecting."}}">
   <svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg>
   <span data-restart-message>{{if .Waiting}}{{T "Settings are saved. They will take effect after the current sync finishes."}} {{range $i, $r := .Waiting}}{{if $i}} · {{end}}{{platformLabel $r.Platform}}{{end}}{{else}}{{T "Applying the saved settings…"}}{{end}}</span>
-  <button type="button" class="secondary small" data-restart-retry hidden>{{T "Reconnect"}}</button>
+  <div class="restart-acts">
+    <form method="post" action="/settings/restart" data-restart-now{{if not .Waiting}} hidden{{end}}>{{if .Return}}<input type="hidden" name="return" value="{{.Return}}">{{end}}<button type="submit" class="secondary small">{{T "Restart now"}}</button></form>
+    <button type="button" class="secondary small" data-restart-retry hidden>{{T "Reconnect"}}</button>
+  </div>
 </div>{{end}}{{end}}
 
 {{define "configuration-feedback"}}
@@ -33,9 +36,9 @@
 {{template "configuration-apply" .Restart}}
 {{if .KeyUnavailable}}<p class="flash err">{{T "Saved configuration storage is unavailable. Restore the data backup before changing these settings."}} <button type="button" class="linkish" data-config-reload>{{T "Reload settings"}}</button></p>{{else if .Unreadable}}<p class="flash err">{{T "Some connections need to be configured again because their saved credentials could not be read. Open the marked fields below to reconnect them."}}</p>{{end}}
 {{if eq .Tab "accounts"}}<section class="integration-status-strip account-status" aria-label="{{T "Connection settings"}}">
-  <div><span class="status-label">{{T "Connections and services"}}</span><b>{{.Total}}</b><span class="status-hint">{{T "available to configure"}}</span></div>
-  <div><span class="status-label">{{T "Configured"}}</span><b>{{.Configured}}</b><span class="status-hint">{{T "saved connection details"}}</span></div>
-  <div><span class="status-label">{{T "Needs attention"}}</span><b>{{.Attention}}</b><span class="status-hint">{{if .Attention}}{{T "review the marked connections below"}}{{else}}{{T "No connection problems reported"}}{{end}}</span></div>
+  <div class="stat-total"><span class="status-top"><span class="status-label">{{T "Connections and services"}}</span><svg class="i status-icon" aria-hidden="true"><use href="#i-layers"/></svg></span><div class="status-val"><b>{{.Total}}</b><span class="status-hint">{{T "available to configure"}}</span></div></div>
+  <div class="stat-ok"><span class="status-top"><span class="status-label">{{T "Configured"}}</span><svg class="i status-icon" aria-hidden="true"><use href="#i-check"/></svg></span><div class="status-val"><b>{{.Configured}}</b><span class="status-hint">{{T "saved connection details"}}</span></div></div>
+  <div class="{{if .Attention}}stat-warn{{else}}stat-clear{{end}}"><span class="status-top"><span class="status-label">{{T "Needs attention"}}</span><svg class="i status-icon" aria-hidden="true"><use href="#i-alert"/></svg></span><div class="status-val"><b>{{.Attention}}</b><span class="status-hint">{{if .Attention}}{{T "review the marked connections below"}}{{else}}{{T "No connection problems reported"}}{{end}}</span></div></div>
 </section>{{end}}
 {{if or (eq .Tab "accounts") (eq .Tab "application")}}<div class="acct-workbench" data-acct-workbench>
 <nav class="acct-rail" aria-label="{{if eq .Tab "application"}}{{T "Application settings"}}{{else}}{{T "Platform accounts"}}{{end}}">
@@ -83,6 +86,24 @@
     <div class="acct-actions"><button type="submit" class="small"{{if .Platform}} name="connect" value="1"{{end}}{{if readOnly}} disabled{{end}}>{{if .Platform}}{{T "Save and connect"}}{{else}}{{T "Save settings"}}{{end}}</button>{{if and .Platform .Configured}}<span class="acct-check acct-check-inline" data-connection-check><span class="muted small" data-connection-message data-slow-message="{{T "The connection check is taking longer. You can return later or refresh its status."}}"></span><button type="button" class="linkish small" data-connection-refresh>{{T "Refresh connection status"}}</button></span>{{end}}{{if .Disconnectable}}<details class="acct-disconnect"><summary class="button ghost small">{{T "Disconnect"}}</summary><p class="muted small">{{T "This removes the connection credentials. Stored history and other preferences are kept."}}</p><button type="submit" name="disconnect" value="1" class="small danger" formnovalidate>{{if .Platform}}{{T "Disconnect platform"}}{{else}}{{T "Disconnect service"}}{{end}}</button></details>{{end}}</div>
     </fieldset>
   </form>
+  {{if .Platform}}
+  <details class="acct-notes" data-acct-notes data-platform="{{.Key}}" data-has-note="{{if .HasNotes}}1{{else}}0{{end}}">
+    <summary>
+      <span class="acct-notes-title">{{T "Account notes and backup codes"}}</span>
+      <span class="chip {{if .HasNotes}}ok{{end}}" data-acct-notes-badge data-label-saved="{{T "Saved"}}" data-label-empty="{{T "Empty"}}">{{if .HasNotes}}{{T "Saved"}}{{else}}{{T "Empty"}}{{end}}</span>
+      <svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg>
+    </summary>
+    <div class="acct-notes-body">
+      <textarea class="acct-notes-text" rows="4" maxlength="16384" spellcheck="false" data-acct-notes-text placeholder="{{T "Store recovery / backup codes or account notes (encrypted at rest, never shown in public seeds)"}}"></textarea>
+      <div class="acct-notes-actions">
+        <button type="button" class="small" data-acct-notes-save>{{T "Save notes"}}</button>
+        <button type="button" class="secondary small" data-acct-notes-copy data-label-idle="{{T "Copy"}}" data-label-copied="{{T "Copied"}}">{{T "Copy"}}</button>
+        <button type="button" class="ghost small" data-acct-notes-clear>{{T "Clear"}}</button>
+        <span class="acct-notes-status muted small" data-acct-notes-status role="status" aria-live="polite" data-msg-loading="{{T "Loading encrypted notes…"}}" data-msg-saving="{{T "Saving…"}}" data-msg-saved="{{T "Encrypted and saved."}}" data-msg-cleared="{{T "Cleared."}}" data-msg-error="{{T "Could not update notes."}}"></span>
+      </div>
+    </div>
+  </details>
+  {{end}}
   <p class="acct-check" data-config-recovery hidden><button type="button" class="linkish" data-config-reload>{{T "Reload settings"}}</button></p>
 </section>
 {{end}}
@@ -90,9 +111,12 @@
 {{if or (eq .Tab "accounts") (eq .Tab "application")}}</div>{{end}}
 <p class="acct-foot muted small">{{T "Sensitive information is encrypted and will not be shown again. Leave a saved secret blank to keep it, enter a new value to replace it, or mark it for removal and save."}}</p>
 <script src="{{static "restart.js"}}" defer></script>
+<script src="{{static "otp.js"}}" defer></script>
+<script src="{{static "totp-tools.js"}}" defer></script>
 {{end}}
 
 {{define "acct-field"}}
+{{$isTOTP := or (eq .Name "H1_TOTP_SECRET") (eq .Name "BC_TOTP_SECRET") (eq .Name "IT_TOTP_SECRET") (eq .Name "YWH_TOTP_SECRET") (eq .Name "VB_TOTP_SECRET") (eq .Name "GBF_TOTP_SECRET")}}
 <div class="acct-field{{if .Multiline}} acct-field-top{{end}}{{if .ErrorKey}} invalid{{end}}"{{if .Provider}} data-configuration-provider="{{.Provider}}"{{end}}>
   <label for="acct-{{.Name}}" class="acct-label">{{T .Label}}</label>
   <div class="acct-input{{if eq .Name "HUNTDECK_SOURCES"}} acct-input-sources{{else if eq .Name "HUNTDECK_SOURCES_INTERVAL"}} acct-input-interval{{end}}">
@@ -115,8 +139,9 @@
         </div>
       </div>{{end}}
     {{else if eq .Kind "bool"}}<label class="toggle"><input type="checkbox" id="acct-{{.Name}}" name="{{.Name}}" value="true"{{if .On}} checked{{end}}> <span class="muted small">{{if .On}}{{T "on"}}{{else}}{{T "off"}}{{end}}</span></label><input type="hidden" name="{{.Name}}" value="">
-    {{else if .Secret}}<input type="password" id="acct-{{.Name}}" name="{{.Name}}" autocomplete="new-password" spellcheck="false" maxlength="4096"{{if .ErrorKey}} aria-invalid="true" aria-describedby="error-{{.Name}}"{{end}}
+    {{else if .Secret}}<input type="password" id="acct-{{.Name}}" name="{{.Name}}" autocomplete="new-password" spellcheck="false" maxlength="4096"{{if $isTOTP}} data-totp-input{{end}}{{if .ErrorKey}} aria-invalid="true" aria-describedby="error-{{.Name}}"{{end}}
       placeholder="{{if .KeyUnavailable}}{{T "Saved value unavailable"}}{{else if .Unreadable}}{{T "Enter again to reconnect"}}{{else if .Set}}{{T "Saved · leave blank to keep"}}{{else}}{{T "Not set"}}{{end}}">
+      {{if $isTOTP}}<button type="button" class="secondary small totp-qr-btn" data-totp-qr-pick title="{{T "Paste or pick a 2FA QR code screenshot"}}">{{T "Parse QR"}}</button><input type="file" accept="image/*" data-totp-qr-file hidden>{{end}}
       {{if and .CanRemove (or .Set .Unreadable)}}<label class="acct-clear" title="{{T "Remove this saved value when you save the form"}}"><input type="checkbox" name="clear_{{.Name}}" value="1"><span class="acct-clear-face">{{T "Remove"}}</span></label>{{end}}
     {{else}}<input type="text" id="acct-{{.Name}}" name="{{.Name}}" value="{{.Value}}"{{if eq .Name "HUNTDECK_SOURCES_INTERVAL"}} class="interval-input"{{end}} spellcheck="false" maxlength="512"{{if eq .Kind "number"}} inputmode="decimal"{{end}}{{if .ErrorKey}} aria-invalid="true" aria-describedby="error-{{.Name}}"{{end}}
       placeholder="{{if .PlaceholderKey}}{{T .PlaceholderKey}}{{else if .Default}}{{.Default}} {{T "(default)"}}{{else}}{{T "Not set"}}{{end}}">
@@ -128,9 +153,22 @@
         <button type="button" class="ival-chip" data-ival-pick="24h">24h</button>
       </div>{{end}}{{end}}
   </div>
+  {{if $isTOTP}}
+  <div class="otp-live otp-preview" data-totp-preview data-label-preview="{{T "Parsed OTP preview"}}" data-label-copy="{{T "Copy code"}}" data-label-copied="{{T "Copied"}}" hidden></div>
+  <p class="acct-help acct-parse-status" data-totp-parse-status data-msg-parsing="{{T "Parsing QR code…"}}" data-msg-error="{{T "Could not find a valid 2FA QR code or secret."}}" hidden></p>
+  {{end}}
+  {{if and .Secret .OTPCode}}
+  <div class="otp-live" data-otp-live data-otp-platform="{{.OTPPlatform}}" data-otp-field="{{.Name}}" data-otp-remaining="{{.OTPRemaining}}" data-otp-period="30">
+    <span class="otp-label muted small">{{T "2FA code"}}</span>
+    <code class="otp-code" data-otp-code>{{.OTPCode}}</code>
+    <span class="otp-timer" data-otp-timer>{{.OTPRemaining}}s</span>
+    <span class="otp-track" aria-hidden="true"><i class="otp-bar" data-otp-bar></i></span>
+    <button type="button" class="secondary small otp-copy" data-otp-copy data-label-idle="{{T "Copy code"}}" data-label-copied="{{T "Copied"}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span>{{T "Copy code"}}</span></button>
+  </div>
+  {{end}}
   <p class="acct-error" id="error-{{.Name}}" data-field-error{{if not .ErrorKey}} hidden{{end}}>{{if .ErrorKey}}{{T .ErrorKey}}{{end}}</p>
   {{if and .Unreadable (not .KeyUnavailable)}}<p class="acct-help acct-error">{{T "This saved value could not be read. Enter it again to restore the connection."}}</p>{{end}}
-  {{if .HintKey}}<p class="acct-help muted small">{{T .HintKey}}</p>{{else}}{{with .Help}}<p class="acct-help muted small">{{T .}}</p>{{end}}{{end}}
+  {{if .HintKey}}<p class="acct-help muted small">{{T .HintKey}}{{if $isTOTP}} {{T "Paste a Base32 key, otpauth:// URL, or QR screenshot."}}{{end}}</p>{{else if $isTOTP}}<p class="acct-help muted small">{{T "Paste a Base32 key, otpauth:// URL, or QR screenshot."}}</p>{{else}}{{with .Help}}<p class="acct-help muted small">{{T .}}</p>{{end}}{{end}}
 </div>
 {{if eq .Name "HUNTDECK_PASSWORD"}}
 <div class="acct-field{{if .ErrorKey}} invalid{{end}}">

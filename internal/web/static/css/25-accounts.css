@@ -9,54 +9,62 @@
    that precedes the base rule it means to override never applies, and this file
    was written in three passes and had exactly that bug. */
 
-.acct-grid { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }
-.acct { display: flex; flex-direction: column; min-width: 0; }
+.acct-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.acct { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--border); box-shadow: var(--shadow-card); }
 .acct .panel-head h2 { font-size: calc(15.5px * var(--fs, 1)); }
 .acct-form { display: flex; flex-direction: column; gap: 18px; padding: 16px 18px 18px; }
 /* A panel per platform (and the proxy), two a row where there's room: a
    label, the input and where the value comes from on one line, help under it. */
 /* Two platforms to a row, ending level, their Save buttons on one line. */
-.acct-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .acct-grid > .panel { display: flex; flex-direction: column; }
 .acct-grid > .panel > .acct-form { flex: 1; display: flex; flex-direction: column; }
 .acct-grid > .panel > .acct-form > .acct-actions { margin-top: auto; }
 .acct-grid > .panel + .panel { margin-top: 0; }
-.acct-signin { padding: 10px 16px; border-bottom: 1px solid var(--border); }
+.acct-signin { padding: 10px 18px; border-bottom: 1px solid var(--border); }
 
 /* A section inside a card: API keys, the website login, the tuning. */
 .acct-sec { border: 0; margin: 0; padding: 0; display: grid; gap: 14px; }
 .acct-sec > legend { padding: 0 0 2px; font-size: calc(11px * var(--fs, 1)); font-weight: 700; letter-spacing: .07em;
   text-transform: uppercase; color: var(--muted); display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
 .acct-sec > legend .muted { text-transform: none; letter-spacing: 0; font-weight: 500; }
-.acct-sec + .acct-sec, .acct-sec + .acct-more { border-top: 1px solid var(--border); padding-top: 16px; }
+.acct-sec + .acct-sec, .acct-sec + .acct-more { border-top: 1px solid var(--border); padding-top: 16px; margin-top: 2px; }
 .acct-form > .acct-sec:first-of-type { padding-top: 2px; }
-.acct-more { border-top: 1px solid var(--border); padding-top: 12px; }
+.acct-more { border-top: 1px solid var(--border); padding-top: 14px; }
 .acct-more > summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; list-style: none; cursor: pointer;
-  font-size: calc(12.5px * var(--fs, 1)); font-weight: 500; color: var(--text-2); padding: 2px 0; }
+  font-size: calc(12.5px * var(--fs, 1)); font-weight: 550; color: var(--text-2); padding: 2px 0; }
 .acct-more > summary::-webkit-details-marker { display: none; }
 .acct-more > summary:hover { color: var(--text); }
 .acct-more > summary .chev { width: 14px; height: 14px; flex: none; color: var(--muted); transition: transform .16s ease; }
 .acct-more[open] > summary { margin-bottom: 12px; }
 .acct-more[open] > summary .chev { transform: rotate(90deg); }
+.acct-more button.ghost[name="disconnect_website"] { justify-self: start; height: 32px; padding: 0 12px;
+  border: 1px solid color-mix(in srgb, var(--bad) 32%, var(--border-2)); background: transparent; color: var(--bad); }
+.acct-more button.ghost[name="disconnect_website"]:hover:not(:disabled),
+.acct-more button.ghost[name="disconnect_website"]:focus-visible { border-color: var(--bad); background: var(--bad-weak); color: var(--bad); }
 .acct-legend { grid-column: 1 / -1; margin: 0; padding: 0 0 4px; font-size: calc(11px * var(--fs, 1)); font-weight: 700;
   letter-spacing: .07em; text-transform: uppercase; color: var(--muted); display: flex; gap: 8px;
   align-items: baseline; flex-wrap: wrap; }
 .acct-legend .muted { text-transform: none; letter-spacing: 0; font-weight: 500; }
 
 /* A field: label, input, where the value came from, help under it. */
-.acct-field { display: grid; grid-template-columns: minmax(140px, 200px) minmax(0, 1fr);
-  gap: 10px 14px; align-items: center; }
+.acct-field { display: grid; grid-template-columns: minmax(150px, 180px) minmax(0, 1fr);
+  gap: 6px 16px; align-items: start; }
 .acct-field.acct-field-top { align-items: start; }
-.acct-field.acct-field-top .acct-label { padding-top: 7px; }
-.acct-field .acct-help { grid-column: 2; margin: 2px 0 0; }
-.acct-label { font-size: calc(13px * var(--fs, 1)); font-weight: 550; display: grid; gap: 1px; color: var(--text-2); line-height: 1.35; }
+.acct-field.acct-field-top .acct-label { padding-top: 9px; }
+.acct-field .acct-help { grid-column: 2; margin: 2px 0 6px; }
+.acct-label { padding-top: 9px; font-size: calc(13px * var(--fs, 1)); font-weight: 550; display: grid; gap: 1px; color: var(--text-2); line-height: 1.35; }
 .acct-label code { justify-self: start; padding: 0; background: none; color: var(--muted);
   font-size: calc(10.5px * var(--fs, 1)); font-weight: 400; overflow-wrap: anywhere; }
 .acct-input { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .acct-input input[type="text"], .acct-input input[type="password"], .acct-input select, .acct-input textarea { flex: 1; width: 100%; min-width: 0;
   font-family: var(--mono); font-size: calc(12.5px * var(--fs, 1)); }
+.acct-input input[type="text"], .acct-input input[type="password"], .acct-input select { height: 38px; padding: 0 12px; }
+.acct-input select { padding-right: 32px; }
+.acct-input :is(input[type="text"], input[type="password"], textarea)::placeholder { color: var(--faint); opacity: 1; }
 .acct-help { margin: 0; line-height: 1.45; }
-.acct-actions { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 2px; }
+.acct-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 14px; margin-top: 4px; border-top: 1px solid var(--border); }
+.acct-actions > button,
+.acct-actions > .acct-disconnect > summary { min-height: 34px; height: auto; padding: 6px 14px; }
 .acct-feedback, .acct-error { grid-column: 1 / -1; margin: 0; line-height: 1.5; font-size: calc(13px * var(--fs, 1)); }
 .acct-field .acct-error { grid-column: 2; font-size: calc(12px * var(--fs, 1)); }
 .acct-feedback.bad, .acct-error { color: var(--bad); }
@@ -74,8 +82,8 @@
    drawn; checked shows what Save will do. */
 .acct-clear { position: relative; display: inline-flex; flex: none; }
 .acct-clear input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
-.acct-clear-face { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 9px;
-  border: 1px solid var(--border-input); border-radius: 8px; color: var(--text-2);
+.acct-clear-face { display: inline-flex; align-items: center; gap: 4px; height: 38px; padding: 0 12px;
+  border: 1px solid var(--border-input); border-radius: var(--radius-ctrl); color: var(--text-2);
   font-size: calc(12px * var(--fs, 1)); line-height: 1; white-space: nowrap;
   transition: color .12s, border-color .12s, background .12s; }
 .acct-clear:hover .acct-clear-face { color: var(--text); border-color: var(--muted); }
@@ -92,11 +100,13 @@
 .acct-src .src-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%;
   background: var(--ok, #2e8b57); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ok, #2e8b57) 18%, transparent); }
 
-.restart-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 16px;
-  padding: 10px 14px; border: 1px solid var(--border-input); border-radius: var(--radius);
+.restart-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 16px;
+  padding: 11px 16px; border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--border)); border-radius: var(--radius);
   background: var(--accent-weak); color: var(--text); }
-.restart-bar .i { color: var(--accent); }
-.restart-bar form { margin-left: auto; }
+.restart-bar .i { color: var(--accent); flex: none; }
+.restart-bar [data-restart-message] { flex: 1 1 240px; line-height: 1.45; }
+.restart-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+.restart-bar form { margin: 0; }
 
 /* A submit button while its form is on the way: a spinner and no second click. */
 .button.is-busy, button.is-busy { pointer-events: none; opacity: .8; }
@@ -131,22 +141,32 @@
 
 /* ---------- Accounts Master-Detail Workbench ---------- */
 .account-status { margin-top: 0; margin-bottom: 16px; }
-.account-status > div { min-height: 0; padding: 10px 14px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 4px 10px; }
-.account-status b { font-variant-numeric: tabular-nums; }
-.account-status .status-hint { grid-column: 1 / -1; }
+.account-status > div { min-height: 0; padding: 11px 16px 12px; display: grid; grid-template-columns: minmax(0, 1fr);
+  align-content: start; gap: 4px; border-top: 2px solid transparent; }
+.account-status > div.stat-total { border-top-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.account-status > div.stat-ok { border-top-color: color-mix(in srgb, var(--good) 55%, transparent); }
+.account-status > div.stat-warn { border-top-color: color-mix(in srgb, var(--warn) 70%, transparent); }
+.account-status .status-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.account-status .status-icon { width: 14px; height: 14px; flex: none; color: var(--muted); opacity: .85; }
+.account-status > div.stat-ok .status-icon { color: var(--good); opacity: 1; }
+.account-status > div.stat-warn .status-icon { color: var(--warn); opacity: 1; }
+.account-status .status-val { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-width: 0; }
+.account-status b { font-family: var(--mono); font-size: calc(20px * var(--fs, 1)); font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.account-status > div.stat-warn b { color: var(--warn); }
+.account-status .status-hint { line-height: 1.35; }
 .acct-workbench { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 16px; align-items: start; margin-top: 12px; }
 .acct-rail { position: sticky; top: calc(72px + var(--db-h)); display: grid; gap: 3px; min-width: 0; padding: 8px;
-  border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-card); }
+  border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-card); }
 .acct-rail-head { margin: 6px 8px 2px; color: var(--muted); font-size: calc(11px * var(--fs, 1)); font-weight: 700;
   letter-spacing: .07em; text-transform: uppercase; }
 .acct-rail-head:first-child { margin-top: 2px; }
-.acct-nav-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; min-height: 34px;
-  padding: 5px 9px; border: 1px solid transparent; border-radius: 8px; color: var(--text-2); text-decoration: none;
+.acct-nav-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; min-height: 36px;
+  padding: 6px 10px; border: 1px solid transparent; border-radius: 8px; color: var(--text-2); text-decoration: none;
   font-size: calc(13px * var(--fs, 1)); font-weight: 500;
   transition: background-color .14s ease, border-color .14s ease, color .14s ease; }
 .acct-nav-item:hover { background: var(--surface-2); color: var(--text); }
 .acct-nav-item.on,
-.acct-nav-item[aria-current="true"] { background: var(--accent-weak); border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
+.acct-nav-item[aria-current="true"] { background: var(--accent-weak); border-color: color-mix(in srgb, var(--accent) 28%, var(--border));
   color: var(--text); font-weight: 600; }
 .acct-nav-label { display: inline-flex; align-items: center; gap: 7px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .acct-nav-label .pf { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -161,22 +181,86 @@
 .acct-workbench .acct-grid { grid-template-columns: minmax(0, 1fr); max-width: none; }
 .acct-workbench.is-ready .acct-category { display: none; }
 .acct-workbench .acct[hidden] { display: none; }
-.acct-workbench .acct .panel-head { padding: 10px 16px; }
-.acct-workbench .acct-signin { padding: 8px 16px; }
-.acct-workbench .acct-form { padding: 12px 16px 14px; gap: 11px; }
-.acct-workbench .acct-sec { gap: 9px; }
+.acct-workbench .acct .panel-head { padding: 13px 18px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface-2) 65%, var(--surface)) 0%, var(--surface) 100%); }
+.acct-workbench .acct-signin { margin: 14px 18px 0; padding: 10px 14px; border: 1px solid var(--border);
+  border-radius: var(--radius); background: var(--surface-2); display: grid; gap: 10px; }
+.acct-workbench .acct-signin .signin-entry + .signin-entry { padding-top: 10px; border-top: 1px solid var(--border); }
+.acct-workbench .acct-signin .signin { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.acct-workbench .acct-signin .signin-acts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: auto; }
+.acct-workbench .acct-signin .signin-acts a.link,
+.acct-workbench .acct-signin .signin-acts .bwr-signin-inline button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 28px; padding: 0 11px;
+  border: 1px solid var(--border-2); border-radius: 999px; background: var(--surface); color: var(--text-2);
+  font-size: calc(12px * var(--fs, 1)); font-weight: 550; line-height: 1; text-decoration: none;
+  white-space: nowrap; flex: none; box-shadow: var(--shadow-xs);
+  transition: border-color .14s ease, background-color .14s ease, color .14s ease; }
+.acct-workbench .acct-signin .signin-acts a.link .i { width: 13px; height: 13px; }
+.acct-workbench .acct-signin .signin-acts a.link:hover,
+.acct-workbench .acct-signin .signin-acts .bwr-signin-inline button:hover:not(:disabled) {
+  border-color: var(--accent); background: var(--accent-weak); color: var(--accent); text-decoration: none; }
+.acct-workbench .acct-signin .signin-why {
+  max-width: none; margin: 8px 0 0; padding: 8px 11px;
+  border: 1px solid color-mix(in srgb, var(--bad) 28%, transparent); border-left: 3px solid var(--bad);
+  border-radius: 7px; background: var(--bad-weak); color: var(--bad);
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.acct-workbench .acct-signin .signin-why p { margin: 0; font-weight: 500; }
+.acct-workbench .acct-signin .signin-why .link { padding-block: 2px; font-weight: 600; white-space: nowrap; }
+.acct-workbench .acct-form { padding: 16px 18px 18px; gap: 16px; }
+.acct-workbench .acct-sec { gap: 15px; }
 .acct-workbench .acct-sec + .acct-sec,
-.acct-workbench .acct-sec + .acct-more { padding-top: 10px; }
-.acct-workbench .acct-more { padding-top: 9px; }
-.acct-workbench .acct-more[open] > summary { margin-bottom: 8px; }
-.acct-workbench .acct-field { grid-template-columns: minmax(150px, 190px) minmax(0, 1fr); gap: 4px 14px; }
-.acct-workbench .acct-field .acct-help { grid-column: 2; margin-top: 1px; font-size: calc(12px * var(--fs, 1)); line-height: 1.35; }
+.acct-workbench .acct-sec + .acct-more { padding-top: 16px; }
+.acct-workbench .acct-more { padding-top: 14px; }
+.acct-workbench .acct-more[open] > summary { margin-bottom: 12px; }
+.acct-workbench .acct-field { grid-template-columns: 180px minmax(0, 1fr); gap: 6px 16px; align-items: start; }
+.acct-workbench .acct-field .acct-help { grid-column: 2; margin: 2px 0 6px; font-size: calc(12px * var(--fs, 1)); line-height: 1.45; }
 .acct-actions { align-items: center; }
 .acct-check-inline { padding: 0; gap: 6px; }
 .signin-err { color: var(--bad); font-size: calc(12px * var(--fs, 1)); flex-basis: 100%; }
 .signin-err[hidden] { display: none; }
-.acct:focus { outline: none; }
-.acct:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.acct:focus, .acct:target { outline: none; border-color: var(--border); }
+.acct:focus-visible { outline: none; border-color: var(--border);
+  box-shadow: var(--shadow-card), inset 0 2px 0 color-mix(in srgb, var(--accent) 55%, transparent); }
+.otp-live { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px;
+  padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-ctrl); background: var(--surface-2); }
+.otp-label { color: var(--text-2); font-weight: 550; white-space: nowrap; }
+.otp-code { padding: 2px 8px; border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--border));
+  border-radius: 6px; background: var(--surface); color: var(--text);
+  font: 700 calc(15px * var(--fs, 1))/1.3 var(--mono); letter-spacing: .08em; font-variant-numeric: tabular-nums; }
+.otp-timer { min-width: 28px; color: var(--text-2); font: 600 calc(12px * var(--fs, 1))/1 var(--mono); font-variant-numeric: tabular-nums; }
+.otp-live[data-otp-expiring="1"] .otp-timer { color: var(--warn); }
+.otp-track { position: relative; flex: 1 1 64px; min-width: 54px; max-width: 110px; height: 5px;
+  border-radius: 999px; background: var(--surface-3); overflow: hidden; }
+.otp-bar { display: block; height: 100%; width: 100%; border-radius: 999px;
+  background: var(--accent); transition: width .35s linear, background-color .2s ease; }
+.otp-live[data-otp-expiring="1"] .otp-bar { background: var(--warn); }
+.otp-copy { margin-left: auto; }
+.otp-copy[data-copied="1"] { border-color: var(--good); background: var(--good-weak); color: var(--good); }
+.totp-qr-btn { flex: none; height: 38px; padding: 0 12px; }
+.otp-preview { border-color: color-mix(in srgb, var(--accent) 34%, var(--border)); background: color-mix(in srgb, var(--accent-weak) 45%, var(--surface-2)); }
+.otp-preview .otp-meta { color: var(--text-2); font-size: calc(12px * var(--fs, 1)); overflow-wrap: anywhere; }
+.acct-parse-status { grid-column: 2; margin: 0; font-size: calc(12px * var(--fs, 1)); color: var(--text-2); }
+.acct-parse-status.bad { color: var(--bad); }
+.acct-parse-status[hidden] { display: none; }
+.acct-notes { margin: 0 18px 18px; padding: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); overflow: hidden; }
+.acct-notes > summary { display: flex; align-items: center; gap: 10px; padding: 11px 14px; list-style: none; cursor: pointer;
+  font-size: calc(13px * var(--fs, 1)); font-weight: 550; color: var(--text-2); transition: background-color .14s ease, color .14s ease; }
+.acct-notes > summary::-webkit-details-marker { display: none; }
+.acct-notes > summary:hover { background: color-mix(in srgb, var(--text) 3%, transparent); color: var(--text); }
+.acct-notes-title { flex: 1 1 auto; min-width: 0; }
+.acct-notes > summary .chev { width: 14px; height: 14px; flex: none; color: var(--muted); transition: transform .16s ease; }
+.acct-notes[open] > summary { border-bottom: 1px solid var(--border); }
+.acct-notes[open] > summary .chev { transform: rotate(90deg); }
+.acct-notes-body { display: grid; gap: 10px; padding: 12px 14px 14px; background: var(--surface); }
+.acct-notes-text { width: 100%; min-height: 92px; padding: 9px 11px; border: 1px solid var(--border-2); border-radius: var(--radius-ctrl);
+  background: var(--surface); color: var(--text); font: calc(12.5px * var(--fs, 1))/1.55 var(--mono); resize: vertical; white-space: pre-wrap; }
+.acct-notes-text::placeholder { color: var(--faint); opacity: 1; }
+.acct-notes-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.acct-notes-actions button { min-height: 32px; height: auto; padding: 4px 12px; }
+.acct-notes-actions button[data-acct-notes-clear] { border: 1px solid color-mix(in srgb, var(--bad) 28%, var(--border)); color: var(--bad); }
+.acct-notes-actions button[data-acct-notes-clear]:hover:not(:disabled) { border-color: var(--bad); background: var(--bad-weak); color: var(--bad); }
+.acct-notes-status { flex: 1 1 160px; min-width: 0; }
+.acct-notes-status.bad { color: var(--bad); }
 .acct-foot { margin: 14px 2px 0; line-height: 1.5; }
 .acct-intro { padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--surface-2); display: grid; gap: 4px; }
 .acct-intro-text { margin: 0; color: var(--text-2); font-size: calc(13px * var(--fs, 1)); line-height: 1.5; }
@@ -212,7 +296,7 @@
   .acct-field { grid-template-columns: minmax(110px, 140px) minmax(0, 1fr); gap: 8px 10px; }
   .acct-workbench .acct-grid { grid-template-columns: minmax(0, 1fr); gap: 18px; }
   .acct-workbench .acct-form { padding-inline: 18px; }
-  .acct-workbench .acct-field { grid-template-columns: minmax(140px, 200px) minmax(0, 1fr); gap: 10px 14px; }
+  .acct-workbench .acct-field { grid-template-columns: 180px minmax(0, 1fr); gap: 6px 16px; }
 }
 /* Sign-in badges, labels, timestamps and actions wrap cleanly without clipping. */
 @media (max-width: 1700px) {
@@ -241,18 +325,33 @@
   .acct-field,
   .acct-workbench .acct-field,
   .llm-page .llm-config .acct-field { grid-template-columns: minmax(0, 1fr); }
-  .acct-label { grid-column: 1 / -1; }
+  .acct-label { grid-column: 1 / -1; padding-top: 0; }
   .acct-field .acct-help,
   .acct-workbench .acct-field .acct-help,
-  .acct-field .acct-error { grid-column: 1 / -1; }
+  .acct-field .acct-error,
+  .acct-parse-status,
+  .otp-live { grid-column: 1 / -1; }
+  .acct-workbench .acct-signin { margin: 12px 14px 0; padding: 10px 12px; }
+  .acct-workbench .acct-signin .signin-acts { margin-left: 0; width: 100%; justify-content: flex-start; padding-top: 2px; }
+  .acct-workbench .acct-signin .signin-acts a.link,
+  .acct-workbench .acct-signin .signin-acts .bwr-signin-inline button { min-height: 36px; height: auto; padding: 5px 12px; }
+  .acct-workbench .acct-form { padding: 14px; }
   .acct-src { justify-content: flex-start; }
   .acct-src:empty { display: none; }
+  .restart-acts { margin-left: 0; width: 100%; }
   .restart-bar form { margin-left: 0; }
   .acct-input input[type="text"], .acct-input input[type="password"], .acct-help input,
-  .acct-input select, .acct-input textarea { font-size: max(16px, calc(16px * var(--fs, 1))); min-height: 44px; }
+  .acct-input select, .acct-input textarea { font-size: max(16px, calc(16px * var(--fs, 1))); min-height: 44px; height: auto; }
   .acct-clear-face, .acct-actions button, .restart-bar button,
   .acct-disconnect > summary, .acct-disconnect button,
-  .acct-check button, .src-bar button, .ival-chip { min-height: 44px; height: auto; }
+  .acct-check button, .src-bar button, .ival-chip,
+  .acct-more button.ghost[name="disconnect_website"],
+  .totp-qr-btn,
+  .otp-live .otp-copy { min-height: 44px; height: auto; }
+  .acct-notes { margin: 0 14px 14px; }
+  .acct-notes > summary { min-height: 44px; }
+  .acct-notes-text { font-size: max(16px, calc(16px * var(--fs, 1))); }
+  .acct-notes-actions button { min-height: 42px; height: auto; }
   .acct-more > summary { min-height: 44px; }
   .acct-input { flex-wrap: wrap; }
   .signin-why .link { min-height: 44px; align-items: center; }
