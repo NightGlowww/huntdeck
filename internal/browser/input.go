@@ -3,6 +3,7 @@ package browser
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math/rand/v2"
 	"strings"
@@ -122,6 +123,19 @@ func (p *Page) Press(ctx context.Context) error {
 
 func (p *Page) key(ctx context.Context, params map[string]any) error {
 	_, err := p.b.call(ctx, p.session, "Input.dispatchKeyEvent", params)
+	return err
+}
+
+// InsertText inserts text into the focused element on the page as if pasted,
+// supporting arbitrary UTF-8 characters and newlines.
+func (p *Page) InsertText(ctx context.Context, text string) error {
+	if p == nil || p.b == nil {
+		return errors.New("browser: closed")
+	}
+	if text == "" {
+		return nil
+	}
+	_, err := p.b.call(ctx, p.session, "Input.insertText", map[string]any{"text": text})
 	return err
 }
 

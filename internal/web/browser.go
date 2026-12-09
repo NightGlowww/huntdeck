@@ -2,11 +2,15 @@ package web
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 
+	"github.com/mdpsec/huntdeck/internal/config"
+	"github.com/mdpsec/huntdeck/internal/overrides"
 	"github.com/mdpsec/huntdeck/internal/weblogin"
 )
 
@@ -29,6 +33,13 @@ type LoginBrowser interface {
 	Tabs() []string
 }
 
+// ClipboardBrowser is an optional LoginBrowser capability supporting
+// bidirectional text paste and selection copy in the active tab.
+type ClipboardBrowser interface {
+	PasteText(ctx context.Context, text string) error
+	CopySelection(ctx context.Context) (string, error)
+}
+
 // browserData is the Browser tab.
 type browserData struct {
 	Live    bool // VNC is on: the screen shows on the page
@@ -37,9 +48,13 @@ type browserData struct {
 }
 
 type browserTabRow struct {
-	Name      string
-	Login     *signIn // the website login's line, from Polling's
-	SigningIn bool
+	Name         string
+	Login        *signIn // the website login's line, from Polling's
+	SigningIn    bool
+	HasOTP       bool
+	OTPField     string
+	OTPCode      string
+	OTPRemaining int
 }
 
 // browserTab gathers the Browser tab from the platforms' rows.
@@ -57,8 +72,25 @@ func (s *server) browserTab(rows []platformRow) *browserData {
 	default:
 		return nil
 	}
+	var otpByPlatform map[string]overrides.TOTPSnapshot
+	if !s.ReadOnly && s.Accounts != nil {
+		if snaps, err := s.Accounts.TOTPCodes(context.Background(), time.Now()); err == nil && len(snaps) > 0 {
+			otpByPlatform = make(map[string]overrides.TOTPSnapshot, len(snaps))
+			for _, snap := range snaps {
+				if mf, ok := config.ManagedField(snap.Field); ok {
+					otpByPlatform[mf.Group] = snap
+				}
+			}
+		}
+	}
 	for _, name := range tabs {
 		row := browserTabRow{Name: name, SigningIn: s.isSigningIn(name)}
+		if snap, ok := otpByPlatform[name]; ok {
+			row.HasOTP = true
+			row.OTPField = snap.Field
+			row.OTPCode = snap.Formatted
+			row.OTPRemaining = snap.Remaining
+		}
 		if i := slices.IndexFunc(rows, func(r platformRow) bool { return r.Name == name }); i >= 0 {
 			for j := range rows[i].SignIn {
 				if l := rows[i].SignIn[j]; l.NameKey == "Website login" {
@@ -234,6 +266,85 @@ type browserReply struct {
 	SigningIn []string `json:"signing_in,omitempty"`
 	Message   string   `json:"message,omitempty"`
 	Error     string   `json:"error,omitempty"`
+}
+
+type browserClipboardReply struct {
+	Text    string `json:"text"`
+	Running bool   `json:"running"`
+	Error   string `json:"error,omitempty"`
+}
+
+func (s *server) clipboardBrowser(w http.ResponseWriter) (ClipboardBrowser, bool) {
+	if s.ReadOnly || s.Browser == nil {
+		writeJSON(w, http.StatusNotFound, browserClipboardReply{Error: "not available"})
+		return nil, false
+	}
+	cb, ok := s.Browser.(ClipboardBrowser)
+	if !ok {
+		writeJSON(w, http.StatusNotFound, browserClipboardReply{Error: "clipboard is not available for this browser"})
+		return nil, false
+	}
+	if !s.Browser.Running() {
+		writeJSON(w, http.StatusConflict, browserClipboardReply{Running: false, Error: "The login browser is not running."})
+		return nil, false
+	}
+	return cb, true
+}
+
+// browserClipboardGet copies selected non-password text from the active tab.
+func (s *server) browserClipboardGet(w http.ResponseWriter, r *http.Request) {
+	cb, ok := s.clipboardBrowser(w)
+	if !ok {
+		return
+	}
+	text, err := cb.CopySelection(r.Context())
+	if errors.Is(err, weblogin.ErrNotRunning) {
+		writeJSON(w, http.StatusConflict, browserClipboardReply{Running: false, Error: "The login browser is not running."})
+		return
+	}
+	if err != nil {
+		if s.Log != nil {
+			s.Log.Error("login browser: copy selection", "err", err)
+		}
+		writeJSON(w, http.StatusInternalServerError, browserClipboardReply{Running: s.Browser.Running(), Error: "Could not read selection from the login browser."})
+		return
+	}
+	writeJSON(w, http.StatusOK, browserClipboardReply{Text: text, Running: s.Browser.Running()})
+}
+
+// browserClipboardPost pastes text into the focused element of the active tab.
+func (s *server) browserClipboardPost(w http.ResponseWriter, r *http.Request) {
+	cb, ok := s.clipboardBrowser(w)
+	if !ok {
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
+	var req struct {
+		Text string `json:"text"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		var maxErr *http.MaxBytesError
+		status := http.StatusBadRequest
+		msg := "Invalid clipboard payload."
+		if errors.As(err, &maxErr) {
+			status = http.StatusRequestEntityTooLarge
+			msg = "Clipboard text is too large."
+		}
+		writeJSON(w, status, browserReply{Running: s.Browser.Running(), Error: msg})
+		return
+	}
+	if err := cb.PasteText(r.Context(), req.Text); err != nil {
+		if errors.Is(err, weblogin.ErrNotRunning) {
+			writeJSON(w, http.StatusConflict, browserReply{Running: false, Error: "The login browser is not running."})
+			return
+		}
+		if s.Log != nil {
+			s.Log.Error("login browser: paste text", "err", err)
+		}
+		writeJSON(w, http.StatusInternalServerError, browserReply{Running: s.Browser.Running(), Error: "Could not paste into the login browser."})
+		return
+	}
+	writeJSON(w, http.StatusOK, browserReply{Running: s.Browser.Running()})
 }
 
 // browserDone answers the tab's script with JSON, or a form post (no

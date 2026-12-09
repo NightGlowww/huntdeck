@@ -423,6 +423,9 @@ func NewHandler(d Deps) (http.Handler, error) {
 	mux.HandleFunc("POST /settings/browser/show", s.browserShow)
 	mux.HandleFunc("POST /settings/browser/signin", s.browserSignIn)
 	mux.HandleFunc("POST /settings/browser/close", s.browserClose)
+	mux.HandleFunc("GET /settings/browser/clipboard", s.browserClipboardGet)
+	mux.HandleFunc("POST /settings/browser/clipboard", s.browserClipboardPost)
+	mux.HandleFunc("GET /settings/totp", s.totpCodes)
 	mux.HandleFunc("GET /settings/notifications", s.notifications)
 	// The nav says "Notifications"; people type /notifications. It used to 404.
 	mux.HandleFunc("GET /notifications", func(w http.ResponseWriter, r *http.Request) {

@@ -4,11 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"testing"
 
+	"github.com/mdpsec/huntdeck/internal/config"
 	"github.com/mdpsec/huntdeck/internal/weblogin"
 )
 
@@ -210,5 +213,159 @@ func TestBrowserSignInTrigger(t *testing.T) {
 	})
 	if res, _ := ro.do(ro.client(), "POST", "/settings/browser/signin", url.Values{"platform": {"fake"}}, nil); res.StatusCode != http.StatusForbidden {
 		t.Errorf("read-only signin = %d, want 403", res.StatusCode)
+	}
+}
+
+type fakeClipboardBrowser struct {
+	fakeBrowser
+	tabs    []string
+	pasted  []string
+	sel     string
+	copyErr error
+	pastErr error
+}
+
+func (b *fakeClipboardBrowser) Tabs() []string {
+	if len(b.tabs) > 0 {
+		return b.tabs
+	}
+	return b.fakeBrowser.Tabs()
+}
+
+func (b *fakeClipboardBrowser) PasteText(_ context.Context, text string) error {
+	if b.pastErr != nil {
+		return b.pastErr
+	}
+	b.pasted = append(b.pasted, text)
+	return nil
+}
+
+func (b *fakeClipboardBrowser) CopySelection(_ context.Context) (string, error) {
+	if b.copyErr != nil {
+		return "", b.copyErr
+	}
+	return b.sel, nil
+}
+
+func doJSON(t *testing.T, c *http.Client, method, fullURL, payload string) (*http.Response, string) {
+	t.Helper()
+	var body io.Reader
+	if payload != "" {
+		body = strings.NewReader(payload)
+	}
+	req, err := http.NewRequestWithContext(context.Background(), method, fullURL, body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Accept", "application/json")
+	if payload != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	res, err := c.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	b, err := io.ReadAll(res.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res, string(b)
+}
+
+func TestBrowserClipboard(t *testing.T) {
+	// ReadOnly hides /settings/browser/clipboard with 404.
+	ro := newTestEnv(t, func(d *Deps) {
+		d.ReadOnly = true
+		d.Browser = &fakeClipboardBrowser{fakeBrowser: fakeBrowser{running: true}}
+	})
+	if res, _ := ro.do(ro.client(), http.MethodGet, "/settings/browser/clipboard", nil, nil); res.StatusCode != http.StatusNotFound {
+		t.Errorf("read-only GET clipboard = %d, want 404", res.StatusCode)
+	}
+	if res, _ := doJSON(t, ro.client(), http.MethodPost, ro.srv.URL+"/settings/browser/clipboard", `{"text":"hi"}`); res.StatusCode != http.StatusNotFound {
+		t.Errorf("read-only POST clipboard = %d, want 404", res.StatusCode)
+	}
+
+	// Browser without ClipboardBrowser returns 404.
+	noClip := newTestEnv(t, func(d *Deps) { d.Browser = &fakeBrowser{running: true} })
+	if res, _ := noClip.do(noClip.client(), http.MethodGet, "/settings/browser/clipboard", nil, nil); res.StatusCode != http.StatusNotFound {
+		t.Errorf("unsupported GET clipboard = %d, want 404", res.StatusCode)
+	}
+
+	// Stopped browser returns 409 Conflict.
+	cb := &fakeClipboardBrowser{sel: "copied-from-page"}
+	e := newTestEnv(t, func(d *Deps) { d.Browser = cb })
+	c := e.client()
+	if res, _ := e.do(c, http.MethodGet, "/settings/browser/clipboard", nil, nil); res.StatusCode != http.StatusConflict {
+		t.Errorf("stopped GET clipboard = %d, want 409", res.StatusCode)
+	}
+	if res, _ := doJSON(t, c, http.MethodPost, e.srv.URL+"/settings/browser/clipboard", `{"text":"abc"}`); res.StatusCode != http.StatusConflict {
+		t.Errorf("stopped POST clipboard = %d, want 409", res.StatusCode)
+	}
+
+	// Running browser supports GET and POST clipboard with no-store.
+	cb.running = true
+	res, body := doJSON(t, c, http.MethodPost, e.srv.URL+"/settings/browser/clipboard", `{"text":"123456"}`)
+	if res.StatusCode != http.StatusOK || res.Header.Get("Cache-Control") != "no-store" || len(cb.pasted) != 1 || cb.pasted[0] != "123456" {
+		t.Fatalf("POST clipboard = %d (%q) pasted=%v", res.StatusCode, body, cb.pasted)
+	}
+
+	res, body = e.do(c, http.MethodGet, "/settings/browser/clipboard", nil, http.Header{"Accept": {"application/json"}})
+	var getReply browserClipboardReply
+	if res.StatusCode != http.StatusOK || res.Header.Get("Cache-Control") != "no-store" || json.Unmarshal([]byte(body), &getReply) != nil || getReply.Text != "copied-from-page" || !getReply.Running {
+		t.Fatalf("GET clipboard = %d %q", res.StatusCode, body)
+	}
+
+	// Invalid JSON returns 400; oversized body returns 413.
+	if res, _ := doJSON(t, c, http.MethodPost, e.srv.URL+"/settings/browser/clipboard", `{bad`); res.StatusCode != http.StatusBadRequest {
+		t.Errorf("malformed JSON POST clipboard = %d, want 400", res.StatusCode)
+	}
+	oversized := `{"text":"` + strings.Repeat("a", 70<<10) + `"}`
+	if res, _ := doJSON(t, c, http.MethodPost, e.srv.URL+"/settings/browser/clipboard", oversized); res.StatusCode != http.StatusRequestEntityTooLarge {
+		t.Errorf("oversized POST clipboard = %d, want 413", res.StatusCode)
+	}
+
+	// weblogin.ErrNotRunning from implementation returns 409.
+	cb.copyErr = weblogin.ErrNotRunning
+	if res, _ := e.do(c, http.MethodGet, "/settings/browser/clipboard", nil, nil); res.StatusCode != http.StatusConflict {
+		t.Errorf("ErrNotRunning GET clipboard = %d, want 409", res.StatusCode)
+	}
+	cb.copyErr = nil
+	cb.pastErr = weblogin.ErrNotRunning
+	if res, _ := doJSON(t, c, http.MethodPost, e.srv.URL+"/settings/browser/clipboard", `{"text":"x"}`); res.StatusCode != http.StatusConflict {
+		t.Errorf("ErrNotRunning POST clipboard = %d, want 409", res.StatusCode)
+	}
+}
+
+func TestBrowserTabPopulatesOTP(t *testing.T) {
+	ctx := context.Background()
+	src := config.Source{
+		LookupEnv: func(string) (string, bool) { return "", false },
+		ReadFile:  func(string) ([]byte, error) { return nil, os.ErrNotExist },
+	}
+	cb := &fakeClipboardBrowser{tabs: []string{"hackerone", "fake"}}
+	e, saved, _ := newConfigurationEnv(t, src, func(d *Deps) {
+		d.Browser = cb
+		d.VNC = &VNC{Addr: "127.0.0.1:1", Dir: t.TempDir()}
+	})
+	_ = e
+	const secret = "JBSWY3DPEHPK3PXP"
+	if err := saved.Save(ctx, map[string]*string{"H1_TOTP_SECRET": strPtr(secret)}); err != nil {
+		t.Fatal(err)
+	}
+	s := &server{Deps: Deps{Browser: cb, Accounts: saved}}
+	bd := s.browserTab(nil)
+	if bd == nil || len(bd.Tabs) != 2 {
+		t.Fatalf("browserTab = %+v", bd)
+	}
+	h1 := bd.Tabs[0]
+	if !h1.HasOTP || h1.OTPField != "H1_TOTP_SECRET" || len(strings.ReplaceAll(h1.OTPCode, " ", "")) != 6 || h1.OTPRemaining < 1 || h1.OTPRemaining > 30 {
+		t.Errorf("hackerone browserTabRow OTP = %+v", h1)
+	}
+	if strings.Contains(h1.OTPCode, secret) {
+		t.Fatal("browserTabRow leaked raw secret")
+	}
+	if bd.Tabs[1].HasOTP {
+		t.Errorf("fake tab unexpectedly has OTP: %+v", bd.Tabs[1])
 	}
 }
