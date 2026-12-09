@@ -382,9 +382,18 @@
     const bar = root.querySelector("[data-restart]");
     if (!bar) return;
     const message = bar.querySelector("[data-restart-message]");
+    const restartNow = bar.querySelector("[data-restart-now]");
     const retry = bar.querySelector("[data-restart-retry]");
+    let waitText = (restartNow && !restartNow.hidden && message.textContent) || bar.dataset.waitMessage;
     let timer = 0, failedChecks = 0, applyingChecks = 0;
     const next = () => { if (!signal.aborted) timer = setTimeout(check, 3000); };
+    const formatWait = state => {
+      const list = Array.isArray(state.platforms) ? state.platforms : Array.isArray(state.waiting_platforms) ? state.waiting_platforms : null;
+      if (list) {
+        waitText = list.length ? `${bar.dataset.waitMessage} ${list.join(" · ")}` : bar.dataset.waitMessage;
+      }
+      return waitText;
+    };
     async function check() {
       if (signal.aborted) return;
       try {
@@ -400,13 +409,16 @@
           return;
         }
         applyingChecks = state.waiting ? 0 : applyingChecks + 1;
-        message.textContent = state.waiting ? bar.dataset.waitMessage : bar.dataset.applyingMessage;
+        if (restartNow) restartNow.hidden = !state.waiting;
+        if (state.waiting) retry.hidden = true;
+        message.textContent = state.waiting ? formatWait(state) : bar.dataset.applyingMessage;
         if (applyingChecks >= 10) { message.textContent = bar.dataset.slowMessage; retry.hidden = false; }
         else next();
       } catch {
         if (signal.aborted) return;
         failedChecks++;
         if (failedChecks >= 3) {
+          if (restartNow) restartNow.hidden = true;
           message.textContent = bar.dataset.unreachableMessage;
           retry.hidden = false;
         } else next();
@@ -416,6 +428,7 @@
       retry.hidden = true;
       failedChecks = 0;
       applyingChecks = 0;
+      if (restartNow) restartNow.hidden = true;
       message.textContent = bar.dataset.applyingMessage;
       check();
     }, { signal });

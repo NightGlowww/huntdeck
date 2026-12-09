@@ -3720,6 +3720,18 @@
     "%s / %s (90d)": "近 90 天 %s / %s",
     "%s hunters / %s": "%s 研究者 / %s",
     "You: %s/%s": "历史 %s/%s",
-    "How few others are likely hunting it: report volume, accepted volume, hunters and past findings for the scope's size, invite-only programs": "竞争对手可能有多少：相对范围大小的报告量、有效报告量、研究者数与历史发现数、仅限邀请项目"
+    "How few others are likely hunting it: report volume, accepted volume, hunters and past findings for the scope's size, invite-only programs": "竞争对手可能有多少：相对范围大小的报告量、有效报告量、研究者数与历史发现数、仅限邀请项目",
+    "2FA code": "两步验证码",
+    "2FA codes": "两步验证码",
+    "Copy code": "复制验证码",
+    "Copied": "已复制",
+    "Switch tab": "切换标签",
+    "Browser status": "浏览器状态",
+    "Paste this 6-digit code into the focused field in the login browser": "将这 6 位验证码粘贴到登录浏览器当前聚焦的输入框",
+    "Fill in browser": "填入浏览器",
+    "Clipboard": "剪贴板",
+    "Text to paste into browser, or copied text from browser": "输入要粘贴到浏览器的文本，或显示从浏览器复制的内容",
+    "Paste to browser": "粘贴到浏览器",
+    "Copy from browser": "从浏览器复制"
   }
 }

@@ -1,31 +1,117 @@
 /* ---------- Settings: Browser ---------- */
-/* The login browser: a bar of platform tabs (each with its website login's state),
-   then its screen, live, fitted to the panel's width without scrolling. */
-.bwr-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
-.bwr-bar .grow { flex: 1; }
-.bwr-bar form { margin: 0; }
-.bwr-item { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
+/* Three clear workbench zones:
+   1) Platform & status rows (.bwr-platform-list)
+   2) Browser controls, live OTP codes & bidirectional clipboard bar (.bwr-toolbar)
+   3) Live VNC viewport (.vnc-wrap / .vnc) */
+
+.bwr-platform-list { display: grid; }
+.bwr-platform-row {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 10px 16px; padding: 12px 18px; border-bottom: 1px solid var(--border);
+  transition: background-color .14s ease;
+}
+.bwr-platform-row:hover { background: var(--row-hover); }
+.bwr-platform-info {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px;
+  flex: 1 1 360px; min-width: 0;
+}
+.bwr-platform-info > .pf { min-width: 112px; font-weight: 600; }
+.bwr-platform-status { flex: 1 1 220px; min-width: 0; }
+.bwr-platform-status .signin-entry { display: grid; gap: 4px; }
+.bwr-platform-status .signin { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.bwr-platform-status .signin .sn { display: none; }
+.bwr-platform-status .signin .sp { min-width: 0; overflow-wrap: anywhere; }
+.bwr-platform-status .signin-why { max-width: none; margin: 2px 0 0; }
+.bwr-platform-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: none; }
+.bwr-platform-acts form { margin: 0; }
+.bwr-tab button,
+.bwr-signin-form button { min-height: 30px; height: auto; padding: 4px 12px; }
+.bwr-tab button .i { width: 14px; height: 14px; }
+.bwr-signin-form button.ghost { border: 1px solid var(--border); background: var(--surface); color: var(--text-2); }
+.bwr-signin-form button.ghost:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-weak); color: var(--accent); }
+
+/* Zone 2: Browser controls, live OTP & clipboard */
+.bwr-toolbar {
+  display: grid; gap: 11px; padding: 12px 18px;
+  border-bottom: 1px solid var(--border); background: var(--surface-2);
+}
+.bwr-controls {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px;
+}
+.bwr-state-wrap { display: inline-flex; align-items: center; gap: 8px; }
+.bwr-zone-label {
+  color: var(--text-2); font-size: calc(11px * var(--fs, 1)); font-weight: 700;
+  letter-spacing: .06em; text-transform: uppercase; white-space: nowrap;
+}
 .bwr-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.bwr-tab { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
-.bwr-tab .signin { min-width: 0; }
-.bwr-tab .signin .sn { display: none; } /* the button names it */
-.bwr-tab .signin .sp { display: inline; overflow: hidden; text-overflow: ellipsis; }
-.bwr-signin-inline button { padding: 0; border: 0; background: none; font: inherit; color: var(--accent); cursor: pointer; }
-.bwr-signin-inline button:hover { text-decoration: underline; }
-.bwr-info { margin: 0; padding: 8px 16px; border-bottom: 1px solid var(--border); background: var(--good-weak); color: var(--good); font-size: calc(13px * var(--fs, 1)); }
-.bwr-err { margin: 0; padding: 8px 16px; border-bottom: 1px solid var(--border); background: var(--bad-weak); color: var(--bad); font-size: calc(13px * var(--fs, 1)); }
-.bwr-note { margin: 0; padding: 18px 16px; font-size: calc(13px * var(--fs, 1)); }
+.bwr-actions form { margin: 0; }
+.bwr-actions button { min-height: 30px; height: auto; padding: 4px 12px; }
+
+.bwr-otp-strip {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+  padding-top: 10px; border-top: 1px solid var(--border);
+}
+.bwr-otp-list { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1 1 280px; min-width: 0; }
+.otp-live-inline {
+  grid-column: auto; background: var(--surface); padding: 6px 10px; gap: 8px;
+  box-shadow: var(--shadow-xs);
+}
+.otp-live-inline .otp-acts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: 2px; }
+.otp-live-inline .otp-copy { margin-left: 0; }
+
+.bwr-clipboard {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+  padding-top: 10px; border-top: 1px solid var(--border);
+}
+.bwr-clip-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1 1 360px; min-width: 0; }
+.bwr-clip-input {
+  flex: 1 1 240px; min-width: 0; height: 34px; padding: 0 11px;
+  font-family: var(--mono); font-size: calc(12.5px * var(--fs, 1));
+}
+.bwr-clip-input::placeholder { color: var(--faint); opacity: 1; }
+.bwr-clip-btns { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: none; }
+.bwr-clip-btns button { min-height: 34px; height: auto; padding: 5px 12px; }
+.bwr-clip-status { flex: 0 1 auto; }
+.bwr-clip-status:empty { display: none; }
+
+.bwr-info { margin: 0; padding: 9px 18px; border-bottom: 1px solid var(--border); background: var(--good-weak); color: var(--good); font-size: calc(13px * var(--fs, 1)); }
+.bwr-err { margin: 0; padding: 9px 18px; border-bottom: 1px solid var(--border); background: var(--bad-weak); color: var(--bad); font-size: calc(13px * var(--fs, 1)); }
+.bwr-note { margin: 0; padding: 18px; font-size: calc(13px * var(--fs, 1)); }
+
+/* Zone 3: Live VNC frame */
+.vnc-wrap { padding: 14px 18px 16px; background: var(--surface); }
 .vnc-wrap[hidden] { display: none; }
-/* As wide as the panel, as tall as fits the window: the screen is scaled to fit inside. */
-.vnc { position: relative; width: 100%; aspect-ratio: 16 / 9; max-height: calc(100vh - 230px); overflow: hidden;
-  border-bottom: 1px solid var(--border); background: var(--surface-3); }
+.vnc {
+  position: relative; width: 100%; aspect-ratio: 16 / 9; max-height: calc(100vh - 260px); overflow: hidden;
+  border: 1px solid var(--border-2); border-radius: var(--radius);
+  background: var(--surface-3); box-shadow: var(--shadow-xs);
+}
 .vnc-screen { position: absolute; inset: 0; }
-.vnc-msg { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 16px; background: rgb(0 0 0 / 55%); color: #e6e8ec; font-size: calc(14px * var(--fs, 1)); text-align: center; pointer-events: none; }
+.vnc-msg {
+  position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 16px;
+  background: rgb(8 12 22 / 64%); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+  color: #eef2f8; font-size: calc(14px * var(--fs, 1)); text-align: center; pointer-events: none;
+}
 .vnc-msg[hidden] { display: none; }
 .vnc-msg-inner { display: grid; justify-items: center; gap: 12px; max-width: 460px; }
 .vnc-retry { pointer-events: auto; }
-@media (max-width: 700px) {
-  .bwr-tab { flex-wrap: wrap; }
-  .bwr-tab .signin .sp { white-space: normal; }
+
+@media (max-width: 760px) {
+  .bwr-platform-row { padding: 12px 14px; align-items: stretch; }
+  .bwr-platform-info { flex-basis: 100%; }
+  .bwr-platform-acts { width: 100%; }
+  .bwr-platform-acts form { flex: 1 1 auto; }
+  .bwr-platform-acts button { width: 100%; min-height: 42px; height: auto; }
+  .bwr-toolbar { padding: 12px 14px; }
   .bwr-actions { width: 100%; }
+  .bwr-actions > * { flex: 1 1 auto; }
+  .bwr-actions button { width: 100%; min-height: 42px; height: auto; }
+  .otp-live-inline { width: 100%; }
+  .otp-live-inline .otp-acts { width: 100%; }
+  .otp-live-inline .otp-acts button { flex: 1 1 auto; min-height: 40px; height: auto; }
+  .bwr-clip-controls { flex-basis: 100%; }
+  .bwr-clip-input { flex-basis: 100%; min-height: 44px; font-size: max(16px, calc(16px * var(--fs, 1))); }
+  .bwr-clip-btns { width: 100%; }
+  .bwr-clip-btns button { flex: 1 1 auto; min-height: 42px; height: auto; }
+  .vnc-wrap { padding: 12px 14px; }
 }
