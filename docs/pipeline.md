@@ -48,10 +48,13 @@ and are excluded from evaluation when legacy, incompatible or immature.
 
 `RunWith` is the only door. In order: config → headroom (`CheckHeadroom`) →
 healthy node (`chooseNode`, checking `Stalled`, `ContainerMem`, and `MaxQueue`) →
-FIFO candidates → the second opinion (`runOpinion`) → per-program tasks
-(`groupByProgram`, `taskName`) → `CreateTaskWithOptions` (which enqueues
-immediately in ScopeSentry; `StartTask` is not called afterwards) → **record**
-(`MarkHandedOff`). Returns a `Summary{Tasks, Targets, Node, Programs}`.
+FIFO candidates → the second opinion (`runOpinion`) → per-program project
+resolution (`MatchProject` via `list_projects`, creating via `create_project`
+only when absent, falling back cleanly if `project:read`/`project:write` is
+unavailable) → per-program tasks (`groupByProgram`, `taskName`) →
+`CreateTaskDetailed` (binding `bindProject` and out-of-scope `ignore`, enqueuing
+immediately in ScopeSentry without a follow-up `StartTask`) → **record**
+(`MarkHandedOffWithProject`). Returns a `Summary{Tasks, Targets, ProjectsCreated, Node, Programs}`.
 
 - Both entry points attach the decision model — the page (`internal/web/scanhandoff.go`)
   and the CLI (`cmd/huntdeck/caps.go`). A batch the model blocks is not created;

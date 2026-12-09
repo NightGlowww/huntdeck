@@ -175,21 +175,157 @@ SELECT e.identifier, p.platform, p.handle, p.name, lower(e.asset_type),
 // MarkHandedOff records that a target went to a scanner, with the task id as
 // the receipt.
 func (s *Store) MarkHandedOff(ctx context.Context, items []ScanCandidate, taskID string) error {
+	return s.MarkHandedOffWithProject(ctx, items, taskID, "", "")
+}
+
+// MarkHandedOffWithProject records that targets went to a scanner along with
+// the ScopeSentry project ID/name they were bound to.
+func (s *Store) MarkHandedOffWithProject(ctx context.Context, items []ScanCandidate, taskID, projectID, projectName string) error {
 	if len(items) == 0 {
 		return nil
 	}
 	now := s.Now().UTC().Format(time.RFC3339)
+	projectID = strings.TrimSpace(projectID)
+	projectName = strings.TrimSpace(projectName)
 	return s.Write(ctx, func(tx *Tx) error {
 		for _, c := range items {
 			if _, err := tx.tx.ExecContext(ctx, `INSERT INTO scan_handoffs
-				(target, platform, kind, task_id, created_at) VALUES (?, ?, ?, ?, ?)
-				ON CONFLICT (target) DO UPDATE SET task_id = excluded.task_id, created_at = excluded.created_at`,
-				c.Target, c.Platform, c.Kind, taskID, now); err != nil {
+				(target, platform, kind, task_id, created_at, state, status, checked_at, project_id, project_name)
+				VALUES (?, ?, ?, ?, ?, '', -1, NULL, ?, ?)
+				ON CONFLICT (target) DO UPDATE SET
+					task_id = excluded.task_id,
+					created_at = excluded.created_at,
+					state = '',
+					status = -1,
+					checked_at = NULL,
+					project_id = excluded.project_id,
+					project_name = excluded.project_name`,
+				c.Target, c.Platform, c.Kind, taskID, now, projectID, projectName); err != nil {
 				return err
 			}
 		}
 		return nil
 	})
+}
+
+// DismissHandoffs marks waiting targets as skipped locally so they leave the
+// backlog without creating tasks on ScopeSentry or altering handed-off counts.
+func (s *Store) DismissHandoffs(ctx context.Context, items []ScanCandidate) (int, error) {
+	if len(items) == 0 {
+		return 0, nil
+	}
+	now := s.Now().UTC().Format(time.RFC3339)
+	var inserted int64
+	err := s.Write(ctx, func(tx *Tx) error {
+		for _, c := range items {
+			if strings.TrimSpace(c.Target) == "" {
+				continue
+			}
+			res, err := tx.tx.ExecContext(ctx, `INSERT INTO scan_handoffs
+				(target, platform, kind, task_id, created_at, state, status, checked_at, project_id, project_name)
+				VALUES (?, ?, ?, '', ?, 'skipped', -2, ?, '', '')
+				ON CONFLICT (target) DO NOTHING`,
+				c.Target, c.Platform, c.Kind, now, now)
+			if err != nil {
+				return fmt.Errorf("dismiss handoffs: %w", err)
+			}
+			n, _ := res.RowsAffected()
+			inserted += n
+		}
+		return nil
+	})
+	return int(inserted), err
+}
+
+// SkippedHandoffCount returns how many waiting targets were dismissed locally.
+func (s *Store) SkippedHandoffCount(ctx context.Context) (int, error) {
+	var n int
+	if err := s.db.R.QueryRowContext(ctx, `SELECT COUNT(*) FROM scan_handoffs WHERE state = 'skipped'`).Scan(&n); err != nil {
+		return 0, fmt.Errorf("skipped handoffs count: %w", err)
+	}
+	return n, nil
+}
+
+// ClearSkippedHandoffs removes locally skipped markers so dismissed targets can
+// re-enter the waiting queue.
+func (s *Store) ClearSkippedHandoffs(ctx context.Context) (int, error) {
+	var n int64
+	err := s.Write(ctx, func(tx *Tx) error {
+		res, err := tx.tx.ExecContext(ctx, `DELETE FROM scan_handoffs WHERE state = 'skipped'`)
+		if err != nil {
+			return fmt.Errorf("clear skipped handoffs: %w", err)
+		}
+		n, _ = res.RowsAffected()
+		return nil
+	})
+	return int(n), err
+}
+
+// ProgramScopeTargets returns live in-scope and out-of-scope identifiers for a
+// program so a newly created ScopeSentry project gets full program scope and
+// scan tasks inherit out-of-scope ignore rules.
+func (s *Store) ProgramScopeTargets(ctx context.Context, platform, handle string, limit int) (inScope []string, outOfScope []string, err error) {
+	if limit <= 0 {
+		limit = 500
+	}
+	outLimit := limit
+	if outLimit > 200 {
+		outLimit = 200
+	}
+	inRows, err := s.db.R.QueryContext(ctx, `
+		SELECT e.identifier
+		  FROM scope_entries e
+		  JOIN programs p ON p.id = e.program_id
+		 WHERE p.platform = ? AND p.handle = ? AND p.removed_at IS NULL
+		   AND e.removed_at IS NULL AND e.in_scope = 1
+		   AND lower(e.asset_type) IN ('wildcard', 'domain', 'url', 'ip', 'cidr')
+		 ORDER BY e.id
+		 LIMIT ?`, platform, handle, limit)
+	if err != nil {
+		return nil, nil, fmt.Errorf("program in-scope targets: %w", err)
+	}
+	defer func() { _ = inRows.Close() }()
+	inSeen := map[string]bool{}
+	for inRows.Next() {
+		var ident string
+		if err := inRows.Scan(&ident); err != nil {
+			return nil, nil, fmt.Errorf("program in-scope targets: %w", err)
+		}
+		ident = strings.TrimSpace(ident)
+		if ident != "" && !inSeen[ident] {
+			inSeen[ident] = true
+			inScope = append(inScope, ident)
+		}
+	}
+	if err := inRows.Err(); err != nil {
+		return nil, nil, fmt.Errorf("program in-scope targets: %w", err)
+	}
+
+	outRows, err := s.db.R.QueryContext(ctx, `
+		SELECT e.identifier
+		  FROM scope_entries e
+		  JOIN programs p ON p.id = e.program_id
+		 WHERE p.platform = ? AND p.handle = ? AND p.removed_at IS NULL
+		   AND e.removed_at IS NULL AND e.in_scope = 0
+		 ORDER BY e.id
+		 LIMIT ?`, platform, handle, outLimit)
+	if err != nil {
+		return nil, nil, fmt.Errorf("program out-of-scope targets: %w", err)
+	}
+	defer func() { _ = outRows.Close() }()
+	outSeen := map[string]bool{}
+	for outRows.Next() {
+		var ident string
+		if err := outRows.Scan(&ident); err != nil {
+			return nil, nil, fmt.Errorf("program out-of-scope targets: %w", err)
+		}
+		ident = strings.TrimSpace(ident)
+		if ident != "" && !outSeen[ident] {
+			outSeen[ident] = true
+			outOfScope = append(outOfScope, ident)
+		}
+	}
+	return inScope, outOfScope, outRows.Err()
 }
 
 // ScanHandoffCount is how many targets have been handed off, and when the last
@@ -198,7 +334,7 @@ func (s *Store) ScanHandoffCount(ctx context.Context) (int, time.Time, error) {
 	var n int
 	var at sql.NullString
 	err := s.db.R.QueryRowContext(ctx,
-		`SELECT COUNT(*), MAX(created_at) FROM scan_handoffs`).Scan(&n, &at)
+		`SELECT COUNT(*), MAX(created_at) FROM scan_handoffs WHERE state <> 'skipped'`).Scan(&n, &at)
 	if err != nil {
 		return 0, time.Time{}, err
 	}
@@ -263,7 +399,7 @@ func (s *Store) RecentHandoffsFiltered(ctx context.Context, state string, limit 
 	args = append(args, limit)
 	//nolint:gosec // where adds only constant SQL predicates and bound args.
 	idRows, err := s.db.R.QueryContext(ctx, `
-		SELECT task_id, MIN(platform), MAX(created_at)
+		SELECT task_id, MIN(platform), MAX(created_at), MIN(project_id), MIN(project_name)
 		  FROM scan_handoffs
 		 `+where+`
 		 GROUP BY task_id
@@ -276,12 +412,12 @@ func (s *Store) RecentHandoffsFiltered(ctx context.Context, state string, limit 
 	byTask := map[string]HandoffBatch{}
 	var order []string
 	for idRows.Next() {
-		var task, plat, at string
-		if err := idRows.Scan(&task, &plat, &at); err != nil {
+		var task, plat, at, pid, pname string
+		if err := idRows.Scan(&task, &plat, &at, &pid, &pname); err != nil {
 			return nil, nil, fmt.Errorf("recent handoffs: %w", err)
 		}
 		order = append(order, task)
-		byTask[task] = HandoffBatch{TaskID: task, Platform: plat, At: at}
+		byTask[task] = HandoffBatch{TaskID: task, Platform: plat, At: at, ProjectID: pid, ProjectName: pname}
 	}
 	if err := idRows.Err(); err != nil {
 		return nil, nil, fmt.Errorf("recent handoffs: %w", err)
@@ -320,8 +456,10 @@ func (s *Store) RecentHandoffsFiltered(ctx context.Context, state string, limit 
 
 // HandoffBatch is one task in RecentHandoffs.
 type HandoffBatch struct {
-	TaskID   string
-	Platform string
-	Targets  []string
-	At       string // RFC 3339, as stored
+	TaskID      string
+	Platform    string
+	ProjectID   string
+	ProjectName string
+	Targets     []string
+	At          string // RFC 3339, as stored
 }

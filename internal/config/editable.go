@@ -172,7 +172,7 @@ var credentialFields = []Field{
 	{Name: "HUNTDECK_SCAN_URL", Group: GroupScan, Label: "Endpoint", Kind: KindText,
 		Help: "A ScopeSentry instance, e.g. http://10.0.8.4:8082. The handoff calls its MCP endpoint."},
 	{Name: "HUNTDECK_SCAN_KEY", Group: GroupScan, Label: "MCP key", Kind: KindSecret,
-		Help: "An ssk_ key scoped to task:write, task:read, node:read and template:read."},
+		Help: "An ssk_ key scoped to task:write, task:read, node:read, template:read, project:read and project:write."},
 	{Name: "HUNTDECK_JEV_KEY", Group: GroupJev, Label: "API key", Kind: KindSecret,
 		Help: "From typesafe.ai. Asked before a scan handoff; a block or confirm answer stands it down."},
 	{Name: "HUNTDECK_JEV_MODEL", Group: GroupJev, Label: "Model", Kind: KindText,

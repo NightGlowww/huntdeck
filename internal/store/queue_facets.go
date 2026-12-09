@@ -32,7 +32,7 @@ func queueFacetsFrom(ctx context.Context, reader queueReader, f QueueFilter, now
 	if f.OnePerProgram {
 		count, distinct, value = "COUNT(DISTINCT program_id)", "DISTINCT ", "program_id"
 	}
-	const handedOff = `EXISTS (SELECT 1 FROM scan_handoffs h WHERE h.target = q.value OR h.target = q.apex)`
+	const handedOff = `EXISTS (SELECT 1 FROM scan_handoffs h WHERE (h.target = q.value OR h.target = q.apex) AND h.state <> 'skipped')`
 	gateCount := "COUNT(*)"
 	switch scanned {
 	case "yes":

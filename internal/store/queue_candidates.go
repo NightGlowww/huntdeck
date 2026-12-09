@@ -200,8 +200,8 @@ func (s *Store) eachQueueCandidate(ctx context.Context, now time.Time, visit fun
  FROM scope_entries WHERE asset_type IN ('android','ios') AND in_scope=1 AND removed_at IS NULL)
  SELECT ts.program_id,ts.kind,ts.value,ts.apex,ts.score,ts.added_at,
  json_group_array(json_object('identifier',e.identifier,'severity',e.max_severity,'tier',e.reward_tier,'bounty',json(CASE WHEN e.bounty_eligible THEN 'true' ELSE 'false' END),'instruction',e.instruction)),
- EXISTS(SELECT 1 FROM scan_handoffs h WHERE h.target=ts.value OR h.target=ts.apex),
- COALESCE((SELECT h.state FROM scan_handoffs h WHERE h.target=ts.value OR h.target=ts.apex
+ EXISTS(SELECT 1 FROM scan_handoffs h WHERE (h.target=ts.value OR h.target=ts.apex) AND h.state <> 'skipped'),
+ COALESCE((SELECT h.state FROM scan_handoffs h WHERE (h.target=ts.value OR h.target=ts.apex) AND h.state <> 'skipped'
   ORDER BY (h.target=ts.value) DESC,h.created_at DESC,h.target LIMIT 1),'')
  FROM target_scores ts JOIN programs p ON p.id=ts.program_id
  JOIN live_entries e ON e.program_id=ts.program_id AND e.kind=ts.kind AND e.value=ts.value

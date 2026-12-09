@@ -61,6 +61,14 @@ func (c *Client) Nodes(ctx context.Context) ([]Node, error) {
 // CreateOptions configures optional parameters passed to create_scan_task.
 type CreateOptions struct {
 	ScanProfile string // "" for full template scan, "recon" for asset discovery only
+	BindProject string // optional ScopeSentry project ObjectID to bind the task to
+	Ignore      string // optional ignore rules (one per line)
+}
+
+// CreateTaskResult holds the created task ID and any bound project ID returned by ScopeSentry.
+type CreateTaskResult struct {
+	ID          string `json:"id"`
+	BindProject string `json:"bindProject"`
 }
 
 // CreateTask creates a scan task for the given targets and returns its id.
@@ -73,8 +81,15 @@ func (c *Client) CreateTask(ctx context.Context, name, template, node string, ta
 // Note that ScopeSentry's create_scan_task already enqueues the task immediately;
 // callers should not follow it with StartTask unless resuming a paused task.
 func (c *Client) CreateTaskWithOptions(ctx context.Context, name, template, node string, targets []string, opt CreateOptions) (string, error) {
+	res, err := c.CreateTaskDetailed(ctx, name, template, node, targets, opt)
+	return res.ID, err
+}
+
+// CreateTaskDetailed creates a scan task with full options and returns both the
+// task ID and the resolved ScopeSentry project ID when returned by the server.
+func (c *Client) CreateTaskDetailed(ctx context.Context, name, template, node string, targets []string, opt CreateOptions) (CreateTaskResult, error) {
 	if len(targets) == 0 {
-		return "", fmt.Errorf("scopesentry: no targets")
+		return CreateTaskResult{}, fmt.Errorf("scopesentry: no targets")
 	}
 	args := map[string]any{
 		"name":         name,
@@ -86,26 +101,39 @@ func (c *Client) CreateTaskWithOptions(ctx context.Context, name, template, node
 	if p := strings.TrimSpace(opt.ScanProfile); p != "" {
 		args["scanProfile"] = p
 	}
+	if bp := strings.TrimSpace(opt.BindProject); bp != "" {
+		args["bindProject"] = bp
+	}
+	if ig := strings.TrimSpace(opt.Ignore); ig != "" {
+		args["ignore"] = ig
+	}
 	raw, err := c.Call(ctx, "create_scan_task", args)
 	if err != nil {
-		return "", busy(err)
+		return CreateTaskResult{}, busy(err)
 	}
 	var out struct {
-		ID   string `json:"id"`
-		Data struct {
-			ID string `json:"id"`
+		ID          string `json:"id"`
+		BindProject string `json:"bindProject"`
+		Data        struct {
+			ID          string `json:"id"`
+			BindProject string `json:"bindProject"`
 		} `json:"data"`
 	}
 	if err := json.Unmarshal([]byte(raw), &out); err != nil {
-		return "", fmt.Errorf("scopesentry: create_scan_task: %w", err)
+		return CreateTaskResult{}, fmt.Errorf("scopesentry: create_scan_task: %w", err)
 	}
-	if out.ID != "" {
-		return out.ID, nil
+	id := out.ID
+	if id == "" {
+		id = out.Data.ID
 	}
-	if out.Data.ID != "" {
-		return out.Data.ID, nil
+	if id == "" {
+		return CreateTaskResult{}, fmt.Errorf("scopesentry: create_scan_task answered %s", truncate(raw, 200))
 	}
-	return "", fmt.Errorf("scopesentry: create_scan_task answered %s", truncate(raw, 200))
+	bp := out.BindProject
+	if bp == "" {
+		bp = out.Data.BindProject
+	}
+	return CreateTaskResult{ID: id, BindProject: bp}, nil
 }
 
 // StartTask queues a created task.

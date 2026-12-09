@@ -242,6 +242,9 @@ type server struct {
 	mailSetup mailSetupState
 	// mcp keeps HTTP tool budgets within this configuration's lifetime.
 	mcp mcpHTTPState
+	// scanCache briefly caches ScopeSentry metadata so /scan renders stay fast
+	// and never blank out selects on transient rate limits.
+	scanCache *scanMetaCache
 }
 
 // NewHandler returns the root HTTP handler.
@@ -250,7 +253,7 @@ func NewHandler(d Deps) (http.Handler, error) {
 		d.Accounts, d.Restart, d.Browser, d.SignIn, d.VNC, d.DemoSeed, d.WebSyncs, d.MailBundle, d.Logs, d.RefreshStanding = nil, nil, nil, nil, nil, nil, nil, nil, nil, nil
 		d.TestCredentials, d.SyncPlatformReports = nil, nil
 	}
-	s := &server{Deps: d}
+	s := &server{Deps: d, scanCache: newScanMetaCache()}
 	messages, err := i18n.Load()
 	if err != nil {
 		return nil, err
@@ -304,8 +307,13 @@ func NewHandler(d Deps) (http.Handler, error) {
 	mux.HandleFunc("GET /scan", s.scanPage)
 	mux.HandleFunc("POST /scan/save", s.scanSave)
 	mux.HandleFunc("POST /scan/now", s.scanNow)
+	mux.HandleFunc("POST /scan/dismiss", s.scanDismiss)
+	mux.HandleFunc("POST /scan/clear-queue", s.scanClearQueue)
+	mux.HandleFunc("POST /scan/restore-skipped", s.scanRestoreSkipped)
 	mux.HandleFunc("POST /scan/retry", s.scanRetry)
+	mux.HandleFunc("POST /scan/start", s.scanStart)
 	mux.HandleFunc("POST /scan/stop", s.scanStop)
+	mux.HandleFunc("POST /scan/clear-queued", s.scanClearQueued)
 	mux.HandleFunc("POST /scan/read", s.scanReadNow)
 	mux.HandleFunc("POST /programs/{platform}/{handle}/policy-check", s.programPolicyCheck)
 	mux.HandleFunc("POST /methodology/check", s.methodologyCheck)

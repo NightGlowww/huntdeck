@@ -8,6 +8,22 @@ start) stay compatible within a major version.
 
 ## [Unreleased]
 
+## [2.8.0] - 2026-12-09
+
+### Added
+
+- **ScopeSentry Project Affiliation (`scopesentry`, `scanhandoff`, `store`, `0094_scan_handoff_project.sql`)**:
+  - Added `Projects`, `CreateProject`, `AssignTasksProject`, `IsPermissionError`, and extended `CreateTaskDetailed` with `bindProject` and out-of-scope `ignore` support.
+  - Added automatic per-program ScopeSentry project matching (`MatchProject`) and on-demand creation (with `tag: <platform>`, full program in-scope targets, out-of-scope ignores, template, and node) when missing, falling back gracefully when an `ssk_` key lacks `project:read`/`project:write`.
+  - Persisted `project_id` and `project_name` on `scan_handoffs` (`MarkHandedOffWithProject`) and rendered matched/bound ScopeSentry project badges plus an optional manual target-project override selector on `/scan`.
+- **Waiting Queue & Scanner Queue Clearing Controls (`/scan`, `store`)**:
+  - Added target selection checkboxes, `POST /scan/dismiss` (mark waiting targets as `skipped` without inflating handed-off counts or affecting HuntQueue), `POST /scan/clear-queue` (bulk skip current waiting backlog), and `POST /scan/restore-skipped` (bring skipped targets back).
+  - Added `POST /scan/start` (resume paused tasks on ScopeSentry) and `POST /scan/clear-queued` (`QueuedTaskIDs` bulk stop of queued tasks on ScopeSentry).
+
+### Changed
+
+- **Scan Page Metadata Resilience (`web`)**: Added short-TTL server-side caching (`scanMetaCache`) for ScopeSentry templates, nodes, projects, and host memory headroom plus fallback preservation of saved template/node selections so `429` rate limits do not blank `/scan` dropdowns during rapid navigation.
+
 ## [2.7.3] - 2026-12-09
 
 ### Fixed
@@ -872,7 +888,8 @@ The first public release.
   it begins with months of history for the public programs
   (`HUNTDECK_SEED_URL=off` to start empty).
 
-[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.7.3...HEAD
+[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.8.0...HEAD
+[2.8.0]: https://github.com/NightGlowww/huntdeck/compare/v2.7.3...v2.8.0
 [2.7.3]: https://github.com/NightGlowww/huntdeck/compare/v2.7.2...v2.7.3
 [2.7.2]: https://github.com/NightGlowww/huntdeck/compare/v2.7.0...v2.7.2
 [2.7.0]: https://github.com/NightGlowww/huntdeck/compare/v2.6.5...v2.7.0

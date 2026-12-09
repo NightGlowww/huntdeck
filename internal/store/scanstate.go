@@ -113,7 +113,7 @@ func (s *Store) SetHandoffState(ctx context.Context, taskID, state string, statu
 
 // HandoffStates counts the targets by state, for the scan page and doctor.
 func (s *Store) HandoffStates(ctx context.Context) (map[string]int, error) {
-	rows, err := s.db.R.QueryContext(ctx, `SELECT state, COUNT(*) FROM scan_handoffs GROUP BY state`)
+	rows, err := s.db.R.QueryContext(ctx, `SELECT state, COUNT(*) FROM scan_handoffs WHERE state <> 'skipped' GROUP BY state`)
 	if err != nil {
 		return nil, fmt.Errorf("handoff states: %w", err)
 	}
@@ -135,17 +135,45 @@ func (s *Store) HandoffStates(ctx context.Context) (map[string]int, error) {
 // a target recorded without a receipt stays "handed over, unread" for good.
 func (s *Store) HandoffsWithoutTask(ctx context.Context) (int, error) {
 	var n int
-	if err := s.db.R.QueryRowContext(ctx, `SELECT COUNT(*) FROM scan_handoffs WHERE task_id = ''`).Scan(&n); err != nil {
+	if err := s.db.R.QueryRowContext(ctx, `SELECT COUNT(*) FROM scan_handoffs WHERE task_id = '' AND state <> 'skipped'`).Scan(&n); err != nil {
 		return 0, fmt.Errorf("handoffs without a task: %w", err)
 	}
 	return n, nil
+}
+
+// QueuedTaskIDs returns distinct ScopeSentry task IDs currently marked as queued,
+// oldest first, up to limit.
+func (s *Store) QueuedTaskIDs(ctx context.Context, limit int) ([]string, error) {
+	if limit <= 0 {
+		limit = 20
+	}
+	rows, err := s.db.R.QueryContext(ctx, `
+		SELECT task_id
+		  FROM scan_handoffs
+		 WHERE task_id <> '' AND state = 'queued'
+		 GROUP BY task_id
+		 ORDER BY MIN(created_at) ASC, task_id ASC
+		 LIMIT ?`, limit)
+	if err != nil {
+		return nil, fmt.Errorf("queued task ids: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("queued task ids: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
 }
 
 // LastHandoffRead is the most recent time any task's state was read, so the page
 // can say how fresh the column is instead of leaving it to guesswork.
 func (s *Store) LastHandoffRead(ctx context.Context) (time.Time, bool, error) {
 	var at *string
-	if err := s.db.R.QueryRowContext(ctx, `SELECT MAX(checked_at) FROM scan_handoffs`).Scan(&at); err != nil {
+	if err := s.db.R.QueryRowContext(ctx, `SELECT MAX(checked_at) FROM scan_handoffs WHERE state <> 'skipped'`).Scan(&at); err != nil {
 		return time.Time{}, false, fmt.Errorf("last handoff read: %w", err)
 	}
 	if at == nil || *at == "" {

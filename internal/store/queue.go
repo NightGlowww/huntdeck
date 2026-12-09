@@ -70,9 +70,9 @@ func (f QueueFilter) whereAt(now time.Time) (string, []any) {
 	}
 	switch f.Scanned {
 	case "yes":
-		clauses = append(clauses, "EXISTS (SELECT 1 FROM scan_handoffs h WHERE h.target = q.value OR h.target = q.apex)")
+		clauses = append(clauses, "EXISTS (SELECT 1 FROM scan_handoffs h WHERE (h.target = q.value OR h.target = q.apex) AND h.state <> 'skipped')")
 	case "no":
-		clauses = append(clauses, "NOT EXISTS (SELECT 1 FROM scan_handoffs h WHERE h.target = q.value OR h.target = q.apex)")
+		clauses = append(clauses, "NOT EXISTS (SELECT 1 FROM scan_handoffs h WHERE (h.target = q.value OR h.target = q.apex) AND h.state <> 'skipped')")
 	}
 	if days, ok := AddedDays(f.Added); ok {
 		clauses = append(clauses, "ts.added_at >= ?")

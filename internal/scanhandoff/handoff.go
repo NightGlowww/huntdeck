@@ -35,17 +35,21 @@ type Options struct {
 	Program string
 	// ExactTargets means the UI already resolved aliases in its preview.
 	ExactTargets bool
+	// ProjectID, when set, binds all created tasks in this handoff to the named
+	// ScopeSentry project ObjectID instead of auto-matching or creating one.
+	ProjectID string
 }
 
 // Summary is what one handoff did, for the surfaces that report it: the web
 // page already says it in its own words, and a notification wants the same
 // facts rather than re-reading the table.
 type Summary struct {
-	Tasks    int
-	Targets  int
-	Node     string
-	Blocked  string   // the second opinion's answer, when it stopped the batch
-	Programs []string // the names, one per task created
+	Tasks           int
+	Targets         int
+	ProjectsCreated int
+	Node            string
+	Blocked         string   // the second opinion's answer, when it stopped the batch
+	Programs        []string // the names, one per task created
 }
 
 // MinInterval is the gap a scheduled run leaves between handoffs. The scanner
@@ -132,6 +136,23 @@ func RunWith(ctx context.Context, st *store.Store, client *scopesentry.Client, m
 		}
 	}
 
+	// Resolve ScopeSentry projects once per handoff so each program's tasks can
+	// bind to a ScopeSentry project without hitting rate limits per batch.
+	var projects []scopesentry.Project
+	canResolveProject := false
+	if strings.TrimSpace(opt.ProjectID) == "" {
+		if list, perr := client.Projects(ctx); perr != nil {
+			slog.WarnContext(ctx, "scan: list_projects failed; falling back to scanner autobind", "error", perr)
+		} else {
+			projects = list
+			canResolveProject = true
+		}
+	} else {
+		if list, perr := client.Projects(ctx); perr == nil {
+			projects = list
+		}
+	}
+
 	// One program per task: a task mixing programs cannot be attributed to a
 	// scope, and its name would say nothing about what is being scanned. The
 	// candidates are grouped first, then chunked, so a program's targets stay
@@ -139,6 +160,11 @@ func RunWith(ctx context.Context, st *store.Store, client *scopesentry.Client, m
 	created := 0
 	sum := Summary{Node: node}
 	for _, group := range groupByProgram(cands) {
+		inScope, outOfScope, _ := st.ProgramScopeTargets(ctx, group.platform, group.handle, 500)
+		ignoreStr := strings.Join(outOfScope, "\n")
+		projResolved := false
+		var projID, projName string
+
 		for start := 0; start < len(group.items); start += perTask {
 			end := start + perTask
 			if end > len(group.items) {
@@ -158,8 +184,23 @@ func RunWith(ctx context.Context, st *store.Store, client *scopesentry.Client, m
 			for _, c := range batch {
 				targets = append(targets, c.Target)
 			}
+			if !projResolved {
+				var createdProj bool
+				projID, projName, createdProj = resolveProject(
+					ctx, client, cfg, node, &projects, canResolveProject,
+					opt.ProjectID, group, inScope, outOfScope, targets,
+				)
+				projResolved = true
+				if createdProj {
+					sum.ProjectsCreated++
+				}
+			}
 			name := taskName(group.platform, group.label, created+1)
-			id, err := client.CreateTaskWithOptions(ctx, name, cfg.TemplateID, node, targets, scopesentry.CreateOptions{ScanProfile: cfg.ScanProfile})
+			res, err := client.CreateTaskDetailed(ctx, name, cfg.TemplateID, node, targets, scopesentry.CreateOptions{
+				ScanProfile: cfg.ScanProfile,
+				BindProject: projID,
+				Ignore:      ignoreStr,
+			})
 			if err != nil {
 				// The scanner refusing work for capacity is not a fault: stop here
 				// and say so, rather than reporting a failure the operator cannot act on.
@@ -168,11 +209,17 @@ func RunWith(ctx context.Context, st *store.Store, client *scopesentry.Client, m
 				}
 				return sum, err
 			}
+			taskProjID := projID
+			taskProjName := projName
+			if taskProjID == "" && res.BindProject != "" {
+				taskProjID = res.BindProject
+				taskProjName = findProjectName(projects, taskProjID)
+			}
 			// Record before starting, not after. The task exists either way, and a
 			// record that lags behind reality is how the same targets got handed over
 			// twice: thirteen tasks sat parked in the scanner while their targets
 			// stayed eligible for the next handoff. Starting is a separate act.
-			if err := st.MarkHandedOff(ctx, batch, id); err != nil {
+			if err := st.MarkHandedOffWithProject(ctx, batch, res.ID, taskProjID, taskProjName); err != nil {
 				return sum, err
 			}
 			// ScopeSentry's create_scan_task already enqueues the task on

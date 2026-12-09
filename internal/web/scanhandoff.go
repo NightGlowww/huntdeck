@@ -46,24 +46,41 @@ func (s *server) scanPage(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 		defer cancel()
 		client := s.scanClient()
-		if tpl, err := client.Templates(ctx); err != nil {
+		now := s.now(r.Context())
+		if tpl, err := s.scanCache.Templates(ctx, client, now); err != nil {
 			d.Error = err.Error()
+			d.Templates = tpl
 		} else {
 			d.Templates = tpl
 		}
-		if nodes, err := client.Nodes(ctx); err == nil {
+		if nodes, err := s.scanCache.Nodes(ctx, client, now); err != nil {
+			if d.Error == "" {
+				d.Error = err.Error()
+			}
 			d.Nodes = nodes
+		} else {
+			d.Nodes = nodes
+		}
+		if projs, err := s.scanCache.Projects(ctx, client, now); err != nil {
+			if scopesentry.IsPermissionError(err) {
+				d.ProjectScopeMissing = true
+			} else if d.Error == "" {
+				d.Error = err.Error()
+			}
+			d.Projects = projs
+		} else {
+			d.Projects = projs
 		}
 		// The same number the handoff checks before creating anything: shown
 		// so a refusal is expected rather than a surprise.
-		if pct, ok, err := client.MemAvailablePercent(ctx); err == nil && ok {
+		if pct, ok, err := s.scanCache.MemAvailablePercent(ctx, client, now); err == nil && ok {
 			d.ScannerFree = pct
 			d.ScannerFreeKnown = true
 			d.BelowFloor = pct < scanhandoff.MinFreePercent
 		}
 	}
-	// The three POSTs redirect back here with what happened; without reading
-	// their query a failed handoff looked like a page that did nothing at all.
+	// The POSTs redirect back here with what happened; without reading
+	// their query a failed action looked like a page that did nothing at all.
 	q := r.URL.Query()
 	d.StateFilter = normalizeScanStateFilter(q.Get("state"))
 	d.EffectiveMaxQueue = scanhandoff.EffectiveMaxQueue(d.Config.MaxQueue)
@@ -76,12 +93,19 @@ func (s *server) scanPage(w http.ResponseWriter, r *http.Request) {
 	d.Retried, _ = strconv.Atoi(q.Get("retried"))
 	d.Stopped, _ = strconv.Atoi(q.Get("stopped"))
 	d.StopFailed, _ = strconv.Atoi(q.Get("stop_failed"))
+	d.Started, _ = strconv.Atoi(q.Get("started"))
+	d.StartFailed, _ = strconv.Atoi(q.Get("start_failed"))
+	d.Dismissed, _ = strconv.Atoi(q.Get("dismissed"))
+	d.Cleared, _ = strconv.Atoi(q.Get("cleared"))
+	d.Restored, _ = strconv.Atoi(q.Get("restored"))
 	if q.Get("read") != "" {
 		d.Read, _ = strconv.Atoi(q.Get("read"))
 		d.ReadDone, _ = strconv.Atoi(q.Get("done"))
 		d.ReadFailed, _ = strconv.Atoi(q.Get("failed"))
 		d.ReadLimited = q.Get("limited") == "1"
 		d.ReadTried = true
+	} else if q.Get("limited") == "1" {
+		d.ReadLimited = true
 	}
 	// A failed read is not an empty queue: the page used to show "nothing
 	// waiting" over a database error, which reads as a quiet day.
@@ -92,6 +116,41 @@ func (s *server) scanPage(w http.ResponseWriter, r *http.Request) {
 		// A host in two programs is one row to a reader, as it is one task to the
 		// handoff: the same name twice reads as a bug in the list.
 		d.Waiting = firstPerTarget(d.Waiting)
+	}
+	d.WaitingProjects = map[string]scopesentry.Project{}
+	if len(d.Projects) > 0 {
+		for _, c := range d.Waiting {
+			key := c.Platform + "/" + c.Handle
+			if _, seen := d.WaitingProjects[key]; seen {
+				continue
+			}
+			if p, ok := scanhandoff.MatchProject(d.Projects, c.Platform, c.Handle, c.Name); ok {
+				d.WaitingProjects[key] = p
+			}
+		}
+	}
+	if d.Config.TemplateID != "" {
+		found := false
+		for _, tpl := range d.Templates {
+			if tpl.ID == d.Config.TemplateID {
+				found = true
+				break
+			}
+		}
+		d.TemplateMissing = !found
+	}
+	if d.Config.NodeName != "" {
+		found := false
+		for _, n := range d.Nodes {
+			if n.Name == d.Config.NodeName {
+				found = true
+				break
+			}
+		}
+		d.NodeMissing = !found
+	}
+	if skipped, serr := s.Store.SkippedHandoffCount(r.Context()); serr == nil {
+		d.SkippedCount = skipped
 	}
 	if d.HandedOff, d.LastHandoff, err = s.Store.ScanHandoffCount(r.Context()); err != nil && d.WaitingError == "" {
 		d.WaitingErrorKey = "could not read the handoff count"
@@ -200,7 +259,8 @@ func (s *server) scanNow(w http.ResponseWriter, r *http.Request) {
 		s.renderError(w, r, http.StatusBadRequest, "Invalid scan selection.")
 		return
 	}
-	sum, err := s.handOffSelection(r.Context(), true, selection.Selection)
+	sum, err := s.handOffSelection(r.Context(), true, selection.Selection, r.PostFormValue("project_id"))
+	s.scanCache.InvalidateRuntime(s.scanClient())
 	notify.ReportHandoff(r.Context(), s.Store, s.Log, sum, err)
 	if err != nil {
 		// A queued scanner is capacity, not a fault: the page says "wait",
@@ -227,7 +287,9 @@ func (s *server) scanReadNow(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 	defer cancel()
-	sum, err := scanhandoff.Reconcile(ctx, s.Store, s.scanClient(), s.ScanReadBatch, s.Store.Now())
+	client := s.scanClient()
+	sum, err := scanhandoff.Reconcile(ctx, s.Store, client, s.ScanReadBatch, s.Store.Now())
+	s.scanCache.InvalidateRuntime(client)
 	if err != nil {
 		s.Log.WarnContext(ctx, "scan: read back failed", "error", err)
 		http.Redirect(w, r, "/scan?error="+urlQuery(err.Error()), http.StatusSeeOther)
@@ -364,6 +426,7 @@ func (s *server) scanStop(w http.ResponseWriter, r *http.Request) {
 		}
 		stopped++
 	}
+	s.scanCache.InvalidateRuntime(client)
 	params := map[string]string{}
 	if stopped > 0 {
 		params["stopped"] = strconv.Itoa(stopped)
@@ -372,6 +435,256 @@ func (s *server) scanStop(w http.ResponseWriter, r *http.Request) {
 		params["stop_failed"] = strconv.Itoa(failed)
 	}
 	http.Redirect(w, r, scanRedirectURL(backState, params), http.StatusSeeOther)
+}
+
+// scanStart resumes selected paused tasks on ScopeSentry.
+func (s *server) scanStart(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 8<<10)
+	if err := r.ParseForm(); err != nil {
+		http.Redirect(w, r, "/scan?error="+urlQuery(err.Error()), http.StatusSeeOther)
+		return
+	}
+	backState := normalizeScanStateFilter(r.PostFormValue("state"))
+	if s.ScanKey.Reveal() == "" {
+		http.Redirect(w, r, scanRedirectURL(backState, map[string]string{"error": "no scanner is configured"}), http.StatusSeeOther)
+		return
+	}
+	ids := r.PostForm["task"]
+	if len(ids) == 0 {
+		http.Redirect(w, r, scanRedirectURL(backState, map[string]string{"error": "no task was chosen"}), http.StatusSeeOther)
+		return
+	}
+	states, err := s.Store.HandoffTasksByID(r.Context(), ids)
+	if err != nil {
+		s.Log.WarnContext(r.Context(), "scan: cannot read the tasks", "error", err)
+		http.Redirect(w, r, scanRedirectURL(backState, map[string]string{"error": err.Error()}), http.StatusSeeOther)
+		return
+	}
+	var startable []string
+	seen := map[string]bool{}
+	for _, id := range ids {
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		if t, ok := states[id]; ok && t.State == "paused" {
+			startable = append(startable, id)
+		}
+	}
+	if len(startable) == 0 {
+		http.Redirect(w, r, scanRedirectURL(backState, map[string]string{"error": "only a paused task can be started"}), http.StatusSeeOther)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	defer cancel()
+	client := s.scanClient()
+	now := s.Store.Now()
+	started, failed := 0, 0
+	for _, id := range startable {
+		err := client.StartTask(ctx, id)
+		if errors.Is(err, scopesentry.ErrUnknownTask) {
+			_ = s.Store.SetHandoffState(ctx, id, "gone", -1, now)
+			failed++
+			continue
+		}
+		if err != nil {
+			s.Log.WarnContext(ctx, "scan: start task failed", "task", id, "error", err)
+			failed++
+			continue
+		}
+		if serr := s.Store.SetHandoffState(ctx, id, "queued", 0, now); serr != nil {
+			s.Log.WarnContext(ctx, "scan: record queued state failed", "task", id, "error", serr)
+			failed++
+			continue
+		}
+		started++
+	}
+	s.scanCache.InvalidateRuntime(client)
+	params := map[string]string{}
+	if started > 0 {
+		params["started"] = strconv.Itoa(started)
+	}
+	if failed > 0 {
+		params["start_failed"] = strconv.Itoa(failed)
+	}
+	http.Redirect(w, r, scanRedirectURL(backState, params), http.StatusSeeOther)
+}
+
+// scanClearQueued stops locally tracked queued tasks on ScopeSentry so a backed-up
+// queue can be drained cleanly without deleting completed task history.
+func (s *server) scanClearQueued(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 8<<10)
+	if err := r.ParseForm(); err != nil {
+		http.Redirect(w, r, "/scan?error="+urlQuery(err.Error()), http.StatusSeeOther)
+		return
+	}
+	backState := normalizeScanStateFilter(r.PostFormValue("state"))
+	if s.ScanKey.Reveal() == "" {
+		http.Redirect(w, r, scanRedirectURL(backState, map[string]string{"error": "no scanner is configured"}), http.StatusSeeOther)
+		return
+	}
+	ids, err := s.Store.QueuedTaskIDs(r.Context(), 20)
+	if err != nil {
+		s.Log.WarnContext(r.Context(), "scan: cannot list queued tasks", "error", err)
+		http.Redirect(w, r, scanRedirectURL(backState, map[string]string{"error": err.Error()}), http.StatusSeeOther)
+		return
+	}
+	if len(ids) == 0 {
+		http.Redirect(w, r, scanRedirectURL(backState, map[string]string{"error": "no queued tasks to clear"}), http.StatusSeeOther)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
+	defer cancel()
+	client := s.scanClient()
+	now := s.Store.Now()
+	stopped, failed := 0, 0
+	limited := false
+	for _, id := range ids {
+		err := client.StopTask(ctx, id)
+		if errors.Is(err, scopesentry.ErrRateLimited) {
+			limited = true
+			break
+		}
+		if errors.Is(err, scopesentry.ErrUnknownTask) {
+			_ = s.Store.SetHandoffState(ctx, id, "gone", -1, now)
+			continue
+		}
+		if err != nil {
+			s.Log.WarnContext(ctx, "scan: stop queued task failed", "task", id, "error", err)
+			failed++
+			continue
+		}
+		if serr := s.Store.SetHandoffState(ctx, id, "paused", 2, now); serr != nil {
+			s.Log.WarnContext(ctx, "scan: record paused state failed", "task", id, "error", serr)
+			failed++
+			continue
+		}
+		stopped++
+	}
+	s.scanCache.InvalidateRuntime(client)
+	params := map[string]string{}
+	if stopped > 0 {
+		params["stopped"] = strconv.Itoa(stopped)
+	}
+	if failed > 0 {
+		params["stop_failed"] = strconv.Itoa(failed)
+	}
+	if limited {
+		params["limited"] = "1"
+	}
+	http.Redirect(w, r, scanRedirectURL(backState, params), http.StatusSeeOther)
+}
+
+func scanNavContext(values url.Values) scanContext {
+	q := url.Values{}
+	if p := values.Get("program"); p != "" {
+		q.Set("program", p)
+	}
+	if from := values.Get("from"); from != "" {
+		q.Set("from", from)
+	}
+	nav, err := readScanContext(q)
+	if err != nil {
+		return scanContext{BackURL: "/queue"}
+	}
+	return nav
+}
+
+// scanDismiss marks chosen waiting targets as skipped so they leave the backlog.
+func (s *server) scanDismiss(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 2<<20)
+	if err := r.ParseForm(); err != nil {
+		s.renderError(w, r, http.StatusBadRequest, "Invalid scan selection.")
+		return
+	}
+	nav := scanNavContext(r.PostForm)
+	targets := r.PostForm["target"]
+	if len(targets) == 0 {
+		nav.redirect(w, r, "error", "no target was chosen")
+		return
+	}
+	cfg, err := s.Store.ScanConfigRow(r.Context())
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	cands, err := s.Store.ScanSelectedCandidates(r.Context(), cfg.Kinds, len(targets)+10, store.ScanSelection{
+		Program:      nav.Selection.Program,
+		Targets:      targets,
+		ExactTargets: true,
+	})
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	cands = firstPerTarget(cands)
+	if len(cands) == 0 {
+		nav.redirect(w, r, "error", "no waiting targets to dismiss")
+		return
+	}
+	n, err := s.Store.DismissHandoffs(r.Context(), cands)
+	if err != nil {
+		s.Log.WarnContext(r.Context(), "scan: dismiss targets failed", "error", err)
+		nav.redirect(w, r, "error", err.Error())
+		return
+	}
+	nav.redirect(w, r, "dismissed", strconv.Itoa(n))
+}
+
+// scanClearQueue marks waiting backlog targets (within the active selection if
+// any, otherwise globally) as skipped so the operator can clear the waiting queue.
+func (s *server) scanClearQueue(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 2<<20)
+	if err := r.ParseForm(); err != nil {
+		s.renderError(w, r, http.StatusBadRequest, "Invalid scan selection.")
+		return
+	}
+	nav := scanNavContext(r.PostForm)
+	cfg, err := s.Store.ScanConfigRow(r.Context())
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	sel := store.ScanSelection{Program: nav.Selection.Program}
+	if len(r.PostForm["target"]) > 0 && r.PostFormValue("selected") == "1" {
+		sel.Targets = r.PostForm["target"]
+		sel.ExactTargets = true
+	}
+	cands, err := s.Store.ScanSelectedCandidates(r.Context(), cfg.Kinds, 5000, sel)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	cands = firstPerTarget(cands)
+	if len(cands) == 0 {
+		nav.redirect(w, r, "error", "no waiting targets to dismiss")
+		return
+	}
+	n, err := s.Store.DismissHandoffs(r.Context(), cands)
+	if err != nil {
+		s.Log.WarnContext(r.Context(), "scan: clear waiting queue failed", "error", err)
+		nav.redirect(w, r, "error", err.Error())
+		return
+	}
+	nav.redirect(w, r, "cleared", strconv.Itoa(n))
+}
+
+// scanRestoreSkipped deletes local skipped markers so dismissed targets return
+// to the waiting queue.
+func (s *server) scanRestoreSkipped(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 8<<10)
+	if err := r.ParseForm(); err != nil {
+		s.renderError(w, r, http.StatusBadRequest, "Invalid scan selection.")
+		return
+	}
+	nav := scanNavContext(r.PostForm)
+	n, err := s.Store.ClearSkippedHandoffs(r.Context())
+	if err != nil {
+		s.Log.WarnContext(r.Context(), "scan: restore skipped failed", "error", err)
+		nav.redirect(w, r, "error", err.Error())
+		return
+	}
+	nav.redirect(w, r, "restored", strconv.Itoa(n))
 }
 
 func scanRedirectURL(state string, extra map[string]string) string {
@@ -400,13 +713,18 @@ func normalizeScanStateFilter(raw string) string {
 }
 
 // handOffSelection uses the same guarded execution path as scheduled and CLI work.
-func (s *server) handOffSelection(ctx context.Context, manual bool, selection store.ScanSelection) (scanhandoff.Summary, error) {
+func (s *server) handOffSelection(ctx context.Context, manual bool, selection store.ScanSelection, projectID string) (scanhandoff.Summary, error) {
 	if s.ScanKey.Reveal() == "" {
 		return scanhandoff.Summary{}, fmt.Errorf("no scanner key configured")
 	}
 	ctx, cancel := context.WithTimeout(ctx, scanTaskTimeout)
 	defer cancel()
-	opt := scanhandoff.Options{Program: selection.Program, Targets: selection.Targets, ExactTargets: selection.ExactTargets}
+	opt := scanhandoff.Options{
+		Program:      selection.Program,
+		Targets:      selection.Targets,
+		ExactTargets: selection.ExactTargets,
+		ProjectID:    strings.TrimSpace(projectID),
+	}
 	// Keep confirm_first conservative: a selection is not a bypass of the
 	// configured opinion's confirmation or block decision.
 	if s.JevKey.Reveal() != "" {
@@ -431,7 +749,13 @@ type scanPageData struct {
 	EffectiveMaxQueue     int
 	Templates             []scopesentry.Template
 	Nodes                 []scopesentry.Node
+	Projects              []scopesentry.Project
+	TemplateMissing       bool
+	NodeMissing           bool
+	ProjectScopeMissing   bool
 	Waiting               []store.ScanCandidate
+	WaitingProjects       map[string]scopesentry.Project
+	SkippedCount          int
 	HandedOff             int
 	LastHandoff           time.Time
 	Off                   bool
@@ -477,10 +801,16 @@ type scanPageData struct {
 	ReadLimited bool
 	ReadTried   bool
 	// Retried is how many handoff rows a retry cleared: those targets are back in
-	// the queue for the next run. Stopped/StopFailed report tasks paused on the scanner.
-	Retried    int
-	Stopped    int
-	StopFailed int
+	// the queue for the next run. Stopped/StopFailed/Started/StartFailed report
+	// scanner task actions; Dismissed/Cleared/Restored report waiting-queue actions.
+	Retried     int
+	Stopped     int
+	StopFailed  int
+	Started     int
+	StartFailed int
+	Dismissed   int
+	Cleared     int
+	Restored    int
 	// Busy / BusyKey is the scanner refusing for capacity: nothing failed, it is full.
 	BusyKey string
 	Busy    string

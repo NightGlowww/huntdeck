@@ -228,3 +228,80 @@ func TestScanBacklogDrainsOldestFirst(t *testing.T) {
 		t.Fatal("both orders returned the same head")
 	}
 }
+
+func TestMarkHandedOffWithProjectDismissAndScopeTargets(t *testing.T) {
+	ctx := context.Background()
+	s := newTestStore(t, nil)
+	if err := s.Write(ctx, func(tx *Tx) error {
+		id, err := tx.UpsertProgram(ctx, "fake", platform.Program{Handle: "acme", Name: "Acme Corp", State: "open", OffersBounty: true})
+		if err != nil {
+			return err
+		}
+		for _, h := range []string{"in1.example.com", "in2.example.com"} {
+			if _, err := tx.InsertEntry(ctx, id, h, h, platform.ScopeEntry{InScope: true, AssetType: "domain", Identifier: h}, true); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.InsertEntry(ctx, id, "out.example.com", "out.example.com", platform.ScopeEntry{InScope: false, AssetType: "domain", Identifier: "out.example.com"}, true); err != nil {
+			return err
+		}
+		return tx.RefreshScopeCounts(ctx, id)
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	inScope, outOfScope, err := s.ProgramScopeTargets(ctx, "fake", "acme", 50)
+	if err != nil {
+		t.Fatalf("ProgramScopeTargets: %v", err)
+	}
+	if len(inScope) != 2 || len(outOfScope) != 1 || outOfScope[0] != "out.example.com" {
+		t.Fatalf("ProgramScopeTargets = in:%v out:%v", inScope, outOfScope)
+	}
+
+	cands, err := s.ScanBacklog(ctx, nil, 10)
+	if err != nil || len(cands) != 2 {
+		t.Fatalf("ScanBacklog = %+v err=%v", cands, err)
+	}
+
+	// Dismiss first candidate: removes from backlog without inflating counts.
+	n, err := s.DismissHandoffs(ctx, cands[:1])
+	if err != nil || n != 1 {
+		t.Fatalf("DismissHandoffs = %d err=%v", n, err)
+	}
+	rem, err := s.ScanBacklog(ctx, nil, 10)
+	if err != nil || len(rem) != 1 || rem[0].Target != "in2.example.com" {
+		t.Fatalf("ScanBacklog after dismiss = %+v err=%v", rem, err)
+	}
+	if cnt, _, err := s.ScanHandoffCount(ctx); err != nil || cnt != 0 {
+		t.Fatalf("ScanHandoffCount = %d err=%v, want 0", cnt, err)
+	}
+	if noTask, err := s.HandoffsWithoutTask(ctx); err != nil || noTask != 0 {
+		t.Fatalf("HandoffsWithoutTask = %d err=%v, want 0", noTask, err)
+	}
+	if skipped, err := s.SkippedHandoffCount(ctx); err != nil || skipped != 1 {
+		t.Fatalf("SkippedHandoffCount = %d err=%v, want 1", skipped, err)
+	}
+
+	// Hand off remaining candidate with project affiliation.
+	if err := s.MarkHandedOffWithProject(ctx, rem, "task-proj-1", "proj-abc", "Acme Corp"); err != nil {
+		t.Fatalf("MarkHandedOffWithProject: %v", err)
+	}
+	byTask, order, err := s.RecentHandoffsFiltered(ctx, "", 10)
+	if err != nil || len(order) != 1 {
+		t.Fatalf("RecentHandoffsFiltered = %v err=%v", order, err)
+	}
+	b := byTask["task-proj-1"]
+	if b.ProjectID != "proj-abc" || b.ProjectName != "Acme Corp" {
+		t.Fatalf("project metadata = %+v", b)
+	}
+
+	// Restore skipped puts in1.example.com back into waiting backlog.
+	restored, err := s.ClearSkippedHandoffs(ctx)
+	if err != nil || restored != 1 {
+		t.Fatalf("ClearSkippedHandoffs = %d err=%v", restored, err)
+	}
+	back, err := s.ScanBacklog(ctx, nil, 10)
+	if err != nil || len(back) != 1 || back[0].Target != "in1.example.com" {
+		t.Fatalf("ScanBacklog after restore = %+v err=%v", back, err)
+	}
+}
