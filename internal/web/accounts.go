@@ -57,6 +57,7 @@ type accountGroup struct {
 	WebsiteSet        bool
 	AdvancedOpen      bool
 	Polled            bool     // the platform is configured (has credentials or polls public programs)
+	HasNotes          bool     // encrypted per-platform notes/backup codes are saved
 	SignIn            []signIn // how its credentials did, from Polling's row
 	// Aside is the box's heading note; MailStatus how HuntMail answered
 	// (its box only).
@@ -145,12 +146,20 @@ func (s *server) accountsTab(ctx context.Context, rows []platformRow, tab string
 			groups = append(groups, f.Group)
 		}
 	}
+	var noteFlags map[string]bool
+	if s.Accounts != nil {
+		var err error
+		noteFlags, err = s.Accounts.AccountNoteFlags(ctx)
+		if err != nil && !errors.Is(err, overrides.ErrNotInitialized) && s.Log != nil {
+			s.Log.Warn("accounts: cannot read account note flags", "err", err)
+		}
+	}
 	lastCategory := ""
 	for _, key := range groups {
 		if settingsTabOf(key) != tab {
 			continue
 		}
-		g := accountGroup{Key: key, Label: accountGroupLabel(key), Icon: accountGroupIcon(key), Aside: "", Platform: slices.Contains(accountPlatforms, key)}
+		g := accountGroup{Key: key, Label: accountGroupLabel(key), Icon: accountGroupIcon(key), Aside: "", Platform: slices.Contains(accountPlatforms, key), HasNotes: noteFlags[key]}
 		switch {
 		case g.Platform:
 			g.Label, g.Aside = platformLabel(key), "not set up"
@@ -199,6 +208,7 @@ func (s *server) accountsTab(ctx context.Context, rows []platformRow, tab string
 			d.Saved++
 		}
 	}
+	s.populateAccountGroupOTPs(ctx, d.Groups)
 	return d, nil
 }
 
