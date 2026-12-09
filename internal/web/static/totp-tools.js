@@ -106,7 +106,12 @@
         clearInterval(countdownTimer);
         countdownTimer = 0;
       }
+      if (copyResetTimer) {
+        clearTimeout(copyResetTimer);
+        copyResetTimer = 0;
+      }
       if (preview) {
+        delete preview.dataset.otpExpiring;
         preview.replaceChildren();
         preview.hidden = true;
       }
@@ -121,59 +126,57 @@
         clearInterval(countdownTimer);
         countdownTimer = 0;
       }
+      if (copyResetTimer) {
+        clearTimeout(copyResetTimer);
+        copyResetTimer = 0;
+      }
       const period = Number(reply.period) > 0 ? Number(reply.period) : 30;
       const initialRemaining = Number(reply.remaining) > 0 ? Number(reply.remaining) : period;
       const expiresAt = Date.now() + initialRemaining * 1000;
 
-      const head = document.createElement("div");
-      head.className = "otp-preview-head";
-
-      const labelEl = document.createElement("span");
-      labelEl.className = "otp-preview-label";
+      const metaEl = document.createElement("span");
+      metaEl.className = "otp-meta";
       const meta = [reply.issuer, reply.account].filter(Boolean).join(": ");
       const baseLabel = preview.dataset.labelPreview || "";
-      labelEl.textContent = meta ? (baseLabel ? `${baseLabel} · ${meta}` : meta) : baseLabel;
-
-      const timerEl = document.createElement("span");
-      timerEl.className = "otp-preview-timer";
-      timerEl.textContent = `${initialRemaining}s`;
-
-      head.append(labelEl, timerEl);
-
-      const body = document.createElement("div");
-      body.className = "otp-preview-body";
+      metaEl.textContent = meta ? (baseLabel ? `${baseLabel} · ${meta}` : meta) : baseLabel;
 
       const codeEl = document.createElement("code");
-      codeEl.className = "otp-preview-code";
+      codeEl.className = "otp-code";
       codeEl.textContent = reply.formatted || reply.code || "";
+
+      const timerEl = document.createElement("span");
+      timerEl.className = "otp-timer";
+      timerEl.textContent = `${initialRemaining}s`;
+
+      const track = document.createElement("span");
+      track.className = "otp-track";
+      track.setAttribute("aria-hidden", "true");
+      const bar = document.createElement("i");
+      bar.className = "otp-bar";
+      bar.style.width = `${Math.max(0, Math.min(100, (initialRemaining / period) * 100)).toFixed(1)}%`;
+      track.append(bar);
 
       const copyBtn = document.createElement("button");
       copyBtn.type = "button";
-      copyBtn.className = "secondary small otp-preview-copy";
+      copyBtn.className = "secondary small otp-copy";
       const idleLabel = preview.dataset.labelCopy || "";
       const copiedLabel = preview.dataset.labelCopied || idleLabel;
       copyBtn.textContent = idleLabel;
       copyBtn.addEventListener("click", async () => {
         const ok = await copyText(reply.code || "");
         if (!ok || signal.aborted) return;
+        copyBtn.dataset.copied = "1";
         copyBtn.textContent = copiedLabel;
         if (copyResetTimer) clearTimeout(copyResetTimer);
         copyResetTimer = setTimeout(() => {
-          if (!signal.aborted) copyBtn.textContent = idleLabel;
+          if (signal.aborted) return;
+          delete copyBtn.dataset.copied;
+          copyBtn.textContent = idleLabel;
         }, 1500);
       }, { signal });
 
-      body.append(codeEl, copyBtn);
-
-      const track = document.createElement("div");
-      track.className = "otp-preview-track";
-      track.setAttribute("aria-hidden", "true");
-      const bar = document.createElement("div");
-      bar.className = "otp-preview-bar";
-      bar.style.width = `${Math.max(0, Math.min(100, (initialRemaining / period) * 100)).toFixed(1)}%`;
-      track.append(bar);
-
-      preview.replaceChildren(head, body, track);
+      preview.dataset.otpExpiring = initialRemaining <= 5 ? "1" : "0";
+      preview.replaceChildren(metaEl, codeEl, timerEl, track, copyBtn);
       preview.hidden = false;
 
       if (existingLive) existingLive.hidden = true;
@@ -192,6 +195,7 @@
           }
           return;
         }
+        preview.dataset.otpExpiring = rem <= 5 ? "1" : "0";
         timerEl.textContent = `${rem}s`;
         bar.style.width = `${Math.max(0, Math.min(100, (rem / period) * 100)).toFixed(1)}%`;
       }, 500);

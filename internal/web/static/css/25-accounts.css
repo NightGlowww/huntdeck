@@ -132,6 +132,11 @@
 .acct-category { grid-column: 1 / -1; margin: 12px 0 0; font-size: calc(15px * var(--fs, 1)); color: var(--text-2); }
 .acct-check { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 0 18px 16px; }
 .acct-check button { min-height: 36px; }
+.acct-check button.linkish,
+.acct-actions .acct-check button.linkish,
+.acct-actions button.linkish { box-shadow: none; background: transparent; border: 0; padding: 4px 6px; min-height: 32px; color: var(--accent); }
+.acct-check button.linkish:hover,
+.acct-actions button.linkish:hover { text-decoration: underline; background: transparent; color: var(--accent); }
 .llm-page .llm-config .acct-field { grid-template-columns: minmax(160px, 220px) minmax(0, 1fr); }
 .acct-field[hidden] { display: none; }
 .acct-fields { display: contents; border: 0; margin: 0; padding: 0; }
@@ -154,7 +159,7 @@
 .account-status b { font-family: var(--mono); font-size: calc(20px * var(--fs, 1)); font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .account-status > div.stat-warn b { color: var(--warn); }
 .account-status .status-hint { line-height: 1.35; }
-.acct-workbench { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 16px; align-items: start; margin-top: 12px; }
+.acct-workbench { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 16px; align-items: start; margin-top: 12px; }
 .acct-rail { position: sticky; top: calc(72px + var(--db-h)); display: grid; gap: 3px; min-width: 0; padding: 8px;
   border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-card); }
 .acct-rail-head { margin: 6px 8px 2px; color: var(--muted); font-size: calc(11px * var(--fs, 1)); font-weight: 700;
@@ -169,6 +174,7 @@
 .acct-nav-item[aria-current="true"] { background: var(--accent-weak); border-color: color-mix(in srgb, var(--accent) 28%, var(--border));
   color: var(--text); font-weight: 600; }
 .acct-nav-label { display: inline-flex; align-items: center; gap: 7px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acct-nav-label > span,
 .acct-nav-label .pf { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .acct-svc-dot { width: 8px; height: 8px; border-radius: 2px; background: var(--muted); flex: none; }
 .acct-svc-icon { width: 15px; height: 15px; flex: none; color: var(--muted); }
@@ -176,7 +182,7 @@
 .acct-nav-item.on .acct-svc-icon,
 .acct-nav-item[aria-current="true"] .acct-svc-icon { color: var(--accent); }
 .acct-workbench .acct .panel-head h2 { display: inline-flex; align-items: center; gap: 8px; }
-.acct-nav-item .chip { flex: none; max-width: 118px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+.acct-nav-item .chip { flex: none; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-size: calc(11px * var(--fs, 1)); }
 .acct-workbench .acct-grid { grid-template-columns: minmax(0, 1fr); max-width: none; }
 .acct-workbench.is-ready .acct-category { display: none; }
@@ -237,8 +243,9 @@
 .otp-copy { margin-left: auto; }
 .otp-copy[data-copied="1"] { border-color: var(--good); background: var(--good-weak); color: var(--good); }
 .totp-qr-btn { flex: none; height: 38px; padding: 0 12px; }
+.otp-preview[hidden] { display: none; }
 .otp-preview { border-color: color-mix(in srgb, var(--accent) 34%, var(--border)); background: color-mix(in srgb, var(--accent-weak) 45%, var(--surface-2)); }
-.otp-preview .otp-meta { color: var(--text-2); font-size: calc(12px * var(--fs, 1)); overflow-wrap: anywhere; }
+.otp-preview .otp-meta { flex: 1 1 100%; margin-bottom: 2px; font-weight: 550; color: var(--text-2); font-size: calc(12px * var(--fs, 1)); overflow-wrap: anywhere; }
 .acct-parse-status { grid-column: 2; margin: 0; font-size: calc(12px * var(--fs, 1)); color: var(--text-2); }
 .acct-parse-status.bad { color: var(--bad); }
 .acct-parse-status[hidden] { display: none; }
@@ -344,7 +351,9 @@
   .acct-input select, .acct-input textarea { font-size: max(16px, calc(16px * var(--fs, 1))); min-height: 44px; height: auto; }
   .acct-clear-face, .acct-actions button, .restart-bar button,
   .acct-disconnect > summary, .acct-disconnect button,
-  .acct-check button, .src-bar button, .ival-chip,
+  .acct-check button, .acct-check button.linkish,
+  .acct-actions .acct-check button.linkish, .acct-actions button.linkish,
+  .src-bar button, .ival-chip,
   .acct-more button.ghost[name="disconnect_website"],
   .totp-qr-btn,
   .otp-live .otp-copy { min-height: 44px; height: auto; }
