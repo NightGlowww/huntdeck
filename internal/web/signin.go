@@ -170,6 +170,12 @@ func connectionProblem(line *signIn, platformName string) {
 	line.ActionKey = "Review connection"
 	line.ActionURL = "/settings?tab=accounts#acct-" + platformName
 	switch {
+	case strings.Contains(problem, "captcha") || strings.Contains(problem, "challenge"):
+		line.ProblemKey = "Complete the verification in the login browser, then try again."
+		line.ActionKey, line.ActionURL = "Open login browser", "/settings?tab=browser"
+	case strings.Contains(problem, "didn't move on") || strings.Contains(problem, "still at "):
+		line.ProblemKey = "The login page did not advance. Open the login browser to check or finish signing in, then try again."
+		line.ActionKey, line.ActionURL = "Open login browser", "/settings?tab=browser"
 	case strings.Contains(problem, "2fa") || strings.Contains(problem, "totp") || strings.Contains(problem, "two-factor"):
 		line.ProblemKey = "This account needs two-step verification. Enter the authenticator setup key and save the connection to retry."
 		line.ActionKey = "Set up two-step verification"
@@ -179,12 +185,6 @@ func connectionProblem(line *signIn, platformName string) {
 				break
 			}
 		}
-	case strings.Contains(problem, "captcha") || strings.Contains(problem, "challenge"):
-		line.ProblemKey = "Complete the verification in the login browser, then try again."
-		line.ActionKey, line.ActionURL = "Open login browser", "/settings?tab=browser"
-	case strings.Contains(problem, "didn't move on") || strings.Contains(problem, "still at "):
-		line.ProblemKey = "The login page did not advance. Open the login browser to check or finish signing in, then try again."
-		line.ActionKey, line.ActionURL = "Open login browser", "/settings?tab=browser"
 	case strings.Contains(problem, "password") || strings.Contains(problem, "credential") || strings.Contains(problem, "401") || strings.Contains(problem, "403"):
 		line.ProblemKey = "The service did not accept these credentials. Check the account details and save to retry."
 	case strings.Contains(problem, "timeout") || strings.Contains(problem, "connection") || strings.Contains(problem, "network"):

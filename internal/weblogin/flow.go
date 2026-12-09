@@ -156,8 +156,11 @@ func (f Flow) next(ctx context.Context, p Page, after string) (string, error) {
 	for {
 		at, err := p.WaitFor(stepCtx, f.Step, wait)
 		if err != nil {
-			if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil && lastAt != "" {
-				return "", fmt.Errorf("%s: the page didn't move on from %s (still at %q after %s%s)", f.Who, cmp.Or(after, "the start"), lastAt, wait, stuckHint(ctx, p))
+			if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
+				if lastAt != "" {
+					return "", fmt.Errorf("%s: the page didn't move on from %s (still at %q after %s%s)", f.Who, cmp.Or(after, "the start"), lastAt, wait, stuckHint(ctx, p))
+				}
+				return "", fmt.Errorf("%s: the page didn't move on from %s (unrecognized page after %s%s)", f.Who, cmp.Or(after, "the start"), wait, stuckHint(ctx, p))
 			}
 			return "", fmt.Errorf("%s: the page didn't move on from %s: %w", f.Who, cmp.Or(after, "the start"), err)
 		}
@@ -166,8 +169,11 @@ func (f Flow) next(ctx context.Context, p Page, after string) (string, error) {
 		}
 		lastAt = at
 		if err := f.pause(stepCtx, 700*time.Millisecond); err != nil {
-			if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil && lastAt != "" {
-				return "", fmt.Errorf("%s: the page didn't move on from %s (still at %q after %s%s)", f.Who, cmp.Or(after, "the start"), lastAt, wait, stuckHint(ctx, p))
+			if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
+				if lastAt != "" {
+					return "", fmt.Errorf("%s: the page didn't move on from %s (still at %q after %s%s)", f.Who, cmp.Or(after, "the start"), lastAt, wait, stuckHint(ctx, p))
+				}
+				return "", fmt.Errorf("%s: the page didn't move on from %s (unrecognized page after %s%s)", f.Who, cmp.Or(after, "the start"), wait, stuckHint(ctx, p))
 			}
 			return "", err
 		}
@@ -175,23 +181,44 @@ func (f Flow) next(ctx context.Context, p Page, after string) (string, error) {
 }
 
 // stuckHint reads strictly structural, credential-free clues from a page that
-// timed out waiting to advance (challenge widgets, disabled submit, path/title).
+// timed out waiting to advance (challenge widgets, disabled submit, path/title,
+// and visible input/button structure without values or emails).
 func stuckHint(ctx context.Context, p Page) string {
 	probeCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
 	var res struct {
-		Captcha  bool   `json:"captcha"`
-		Disabled bool   `json:"disabled"`
-		Path     string `json:"path"`
-		Title    string `json:"title"`
+		Captcha  bool     `json:"captcha"`
+		Disabled bool     `json:"disabled"`
+		Path     string   `json:"path"`
+		Title    string   `json:"title"`
+		Inputs   []string `json:"inputs"`
+		Buttons  []string `json:"buttons"`
 	}
 	if err := p.Eval(probeCtx, `(() => {
-		const vis = s => [...document.querySelectorAll(s)].some(e => e.getClientRects().length > 0 || e.offsetParent !== null);
+		const shown = e => !!e && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden' && (e.getClientRects().length > 0 || e.offsetParent !== null);
+		const vis = s => [...document.querySelectorAll(s)].some(shown);
+		const clip = s => String(s || '').trim().replace(/\s+/g, ' ').slice(0, 32);
+		const inputs = [...document.querySelectorAll('input')].filter(shown).slice(0, 6).map(e => {
+			let d = clip(e.type || 'text') || 'text';
+			if (e.id) d += '#' + clip(e.id);
+			if (e.name) d += '[name=' + clip(e.name) + ']';
+			if (e.autocomplete) d += '[ac=' + clip(e.autocomplete) + ']';
+			if (e.maxLength > 0) d += '[max=' + e.maxLength + ']';
+			const tid = e.getAttribute('data-testid');
+			if (tid) d += '[tid=' + clip(tid) + ']';
+			return d;
+		});
+		const buttons = [...document.querySelectorAll('button, input[type=submit], a[role=button], [role=tab]')].filter(shown).slice(0, 6).map(e => {
+			const txt = clip(e.innerText || e.value || e.getAttribute('data-testid') || '');
+			return txt && !txt.includes('@') ? txt : '';
+		}).filter(Boolean);
 		return {
 			captcha: vis('iframe[src*="challenges.cloudflare.com"], iframe[src*="turnstile"], iframe[src*="recaptcha"], iframe[src*="hcaptcha"], iframe[src*="arkoselabs"], .cf-turnstile, .g-recaptcha, .h-captcha'),
 			disabled: vis('button[type=submit]:disabled, input[type=submit]:disabled, input[name=commit]:disabled'),
 			path: location.pathname || '',
-			title: (document.title || '').trim().slice(0, 60)
+			title: (document.title || '').trim().slice(0, 60),
+			inputs,
+			buttons
 		};
 	})()`, &res); err != nil {
 		return ""
@@ -208,6 +235,12 @@ func stuckHint(ctx context.Context, p Page) string {
 	}
 	if res.Title != "" {
 		notes = append(notes, fmt.Sprintf("title %q", res.Title))
+	}
+	if len(res.Inputs) > 0 {
+		notes = append(notes, "inputs=["+strings.Join(res.Inputs, " ")+"]")
+	}
+	if len(res.Buttons) > 0 {
+		notes = append(notes, "buttons=["+strings.Join(res.Buttons, ", ")+"]")
 	}
 	if len(notes) == 0 {
 		return ""

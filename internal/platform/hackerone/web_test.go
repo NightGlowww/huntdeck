@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -406,5 +407,204 @@ func TestHackerOneBrowserLoginClicksSubmitAfterRememberMe(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), "Verify your device before continuing") {
 			t.Fatalf("err = %v, want top-level role=alert text", err)
 		}
+	})
+
+	run2FACase := func(t *testing.T, name string, handler func(reachedHome *bool, mu *sync.Mutex) http.Handler) {
+		t.Helper()
+		t.Run(name, func(t *testing.T) {
+			var mu sync.Mutex
+			var reachedHome bool
+			srv := httptest.NewServer(handler(&reachedHome, &mu))
+			defer srv.Close()
+
+			jar, _ := cookiejar.New(nil)
+			opts := httpclient.Options{RatePerSecond: 1000, Burst: 100, MaxAttempts: 1, Sleep: func(context.Context, time.Duration) error { return nil }, Jar: jar}
+			host := weblogin.NewHost(weblogin.Chrome{Headless: true})
+			defer func() { _ = host.Close() }()
+			c, err := New(Options{
+				Username: "user", Token: "token", BaseURL: srv.URL, GraphQLURL: srv.URL + "/graphql",
+				ScopesPerMinute: 1e6, StatsPerSecond: 1e6,
+				HTTP: httpclient.New(opts), WebHTTP: httpclient.New(opts), Jar: jar, WebURL: srv.URL,
+				Email: "hunter@example.com", Password: "hunter2", TOTPSecret: secret, Browser: host,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := c.browserLogin(context.Background()); err != nil {
+				t.Fatalf("browserLogin failed: %v", err)
+			}
+			mu.Lock()
+			ok := reachedHome
+			mu.Unlock()
+			if !ok {
+				t.Fatal("browserLogin returned nil without reaching signed-in home page")
+			}
+		})
+	}
+
+	validTOTP := func(got string) bool {
+		now, before := time.Now(), time.Now().Add(-totp.Period)
+		cur, _ := totp.Code(secret, now)
+		prev, _ := totp.Code(secret, before)
+		return got == cur || got == prev
+	}
+
+	run2FACase(t, "handles renamed otp_attempt input on 2FA page", func(reachedHome *bool, mu *sync.Mutex) http.Handler {
+		var authed atomic.Bool
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_ = r.ParseForm()
+			switch {
+			case r.Method == http.MethodPost && r.URL.Path == "/users/sign_in" && r.Form.Has("user[otp_attempt]"):
+				if !validTOTP(r.Form.Get("user[otp_attempt]")) {
+					http.Error(w, "bad code", http.StatusBadRequest)
+					return
+				}
+				http.Redirect(w, r, csrfPage, http.StatusSeeOther)
+			case r.Method == http.MethodPost && r.URL.Path == "/users/sign_in":
+				if r.Form.Get("email") != "hunter@example.com" || r.Form.Get("password") != "hunter2" {
+					http.Error(w, "missing credentials", http.StatusBadRequest)
+					return
+				}
+				authed.Store(true)
+				http.Redirect(w, r, "/users/sign_in", http.StatusSeeOther)
+			case r.Method == http.MethodGet && r.URL.Path == "/users/sign_in" && authed.Load():
+				w.Header().Set("Content-Type", "text/html")
+				_, _ = w.Write([]byte(`<!doctype html><html><head><title>Two-factor authentication | HackerOne</title></head><body>
+					<form method="post" action="/users/sign_in">
+						<input id="user_otp_attempt" name="user[otp_attempt]" type="text" autocomplete="one-time-code">
+						<button type="submit">Verify</button>
+					</form>
+				</body></html>`))
+			case r.Method == http.MethodGet && r.URL.Path == "/users/sign_in":
+				w.Header().Set("Content-Type", "text/html")
+				_, _ = w.Write([]byte(`<!doctype html><html><body>
+					<form method="post" action="/users/sign_in">
+						<input id="sign_in_email" name="email" type="email">
+						<input id="sign_in_password" name="password" type="password">
+						<button type="submit">Sign in</button>
+					</form>
+				</body></html>`))
+			case r.URL.Path == csrfPage:
+				mu.Lock()
+				*reachedHome = true
+				mu.Unlock()
+				_, _ = w.Write([]byte(`<html><head><meta name="csrf-token" content="tok-1"></head><body>Signed in</body></html>`))
+			default:
+				http.NotFound(w, r)
+			}
+		})
+	})
+
+	run2FACase(t, "handles split 6-digit OTP inputs on 2FA page", func(reachedHome *bool, mu *sync.Mutex) http.Handler {
+		var authed atomic.Bool
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_ = r.ParseForm()
+			switch {
+			case r.Method == http.MethodPost && r.URL.Path == "/users/sign_in" && r.Form.Has("otp"):
+				if !validTOTP(r.Form.Get("otp")) {
+					http.Error(w, "bad code", http.StatusBadRequest)
+					return
+				}
+				http.Redirect(w, r, csrfPage, http.StatusSeeOther)
+			case r.Method == http.MethodPost && r.URL.Path == "/users/sign_in":
+				authed.Store(true)
+				http.Redirect(w, r, "/users/sign_in", http.StatusSeeOther)
+			case r.Method == http.MethodGet && r.URL.Path == "/users/sign_in" && authed.Load():
+				w.Header().Set("Content-Type", "text/html")
+				_, _ = w.Write([]byte(`<!doctype html><html><head><title>Two-factor authentication | HackerOne</title></head><body>
+					<form id="split-form" method="post" action="/users/sign_in">
+						<input type="text" maxlength="1" inputmode="numeric" class="otp-box">
+						<input type="text" maxlength="1" inputmode="numeric" class="otp-box">
+						<input type="text" maxlength="1" inputmode="numeric" class="otp-box">
+						<input type="text" maxlength="1" inputmode="numeric" class="otp-box">
+						<input type="text" maxlength="1" inputmode="numeric" class="otp-box">
+						<input type="text" maxlength="1" inputmode="numeric" class="otp-box">
+						<input type="hidden" name="otp" id="otp-full">
+						<button type="button" id="verify-btn">Verify</button>
+					</form>
+					<script>
+						document.getElementById('verify-btn').addEventListener('click', function() {
+							document.getElementById('otp-full').value = [...document.querySelectorAll('.otp-box')].map(e => e.value).join('');
+							document.getElementById('split-form').submit();
+						});
+					</script>
+				</body></html>`))
+			case r.Method == http.MethodGet && r.URL.Path == "/users/sign_in":
+				w.Header().Set("Content-Type", "text/html")
+				_, _ = w.Write([]byte(`<!doctype html><html><body>
+					<form method="post" action="/users/sign_in">
+						<input id="sign_in_email" name="email" type="email">
+						<input id="sign_in_password" name="password" type="password">
+						<button type="submit">Sign in</button>
+					</form>
+				</body></html>`))
+			case r.URL.Path == csrfPage:
+				mu.Lock()
+				*reachedHome = true
+				mu.Unlock()
+				_, _ = w.Write([]byte(`<html><head><meta name="csrf-token" content="tok-1"></head><body>Signed in</body></html>`))
+			default:
+				http.NotFound(w, r)
+			}
+		})
+	})
+
+	run2FACase(t, "switches from passkey/alternative 2FA view to authenticator input", func(reachedHome *bool, mu *sync.Mutex) http.Handler {
+		var authed atomic.Bool
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_ = r.ParseForm()
+			switch {
+			case r.Method == http.MethodPost && r.URL.Path == "/users/sign_in" && r.Form.Has("code"):
+				if !validTOTP(r.Form.Get("code")) {
+					http.Error(w, "bad code", http.StatusBadRequest)
+					return
+				}
+				http.Redirect(w, r, csrfPage, http.StatusSeeOther)
+			case r.Method == http.MethodPost && r.URL.Path == "/users/sign_in":
+				authed.Store(true)
+				http.Redirect(w, r, "/users/sign_in", http.StatusSeeOther)
+			case r.Method == http.MethodGet && r.URL.Path == "/users/sign_in" && authed.Load():
+				w.Header().Set("Content-Type", "text/html")
+				_, _ = w.Write([]byte(`<!doctype html><html><head><title>Two-factor authentication | HackerOne</title></head><body>
+					<div id="passkey-view">
+						<h2>Use your security key</h2>
+						<button type="button" id="try-other">Try another way</button>
+					</div>
+					<div id="method-picker" style="display:none">
+						<button type="button" id="pick-totp">Use authenticator app</button>
+					</div>
+					<form id="totp-form" method="post" action="/users/sign_in" style="display:none">
+						<input id="otp-input" name="code" type="text" autocomplete="one-time-code">
+						<button type="submit">Verify</button>
+					</form>
+					<script>
+						document.getElementById('try-other').addEventListener('click', function() {
+							document.getElementById('passkey-view').style.display = 'none';
+							document.getElementById('method-picker').style.display = 'block';
+						});
+						document.getElementById('pick-totp').addEventListener('click', function() {
+							document.getElementById('method-picker').style.display = 'none';
+							document.getElementById('totp-form').style.display = 'block';
+						});
+					</script>
+				</body></html>`))
+			case r.Method == http.MethodGet && r.URL.Path == "/users/sign_in":
+				w.Header().Set("Content-Type", "text/html")
+				_, _ = w.Write([]byte(`<!doctype html><html><body>
+					<form method="post" action="/users/sign_in">
+						<input id="sign_in_email" name="email" type="email">
+						<input id="sign_in_password" name="password" type="password">
+						<button type="submit">Sign in</button>
+					</form>
+				</body></html>`))
+			case r.URL.Path == csrfPage:
+				mu.Lock()
+				*reachedHome = true
+				mu.Unlock()
+				_, _ = w.Write([]byte(`<html><head><meta name="csrf-token" content="tok-1"></head><body>Signed in</body></html>`))
+			default:
+				http.NotFound(w, r)
+			}
+		})
 	})
 }

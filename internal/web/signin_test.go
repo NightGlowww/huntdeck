@@ -40,6 +40,10 @@ func TestSignInLines(t *testing.T) {
 			[]string{"failed failed Website login: failed | The login page did not advance. Open the login browser to check or finish signing in, then try again."}},
 		{"website login captcha", []platform.Credential{{Name: "Website login", LastFail: ago(time.Minute), Failure: `hackerone: website login: the page didn't move on from login (still at "login" after 1m30s; captcha challenge visible)`}}, nil, nil,
 			[]string{"failed failed Website login: failed | Complete the verification in the login browser, then try again."}},
+		{"website login stalled on 2FA page", []platform.Credential{{Name: "Website login", LastFail: ago(time.Minute), Failure: `hackerone: website login: the page didn't move on from login (still at "login" after 1m30s; path /users/sign_in, title "Two-factor authentication | HackerOne")`}}, nil, nil,
+			[]string{"failed failed Website login: failed | The login page did not advance. Open the login browser to check or finish signing in, then try again."}},
+		{"website login missing TOTP secret", nil, &platform.WebSession{Stuck: true, LastFailure: ago(time.Minute), Failure: `hackerone: website login: the account asks for a 2FA code; set H1_TOTP_SECRET`}, nil,
+			[]string{"failed rejected Website login: refused | This account needs two-step verification. Enter the authenticator setup key and save the connection to retry."}},
 	}
 	s := &server{}
 	for _, tt := range tests {

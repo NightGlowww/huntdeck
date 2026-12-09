@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"sync"
 	"time"
 
@@ -242,14 +243,15 @@ func (c *Client) browserLogin(ctx context.Context) error {
 		Step: `(() => {
 			if (location.protocol === 'chrome-error:') return 'neterror';
 			if (document.title.includes('Just a moment')) return 'check';
-			const vis = s => { const e = document.querySelector(s); return e && e.offsetParent !== null };
 			if (!location.pathname.startsWith('/users/')) return 'in';
-			const shown = e => e && (e.offsetParent !== null || e.getClientRects().length > 0) && !e.classList.contains('sr-only') && e.getAttribute('aria-hidden') !== 'true';
+			const shown = ` + hackerOneShownJS + `;
 			const err = [...document.querySelectorAll('form .error, form [role=alert], [role=alert], .flash-messages, .flash-alert, .alert-danger, .flash-error, .daisy-helper-text--error, .spec-error-message, [data-testid*="error-message"]')]
 				.filter(shown)
 				.map(e => e.innerText.trim()).filter(Boolean)[0];
-			if (vis('#sign_in_totp_code')) return err ? 'error:' + err : '2fa';
-			if (vis('#sign_in_password')) return err ? 'error:' + err : 'login';
+			const totp = ` + findHackerOneTOTPInputsJS + `();
+			if (totp.els.length > 0) return err ? 'error:' + err : '2fa';
+			if (` + findHackerOne2FASwitchJS + `()) return err ? 'error:' + err : '2fa-method';
+			if (shown(document.querySelector('#sign_in_password'))) return err ? 'error:' + err : 'login';
 			return '';
 		})()`,
 		Pass:     []string{"check"},
@@ -278,40 +280,147 @@ func (c *Client) browserLogin(ctx context.Context) error {
 
 				return clickHackerOneSubmit(ctx, p, "#sign_in_password")
 			}},
+			"2fa-method": {Repeatable: true, Do: func(ctx context.Context, p weblogin.Page) error {
+				if err := p.Settle(ctx, 500*time.Millisecond); err != nil {
+					return err
+				}
+				for range 2 {
+					var marked bool
+					_ = p.Eval(ctx, `(() => {
+						for (const old of document.querySelectorAll('[data-huntdeck-h1-2fa-switch]')) old.removeAttribute('data-huntdeck-h1-2fa-switch');
+						const btn = `+findHackerOne2FASwitchJS+`();
+						if (!btn) return false;
+						btn.setAttribute('data-huntdeck-h1-2fa-switch', '1');
+						btn.setAttribute('data-huntdeck-h1-2fa-clicked', '1');
+						return true;
+					})()`, &marked)
+					if !marked {
+						break
+					}
+					if err := p.Click(ctx, `[data-huntdeck-h1-2fa-switch="1"]`); err != nil {
+						return err
+					}
+					if err := p.Settle(ctx, 800*time.Millisecond); err != nil {
+						return err
+					}
+					var hasTOTP bool
+					_ = p.Eval(ctx, findHackerOneTOTPInputsJS+`().els.length > 0`, &hasTOTP)
+					if hasTOTP {
+						return nil
+					}
+				}
+				return nil
+			}},
 			"2fa": {Sends: "the 2FA code", Do: func(ctx context.Context, p weblogin.Page) error {
+				if err := p.Settle(ctx, 500*time.Millisecond); err != nil {
+					return err
+				}
+				var target struct {
+					Mode  string `json:"mode"`
+					Count int    `json:"count"`
+				}
+				if err := p.Eval(ctx, `(() => {
+					for (const old of document.querySelectorAll('[data-huntdeck-h1-totp]')) old.removeAttribute('data-huntdeck-h1-totp');
+					const res = `+findHackerOneTOTPInputsJS+`();
+					res.els.forEach((el, i) => el.setAttribute('data-huntdeck-h1-totp', String(i)));
+					return { mode: res.mode, count: res.els.length };
+				})()`, &target); err != nil {
+					return err
+				}
+				if target.Count == 0 {
+					return errors.New("no visible 2FA code input found")
+				}
 				code, err := s.account.Code(ctx)
 				if err != nil {
 					return err
 				}
 				p.Remember(ctx)
-				if err := p.Fill(ctx, "#sign_in_totp_code", code); err != nil {
+				if target.Mode == "split" {
+					for i := 0; i < target.Count && i < len(code); i++ {
+						sel := fmt.Sprintf(`[data-huntdeck-h1-totp=%q]`, strconv.Itoa(i))
+						if err := p.Fill(ctx, sel, code[i:i+1]); err != nil {
+							return err
+						}
+					}
+					_ = p.Settle(ctx, 500*time.Millisecond)
+					return clickHackerOneSubmit(ctx, p, `[data-huntdeck-h1-totp="0"]`)
+				}
+				if err := p.Fill(ctx, `[data-huntdeck-h1-totp="0"]`, code); err != nil {
 					return err
 				}
-
-				return clickHackerOneSubmit(ctx, p, "#sign_in_totp_code")
+				_ = p.Settle(ctx, 300*time.Millisecond)
+				return clickHackerOneSubmit(ctx, p, `[data-huntdeck-h1-totp="0"]`)
 			}},
 		},
 	}
 	return f.Run(ctx, s.host, Name, s.jar)
 }
 
+const hackerOneShownJS = `((e) => !!e && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden' && (e.offsetParent !== null || e.getClientRects().length > 0) && !e.classList.contains('sr-only') && e.getAttribute('aria-hidden') !== 'true')`
+
+const isHackerOne2FAPageJS = `(() => /two[- ]factor|2fa|authenticator|verification code/i.test((document.title || '') + ' ' + [...document.querySelectorAll('h1, h2, h3, [role="heading"]')].filter(` + hackerOneShownJS + `).map(e => e.innerText || '').join(' ')))`
+
+const findHackerOneTOTPInputsJS = `(() => {
+	const shown = ` + hackerOneShownJS + `;
+	const okInput = e => shown(e) && !e.disabled && !e.readOnly && !['hidden', 'checkbox', 'radio', 'submit', 'button', 'email', 'password', 'file'].includes((e.type || '').toLowerCase());
+	const explicit = [...document.querySelectorAll('#sign_in_totp_code, #user_totp_code, #totp_code, #user_otp_attempt, #otp_attempt, #otp_code, #verification_code, input[name*="totp" i], input[name*="otp" i], input[id*="totp" i], input[id*="otp" i], input[autocomplete="one-time-code"], input[data-testid*="totp" i], input[data-testid*="otp" i], input[data-testid*="2fa" i]')].filter(okInput);
+	if (explicit.length > 0) {
+		const singles = explicit.filter(e => e.maxLength === 1);
+		if (singles.length >= 4) return { mode: 'split', els: singles.slice(0, 6) };
+		const single = explicit.find(e => e.maxLength !== 1);
+		if (single) return { mode: 'single', els: [single] };
+	}
+	if (` + isHackerOne2FAPageJS + `() && !shown(document.querySelector('#sign_in_password'))) {
+		const boxes = [...document.querySelectorAll('input')].filter(e => okInput(e) && ['', 'text', 'tel', 'number'].includes((e.type || '').toLowerCase()) && !/email|user(name)?|password|search/i.test([e.name, e.id, e.autocomplete, e.placeholder, e.getAttribute('aria-label')].filter(Boolean).join(' ')));
+		const split = boxes.filter(e => e.maxLength === 1);
+		if (split.length >= 4) return { mode: 'split', els: split.slice(0, 6) };
+		if (boxes.length > 0) {
+			const rank = e => (e.inputMode === 'numeric' ? 2 : 0) + (e.maxLength === 6 ? 2 : 0) + (/\d/.test(e.pattern || '') ? 1 : 0) + (/code|000|digit/i.test(e.placeholder || '') ? 1 : 0);
+			boxes.sort((a, b) => rank(b) - rank(a));
+			return { mode: 'single', els: [boxes[0]] };
+		}
+	}
+	return { mode: '', els: [] };
+})`
+
+const findHackerOne2FASwitchJS = `(() => {
+	const shown = ` + hackerOneShownJS + `;
+	if (!` + isHackerOne2FAPageJS + `() || ` + findHackerOneTOTPInputsJS + `().els.length > 0) return null;
+	const candidates = [...document.querySelectorAll('button, a, [role=button], [role=tab]')].filter(e => shown(e) && !e.disabled && e.getAttribute('aria-disabled') !== 'true' && e.getAttribute('data-huntdeck-h1-2fa-clicked') !== '1');
+	const label = e => [e.innerText, e.getAttribute('aria-label'), e.title, e.getAttribute('data-testid')].filter(Boolean).join(' ');
+	const p1 = candidates.find(e => /authenticator|totp|one[- ]time|6[- ]digit|verification code/i.test(label(e)) && !/backup|recovery|sms|help|learn more|setup|enroll|remove|disable/i.test(label(e)));
+	if (p1) return p1;
+	return candidates.find(e => /try another|another way|another method|other way|different method|more options|choose another/i.test(label(e)) && !/backup|recovery|help|learn more|cancel|back to|sign out|log out/i.test(label(e))) || null;
+})`
+
 const findHackerOneSubmitJS = `((fieldSel) => {
 	const field = document.querySelector(fieldSel);
 	const scope = (field && field.closest('form')) || document;
-	const ok = e => !!e && e.getClientRects().length > 0 && !e.disabled && e.getAttribute('aria-disabled') !== 'true';
+	const shown = ` + hackerOneShownJS + `;
+	const ok = e => shown(e) && !e.disabled && e.getAttribute('aria-disabled') !== 'true';
 	const explicit = [...scope.querySelectorAll('button[type=submit], input[type=submit], input[name=commit], button[name=commit], [data-testid="sign-in-button"]')].find(ok);
 	if (explicit) return explicit;
 	const implicit = [...scope.querySelectorAll('button')].find(e => ok(e) && e.type === 'submit' && !/oauth|google|github|gitlab|apple|saml|sso|show|hide|toggle|password|visibility/i.test((e.getAttribute('aria-label') || '') + ' ' + (e.title || '') + ' ' + (e.innerText || '')));
-	return implicit || null;
+	if (implicit) return implicit;
+	return [...scope.querySelectorAll('button')].find(e => ok(e) && /^(sign in|log in|verify|continue|submit|confirm|next)$/i.test((e.innerText || '').trim())) || null;
 })`
 
 // clickHackerOneSubmit submits HackerOne's form by clicking its enabled submit
 // control (the Remember-me tick before it can move focus off the input, leaving
-// Enter ignored). It falls back to refocusing the field and pressing Enter when
-// no enabled submit control can be found.
+// Enter ignored). It returns nil if an auto-submit already left /users/, or falls
+// back to refocusing fieldSel and pressing Enter when no enabled submit is found.
 func clickHackerOneSubmit(ctx context.Context, p weblogin.Page, fieldSel string) error {
+	var leftSignIn bool
+	_ = p.Eval(ctx, `!location.pathname.startsWith('/users/')`, &leftSignIn)
+	if leftSignIn {
+		return nil
+	}
 	q, _ := json.Marshal(fieldSel)
-	_, _ = p.WaitFor(ctx, findHackerOneSubmitJS+`(`+string(q)+`) ? 'ready' : ''`, 6*time.Second)
+	_, _ = p.WaitFor(ctx, `(!location.pathname.startsWith('/users/') || `+findHackerOneSubmitJS+`(`+string(q)+`)) ? 'ready' : ''`, 6*time.Second)
+	_ = p.Eval(ctx, `!location.pathname.startsWith('/users/')`, &leftSignIn)
+	if leftSignIn {
+		return nil
+	}
 	var marked bool
 	_ = p.Eval(ctx, `(() => {
 		for (const old of document.querySelectorAll('[data-huntdeck-h1-submit]')) old.removeAttribute('data-huntdeck-h1-submit');
@@ -322,6 +431,10 @@ func clickHackerOneSubmit(ctx context.Context, p weblogin.Page, fieldSel string)
 	})()`, &marked)
 	if marked {
 		return p.Click(ctx, `[data-huntdeck-h1-submit="1"]`)
+	}
+	_ = p.Eval(ctx, `!location.pathname.startsWith('/users/')`, &leftSignIn)
+	if leftSignIn {
+		return nil
 	}
 	_ = p.Focus(ctx, fieldSel)
 	return p.Press(ctx)

@@ -455,6 +455,7 @@ func TestFlowNextStepWaitReportsStuckHint(t *testing.T) {
 			<input type="password" id="p" value="super-secret-password">
 			<div class="cf-turnstile" style="width:300px;height:65px">Turnstile</div>
 			<button type="submit" disabled>Sign in</button>
+			<button type="button">Not secret-email@example.com?</button>
 		</form></body>`)
 	}))
 	defer srv.Close()
@@ -488,12 +489,12 @@ func TestFlowNextStepWaitReportsStuckHint(t *testing.T) {
 		t.Fatal("expected StepWait timeout error, got nil")
 	}
 	msg := err.Error()
-	for _, want := range []string{"captcha challenge visible", "submit button disabled", "path /users/sign_in", `title "Sign in"`} {
+	for _, want := range []string{"captcha challenge visible", "submit button disabled", "path /users/sign_in", `title "Sign in"`, "inputs=[text#u password#p]", "buttons=[Sign in]"} {
 		if !strings.Contains(msg, want) {
 			t.Errorf("error %q missing %q", msg, want)
 		}
 	}
-	for _, leak := range []string{"secret-email@example.com", "super-secret-password"} {
+	for _, leak := range []string{"secret-email@example.com", "super-secret-password", "Not secret-email@example.com?"} {
 		if strings.Contains(msg, leak) {
 			t.Errorf("error leaked credential/input value %q: %q", leak, msg)
 		}
