@@ -3732,6 +3732,20 @@
     "Clipboard": "剪贴板",
     "Text to paste into browser, or copied text from browser": "输入要粘贴到浏览器的文本，或显示从浏览器复制的内容",
     "Paste to browser": "粘贴到浏览器",
-    "Copy from browser": "从浏览器复制"
+    "Copy from browser": "从浏览器复制",
+    "Account notes and backup codes": "账户备注与恢复备用码",
+    "Empty": "空",
+    "Store recovery / backup codes or account notes (encrypted at rest, never shown in public seeds)": "保存恢复码、备用验证码或账户备注（本地加密存储，绝不随公开种子导出）",
+    "Save notes": "保存备注",
+    "Loading encrypted notes…": "正在加载加密备注…",
+    "Encrypted and saved.": "已加密保存。",
+    "Cleared.": "已清除。",
+    "Could not update notes.": "无法更新备注。",
+    "Paste or pick a 2FA QR code screenshot": "粘贴或选择两步验证二维码截图",
+    "Parse QR": "解析二维码",
+    "Parsed OTP preview": "解析结果预览",
+    "Parsing QR code…": "正在解析二维码…",
+    "Could not find a valid 2FA QR code or secret.": "未能识别有效的两步验证二维码或密钥。",
+    "Paste a Base32 key, otpauth:// URL, or QR screenshot.": "支持直接粘贴 Base32 密钥、otpauth:// 链接或二维码截图。"
   }
 }

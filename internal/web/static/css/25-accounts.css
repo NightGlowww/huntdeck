@@ -236,6 +236,31 @@
 .otp-live[data-otp-expiring="1"] .otp-bar { background: var(--warn); }
 .otp-copy { margin-left: auto; }
 .otp-copy[data-copied="1"] { border-color: var(--good); background: var(--good-weak); color: var(--good); }
+.totp-qr-btn { flex: none; height: 38px; padding: 0 12px; }
+.otp-preview { border-color: color-mix(in srgb, var(--accent) 34%, var(--border)); background: color-mix(in srgb, var(--accent-weak) 45%, var(--surface-2)); }
+.otp-preview .otp-meta { color: var(--text-2); font-size: calc(12px * var(--fs, 1)); overflow-wrap: anywhere; }
+.acct-parse-status { grid-column: 2; margin: 0; font-size: calc(12px * var(--fs, 1)); color: var(--text-2); }
+.acct-parse-status.bad { color: var(--bad); }
+.acct-parse-status[hidden] { display: none; }
+.acct-notes { margin: 0 18px 18px; padding: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); overflow: hidden; }
+.acct-notes > summary { display: flex; align-items: center; gap: 10px; padding: 11px 14px; list-style: none; cursor: pointer;
+  font-size: calc(13px * var(--fs, 1)); font-weight: 550; color: var(--text-2); transition: background-color .14s ease, color .14s ease; }
+.acct-notes > summary::-webkit-details-marker { display: none; }
+.acct-notes > summary:hover { background: color-mix(in srgb, var(--text) 3%, transparent); color: var(--text); }
+.acct-notes-title { flex: 1 1 auto; min-width: 0; }
+.acct-notes > summary .chev { width: 14px; height: 14px; flex: none; color: var(--muted); transition: transform .16s ease; }
+.acct-notes[open] > summary { border-bottom: 1px solid var(--border); }
+.acct-notes[open] > summary .chev { transform: rotate(90deg); }
+.acct-notes-body { display: grid; gap: 10px; padding: 12px 14px 14px; background: var(--surface); }
+.acct-notes-text { width: 100%; min-height: 92px; padding: 9px 11px; border: 1px solid var(--border-2); border-radius: var(--radius-ctrl);
+  background: var(--surface); color: var(--text); font: calc(12.5px * var(--fs, 1))/1.55 var(--mono); resize: vertical; white-space: pre-wrap; }
+.acct-notes-text::placeholder { color: var(--faint); opacity: 1; }
+.acct-notes-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.acct-notes-actions button { min-height: 32px; height: auto; padding: 4px 12px; }
+.acct-notes-actions button[data-acct-notes-clear] { border: 1px solid color-mix(in srgb, var(--bad) 28%, var(--border)); color: var(--bad); }
+.acct-notes-actions button[data-acct-notes-clear]:hover:not(:disabled) { border-color: var(--bad); background: var(--bad-weak); color: var(--bad); }
+.acct-notes-status { flex: 1 1 160px; min-width: 0; }
+.acct-notes-status.bad { color: var(--bad); }
 .acct-foot { margin: 14px 2px 0; line-height: 1.5; }
 .acct-intro { padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--surface-2); display: grid; gap: 4px; }
 .acct-intro-text { margin: 0; color: var(--text-2); font-size: calc(13px * var(--fs, 1)); line-height: 1.5; }
@@ -304,6 +329,7 @@
   .acct-field .acct-help,
   .acct-workbench .acct-field .acct-help,
   .acct-field .acct-error,
+  .acct-parse-status,
   .otp-live { grid-column: 1 / -1; }
   .acct-workbench .acct-signin { margin: 12px 14px 0; padding: 10px 12px; }
   .acct-workbench .acct-signin .signin-acts { margin-left: 0; width: 100%; justify-content: flex-start; padding-top: 2px; }
@@ -320,7 +346,12 @@
   .acct-disconnect > summary, .acct-disconnect button,
   .acct-check button, .src-bar button, .ival-chip,
   .acct-more button.ghost[name="disconnect_website"],
+  .totp-qr-btn,
   .otp-live .otp-copy { min-height: 44px; height: auto; }
+  .acct-notes { margin: 0 14px 14px; }
+  .acct-notes > summary { min-height: 44px; }
+  .acct-notes-text { font-size: max(16px, calc(16px * var(--fs, 1))); }
+  .acct-notes-actions button { min-height: 42px; height: auto; }
   .acct-more > summary { min-height: 44px; }
   .acct-input { flex-wrap: wrap; }
   .signin-why .link { min-height: 44px; align-items: center; }
