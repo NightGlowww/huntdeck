@@ -281,7 +281,7 @@ func TestStatsPlatformValidWaiting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pages, err := loadTemplates(func() *time.Location { return time.UTC }, "test", false, readOnlyLinks{}, []string{"en"}, messages)
+	pages, err := loadTemplates(func() *time.Location { return time.UTC }, "test", false, readOnlyLinks{}, "", []string{"en"}, messages)
 	if err != nil {
 		t.Fatal(err)
 	}
