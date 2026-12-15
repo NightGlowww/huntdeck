@@ -108,11 +108,11 @@
         <tbody>
         {{range $.Disclosed}}
           <tr>
-            <td class="c-date nowrap"><span class="when" title="{{T "Disclosed"}} {{datetime .DisclosedAt}}{{with .SubmittedAt}}&#10;{{T "Submitted"}} {{datetime .}}{{end}}">{{date .DisclosedAt}}</span></td>
-            <td class="c-sev">{{if and .Severity (ne .Severity "none")}}<span class="sev {{.Severity}}">{{T .Severity}}</span>{{else}}<span class="zero">{{if .Severity}}{{T "none"}}{{else}}—{{end}}</span>{{end}}</td>
+            <td class="c-date nowrap" data-label="{{T "Disclosed"}}"><span class="when" title="{{T "Disclosed"}} {{datetime .DisclosedAt}}{{with .SubmittedAt}}&#10;{{T "Submitted"}} {{datetime .}}{{end}}">{{date .DisclosedAt}}</span></td>
+            <td class="c-sev" data-label="{{T "Severity"}}">{{if and .Severity (ne .Severity "none")}}<span class="sev {{.Severity}}">{{T .Severity}}</span>{{else}}<span class="zero">{{if .Severity}}{{T "none"}}{{else}}—{{end}}</span>{{end}}</td>
             <td class="asset c-report"><a class="link" href="{{.URL}}" target="_blank" rel="noopener noreferrer nofollow"{{with .Summary}} title="{{.}}"{{end}}>{{.Title}}</a>
               <div class="muted small">{{with .Reporter}}{{TF "by %s" .}}{{end}}{{with .Substate}}{{if ne . "resolved"}} · {{.}}{{end}}{{end}}{{range .CVEIDs}} · {{.}}{{end}}</div></td>
-            <td class="c-weak small" title="{{.Weakness}}">{{with .Weakness}}{{.}}{{else}}<span class="zero" title="{{T "No weakness given"}}">—</span>{{end}}</td>
+            <td class="c-weak small" data-label="{{T "Weakness"}}" title="{{.Weakness}}">{{with .Weakness}}{{.}}{{else}}<span class="zero" title="{{T "No weakness given"}}">—</span>{{end}}</td>
             {{if $p.OffersBounty}}<td class="c-bounty num nowrap" data-label="{{T "Bounty"}}">{{with .Bounty}}<span title="{{amountFull . $p.Currency}}">{{amount . $p.Currency}}</span>{{else}}<span class="zero" title="{{T "Bounty not shown"}}">—</span>{{end}}</td>{{end}}
             <td class="c-votes num" data-label="{{T "Votes"}}">{{if .Votes}}{{num .Votes}}{{else}}<span class="zero">0</span>{{end}}</td>
           </tr>

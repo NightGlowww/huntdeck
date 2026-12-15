@@ -15,7 +15,7 @@
   {{with .Times}}
   <table class="atable mine-times">
     <thead><tr><th>{{T "Time to"}}</th><th class="num" title="{{T "Your average from submission"}}">{{T "Yours"}}</th><th class="num" title="{{T "As the platform publishes it"}}">{{T "The program's"}}</th></tr></thead>
-    <tbody>{{range .}}<tr><td title="{{T .Title}}">{{T .Label}}</td><td class="num atime{{with .Versus}} {{.}}{{end}}">{{with .Mine}}<b>{{.}}</b>{{else}}<span class="zero">—</span>{{end}}</td><td class="num">{{or .Program "—"}}</td></tr>{{end}}</tbody>
+    <tbody>{{range .}}<tr><td class="mt-label" title="{{T .Title}}">{{T .Label}}</td><td class="num atime{{with .Versus}} {{.}}{{end}}" data-label="{{T "Yours"}}">{{with .Mine}}<b>{{.}}</b>{{else}}<span class="zero">—</span>{{end}}</td><td class="num" data-label="{{T "The program's"}}">{{or .Program "—"}}</td></tr>{{end}}</tbody>
   </table>
   {{end}}
   <table class="fixed mine-list">

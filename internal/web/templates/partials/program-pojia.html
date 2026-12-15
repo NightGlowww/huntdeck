@@ -9,11 +9,11 @@
 {{else}}
 <section class="panel pojia" id="pojia">
   <div class="panel-head"><h2>{{T "What it has paid for"}}</h2><span class="aside">{{T "from POJIA's disclosed reports"}}</span></div>
-  <div class="panel-body"><p class="muted small">{{T "POJIA does not index this program."}}</p></div>
+  <div class="empty-state small">{{T "POJIA does not index this program."}}</div>
 </section>
 {{end}}{{else if .PojiaFailed}}
 <section class="panel pojia" id="pojia">
   <div class="panel-head"><h2>{{T "What it has paid for"}}</h2><span class="aside">{{T "from POJIA's disclosed reports"}}</span></div>
-  <div class="panel-body"><p class="muted small">{{T "POJIA could not be reached; try again in a moment."}}</p></div>
+  <div class="empty-state small">{{T "POJIA could not be reached; try again in a moment."}}</div>
 </section>
 {{end}}{{end}}

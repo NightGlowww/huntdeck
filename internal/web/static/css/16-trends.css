@@ -63,3 +63,10 @@
 .cg h3 { margin: 0 0 6px; color: var(--muted); font-size: calc(11px * var(--fs, 1)); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
 .cg h3 .muted { font-weight: 400; letter-spacing: 0; text-transform: none; }
 .mc-val.edge { text-anchor: end; }
+@media (max-width: 700px) {
+  .panel > .chart-grid { padding: 12px 14px 14px; }
+  .mc-months { font-size: calc(10.5px * var(--fs, 1)); }
+}
+@media (max-width: 420px) {
+  .mc-months { font-size: calc(9.5px * var(--fs, 1)); }
+}
