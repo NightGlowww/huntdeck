@@ -7,7 +7,7 @@
   <div class="panel-body">
     <p>{{T "Only the selection below will be handed over. Opening this page does not start a scan."}}</p>
     {{with .Selection.Program}}<p><b>{{T "Selected program"}}</b> <code>{{.}}</code></p>{{end}}
-    {{with .Selection.Targets}}<p><b>{{T "Selected targets"}}</b>{{range .}} <code>{{.}}</code>{{end}}</p>{{end}}
+    {{with .Selection.Targets}}<p class="scan-selection-targets"><b>{{T "Selected targets"}}</b>{{range .}} <code>{{.}}</code>{{end}}</p>{{end}}
     <p><a class="link" href="/scan">{{T "View the full backlog"}}</a></p>
   </div>
 </section>
@@ -189,7 +189,7 @@
         <td class="c-check"><input type="checkbox" class="pick" name="target" value="{{.Target}}" form="scan-dismiss-form" aria-label="{{.Target}}"></td>
         <td class="c-name"><div class="qtarget"><code>{{.Target}}</code><button type="button" class="icon-btn qcopy" data-copy-text="{{.Target}}" title="{{T "Copy"}}: {{.Target}}" aria-label="{{T "Copy"}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg></button></div></td>
         <td data-label="{{T "Program"}}">{{with .Name}}{{.}}{{else}}{{template "ptag" .Platform}}{{end}}</td>
-        <td data-label="{{T "ScopeSentry project"}}">{{if $matchedProj.ID}}<span class="chip ok" title="{{$matchedProj.ID}}">{{$matchedProj.Name}}</span>{{else if $.ProjectScopeMissing}}<span class="zero">—</span>{{else if not $.Off}}<span class="chip muted">{{T "Will create project"}}</span>{{else}}<span class="zero">—</span>{{end}}</td>
+        <td data-label="{{T "ScopeSentry project"}}">{{if $matchedProj.ID}}<span class="chip ok" title="{{$matchedProj.ID}}">{{$matchedProj.Name}}</span>{{else if $.ProjectScopeMissing}}<span class="zero">—</span>{{else if not $.Off}}<span class="chip">{{T "Will create project"}}</span>{{else}}<span class="zero">—</span>{{end}}</td>
         <td class="c-side"><span class="chip">{{T .Kind}}</span></td>
       </tr>{{end}}</tbody>
     </table></div>
@@ -227,13 +227,16 @@
     {{if not .Off}}{{if and .Config.TemplateID .Config.NodeName}}<p class="muted small scan-preview-note">{{T "Only the previewed targets are submitted; eligibility is checked again before creating tasks."}}</p>{{end}}{{end}}
     {{else}}
     <div class="empty-state small"><p>{{if .SelectionActive}}{{T "No selected targets are available to hand over."}} {{T "They may be unavailable, already handed over, or excluded by the program's current rules."}}{{else}}{{T "No currently eligible targets are waiting."}}{{end}}</p>
-      {{if gt .SkippedCount 0}}
-      <form method="post" action="/scan/restore-skipped" class="inline-form">
-        {{with .Selection.Program}}<input type="hidden" name="program" value="{{.}}">{{end}}
-        <input type="hidden" name="from" value="{{.BackURL}}">
-        <button type="submit" class="small secondary">{{TF "Restore %d skipped" .SkippedCount}}</button>
-      </form>
-      {{end}}
+      {{if or (gt .SkippedCount 0) (not .SelectionActive)}}<div class="empty-actions">
+        {{if gt .SkippedCount 0}}
+        <form method="post" action="/scan/restore-skipped" class="inline-form">
+          {{with .Selection.Program}}<input type="hidden" name="program" value="{{.}}">{{end}}
+          <input type="hidden" name="from" value="{{.BackURL}}">
+          <button type="submit" class="small secondary">{{TF "Restore %d skipped" .SkippedCount}}</button>
+        </form>
+        {{end}}
+        {{if not .SelectionActive}}<a class="button secondary small" href="/queue?one=1">{{T "Open full queue"}}</a>{{end}}
+      </div>{{end}}
     </div>
     {{end}}
   </div>

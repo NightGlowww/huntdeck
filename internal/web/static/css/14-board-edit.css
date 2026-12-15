@@ -1,7 +1,7 @@
 /* Customizing the board. */
 .board-editbar { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; padding: 11px 16px;
   border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); border-radius: var(--radius); background: var(--accent-weak); color: var(--text-2); font-size: calc(13px * var(--fs, 1)); box-shadow: var(--shadow-xs); }
-.board-editbar > span { flex: 1; }
+.board-editbar > span:not(.sr-only) { flex: 1; min-width: 0; }
 .board-editbar b { color: var(--text); }
 .bx-bar, .bx-edge { display: none; }
 .board.editing .bx { border-radius: var(--radius); background: var(--surface); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); }
@@ -11,7 +11,7 @@
 .board.editing .bx-bar { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-bottom: 1px solid var(--border);
   border-radius: var(--radius) var(--radius) 0 0; background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
 .board.editing .bx.off .bx-bar { border-bottom: 0; border-radius: var(--radius); }
-.bx-bar button { display: inline-grid; place-items: center; height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: none; color: var(--muted); font: inherit; cursor: pointer; }
+.bx-bar button { display: inline-grid; place-items: center; min-height: 28px; height: auto; padding: 3px 8px; border: 0; border-radius: 6px; background: none; color: var(--muted); font: inherit; cursor: pointer; }
 .bx-bar button:hover { background: var(--surface-3); color: var(--text); }
 .bx-grip { touch-action: none; cursor: grab; }
 .bx-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-weight: 600; }
@@ -34,10 +34,13 @@
 .board.resizing, .board.resizing * { cursor: ew-resize; user-select: none; }
 .board.resizing-b, .board.resizing-b * { cursor: ns-resize; }
 .board.resizing-br, .board.resizing-br * { cursor: nwse-resize; }
-/* Phones: the explaining text takes the width, the two buttons a row of
-   their own under it. */
-@media (max-width: 700px) {
+/* Narrow viewports and touch screens: wrap the edit bar and enlarge buttons. */
+@media (max-width: 960px) {
   .board-editbar { flex-wrap: wrap; row-gap: 10px; }
-  .board-editbar > span { flex: 1 1 100%; }
-  .board-editbar > button { flex: 1 1 auto; min-height: 40px; }
+  .board-editbar > span:not(.sr-only) { flex: 1 1 100%; }
+  .board-editbar > button { flex: 1 1 auto; min-height: 44px; height: auto; }
+}
+@media (pointer: coarse) {
+  .board-editbar > button { min-height: 44px; height: auto; }
+  .bx-bar button { min-height: 40px; }
 }
