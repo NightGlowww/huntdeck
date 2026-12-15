@@ -6,10 +6,10 @@
 
 <section class="panel ptable">
   <div class="activef">
-    <span class="total">{{num .Pager.Total}} {{plural .Pager.Total "change" "changes"}}</span>
+    <span class="total" role="status" aria-live="polite">{{num .Pager.Total}} {{plural .Pager.Total "change" "changes"}}</span>
     <span class="what">{{if eq .Since "all"}}{{T "since HuntDeck started tracking"}}{{else}}{{TF "in the %s" (T .Period)}}{{end}}</span>
     {{template "pills" .}}
-    <a class="qv{{if .ShowingScope}} on{{end}}" href="{{.ScopeURL}}" title="{{T "Only entries added, removed or edited in a program's scope"}}">{{T "Scope changes"}} <small>{{num .ScopeCount}}</small></a>
+    <a class="qv{{if .ShowingScope}} on{{end}}" href="{{.ScopeURL}}" title="{{T "Only entries added, removed or edited in a program's scope"}}"{{if .ShowingScope}} aria-current="true"{{end}}>{{T "Scope changes"}} <small>{{num .ScopeCount}}</small></a>
 
     <span class="since-note" data-since-note hidden></span>
     <span class="sorts">{{T "Sort by"}} {{range .Sorts}}<a class="sortopt{{if .On}} on{{end}}" href="{{.URL}}" title="{{T .Title}}"{{if .On}} aria-current="true"{{end}}>{{T .Label}}{{with .Dir}} <small>{{T .}}</small>{{end}}</a>{{end}}</span>
@@ -30,9 +30,9 @@
     {{range .Changes}}
       <tr data-at="{{iso .OccurredAt}}" data-href="{{if hasDetail .Kind}}/changes/{{.ID}}{{else}}/programs/{{.Program.Platform}}/{{.Program.Handle}}?tab=changes{{end}}">
         <td class="c-prog">{{template "pname" (plink .Program)}}</td>
-        <td class="c-tag"><span class="tag {{changeClass .Kind}}">{{changeTag .Kind}}</span></td>
+        <td class="c-tag" data-label="{{T "Change"}}"><span class="tag {{changeClass .Kind}}">{{changeTag .Kind}}</span></td>
         {{$d := change .}}<td class="c-detail" title="{{$d}}">{{with changeSubject .}}<span class="asset">{{.}}</span>{{else}}<span class="muted">{{truncate $d 200}}</span>{{end}}{{if hasDetail .Kind}}<a class="view" href="/changes/{{.ID}}">{{if eq .Kind "announcement"}}{{T "read"}}{{else}}{{T "view diff"}}{{end}}</a>{{end}}</td>
-        <td class="c-when"><span class="when{{if fresh .OccurredAt}} fresh{{end}}" data-ago data-at="{{iso .OccurredAt}}" title="{{datetime .OccurredAt}}">{{ago .OccurredAt}}</span></td>
+        <td class="c-when" data-label="{{T "Date"}}"><span class="when{{if fresh .OccurredAt}} fresh{{end}}" data-ago data-at="{{iso .OccurredAt}}" title="{{datetime .OccurredAt}}">{{ago .OccurredAt}}</span></td>
         <td class="c-open">{{template "open-ext" .Program}}</td>
       </tr>
     {{end}}
@@ -43,7 +43,11 @@
 {{else if .Pager.Beyond}}
   {{template "past-end" .Pager}}
 {{else}}
-  <div class="empty-state">{{T "No changes match these filters. A platform's first import is a baseline, so changes appear from the next poll onwards."}}{{if hasFilters .Pills}} <a class="link" href="{{.ClearURL}}">{{T "Clear filters"}}</a>{{end}}</div>
+  <div class="empty-state">
+    <svg class="i big-i" aria-hidden="true"><use href="#i-activity"/></svg>
+    <p>{{T "No changes match these filters. A platform's first import is a baseline, so changes appear from the next poll onwards."}}</p>
+    {{if hasFilters .Pills}}<div class="empty-actions"><a class="button secondary small" href="{{.ClearURL}}">{{T "Clear filters"}}</a></div>{{end}}
+  </div>
 {{end}}
 </section>
 </div>

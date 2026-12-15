@@ -18,11 +18,11 @@
     <span class="what">{{if .Best}}{{TF "best new: in scope, added %s, on programs you can hunt" .AddedText}}{{else if eq .KindParam "root"}}{{T "of in-scope wildcards, domains and URLs: a root domain itself is often not in scope"}}{{else if .Filter.OutOfScope}}{{T "out of scope"}}{{else}}{{T "in scope"}}{{end}}{{if .Filter.OnePerProgram}} · {{T "one row per program: open a row for the rest of its targets"}}{{end}}</span>
     {{template "pills" .}}
     <span class="quick">
-      <a class="qv{{if eq .Filter.Order "new"}} on{{end}}" href="{{.SortURL ""}}" title="{{T "Most recently added first; ones without a date last"}}">{{T "Newest"}}</a>
-      <a class="qv{{if .Best}} on{{end}}" href="{{.SortURL "best"}}" title="{{T "Recently added targets ranked by target score"}}">{{T "Best new targets"}}</a>
-      <a class="qv{{if eq .Filter.Order "bounty"}} on{{end}}" href="{{.SortURL "bounty"}}" title="{{T "Highest bounty first; ones without a bounty last"}}">{{T "Highest bounty"}}</a>
-      <a class="qv{{if .AZ}} on{{end}}" href="{{.SortURL "az"}}">{{T "A–Z"}}</a>
-      <a class="qv{{if .Filter.OnePerProgram}} on{{end}}" href="{{.OneURL}}" title="{{T "One row per program: the order picks which of its targets is shown"}}">{{T "One per program"}}</a>
+      <a class="qv{{if eq .Filter.Order "new"}} on{{end}}" href="{{.SortURL ""}}" title="{{T "Most recently added first; ones without a date last"}}"{{if eq .Filter.Order "new"}} aria-current="true"{{end}}>{{T "Newest"}}</a>
+      <a class="qv{{if .Best}} on{{end}}" href="{{.SortURL "best"}}" title="{{T "Recently added targets ranked by target score"}}"{{if .Best}} aria-current="true"{{end}}>{{T "Best new targets"}}</a>
+      <a class="qv{{if eq .Filter.Order "bounty"}} on{{end}}" href="{{.SortURL "bounty"}}" title="{{T "Highest bounty first; ones without a bounty last"}}"{{if eq .Filter.Order "bounty"}} aria-current="true"{{end}}>{{T "Highest bounty"}}</a>
+      <a class="qv{{if .AZ}} on{{end}}" href="{{.SortURL "az"}}"{{if .AZ}} aria-current="true"{{end}}>{{T "A–Z"}}</a>
+      <a class="qv{{if .Filter.OnePerProgram}} on{{end}}" href="{{.OneURL}}" title="{{T "One row per program: the order picks which of its targets is shown"}}" aria-pressed="{{if .Filter.OnePerProgram}}true{{else}}false{{end}}">{{T "One per program"}}</a>
     </span>
   </div>
 {{if .Rows}}
@@ -43,9 +43,9 @@
         <td class="c-check"><input type="checkbox" class="pick" value="{{.Value}}" aria-label="{{TF "Select %s" .Value}}"></td>
         <td class="c-prog">{{template "pname" (plink .Program)}}</td>
         <td class="c-target asset" title="{{.Value}}{{with .Reasons}}&#10;{{reasons .}}{{end}}">{{.Value}}</td>
-        <td class="c-bounty num nowrap">{{if not .OffersBounty}}<span class="chip vdp" title="{{T "Vulnerability disclosure, no bounties"}}">VDP</span>{{else if not .Bounty}}<span class="zero" title="{{T "Not bounty-eligible"}}">{{T "no bounty"}}</span>{{else if .PayMax}}<span title="{{template "pay-title" .}}">{{if not .PayMin}}<span class="upto">{{T "up to"}}</span> {{end}}<span class="amt">{{amountRange .PayMin .PayMax .Currency}}</span></span>{{else if .PayMin}}<span title="{{template "pay-title" .}}"><span class="upto">{{T "from"}}</span> <span class="amt">{{amount .PayMin .Currency}}</span></span>{{else}}<span class="chip yes" title="{{template "pay-title" .}}">{{T "bounty"}}</span>{{end}}</td>
+        <td class="c-bounty num nowrap" data-label="{{T "Bounty"}}">{{if not .OffersBounty}}<span class="chip vdp" title="{{T "Vulnerability disclosure, no bounties"}}">VDP</span>{{else if not .Bounty}}<span class="zero" title="{{T "Not bounty-eligible"}}">{{T "no bounty"}}</span>{{else if .PayMax}}<span title="{{template "pay-title" .}}">{{if not .PayMin}}<span class="upto">{{T "up to"}}</span> {{end}}<span class="amt">{{amountRange .PayMin .PayMax .Currency}}</span></span>{{else if .PayMin}}<span title="{{template "pay-title" .}}"><span class="upto">{{T "from"}}</span> <span class="amt">{{amount .PayMin .Currency}}</span></span>{{else}}<span class="chip yes" title="{{template "pay-title" .}}">{{T "bounty"}}</span>{{end}}</td>
         <td class="c-score num" data-label="{{T "Score"}}">{{if .Scored}}<b class="score"{{with .Reasons}} title="{{join . " · "}}"{{end}}>{{printf "%.0f" .Score}}</b>{{else}}<span class="zero" title="{{T "Not scored: only in-scope targets added in the last 90 days, on programs you can hunt, are"}}">{{T "not scored"}}</span>{{end}}</td>
-        <td class="c-added nowrap">{{if and .Joined .AddedAt}}<span class="chip joined" title="{{TF "New to you: in scope when you got access to this private program, %s" (datetime .AddedAt)}}">{{T "joined"}}</span> <span class="muted small">{{age .AddedAt}}</span>{{else}}{{with .AddedAt}}<span class="when{{if recent .}} fresh{{end}}" title="{{datetime .}}">{{date .}}</span> <span class="muted small">{{age .}}</span>{{else}}<span class="zero" title="{{T "Already in scope when HuntDeck started tracking; the platform doesn't date its assets"}}">—</span>{{end}}{{end}}</td>
+        <td class="c-added nowrap" data-label="{{T "Added"}}">{{if and .Joined .AddedAt}}<span class="chip joined" title="{{TF "New to you: in scope when you got access to this private program, %s" (datetime .AddedAt)}}">{{T "joined"}}</span> <span class="muted small">{{age .AddedAt}}</span>{{else}}{{with .AddedAt}}<span class="when{{if recent .}} fresh{{end}}" title="{{datetime .}}">{{date .}}</span> <span class="muted small">{{age .}}</span>{{else}}<span class="zero" title="{{T "Already in scope when HuntDeck started tracking; the platform doesn't date its assets"}}">—</span>{{end}}{{end}}</td>
         <td class="c-open">{{template "open-ext" .Program}}</td>
       </tr>
     {{end}}
@@ -59,7 +59,11 @@
 {{else if .Pager.Beyond}}
   {{template "past-end" .Pager}}
 {{else}}
-  <div class="empty-state">{{if .Query}}{{T "No targets match this search."}}{{else}}{{T "No targets match these filters."}}{{end}}{{if .Best}} {{T "Only in-scope targets added in the last 90 days, on open programs, are scored."}}{{end}}{{if hasFilters .Pills}} <a class="link" href="{{.ClearURL}}">{{T "Clear filters"}}</a>{{else if .Query}} <a class="link" href="{{.ClearURL}}">{{T "Clear the search"}}</a>{{end}}</div>
+  <div class="empty-state">
+    <svg class="i big-i" aria-hidden="true"><use href="#i-target"/></svg>
+    <p>{{if .Query}}{{T "No targets match this search."}}{{else}}{{T "No targets match these filters."}}{{end}}{{if .Best}} {{T "Only in-scope targets added in the last 90 days, on open programs, are scored."}}{{end}}</p>
+    {{if or (hasFilters .Pills) .Query}}<div class="empty-actions"><a class="button secondary small" href="{{.ClearURL}}">{{if hasFilters .Pills}}{{T "Clear filters"}}{{else}}{{T "Clear the search"}}{{end}}</a></div>{{end}}
+  </div>
 {{end}}
 </section>
 </div>

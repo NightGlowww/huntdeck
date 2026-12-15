@@ -7,7 +7,7 @@
     <h1>{{.Label}}</h1>
     <div class="sub">{{template "pname" (plink $c.Program)}}
       · {{T "announced"}} <span title="{{datetime $c.OccurredAt}}">{{datetime $c.OccurredAt}} ({{ago $c.OccurredAt}})</span>
-      · <a href="/changes?group=announcements">{{T "all announcements"}}</a></div>
+      · <a class="link" href="/changes?group=announcements">{{T "all announcements"}}</a></div>
   </div>
 </header>
 <section class="panel"><div class="panel-body md">{{with .Body}}{{markdown .}}{{else}}<p class="muted">{{T "No text, just the title."}}</p>{{end}}</div></section>
@@ -18,7 +18,7 @@
     <h1>{{TF "%[1]s %[2]s" (T .Label) $kind}}</h1>
     <div class="sub">{{template "pname" (plink $c.Program)}}
       · <span title="{{datetime $c.OccurredAt}}">{{datetime $c.OccurredAt}} ({{ago $c.OccurredAt}})</span>
-      · <a href="/changes?group=rules">{{T "all policy and reward changes"}}</a></div>
+      · <a class="link" href="/changes?group=rules">{{T "all policy and reward changes"}}</a></div>
   </div>
 </header>
 
@@ -26,15 +26,15 @@
 {{if eq $c.Kind "rewards_changed"}}
   {{if .Rewards}}
   <div class="table-wrap">
-  <table>
+  <table class="cards change-rewards">
     <thead><tr><th>{{T "Asset"}}</th><th class="shrink">{{T "Severity"}}</th><th class="shrink">{{T "Before"}}</th><th class="shrink">{{T "After"}}</th></tr></thead>
     <tbody>
     {{range .Rewards}}
       <tr>
-        <td class="asset">{{.Scope}}</td>
-        <td class="shrink">{{if .Severity}}<span class="sev {{.Severity}}">{{T .Severity}}</span>{{else if .Before}}<span class="tag del">{{T "row removed"}}</span>{{else}}<span class="tag add">{{T "new row"}}</span>{{end}}</td>
-        <td class="shrink">{{if .Before}}<span class="diff-old">{{.Before}}</span>{{else}}<span class="zero" title="{{T "Nothing before"}}">—</span>{{end}}</td>
-        <td class="shrink">{{if .After}}<span class="diff-new">{{.After}}</span>{{else}}<span class="zero" title="{{T "Nothing after"}}">—</span>{{end}}</td>
+        <td class="c-prog asset">{{.Scope}}</td>
+        <td class="shrink" data-label="{{T "Severity"}}">{{if .Severity}}<span class="sev {{.Severity}}">{{T .Severity}}</span>{{else if .Before}}<span class="tag del">{{T "row removed"}}</span>{{else}}<span class="tag add">{{T "new row"}}</span>{{end}}</td>
+        <td class="shrink" data-label="{{T "Before"}}">{{if .Before}}<span class="diff-old">{{.Before}}</span>{{else}}<span class="zero" title="{{T "Nothing before"}}">—</span>{{end}}</td>
+        <td class="shrink" data-label="{{T "After"}}">{{if .After}}<span class="diff-new">{{.After}}</span>{{else}}<span class="zero" title="{{T "Nothing after"}}">—</span>{{end}}</td>
       </tr>
     {{end}}
     </tbody>

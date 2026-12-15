@@ -12,26 +12,26 @@
 </div>
 
 <section class="panel">
-  <form class="toolbar" method="get" action="/stats/{{$p}}">{{with .Vis.Value}}<input type="hidden" name="visibility" value="{{.}}">{{end}}
+  <form class="toolbar ov-toolbar" method="get" action="/stats/{{$p}}">{{with .Vis.Value}}<input type="hidden" name="visibility" value="{{.}}">{{end}}
     <label class="search grow"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg>
       <input type="search" name="q" value="{{.Query}}" placeholder="{{TF "Filter %s programs" (platformLabel $p)}}" aria-label="{{T "Filter programs"}}"></label>
     <label class="check"><input type="checkbox" name="bounty" value="1"{{if .BountyOnly}} checked{{end}}> {{T "Paying only"}}</label>
     <input type="hidden" name="sort" value="{{.Sort}}">{{if .Reverse}}<input type="hidden" name="rev" value="1">{{end}}
     <span class="end">{{if or .Query .BountyOnly}}<a class="button ghost" href="/stats/{{$p}}{{.Vis.Query}}">{{T "Reset"}}</a>{{end}}<button type="submit">{{T "Apply"}}</button></span>
   </form>
-  <div class="panel-head"><h2>{{T "Open programs"}} <span class="count">{{num .Pager.Total}}</span></h2>
+  <div class="panel-head ov-programs-head"><h2>{{T "Open programs"}} <span class="count">{{num .Pager.Total}}</span></h2>
     <span class="aside"><a class="link icon-link" href="/programs?platform={{$p}}{{with .Vis.Value}}&amp;visibility={{.}}{{end}}">{{T "Open in Programs list"}}<svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg></a></span></div>
   {{if .Rows}}
   <div class="table-wrap" id="list" tabindex="-1">
   <table class="ov-table ov-programs">
     <thead><tr>
-      <th><a class="{{.SortClass "name"}}" href="{{.SortURL "name"}}">{{T "Program"}}</a></th>
-      <th><a class="{{.SortClass "added"}}" href="{{.SortURL "added"}}" title="{{T "In-scope assets added, by the date the platform gives"}}">{{T "Added to scope"}}</a><small>{{T "in"}} {{T $m}}</small></th>
-      {{if $c.received}}<th><a class="{{.SortClass "received"}}" href="{{.SortURL "received"}}" title="{{T "Every report received in the last 90 days, duplicates and N/A included"}}">{{T "Reports received"}}</a><small>{{T "last 90 days"}}</small></th>{{end}}
-      {{if $c.valid}}<th><a class="{{.SortClass "valid"}}" href="{{.SortURL "valid"}}" title="{{validMonthTitle $p}}">{{T "Valid reports"}}</a><small>{{T "in"}} {{T $m}}</small></th>{{end}}
-      {{if $c.bounties}}<th><a class="{{.SortClass "bounties"}}" href="{{.SortURL "bounties"}}" title="{{TF "%s. In the currency most is paid in, other currencies beside it" (bountiesTitle $p)}}">{{T "Bounties"}}</a><small>{{T "in"}} {{T $m}}</small></th>{{end}}
-      {{if $c.paid}}<th><a class="{{.SortClass "paid"}}" href="{{.SortURL "paid"}}">{{T "Paid"}}</a><small>{{T "last 90 days"}}</small></th>{{end}}
-      {{if $c.resolve}}<th><a class="{{.SortClass "resolve"}}" href="{{.SortURL "resolve"}}" title="{{T "Median days from submission to resolution of the month's resolved reports, or (Intigriti) average days to a decision over 90 days; quickest first"}}">{{T "Days to resolve"}}</a><small>{{if .Platform.Resolve}}{{T "median in"}} {{T $m}}{{else}}{{T "to a decision, over 90 days"}}{{end}}</small></th>{{end}}
+      <th{{if eq .Sort "name"}} aria-sort="{{if .Reverse}}descending{{else}}ascending{{end}}"{{end}}><a class="{{.SortClass "name"}}" href="{{.SortURL "name"}}">{{T "Program"}}</a></th>
+      <th{{if eq .Sort "added"}} aria-sort="{{if .Reverse}}ascending{{else}}descending{{end}}"{{end}}><a class="{{.SortClass "added"}}" href="{{.SortURL "added"}}" title="{{T "In-scope assets added, by the date the platform gives"}}">{{T "Added to scope"}}</a><small>{{T "in"}} {{T $m}}</small></th>
+      {{if $c.received}}<th{{if eq .Sort "received"}} aria-sort="{{if .Reverse}}ascending{{else}}descending{{end}}"{{end}}><a class="{{.SortClass "received"}}" href="{{.SortURL "received"}}" title="{{T "Every report received in the last 90 days, duplicates and N/A included"}}">{{T "Reports received"}}</a><small>{{T "last 90 days"}}</small></th>{{end}}
+      {{if $c.valid}}<th{{if eq .Sort "valid"}} aria-sort="{{if .Reverse}}ascending{{else}}descending{{end}}"{{end}}><a class="{{.SortClass "valid"}}" href="{{.SortURL "valid"}}" title="{{validMonthTitle $p}}">{{T "Valid reports"}}</a><small>{{T "in"}} {{T $m}}</small></th>{{end}}
+      {{if $c.bounties}}<th{{if eq .Sort "bounties"}} aria-sort="{{if .Reverse}}ascending{{else}}descending{{end}}"{{end}}><a class="{{.SortClass "bounties"}}" href="{{.SortURL "bounties"}}" title="{{TF "%s. In the currency most is paid in, other currencies beside it" (bountiesTitle $p)}}">{{T "Bounties"}}</a><small>{{T "in"}} {{T $m}}</small></th>{{end}}
+      {{if $c.paid}}<th{{if eq .Sort "paid"}} aria-sort="{{if .Reverse}}ascending{{else}}descending{{end}}"{{end}}><a class="{{.SortClass "paid"}}" href="{{.SortURL "paid"}}">{{T "Paid"}}</a><small>{{T "last 90 days"}}</small></th>{{end}}
+      {{if $c.resolve}}<th{{if eq .Sort "resolve"}} aria-sort="{{if .Reverse}}descending{{else}}ascending{{end}}"{{end}}><a class="{{.SortClass "resolve"}}" href="{{.SortURL "resolve"}}" title="{{T "Median days from submission to resolution of the month's resolved reports, or (Intigriti) average days to a decision over 90 days; quickest first"}}">{{T "Days to resolve"}}</a><small>{{if .Platform.Resolve}}{{T "median in"}} {{T $m}}{{else}}{{T "to a decision, over 90 days"}}{{end}}</small></th>{{end}}
       <th class="c-open"><span class="sr-only">{{T "Open on the platform"}}</span></th>
     </tr></thead>
     <tbody>
@@ -56,7 +56,10 @@
   {{else if .Pager.Beyond}}
     {{template "past-end" .Pager}}
   {{else}}
-  <div class="empty-state">{{TF "No open %s programs match." (platformLabel $p)}} <a class="link" href="/stats/{{$p}}">{{T "Show them all"}}</a>.</div>
+  <div class="empty-state">
+    <svg class="i big-i" aria-hidden="true"><use href="#i-search"/></svg>
+    <p>{{TF "No open %s programs match." (platformLabel $p)}} <a class="link" href="/stats/{{$p}}">{{T "Show them all"}}</a>.</p>
+  </div>
   {{end}}
 </section>
 {{end}}{{template "spark-defs"}}{{end}}

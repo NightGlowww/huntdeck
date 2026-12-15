@@ -3,7 +3,8 @@
   <form class="toolbar match-form" method="get" action="/match">
     <label class="search big grow"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg>
       <input type="search" name="q" value="{{.Query}}" placeholder="app.example.com, 203.0.113.7 {{T "or"}} https://…" aria-label="{{T "Host"}}" autofocus spellcheck="false"></label>
-    <button type="submit">{{T "Check"}}</button>
+    <button type="submit">{{T "Check"}}</button>{{if .Query}}
+    <a class="button ghost" href="/match">{{T "Reset"}}</a>{{end}}
     <span class="muted small">{{T "Is it in scope, and for which programs? The most specific rule wins."}}</span>
   </form>
 </section>
@@ -23,6 +24,7 @@
   <p class="panel-foot">{{T "In scope here means the queue ranks it and the scanner can take it"}} — <a class="link" href="/queue">{{T "see the hunt queue"}}</a> · <a class="link" href="/scan">{{T "scan page"}}</a></p>
   {{else}}
   <div class="empty-state">
+    <svg class="i big-i" aria-hidden="true"><use href="#i-search"/></svg>
     <p>{{T "No stored program lists"}} <code>{{.Query}}</code>{{if .Past}} {{T "any more"}}{{end}}.</p>
     <p class="small"><code>{{T "*.example.com"}}</code> {{T "covers subdomains, not"}} <code>{{T "example.com"}}</code> {{T "itself"}}.
       {{T "Looking for a program by name?"}} <a class="link" href="/programs?state=all&amp;q={{.Query}}">{{T "Search programs for"}} “{{.Query}}”</a>.</p>

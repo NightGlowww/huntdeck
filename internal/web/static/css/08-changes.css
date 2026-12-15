@@ -1,6 +1,7 @@
 /* change tags in feeds */
-.tag { display: inline-flex; justify-content: center; align-items: center; min-width: 76px; height: 19px; padding: 0 6px; border-radius: 4px;
-  font: 600 calc(10.5px * var(--fs, 1))/1 var(--mono); text-transform: uppercase; letter-spacing: .02em; white-space: nowrap; background: var(--surface-3); color: var(--text-2); }
+.tag { display: inline-flex; justify-content: center; align-items: center; min-width: 76px; min-height: 20px; padding: 2px 7px; border-radius: 4px;
+  font: 600 calc(10.5px * var(--fs, 1))/1.2 var(--mono); text-transform: uppercase; letter-spacing: .02em; white-space: nowrap; background: var(--surface-3); color: var(--text-2); }
+html[lang="zh"] .tag { font-family: var(--sans); letter-spacing: .01em; text-transform: none; }
 .tag.add { background: var(--good-weak); color: var(--good); }
 .tag.del { background: var(--bad-weak); color: var(--bad); }
 .tag.mod { background: var(--warn-weak); color: var(--warn); }
@@ -21,6 +22,7 @@
 .diff .dl.skip { color: var(--muted); background: var(--surface-2); font-size: calc(12px * var(--fs, 1)); padding: 3px 12px; }
 .diff-old { color: var(--bad); text-decoration: line-through; }
 .diff-new { color: var(--good); font-weight: 600; }
+.change-rewards td.c-prog.asset { white-space: normal; overflow-wrap: anywhere; }
 
 /* ---------- feeds ---------- */
 .feed { margin: 0; padding: 0; list-style: none; }
@@ -45,13 +47,25 @@ dl.facts > :nth-last-child(-n+2) { border-bottom: 0; }
 .metaline b { color: var(--text-2); font-weight: 550; }
 /* The Changes list's orders, at the right of its header bar. */
 .activef .sorts { display: flex; align-items: center; gap: 5px; margin-left: auto; color: var(--muted); font-size: calc(12.5px * var(--fs, 1)); white-space: nowrap; }
-.activef .sortopt { display: inline-flex; align-items: center; height: 26px; padding: 0 11px; border: 1px solid var(--border-input); border-radius: 999px; background: var(--surface); color: var(--text-2);
+.activef .sortopt { display: inline-flex; align-items: center; min-height: 26px; padding: 3px 11px; border: 1px solid var(--border-input); border-radius: 999px; background: var(--surface); color: var(--text-2);
   font-size: calc(12px * var(--fs, 1)); font-weight: 550; transition: border-color .14s ease, background-color .14s ease, color .14s ease; }
 .activef .sortopt:hover { border-color: var(--accent); color: var(--accent); background: var(--surface-2); }
+.activef .sortopt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .activef .sortopt.on { border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: var(--accent-weak); color: var(--accent); font-weight: 600; }
 .activef .sortopt small { font-size: calc(11px * var(--fs, 1)); font-weight: 500; }
 @media (max-width: 700px) {
+  .diff .dl { padding: 2px 10px; gap: 8px; }
   .feed li { padding: 10px 14px; }
   .feed .who { flex-wrap: wrap; gap: 4px 8px; }
   .feed .who a { white-space: normal; overflow-wrap: anywhere; }
+  .feed .view, td .view { display: inline-flex; align-items: center; min-height: 44px; padding: 4px 6px; }
+  .activef .sortopt { min-height: 44px; padding: 6px 12px; }
+  .change-rewards td.c-prog { flex: 1 1 100%; min-width: 0; }
+}
+@media (max-width: 420px) {
+  dl.facts { grid-template-columns: minmax(0, 1fr); }
+  dl.facts dt { padding: 8px 0 2px; border-bottom: 0; }
+  dl.facts dd { padding: 0 0 8px; text-align: left; }
+  dl.facts > :nth-last-child(-n+2) { border-bottom: 1px solid var(--border); }
+  dl.facts > :last-child { border-bottom: 0; }
 }
