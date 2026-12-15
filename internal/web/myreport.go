@@ -56,6 +56,7 @@ type reportEventView struct {
 type reportView struct {
 	reportRow
 	CanSync         bool
+	DetailSynced    bool
 	SyncBodyEnabled bool
 	HasWriteup      bool
 	WriteupLong     bool
@@ -151,6 +152,7 @@ func (s *server) myReport(w http.ResponseWriter, r *http.Request) {
 	v := reportView{
 		reportRow:       s.reportRow(rep, now, quiet),
 		CanSync:         rep.Source == store.ReportFromPlatform && s.SyncPlatformReports != nil,
+		DetailSynced:    rep.DetailAt != nil,
 		SyncBodyEnabled: syncBody,
 		BodySyncedAt:    rep.BodySyncedAt,
 	}

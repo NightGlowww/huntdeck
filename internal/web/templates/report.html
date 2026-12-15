@@ -90,7 +90,11 @@
     <div class="rwriteup-off-text"><b>{{T "Report write-ups aren't synced by default."}}</b> <span class="muted">{{T "Enable opt-in write-up sync to view your submitted description, proof of concept and impact alongside the timeline."}}</span></div>
     <a class="button secondary small" href="/settings?tab=reports#report-content">{{T "Enable in Settings › Reports"}}</a>
     {{else}}
+    {{with .BodySyncedAt}}
+    <div class="rwriteup-off-text"><b>{{T "Report content"}}</b> <span class="muted">{{TF "Synced %s" (ago .)}} · —</span></div>
+    {{else}}
     <div class="rwriteup-off-text"><b>{{T "Write-up not synced yet."}}</b> <span class="muted">{{T "Sync now to pull this report's submitted description, proof of concept and impact from the platform."}}</span></div>
+    {{end}}
     {{if .CanSync}}<form method="post" action="/reports/{{.ID}}/sync" data-busy="{{T "Syncing…"}}"><button class="button secondary small" type="submit"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg><span>{{T "Sync now"}}</span></button></form>{{end}}
     {{end}}
   </div>
@@ -178,7 +182,7 @@
   {{else}}
   <div class="empty-state rthread-empty">
     {{if eq .Source "manual"}}<p>{{T "Reports added by hand have no timeline."}}</p>
-    {{else}}<p>{{T "Not read yet: the next sync reads it."}}</p>{{if .CanSync}}<form method="post" action="/reports/{{.ID}}/sync" data-busy="{{T "Syncing…"}}"><button class="button secondary small" type="submit"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg><span>{{T "Sync replies"}}</span></button></form>{{end}}{{end}}
+    {{else}}{{if .DetailSynced}}<p>{{T "No replies in this report yet."}}</p>{{else}}<p>{{T "Not read yet: the next sync reads it."}}</p>{{end}}{{if .CanSync}}<form method="post" action="/reports/{{.ID}}/sync" data-busy="{{T "Syncing…"}}"><button class="button secondary small" type="submit"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg><span>{{T "Sync replies"}}</span></button></form>{{end}}{{end}}
   </div>
   {{end}}
 </section>

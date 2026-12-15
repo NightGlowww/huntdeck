@@ -637,12 +637,13 @@ func TestInvitesReportsAndStats(t *testing.T) {
 		}
 	})
 
-	t.Run("invites list+accept, reports+payouts+comments metadata-only, and stats", func(t *testing.T) {
+	t.Run("invites list+accept, reports+payouts+detail metadata-only, and stats", func(t *testing.T) {
 		var accepted atomic.Bool
-		var commentsCalls101, commentsCalls102, commentsCalls103 atomic.Int32
+		var detailCalls101, detailCalls102, detailCalls103 atomic.Int32
+		var returnOK102 atomic.Bool
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if strings.Contains(r.URL.Path, "/writeup") {
-				t.Fatalf("PRIVACY VIOLATION: fetched %s", r.URL.Path)
+			if strings.Contains(r.URL.Path, "/writeup") || strings.Contains(r.URL.Path, "/comments") {
+				t.Fatalf("unexpected legacy report sub-endpoint fetch: %s", r.URL.Path)
 			}
 			switch {
 			case r.URL.Path == "/engagements":
@@ -654,10 +655,15 @@ func TestInvitesReportsAndStats(t *testing.T) {
 				_, _ = w.Write(readFixture(t, "payouts.json"))
 			case r.URL.Path == "/reports":
 				_, _ = w.Write(readFixture(t, "reports_p1.json"))
-			case r.URL.Path == "/reports/00000000-0000-4000-8000-000000000101/comments":
-				commentsCalls101.Add(1)
+			case r.URL.Path == "/reports/00000000-0000-4000-8000-000000000101":
+				detailCalls101.Add(1)
 				_, _ = w.Write([]byte(`{
-					"items": [
+					"body": {
+						"description": "WRITEUP SHOULD NOT BE STORED BY DEFAULT",
+						"poc": "POC SHOULD NOT BE STORED BY DEFAULT",
+						"impact": "IMPACT SHOULD NOT BE STORED BY DEFAULT"
+					},
+					"comments": [
 						{
 							"id": "c-2",
 							"body": "Confirmed by triage.",
@@ -679,6 +685,14 @@ func TestInvitesReportsAndStats(t *testing.T) {
 							"author": {"username": "gbf_staff", "role": "staff"}
 						},
 						{
+							"id": "c-res-internal",
+							"authorParty": "researcher_internal",
+							"visibility": "researcher_internal",
+							"body": "RESEARCHER INTERNAL NOTE THAT MUST NEVER BE STORED",
+							"createdAt": "2026-10-16T09:50:00Z",
+							"author": "sample_hunter"
+						},
+						{
 							"id": "c-1",
 							"body": "  Attached PoC verification steps.\r\n ",
 							"createdAt": "2026-10-15T15:00:00Z",
@@ -686,11 +700,15 @@ func TestInvitesReportsAndStats(t *testing.T) {
 						}
 					]
 				}`))
-			case r.URL.Path == "/reports/00000000-0000-4000-8000-000000000102/comments":
-				commentsCalls102.Add(1)
+			case r.URL.Path == "/reports/00000000-0000-4000-8000-000000000102":
+				detailCalls102.Add(1)
+				if returnOK102.Load() {
+					_, _ = w.Write([]byte(`{"statusHistory":[{"from":"new","to":"duplicate","at":"2026-10-12T11:30:00Z"}]}`))
+					return
+				}
 				w.WriteHeader(http.StatusNotFound)
-			case r.URL.Path == "/reports/00000000-0000-4000-8000-000000000103/comments":
-				commentsCalls103.Add(1)
+			case r.URL.Path == "/reports/00000000-0000-4000-8000-000000000103":
+				detailCalls103.Add(1)
 				w.WriteHeader(http.StatusForbidden)
 				_, _ = w.Write([]byte(`{"status":403,"message":"forbidden"}`))
 			case r.URL.Path == "/engagements/acme/acme-bounty":
@@ -741,7 +759,7 @@ func TestInvitesReportsAndStats(t *testing.T) {
 		r1 := byKey["00000000-0000-4000-8000-000000000101"]
 		if r1.ProgramHandle != "acme--acme-bounty" || r1.State != platform.ReportAccepted ||
 			r1.Severity != platform.SeverityMedium || r1.SubmittedSeverity != platform.SeverityHigh || !r1.SeverityChanged ||
-			r1.CVSS == nil || *r1.CVSS != 6.1 || !r1.Detailed {
+			r1.CVSS == nil || *r1.CVSS != 6.1 || !r1.Detailed || r1.BodySynced || r1.Body != "" || r1.PoC != "" || r1.Impact != "" {
 			t.Errorf("unexpected report 101: %+v", r1)
 		}
 		if !r1.PaymentsKnown || len(r1.Payments) != 1 || r1.Payments[0].Amount != 1000 || r1.Payments[0].Currency != "CHF" {
@@ -763,20 +781,21 @@ func TestInvitesReportsAndStats(t *testing.T) {
 			t.Errorf("unexpected r1 LastProgramActivityAt: %v", r1.LastProgramActivityAt)
 		}
 
-		// 102 (404) and 103 (403) fall back gracefully with Detailed=true and 0 events.
+		// 102 (404) and 103 (403) MUST stay Detailed=false and BodySynced=false.
 		r2 := byKey["00000000-0000-4000-8000-000000000102"]
-		if r2.State != platform.ReportDuplicate || !r2.Detailed || len(r2.Events) != 0 {
+		if r2.State != platform.ReportDuplicate || r2.Detailed || r2.BodySynced || len(r2.Events) != 0 {
 			t.Errorf("unexpected report 102: %+v", r2)
 		}
 		r3 := byKey["00000000-0000-4000-8000-000000000103"]
-		if r3.State != platform.ReportNotApplicable || !r3.Detailed || len(r3.Events) != 0 {
+		if r3.State != platform.ReportNotApplicable || r3.Detailed || r3.BodySynced || len(r3.Events) != 0 {
 			t.Errorf("unexpected report 103: %+v", r3)
 		}
-		if commentsCalls101.Load() != 1 || commentsCalls102.Load() != 1 || commentsCalls103.Load() != 1 {
-			t.Fatalf("unexpected comment call counts: 101=%d 102=%d 103=%d", commentsCalls101.Load(), commentsCalls102.Load(), commentsCalls103.Load())
+		if detailCalls101.Load() != 1 || detailCalls102.Load() != 1 || detailCalls103.Load() != 1 {
+			t.Fatalf("unexpected detail call counts: 101=%d 102=%d 103=%d", detailCalls101.Load(), detailCalls102.Load(), detailCalls103.Load())
 		}
 
 		// Re-run with known marker for 101 and maxDetails=1: 101 skipped (known), 102 fetched (newest remaining), 103 capped (maxDetails=1).
+		returnOK102.Store(true)
 		var second []platform.Report
 		complete, err = c.FetchReports(context.Background(), map[string]string{r1.Key: r1.Marker}, 1, func(_ context.Context, batch []platform.Report) error {
 			second = append(second, batch...)
@@ -798,8 +817,8 @@ func TestInvitesReportsAndStats(t *testing.T) {
 		if byKey2[r3.Key].Detailed {
 			t.Errorf("expected maxDetails-gated report 103 Detailed=false")
 		}
-		if commentsCalls101.Load() != 1 || commentsCalls102.Load() != 2 || commentsCalls103.Load() != 1 {
-			t.Fatalf("unexpected second-run comment calls: 101=%d 102=%d 103=%d", commentsCalls101.Load(), commentsCalls102.Load(), commentsCalls103.Load())
+		if detailCalls101.Load() != 1 || detailCalls102.Load() != 2 || detailCalls103.Load() != 1 {
+			t.Fatalf("unexpected second-run detail calls: 101=%d 102=%d 103=%d", detailCalls101.Load(), detailCalls102.Load(), detailCalls103.Load())
 		}
 
 		// StatsFetcher
@@ -1724,8 +1743,11 @@ func TestBuildRequirementsAndScopeFixes(t *testing.T) {
 }
 
 func TestFetchReportsWithBodyAndCommentsOptions(t *testing.T) {
-	var writeupCalls atomic.Int32
+	var detailCalls atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, "/writeup") || strings.Contains(r.URL.Path, "/comments") {
+			t.Fatalf("unexpected legacy endpoint: %s", r.URL.Path)
+		}
 		switch r.URL.Path {
 		case "/payouts":
 			_, _ = w.Write([]byte(`[]`))
@@ -1734,11 +1756,18 @@ func TestFetchReportsWithBodyAndCommentsOptions(t *testing.T) {
 				"id":"rep-101","title":"Open Redirect","orgSlug":"acme","engagementSlug":"web","engagementTitle":"Acme Web",
 				"status":"triaged","severity":"medium","submittedAt":"2026-10-01T10:00:00Z","updatedAt":"2026-10-02T10:00:00Z"
 			}]}`))
-		case "/reports/rep-101/comments":
-			_, _ = w.Write([]byte(`{"items":[{"id":"c-1","body":"Confirmed.","createdAt":"2026-10-02T10:00:00Z","author":{"username":"staff","role":"staff"}}]}`))
-		case "/reports/rep-101/writeup":
-			writeupCalls.Add(1)
-			_, _ = w.Write([]byte(`{"description":"Redirect via next param","poc":"GET /login?next=https://example.net","impact":"Phishing"}`))
+		case "/reports/rep-101":
+			detailCalls.Add(1)
+			_, _ = w.Write([]byte(`{
+				"body": {
+					"description": "Redirect via next param",
+					"steps": "1. Open /login?next=https://example.net",
+					"poc": "GET /login?next=https://example.net",
+					"impact": "Phishing",
+					"recommendation": "Validate redirect target against an allowlist."
+				},
+				"comments": [{"id":"c-1","body":"Confirmed.","createdAt":"2026-10-02T10:00:00Z","author":"staff","authorParty":"staff"}]
+			}`))
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
@@ -1747,7 +1776,7 @@ func TestFetchReportsWithBodyAndCommentsOptions(t *testing.T) {
 
 	c := newTestClient(t, Options{BaseURL: srv.URL, Token: "sample-access"})
 
-	// Default context must never request /writeup.
+	// Default context must never populate Body/PoC/Impact or BodySynced.
 	var def []platform.Report
 	if _, err := c.FetchReports(context.Background(), nil, 10, func(_ context.Context, batch []platform.Report) error {
 		def = append(def, batch...)
@@ -1755,8 +1784,11 @@ func TestFetchReportsWithBodyAndCommentsOptions(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if writeupCalls.Load() != 0 || len(def) != 1 || def[0].Body != "" || def[0].BodySynced {
-		t.Fatalf("default sync fetched writeup: calls=%d report=%+v", writeupCalls.Load(), def)
+	if detailCalls.Load() != 1 || len(def) != 1 || def[0].Body != "" || def[0].PoC != "" || def[0].Impact != "" || def[0].BodySynced {
+		t.Fatalf("default sync stored writeup: calls=%d report=%+v", detailCalls.Load(), def)
+	}
+	if len(def[0].Events) != 1 || def[0].Events[0].Body != "Confirmed." {
+		t.Fatalf("expected comment body in default sync: %+v", def[0].Events)
 	}
 
 	// Opt-in body + no comments.
@@ -1771,14 +1803,444 @@ func TestFetchReportsWithBodyAndCommentsOptions(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if writeupCalls.Load() != 1 || len(optIn) != 1 {
-		t.Fatalf("opt-in writeup calls=%d len=%d", writeupCalls.Load(), len(optIn))
+	if detailCalls.Load() != 2 || len(optIn) != 1 {
+		t.Fatalf("opt-in detail calls=%d len=%d", detailCalls.Load(), len(optIn))
 	}
 	r := optIn[0]
-	if !r.BodySynced || r.Body != "Redirect via next param" || r.PoC != "GET /login?next=https://example.net" || r.Impact != "Phishing" {
+	wantBody := "Redirect via next param\n\n## Reproduction Steps\n\n1. Open /login?next=https://example.net\n\n## Recommendation\n\nValidate redirect target against an allowlist."
+	if !r.BodySynced || r.Body != wantBody || r.PoC != "GET /login?next=https://example.net" || r.Impact != "Phishing" {
 		t.Fatalf("unexpected write-up: %+v", r)
 	}
 	if len(r.Events) != 1 || r.Events[0].Body != "" {
 		t.Fatalf("expected comment body omitted when IncludeComments=false: %+v", r.Events)
+	}
+}
+
+func TestFetchReportDetail_MilestonesActivityAndFallbacks(t *testing.T) {
+	t.Run("infoRequestedAt, statusHistory, structuredContent.decided, role classification, and Raw allow-list", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case "/payouts":
+				_, _ = w.Write([]byte(`[]`))
+			case "/reports":
+				_, _ = w.Write([]byte(`{"items":[{
+					"id":"rep-201","title":"IDOR in invoices","orgSlug":"acme","engagementSlug":"web","engagementTitle":"Acme Web",
+					"status":"triaging","severity":"medium","severitySubmitted":"low","cvssScore":5.3,
+					"submittedAt":"2026-10-01T10:00:00Z","updatedAt":"2026-10-05T12:00:00Z","infoRequestedAt":"2026-10-04T09:00:00Z"
+				}]}`))
+			case "/reports/rep-201":
+				_, _ = w.Write([]byte(`{
+					"content": "Fallback markdown content",
+					"assetIdentifier": "api.example.com",
+					"cwe": "CWE-639",
+					"cvssVector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:N",
+					"firstRespondedAt": "2026-10-02T08:00:00Z",
+					"infoRequestedAt": "2026-10-04T09:00:00Z",
+					"resolvedAt": "2026-10-06T16:00:00Z",
+					"points": 50,
+					"triageMode": "gobugfree",
+					"statusHistory": [
+						{"from": "new", "to": "triaging", "at": "2026-10-02T07:00:00Z"},
+						{"from": "triaging", "to": "accepted", "at": "2026-10-03T11:00:00Z"}
+					],
+					"structuredContent": {
+						"assetIdentifier": "api.example.com",
+						"cwe": "CWE-639",
+						"scopeEntryId": "se-9",
+						"submitted": {"severity": "low", "cvssScore": 3.5},
+						"decided": {"severity": "high", "cvssScore": 8.1}
+					},
+					"comments": [
+						{"id": "1", "author": "triager1", "authorParty": "triage", "body": "Checking.", "createdAt": "2026-10-02T08:00:00Z"},
+						{"id": "2", "author": "acme_sec", "authorParty": "organization", "body": "Confirmed internally.", "createdAt": "2026-10-03T10:00:00Z"},
+						{"id": "3", "author": "gbf_bot", "authorParty": "bot", "body": "Automated check.", "createdAt": "2026-10-03T10:05:00Z"},
+						{"id": "4", "author": "sample_user", "authorParty": "", "body": "Added headers.", "createdAt": "2026-10-04T10:00:00Z"},
+						{"id": "5", "author": "triager1", "authorParty": "internal", "body": "SECRET INTERNAL", "createdAt": "2026-10-04T10:30:00Z"},
+						{"id": "6", "author": "sample_user", "visibility": "researcher_internal", "body": "SECRET DRAFT", "createdAt": "2026-10-04T10:45:00Z"}
+					]
+				}`))
+			default:
+				w.WriteHeader(http.StatusNotFound)
+			}
+		}))
+		defer srv.Close()
+
+		jwt := makeTestJWT(t, "Bearer", "sample_user", time.Now().Add(time.Hour).Unix())
+		c := newTestClient(t, Options{BaseURL: srv.URL, Token: jwt})
+
+		ctx := platform.WithReportSyncOptions(context.Background(), platform.ReportSyncOptions{
+			IncludeBody:     true,
+			IncludeComments: true,
+		})
+		var got []platform.Report
+		if _, err := c.FetchReports(ctx, nil, 10, func(_ context.Context, batch []platform.Report) error {
+			got = append(got, batch...)
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if len(got) != 1 {
+			t.Fatalf("got %d reports, want 1", len(got))
+		}
+		rep := got[0]
+		if !strings.HasPrefix(rep.Marker, "v2|") || !strings.HasSuffix(rep.Marker, "|2026-10-04T09:00:00Z") {
+			t.Errorf("unexpected v2 marker: %q", rep.Marker)
+		}
+		if rep.WaitingOn != "you" {
+			t.Errorf("WaitingOn = %q, want you", rep.WaitingOn)
+		}
+		if rep.Severity != platform.SeverityHigh || !rep.SeverityChanged || rep.CVSS == nil || *rep.CVSS != 8.1 {
+			t.Errorf("unexpected decided severity/CVSS: sev=%q changed=%v cvss=%v", rep.Severity, rep.SeverityChanged, rep.CVSS)
+		}
+		if rep.FirstResponseAt == nil || !rep.FirstResponseAt.Equal(time.Date(2026, 10, 2, 8, 0, 0, 0, time.UTC)) {
+			t.Errorf("FirstResponseAt = %v", rep.FirstResponseAt)
+		}
+		if rep.TriagedAt == nil || !rep.TriagedAt.Equal(time.Date(2026, 10, 2, 7, 0, 0, 0, time.UTC)) {
+			t.Errorf("TriagedAt = %v", rep.TriagedAt)
+		}
+		if rep.ClosedAt == nil || !rep.ClosedAt.Equal(time.Date(2026, 10, 6, 16, 0, 0, 0, time.UTC)) {
+			t.Errorf("ClosedAt = %v", rep.ClosedAt)
+		}
+		if rep.Comments != 4 || len(rep.Events) != 6 {
+			t.Fatalf("Comments=%d len(Events)=%d, want 4 and 6: %+v", rep.Comments, len(rep.Events), rep.Events)
+		}
+		// Check roles on the 4 comment events.
+		var roles []string
+		for _, ev := range rep.Events {
+			if strings.Contains(ev.Body, "SECRET") {
+				t.Fatalf("internal note leaked into events: %+v", ev)
+			}
+			if ev.Kind == platform.EventCommentProgram || ev.Kind == platform.EventCommentYou {
+				roles = append(roles, ev.AuthorRole)
+			}
+		}
+		wantRoles := []string{platform.EventRoleTriage, platform.EventRoleProgram, platform.EventRoleBot, platform.EventRoleYou}
+		if strings.Join(roles, ",") != strings.Join(wantRoles, ",") {
+			t.Errorf("comment roles = %v, want %v", roles, wantRoles)
+		}
+		if !rep.BodySynced || rep.Body != "Fallback markdown content" {
+			t.Errorf("expected Fallback markdown content, got BodySynced=%v Body=%q", rep.BodySynced, rep.Body)
+		}
+		if strings.Contains(string(rep.Raw), "Fallback markdown content") || strings.Contains(string(rep.Raw), "SECRET") {
+			t.Errorf("Raw leaked content/secret: %s", string(rep.Raw))
+		}
+		if !strings.Contains(string(rep.Raw), `"scopeEntryId":"se-9"`) || !strings.Contains(string(rep.Raw), `"cwe":"CWE-639"`) {
+			t.Errorf("Raw missing allow-listed metadata: %s", string(rep.Raw))
+		}
+	})
+
+	t.Run("activity-only fallback, submitted:0, and 403/404/405 keep Detailed=false", func(t *testing.T) {
+		tests := []struct {
+			name         string
+			status       string
+			detailStatus int
+			detailBody   string
+			wantDetailed bool
+			wantWaiting  string
+			wantComments int
+			wantStates   int
+			wantExtID0   string
+		}{
+			{
+				name:         "activity transitions and messages without statusHistory or comments",
+				status:       "needs_more_info",
+				detailStatus: http.StatusOK,
+				detailBody: `{
+					"activity": [
+						{"kind": "submitted", "at": ""},
+						{"kind": "comment", "at": "2026-10-03T10:00:00Z", "author": "cust1", "authorParty": "customer", "body": "Please clarify."},
+						{"kind": "comment", "at": "2026-10-03T11:00:00Z", "author": "triager", "authorParty": "researcher_internal", "body": "INTERNAL"}
+					]
+				}`,
+				wantDetailed: true,
+				wantWaiting:  "you",
+				wantComments: 1,
+				wantStates:   1,
+				wantExtID0:   "submitted:0",
+			},
+			{
+				name:         "405 Method Not Allowed returns Detailed=false and BodySynced=false",
+				status:       "info_requested",
+				detailStatus: http.StatusMethodNotAllowed,
+				wantDetailed: false,
+				wantWaiting:  "you",
+			},
+			{
+				name:         "404 Not Found returns Detailed=false",
+				status:       "new",
+				detailStatus: http.StatusNotFound,
+				wantDetailed: false,
+				wantWaiting:  "program",
+			},
+			{
+				name:         "403 Forbidden returns Detailed=false",
+				status:       "new",
+				detailStatus: http.StatusForbidden,
+				wantDetailed: false,
+				wantWaiting:  "program",
+			},
+		}
+
+		for _, tc := range tests {
+			t.Run(tc.name, func(t *testing.T) {
+				srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					switch r.URL.Path {
+					case "/payouts":
+						_, _ = w.Write([]byte(`[]`))
+					case "/reports":
+						_, _ = w.Write([]byte(`{"items":[{"id":"rep-1","title":"Test","orgSlug":"acme","engagementSlug":"web","status":"` + tc.status + `","submittedAt":"2026-10-01T10:00:00Z","updatedAt":"2026-10-02T10:00:00Z"}]}`))
+					case "/reports/rep-1":
+						if tc.detailStatus != http.StatusOK {
+							w.WriteHeader(tc.detailStatus)
+							return
+						}
+						_, _ = w.Write([]byte(tc.detailBody))
+					default:
+						w.WriteHeader(http.StatusNotFound)
+					}
+				}))
+				defer srv.Close()
+
+				c := newTestClient(t, Options{BaseURL: srv.URL, Token: "tok"})
+				ctx := platform.WithReportSyncOptions(context.Background(), platform.ReportSyncOptions{IncludeBody: true, IncludeComments: true})
+				var got []platform.Report
+				if _, err := c.FetchReports(ctx, nil, 10, func(_ context.Context, batch []platform.Report) error {
+					got = append(got, batch...)
+					return nil
+				}); err != nil {
+					t.Fatal(err)
+				}
+				rep := got[0]
+				if rep.Detailed != tc.wantDetailed {
+					t.Errorf("Detailed = %v, want %v", rep.Detailed, tc.wantDetailed)
+				}
+				if !tc.wantDetailed && rep.BodySynced {
+					t.Errorf("expected BodySynced=false when Detailed=false")
+				}
+				if rep.WaitingOn != tc.wantWaiting {
+					t.Errorf("WaitingOn = %q, want %q", rep.WaitingOn, tc.wantWaiting)
+				}
+				if rep.Comments != tc.wantComments {
+					t.Errorf("Comments = %d, want %d", rep.Comments, tc.wantComments)
+				}
+				var states int
+				for _, ev := range rep.Events {
+					if ev.Kind == platform.EventState {
+						states++
+						if tc.wantExtID0 != "" && ev.ExternalID != tc.wantExtID0 {
+							t.Errorf("state ExternalID = %q, want %q", ev.ExternalID, tc.wantExtID0)
+						}
+					}
+				}
+				if states != tc.wantStates {
+					t.Errorf("state events = %d, want %d", states, tc.wantStates)
+				}
+			})
+		}
+	})
+
+	t.Run("SSR HTML fallback when JSON returns empty fields or non-auth decode error", func(t *testing.T) {
+		ssrHTML := `<!doctype html><html><body><div data-report-detail>
+			<div data-report-section="description"><div data-prose><p>Broken auth on <code>/api/v1/user</code>.</p></div></div>
+			<div data-report-section="poc"><div data-prose><pre><code class="language-http">GET /api/v1/user HTTP/1.1</code></pre></div></div>
+			<div data-report-section="impact"><div data-prose><p>Account takeover</p></div></div>
+			<div data-activity-feed>
+				<div data-feed-entry data-feed-kind="submitted" data-feed-id="f-0">
+					<span class="gbf-feed-title">Submitted</span>
+					<span class="gbf-feed-time">not a timestamp</span>
+				</div>
+				<div data-feed-entry data-feed-kind="comment" data-feed-id="f-1" data-author-party="triage">
+					<span class="gbf-feed-title">triage_alice commented</span>
+					<span class="gbf-feed-time">Oct 16, 2026 09:30</span>
+					<div class="gbf-feed-text"><p>Reproduced using <code>curl</code>.</p></div>
+				</div>
+			</div>
+		</div></body></html>`
+
+		for _, mode := range []string{"empty_json", "decode_error"} {
+			t.Run(mode, func(t *testing.T) {
+				srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					switch r.URL.Path {
+					case "/payouts":
+						_, _ = w.Write([]byte(`[]`))
+					case "/reports":
+						_, _ = w.Write([]byte(`{"items":[{"id":"rep-ssr","title":"Auth bypass","orgSlug":"acme","engagementSlug":"web","status":"triaged","submittedAt":"2026-10-15T10:00:00Z","updatedAt":"2026-10-16T10:00:00Z"}]}`))
+					case "/reports/rep-ssr":
+						if strings.Contains(r.Header.Get("Accept"), "text/html") {
+							w.Header().Set("Content-Type", "text/html")
+							_, _ = w.Write([]byte(ssrHTML))
+							return
+						}
+						if mode == "empty_json" {
+							_, _ = w.Write([]byte(`{}`))
+							return
+						}
+						// Non-auth invalid JSON body.
+						_, _ = w.Write([]byte(`not-valid-json`))
+					default:
+						w.WriteHeader(http.StatusNotFound)
+					}
+				}))
+				defer srv.Close()
+
+				c := newTestClient(t, Options{BaseURL: srv.URL, Token: "tok"})
+				ctx := platform.WithReportSyncOptions(context.Background(), platform.ReportSyncOptions{IncludeBody: true, IncludeComments: true})
+				var got []platform.Report
+				if _, err := c.FetchReports(ctx, nil, 10, func(_ context.Context, batch []platform.Report) error {
+					got = append(got, batch...)
+					return nil
+				}); err != nil {
+					t.Fatal(err)
+				}
+				rep := got[0]
+				if !rep.Detailed || !rep.BodySynced {
+					t.Fatalf("expected Detailed and BodySynced true, got Detailed=%v BodySynced=%v", rep.Detailed, rep.BodySynced)
+				}
+				if !strings.Contains(rep.Body, "`/api/v1/user`") {
+					t.Errorf("Body missing inline code: %q", rep.Body)
+				}
+				if !strings.Contains(rep.PoC, "```http\nGET /api/v1/user HTTP/1.1\n```") {
+					t.Errorf("PoC missing fenced code block: %q", rep.PoC)
+				}
+				if rep.Impact != "Account takeover" {
+					t.Errorf("Impact = %q", rep.Impact)
+				}
+				if rep.Comments != 1 || len(rep.Events) != 2 {
+					t.Fatalf("unexpected events: comments=%d events=%+v", rep.Comments, rep.Events)
+				}
+				if !rep.Events[0].At.Equal(rep.SubmittedAt) || rep.Events[0].Kind != platform.EventState {
+					t.Errorf("expected SSR unparseable time to fall back to SubmittedAt, got %+v", rep.Events[0])
+				}
+				if rep.Events[1].Author != "triage_alice" || rep.Events[1].AuthorRole != platform.EventRoleTriage || !strings.Contains(rep.Events[1].Body, "`curl`") {
+					t.Errorf("unexpected SSR comment event: %+v", rep.Events[1])
+				}
+			})
+		}
+	})
+}
+
+func TestConvertScopeEntries_NamedGroupsAndMobile(t *testing.T) {
+	items := []scopeEntryJSON{
+		{
+			ScopeEntryID: "g1",
+			Pattern:      "Main",
+			Kind:         "Web",
+			InScope:      true,
+			Description: "- https://app.example.com\n- Website: portal.example.com (staging)\n" +
+				"- Download the tool from https://cdn.example.com/installer.zip before testing\n" +
+				"Do not attack https://out-of-scope.example.com/admin",
+		},
+		{
+			ScopeEntryID: "g2",
+			Pattern:      "Integration Hub",
+			Kind:         "API",
+			InScope:      true,
+			Description:  "Launch URL: https://hub.example.ch/v1\nhttps://hooks.example.ch\nSee docs at https://docs.example.ch/guide",
+		},
+		{
+			ScopeEntryID: "g3",
+			Pattern:      "Out Group",
+			Kind:         "Web",
+			InScope:      false,
+			Description:  "- https://excluded.example.com",
+		},
+		{
+			ScopeEntryID: "m1",
+			Pattern:      "ch.swissbankers.mycard",
+			Kind:         "Mobile",
+			InScope:      true,
+		},
+		{
+			ScopeEntryID: "m2",
+			Pattern:      "com.example.app",
+			Kind:         "Mobile",
+			InScope:      true,
+		},
+		{
+			ScopeEntryID: "m3",
+			Pattern:      "swiss-bankers/id655514846",
+			Kind:         "Mobile",
+			InScope:      true,
+		},
+		{
+			ScopeEntryID: "m4",
+			Pattern:      "MyApp (Android App)",
+			Kind:         "Mobile",
+			InScope:      true,
+		},
+		{
+			ScopeEntryID: "m5",
+			Pattern:      "www.example.com",
+			Kind:         "Mobile",
+			InScope:      true,
+		},
+		{
+			ScopeEntryID: "m6",
+			Pattern:      "my.dev.example.ch",
+			Kind:         "Mobile",
+			InScope:      true,
+		},
+		{
+			ScopeEntryID: "s1",
+			Pattern:      "https://github.com/acme/repo",
+			Kind:         "Source Code",
+			InScope:      true,
+		},
+	}
+
+	entries := convertScopeEntries(items, true)
+	byIdent := map[string]platform.ScopeEntry{}
+	for _, e := range entries {
+		byIdent[e.Identifier] = e
+	}
+
+	for _, unexpected := range []string{
+		"Main",
+		"Integration Hub",
+		"https://cdn.example.com/installer.zip",
+		"https://out-of-scope.example.com/admin",
+		"https://docs.example.ch/guide",
+		"https://excluded.example.com",
+	} {
+		if _, ok := byIdent[unexpected]; ok {
+			t.Errorf("unexpected target %q extracted: %+v", unexpected, byIdent[unexpected])
+		}
+	}
+
+	if e, ok := byIdent["app.example.com"]; !ok || e.AssetType != scope.AssetDomain || !strings.Contains(e.Instruction, "Main") {
+		t.Errorf("app.example.com = %+v ok=%v", e, ok)
+	}
+	if e, ok := byIdent["portal.example.com"]; !ok || e.AssetType != scope.AssetDomain || !strings.Contains(e.Instruction, "Main") || !strings.Contains(e.Instruction, "staging") {
+		t.Errorf("portal.example.com = %+v ok=%v", e, ok)
+	}
+	if e, ok := byIdent["https://hub.example.ch/v1"]; !ok || e.AssetType != scope.AssetAPI || !strings.Contains(e.Instruction, "Integration Hub") {
+		t.Errorf("hub.example.ch/v1 = %+v ok=%v", e, ok)
+	}
+	if e, ok := byIdent["hooks.example.ch"]; !ok || e.AssetType != scope.AssetAPI {
+		t.Errorf("hooks.example.ch = %+v ok=%v", e, ok)
+	}
+	if e, ok := byIdent["Out Group"]; !ok || e.InScope {
+		t.Errorf("Out Group = %+v ok=%v", e, ok)
+	}
+	if e, ok := byIdent["ch.swissbankers.mycard"]; !ok || e.AssetType != scope.AssetAndroid {
+		t.Errorf("ch.swissbankers.mycard = %+v ok=%v, want AssetAndroid", e, ok)
+	}
+	if e, ok := byIdent["com.example.app"]; !ok || e.AssetType != scope.AssetAndroid {
+		t.Errorf("com.example.app = %+v ok=%v, want AssetAndroid", e, ok)
+	}
+	if e, ok := byIdent["swiss-bankers/id655514846"]; !ok || e.AssetType != scope.AssetIOS {
+		t.Errorf("swiss-bankers/id655514846 = %+v ok=%v, want AssetIOS", e, ok)
+	}
+	if e, ok := byIdent["MyApp"]; !ok || e.AssetType != scope.AssetAndroid {
+		t.Errorf("MyApp (Android App) = %+v ok=%v, want AssetAndroid", e, ok)
+	}
+	if e, ok := byIdent["www.example.com"]; !ok || e.AssetType != scope.AssetDomain {
+		t.Errorf("www.example.com = %+v ok=%v, want AssetDomain", e, ok)
+	}
+	if e, ok := byIdent["my.dev.example.ch"]; !ok || e.AssetType != scope.AssetDomain {
+		t.Errorf("my.dev.example.ch = %+v ok=%v, want AssetDomain", e, ok)
+	}
+	if e, ok := byIdent["https://github.com/acme/repo"]; !ok || e.AssetType != scope.AssetSourceCode {
+		t.Errorf("github source code = %+v ok=%v, want AssetSourceCode", e, ok)
 	}
 }
