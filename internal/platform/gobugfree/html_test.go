@@ -92,7 +92,7 @@ func TestParseEngagementHTML_FullFixture(t *testing.T) {
 	if got, ok := byIdent["my.dev.example.ch"]; !ok || !got.inScope || got.typ != scope.AssetDomain || !strings.Contains(got.instr, "Portal") {
 		t.Errorf("unexpected my.dev.example.ch: %+v ok=%v", got, ok)
 	}
-	if got, ok := byIdent["example-bank/id655514846"]; !ok || !got.inScope || !strings.Contains(got.instr, "Apple app") {
+	if got, ok := byIdent["example-bank/id655514846"]; !ok || !got.inScope || got.typ != scope.AssetIOS || !strings.Contains(got.instr, "Apple app") {
 		t.Errorf("unexpected example-bank/id655514846: %+v ok=%v", got, ok)
 	}
 	if got, ok := byIdent["https://example.ch:8443/api"]; !ok || !got.inScope || got.typ != scope.AssetAPI {
@@ -381,5 +381,164 @@ func TestParseEngagementHTML_AccessDataExtraSectionsAndProse(t *testing.T) {
 	}
 	if !strings.Contains(string(dAttr.Program.AccessData), "#### Staging") || !strings.Contains(string(dAttr.Program.AccessData), "token=demo-pass") {
 		t.Errorf("expected data-program-access-data to populate AccessData, got %q", dAttr.Program.AccessData)
+	}
+}
+
+func TestParseRulesSection_NoFalsePositiveDisallowed(t *testing.T) {
+	raw := `<!doctype html><html><body>
+		<section data-program-rules>
+			<h2>Rules</h2>
+			<div data-program-rules-text>
+				<div class="gbf-prose" data-prose>
+					<p>General guidance:</p>
+					<ul>
+						<li>Include clear reproduction steps in your report.</li>
+						<li>Test only with your own accounts.</li>
+					</ul>
+				</div>
+			</div>
+			<ul>
+				<li><svg aria-label="check" data-src="/static/check.svg"></svg><span>Automated scanning under 5 rps</span></li>
+				<li><svg aria-label="x" data-src="/static/x.svg"></svg><span>Phishing employees</span></li>
+				<li><span>Plain informational bullet without icon</span></li>
+			</ul>
+		</section>
+	</body></html>`
+
+	d, err := parseEngagementHTML([]byte(raw))
+	if err != nil {
+		t.Fatalf("parseEngagementHTML: %v", err)
+	}
+	if len(d.Program.TestingAllowed) != 1 || d.Program.TestingAllowed[0] != "Automated scanning under 5 rps" {
+		t.Errorf("TestingAllowed = %v, want [Automated scanning under 5 rps]", d.Program.TestingAllowed)
+	}
+	if len(d.Program.TestingDisallowed) != 1 || d.Program.TestingDisallowed[0] != "Phishing employees" {
+		t.Errorf("TestingDisallowed = %v, want [Phishing employees]", d.Program.TestingDisallowed)
+	}
+	if !strings.Contains(d.Program.RulesText, "- Include clear reproduction steps in your report.") {
+		t.Errorf("RulesText lost bullet list: %q", d.Program.RulesText)
+	}
+}
+
+func TestParseScopeSection_DescriptionBulletsAndProseCode(t *testing.T) {
+	raw := `<!doctype html><html><body>
+		<section data-program-scope>
+			<h3>In Scope</h3>
+			<div data-scope-asset="Partnerhub">
+				<span class="gbf-tag">Web</span>
+				<div data-scope-asset-description>
+					<div class="gbf-prose" data-prose>
+						<p>Includes <code>partnerhub</code> endpoints:</p>
+						<ul>
+							<li>https://partner.example.ch</li>
+							<li>https://auth.partner.example.ch/oauth</li>
+						</ul>
+						<p>Do not download from https://downloads.example.ch/agent.dmg</p>
+					</div>
+				</div>
+			</div>
+			<div data-scope-asset="ch.swissbankers.mycard">
+				<span class="gbf-tag">Mobile</span>
+			</div>
+			<div data-scope-asset="https://github.com/example/core">
+				<span class="gbf-tag">Source Code</span>
+			</div>
+		</section>
+	</body></html>`
+
+	d, err := parseEngagementHTML([]byte(raw))
+	if err != nil {
+		t.Fatalf("parseEngagementHTML: %v", err)
+	}
+	if len(d.Scope) != 3 {
+		t.Fatalf("got %d scope entries, want 3", len(d.Scope))
+	}
+	if !strings.Contains(d.Scope[0].Description, "- https://partner.example.ch") || !strings.Contains(d.Scope[0].Description, "`partnerhub`") {
+		t.Errorf("unexpected description bullets/code: %q", d.Scope[0].Description)
+	}
+	entries := convertScopeEntries(d.Scope, true)
+	byIdent := map[string]string{}
+	for _, e := range entries {
+		byIdent[e.Identifier] = e.AssetType
+	}
+	if byIdent["https://partner.example.ch"] != scope.AssetURL && byIdent["partner.example.ch"] != scope.AssetDomain {
+		t.Errorf("missing partner.example.ch target in %+v", entries)
+	}
+	if byIdent["https://auth.partner.example.ch/oauth"] != scope.AssetURL {
+		t.Errorf("missing auth.partner.example.ch/oauth in %+v", entries)
+	}
+	if _, leaked := byIdent["https://downloads.example.ch/agent.dmg"]; leaked {
+		t.Errorf("prose download link leaked into targets: %+v", entries)
+	}
+	if byIdent["ch.swissbankers.mycard"] != scope.AssetAndroid {
+		t.Errorf("ch.swissbankers.mycard type = %q, want android", byIdent["ch.swissbankers.mycard"])
+	}
+	if byIdent["https://github.com/example/core"] != scope.AssetSourceCode {
+		t.Errorf("source code type = %q, want source_code", byIdent["https://github.com/example/core"])
+	}
+}
+
+func TestParseReportDetailHTML(t *testing.T) {
+	raw := `<!doctype html><html><body>
+		<main data-report-detail>
+			<section data-report-section="description">
+				<h3>Description</h3>
+				<div data-prose><p>XSS in <code>bio</code> field.</p></div>
+			</section>
+			<section data-report-section="steps">
+				<div data-prose><ol><li>Open <code>/profile</code></li><li>Submit payload</li></ol></div>
+			</section>
+			<section data-report-section="poc">
+				<div data-prose><pre><code class="language-json">{"bio":"&lt;svg/onload=alert(1)&gt;"}</code></pre></div>
+			</section>
+			<section data-report-section="impact">
+				<div data-prose><p>Session hijack.</p></div>
+			</section>
+			<section data-report-section="recommendation">
+				<div data-prose><p>Escape HTML output.</p></div>
+			</section>
+			<section data-activity-feed>
+				<article data-feed-entry data-feed-kind="comment" data-feed-id="feed-1">
+					<span class="gbf-feed-title">triager_bob</span>
+					<span class="gbf-feed-time">Oct 16, 2026 11:30 CET</span>
+					<div class="gbf-feed-text"><p>Confirmed with <code>curl</code>.</p></div>
+				</article>
+				<article data-feed-entry data-feed-kind="transition" data-feed-id="feed-2">
+					<span class="gbf-feed-title">Status changed from new to triaging</span>
+					<span class="gbf-feed-time">Oct 15, 2026 09:15</span>
+				</article>
+			</section>
+		</main>
+	</body></html>`
+
+	d, ok := parseReportDetailHTML([]byte(raw))
+	if !ok || d.Body == nil {
+		t.Fatalf("parseReportDetailHTML ok=%v body=%v", ok, d.Body)
+	}
+	if d.Body.Description != "XSS in `bio` field." {
+		t.Errorf("Description = %q", d.Body.Description)
+	}
+	if !strings.Contains(d.Body.Steps, "- Open `/profile`") {
+		t.Errorf("Steps = %q", d.Body.Steps)
+	}
+	wantPoC := "```json\n{\"bio\":\"<svg/onload=alert(1)>\"}\n```"
+	if d.Body.PoC != wantPoC {
+		t.Errorf("PoC = %q, want %q", d.Body.PoC, wantPoC)
+	}
+	if d.Body.Impact != "Session hijack." || d.Body.Recommendation != "Escape HTML output." {
+		t.Errorf("Impact=%q Recommendation=%q", d.Body.Impact, d.Body.Recommendation)
+	}
+	if len(d.Activity) != 2 {
+		t.Fatalf("Activity len = %d, want 2", len(d.Activity))
+	}
+	if d.Activity[0].Author.Name != "triager_bob" || d.Activity[0].At != "2026-10-16T09:30:00Z" || d.Activity[0].Body != "Confirmed with `curl`." {
+		t.Errorf("Activity[0] = %+v", d.Activity[0])
+	}
+	if d.Activity[1].Kind != "transition" || d.Activity[1].At != "2026-10-15T09:15:00Z" {
+		t.Errorf("Activity[1] = %+v", d.Activity[1])
+	}
+
+	if _, ok := parseReportDetailHTML([]byte(`<html><body><p>Not a report</p></body></html>`)); ok {
+		t.Error("expected ok=false when data-report-detail is missing")
 	}
 }

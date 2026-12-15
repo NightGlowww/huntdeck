@@ -2,11 +2,13 @@ package gobugfree
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"golang.org/x/net/html"
 )
@@ -438,14 +440,18 @@ func parseRulesSection(sec *html.Node, d *engagementDetailJSON) {
 		if n.Type != html.ElementNode {
 			return
 		}
+		if hasAttr(n, "data-program-rules-text") {
+			return
+		}
 		if n.Data == "li" {
 			text := collapseSpaces(inlineText(n))
 			if text == "" {
 				return
 			}
-			if isAllowedRuleLI(n) {
+			allowed, disallowed := classifyRuleLI(n)
+			if allowed {
 				d.Program.TestingAllowed = append(d.Program.TestingAllowed, text)
-			} else {
+			} else if disallowed {
 				d.Program.TestingDisallowed = append(d.Program.TestingDisallowed, text)
 			}
 			return
@@ -457,7 +463,7 @@ func parseRulesSection(sec *html.Node, d *engagementDetailJSON) {
 	collectRules(sec)
 }
 
-func isAllowedRuleLI(li *html.Node) bool {
+func classifyRuleLI(li *html.Node) (allowed, disallowed bool) {
 	var sawCheck, sawX bool
 	var walk func(*html.Node)
 	walk = func(n *html.Node) {
@@ -482,7 +488,7 @@ func isAllowedRuleLI(li *html.Node) bool {
 		}
 	}
 	walk(li)
-	return sawCheck && !sawX
+	return sawCheck && !sawX, sawX && !sawCheck
 }
 
 func parseVulnBlock(block *html.Node) (intro string, items []string) {
@@ -906,6 +912,9 @@ func extractProseSkipping(root, skip *html.Node) string {
 					fence = "````"
 				}
 				b.WriteString(fence)
+				if lang := preCodeLang(n); lang != "" {
+					b.WriteString(lang)
+				}
 				b.WriteByte('\n')
 				b.WriteString(code)
 				b.WriteByte('\n')
@@ -913,8 +922,13 @@ func extractProseSkipping(root, skip *html.Node) string {
 				ensureBlankLine(&b)
 			}
 			return
+		case "code":
+			if code := inlineCodeText(n); code != "" {
+				b.WriteString(wrapInlineCode(code))
+			}
+			return
 		case "h3", "h4", "h5", "h6":
-			if txt := collapseSpaces(inlineText(n)); txt != "" {
+			if txt := collapseSpaces(inlineProseText(n)); txt != "" {
 				if b.Len() > 0 {
 					ensureBlankLine(&b)
 				}
@@ -926,7 +940,21 @@ func extractProseSkipping(root, skip *html.Node) string {
 			}
 			return
 		case "li":
-			if txt := collapseSpaces(inlineText(n)); txt != "" {
+			if hasChildList(n) {
+				if txt := collapseSpaces(inlineProseWithoutLists(n)); txt != "" {
+					ensureNewline(&b)
+					b.WriteString("- ")
+					b.WriteString(txt)
+					b.WriteByte('\n')
+				}
+				for c := n.FirstChild; c != nil; c = c.NextSibling {
+					if c.Type == html.ElementNode && (c.Data == "ul" || c.Data == "ol") {
+						walk(c)
+					}
+				}
+				return
+			}
+			if txt := collapseSpaces(inlineProseText(n)); txt != "" {
 				ensureNewline(&b)
 				b.WriteString("- ")
 				b.WriteString(txt)
@@ -1171,4 +1199,321 @@ func collectTag(root *html.Node, tag string, out *[]*html.Node) {
 		}
 		collectTag(c, tag, out)
 	}
+}
+
+func inlineProseText(n *html.Node) string {
+	return inlineProse(n, false)
+}
+
+func inlineProseWithoutLists(n *html.Node) string {
+	return inlineProse(n, true)
+}
+
+func inlineProse(n *html.Node, skipLists bool) string {
+	var b strings.Builder
+	var walk func(*html.Node)
+	walk = func(cur *html.Node) {
+		if cur.Type == html.TextNode {
+			b.WriteString(cur.Data)
+			return
+		}
+		if cur.Type == html.ElementNode {
+			switch cur.Data {
+			case "script", "style", "noscript", "svg", "template":
+				return
+			case "ul", "ol":
+				if skipLists {
+					return
+				}
+			case "br":
+				b.WriteByte(' ')
+				return
+			case "code":
+				if code := inlineCodeText(cur); code != "" {
+					b.WriteString(wrapInlineCode(code))
+				}
+				return
+			}
+		}
+		for c := cur.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(n)
+	return b.String()
+}
+
+func hasChildList(n *html.Node) bool {
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if c.Type == html.ElementNode && (c.Data == "ul" || c.Data == "ol") {
+			return true
+		}
+	}
+	return false
+}
+
+func inlineCodeText(n *html.Node) string {
+	return strings.TrimSpace(collapseSpaces(inlineText(n)))
+}
+
+func wrapInlineCode(code string) string {
+	if !strings.Contains(code, "`") {
+		return "`" + code + "`"
+	}
+	if strings.HasPrefix(code, "`") || strings.HasSuffix(code, "`") {
+		return "`` " + code + " ``"
+	}
+	return "``" + code + "``"
+}
+
+var codeLangRE = regexp.MustCompile(`^[A-Za-z0-9_+#.-]+$`)
+
+func preCodeLang(pre *html.Node) string {
+	checkNode := func(n *html.Node) string {
+		for _, attr := range []string{"data-language", "data-lang"} {
+			if v, ok := attrValue(n, attr); ok {
+				v = strings.TrimSpace(v)
+				if codeLangRE.MatchString(v) {
+					return v
+				}
+			}
+		}
+		if cls, ok := attrValue(n, "class"); ok {
+			for _, tok := range strings.Fields(cls) {
+				for _, pref := range []string{"language-", "lang-"} {
+					if rest, ok := strings.CutPrefix(tok, pref); ok {
+						rest = strings.TrimSpace(rest)
+						if rest != "" && codeLangRE.MatchString(rest) {
+							return rest
+						}
+					}
+				}
+			}
+		}
+		return ""
+	}
+	if code := findTag(pre, "code"); code != nil {
+		if lang := checkNode(code); lang != "" {
+			return lang
+		}
+	}
+	return checkNode(pre)
+}
+
+// parseReportDetailHTML parses GObugfree's SSR [data-report-detail] container
+// into reportDetailJSON as a fallback when JSON detail is unavailable or empty.
+func parseReportDetailHTML(body []byte) (reportDetailJSON, bool) {
+	doc, err := html.Parse(bytes.NewReader(body))
+	if err != nil {
+		return reportDetailJSON{}, false
+	}
+	root := findAttr(doc, "data-report-detail")
+	if root == nil {
+		return reportDetailJSON{}, false
+	}
+
+	var d reportDetailJSON
+	var repBody reportBodyJSON
+	hasBody := false
+
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if n.Type != html.ElementNode {
+			return
+		}
+		switch n.Data {
+		case "script", "style", "noscript", "svg", "template":
+			return
+		}
+		if sec, ok := attrValue(n, "data-report-section"); ok {
+			prose := findAttr(n, "data-prose")
+			if prose == nil && hasAttr(n, "data-prose") {
+				prose = n
+			}
+			if prose != nil {
+				if txt := extractProse(prose); txt != "" {
+					switch strings.ToLower(strings.TrimSpace(sec)) {
+					case "description":
+						repBody.Description = firstNonEmpty(repBody.Description, txt)
+						hasBody = true
+					case "steps":
+						repBody.Steps = firstNonEmpty(repBody.Steps, txt)
+						hasBody = true
+					case "poc":
+						repBody.PoC = firstNonEmpty(repBody.PoC, txt)
+						hasBody = true
+					case "impact":
+						repBody.Impact = firstNonEmpty(repBody.Impact, txt)
+						hasBody = true
+					case "recommendation":
+						repBody.Recommendation = firstNonEmpty(repBody.Recommendation, txt)
+						hasBody = true
+					}
+				}
+			}
+			return
+		}
+		if hasAttr(n, "data-activity-feed") {
+			parseReportActivityFeed(n, &d)
+			return
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(root)
+	if hasBody {
+		d.Body = &repBody
+	}
+	return d, true
+}
+
+func parseReportActivityFeed(feed *html.Node, d *reportDetailJSON) {
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if n.Type != html.ElementNode {
+			return
+		}
+		if hasAttr(n, "data-feed-entry") {
+			if act, ok := parseFeedEntry(n); ok {
+				d.Activity = append(d.Activity, act)
+			}
+			return
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(feed)
+}
+
+func parseFeedEntry(entry *html.Node) (reportActivityJSON, bool) {
+	kind, _ := attrValue(entry, "data-feed-kind")
+	kind = strings.ToLower(strings.TrimSpace(kind))
+	feedID, _ := attrValue(entry, "data-feed-id")
+	feedID = strings.TrimSpace(feedID)
+	authorAttr, _ := attrValue(entry, "data-feed-author")
+	partyAttr, _ := attrValue(entry, "data-author-party")
+	visAttr, _ := attrValue(entry, "data-feed-visibility")
+	fromAttr, _ := attrValue(entry, "data-feed-from")
+	toAttr, _ := attrValue(entry, "data-feed-to")
+
+	var title, timeStr, text string
+	if tn := findClass(entry, "gbf-feed-title"); tn != nil {
+		title = collapseSpaces(inlineText(tn))
+	}
+	if tm := findClass(entry, "gbf-feed-time"); tm != nil {
+		if dt, ok := attrValue(tm, "datetime"); ok && strings.TrimSpace(dt) != "" {
+			timeStr = strings.TrimSpace(dt)
+		} else if timeTag := findTag(tm, "time"); timeTag != nil {
+			if dt, ok := attrValue(timeTag, "datetime"); ok && strings.TrimSpace(dt) != "" {
+				timeStr = strings.TrimSpace(dt)
+			}
+		}
+		if timeStr == "" {
+			timeStr = collapseSpaces(inlineText(tm))
+		}
+	}
+	if tx := findClass(entry, "gbf-feed-text"); tx != nil {
+		text = extractProse(tx)
+	}
+
+	if kind == "" && title == "" && text == "" {
+		return reportActivityJSON{}, false
+	}
+
+	var idRaw json.RawMessage
+	if feedID != "" {
+		idRaw, _ = json.Marshal(feedID)
+	}
+
+	act := reportActivityJSON{
+		ID:          idRaw,
+		Kind:        kind,
+		At:          parseFeedTime(timeStr),
+		AuthorParty: strings.TrimSpace(partyAttr),
+		Visibility:  strings.TrimSpace(visAttr),
+		Body:        text,
+		From:        strings.TrimSpace(fromAttr),
+		To:          strings.TrimSpace(toAttr),
+		fromSSR:     true,
+	}
+
+	switch kind {
+	case "transition", "status":
+		if act.From == "" && act.To == "" && title != "" {
+			act.From, act.To = parseFeedTransitionTitle(title)
+		}
+	default:
+		if kind == "" && text != "" {
+			act.Kind = "comment"
+		}
+		author := strings.TrimSpace(authorAttr)
+		if author == "" {
+			author = cleanFeedCommentAuthor(title)
+		}
+		act.Author = flexibleActor{Name: author}
+	}
+
+	return act, true
+}
+
+func cleanFeedCommentAuthor(title string) string {
+	t := strings.TrimSpace(title)
+	low := strings.ToLower(t)
+	for _, suf := range []string{" commented", " replied"} {
+		if strings.HasSuffix(low, suf) {
+			t = strings.TrimSpace(t[:len(t)-len(suf)])
+			break
+		}
+	}
+	return strings.TrimPrefix(t, "@")
+}
+
+func parseFeedTransitionTitle(title string) (from, to string) {
+	t := strings.TrimSpace(title)
+	for _, sep := range []string{"→", "->"} {
+		if l, r, ok := strings.Cut(t, sep); ok {
+			l = strings.TrimSpace(l)
+			r = strings.TrimSpace(r)
+			if idx := strings.LastIndex(l, " "); idx >= 0 {
+				// Strip leading words like "Status changed from new" -> "new"
+				fields := strings.Fields(l)
+				if len(fields) > 0 {
+					l = fields[len(fields)-1]
+				}
+			}
+			return l, r
+		}
+	}
+	return "", ""
+}
+
+func parseFeedTime(s string) string {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return ""
+	}
+	if t := parseTime(s); t != nil {
+		return t.UTC().Format(time.RFC3339)
+	}
+	zurich, err := time.LoadLocation("Europe/Zurich")
+	if err != nil {
+		zurich = time.FixedZone("CET", 3600)
+	}
+	for _, tc := range []struct {
+		layout string
+		loc    *time.Location
+	}{
+		{"Jan 2, 2006 15:04 UTC", time.UTC},
+		{"Jan 2, 2006 15:04 CET", zurich},
+		{"Jan 2, 2006 15:04 CEST", time.FixedZone("CEST", 7200)},
+		{"Jan 2, 2006 15:04", time.UTC},
+		{"2006-01-02 15:04", time.UTC},
+	} {
+		if t, err := time.ParseInLocation(tc.layout, s, tc.loc); err == nil {
+			return t.UTC().Format(time.RFC3339)
+		}
+	}
+	return ""
 }

@@ -753,3 +753,71 @@ func TestReportContentSettingsAndWriteupUI(t *testing.T) {
 		}
 	}
 }
+
+func TestReportDetailSyncedEmptyStates(t *testing.T) {
+	e := newTestEnv(t, func(d *Deps) {
+		d.SyncPlatformReports = func(context.Context, string) error { return nil }
+	})
+	ctx := context.Background()
+	now := e.store.Now()
+	if err := e.store.SetReportSyncBody(ctx, true); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := e.store.SaveReports(ctx, "fake", []platform.Report{
+		{
+			Key: "synced-empty", ProgramHandle: "acme", Title: "Synced empty report",
+			State: platform.ReportNew, SubmittedAt: now.Add(-2 * time.Hour),
+			Marker: "m1", Detailed: true, BodySynced: true,
+		},
+		{
+			Key: "unsynced-empty", ProgramHandle: "acme", Title: "Unsynced empty report",
+			State: platform.ReportNew, SubmittedAt: now.Add(-time.Hour),
+			Detailed: false, BodySynced: false,
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	rs, err := e.store.MyReports(ctx, store.ReportFilter{Platform: "fake"})
+	if err != nil || len(rs) != 2 {
+		t.Fatalf("MyReports: %+v %v", rs, err)
+	}
+	byKey := map[string]store.MyReport{}
+	for _, r := range rs {
+		byKey[r.Key] = r
+	}
+
+	c := e.client()
+	syncedID := strconv.FormatInt(byKey["synced-empty"].ID, 10)
+	res, syncedBody := e.do(c, "GET", "/reports/"+syncedID, nil, nil)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("synced-empty status = %d", res.StatusCode)
+	}
+	for _, want := range []string{
+		"No replies in this report yet.",
+		`action="/reports/` + syncedID + `/sync"`,
+		"Sync replies",
+		"Report content",
+		"Synced ",
+		"· —",
+		"Sync now",
+	} {
+		if !strings.Contains(syncedBody, want) {
+			t.Errorf("synced-empty page missing %q", want)
+		}
+	}
+	for _, bad := range []string{"Not read yet: the next sync reads it.", "Write-up not synced yet."} {
+		if strings.Contains(syncedBody, bad) {
+			t.Errorf("synced-empty page unexpectedly showed %q", bad)
+		}
+	}
+
+	unsyncedID := strconv.FormatInt(byKey["unsynced-empty"].ID, 10)
+	_, unsyncedBody := e.do(c, "GET", "/reports/"+unsyncedID, nil, nil)
+	for _, want := range []string{"Not read yet: the next sync reads it.", "Write-up not synced yet."} {
+		if !strings.Contains(unsyncedBody, want) {
+			t.Errorf("unsynced-empty page missing %q", want)
+		}
+	}
+}

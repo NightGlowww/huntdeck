@@ -60,6 +60,7 @@ type MyReport struct {
 	Edits        map[string]bool
 	FirstSeenAt  time.Time
 	UpdatedAt    time.Time
+	DetailAt     *time.Time
 	Body         string
 	PoC          string
 	Impact       string
@@ -121,7 +122,7 @@ const myReportCols = `r.id, r.platform, r.report_key, r.program_id, COALESCE(p.h
 	COALESCE(p.private, 0), r.title, r.url, r.state, r.raw_state, r.severity, r.severity_label, r.submitted_severity,
 	r.severity_changed, r.cvss_score, r.submitted_at, r.first_response_at, r.triaged_at, r.first_bounty_at, r.closed_at,
 	r.last_activity_at, r.last_program_activity_at, r.last_hunter_activity_at, r.waiting_on, r.comments, r.unread,
-	r.duplicate_of, r.source, r.gone_at, r.snoozed_until, r.muted, r.edits, r.first_seen_at, r.updated_at,
+	r.duplicate_of, r.source, r.gone_at, r.snoozed_until, r.muted, r.edits, r.first_seen_at, r.updated_at, r.detail_at,
 	r.body, r.poc, r.impact, r.body_synced_at,
 	r.original_severity, r.original_severity_from, r.original_cvss, r.original_submitted_at, r.original_state,
 	r.original_title, r.original_vrt, r.original_target, r.submitted_vrt, r.submitted_vrt_severity, r.vrt, r.vrt_severity,
@@ -133,7 +134,7 @@ func scanMyReport(sc interface{ Scan(...any) error }) (MyReport, error) {
 	var programID sql.NullInt64
 	var cvss sql.NullFloat64
 	var submitted, seen, updated, edits string
-	var firstResp, triaged, firstBounty, closed, lastAct, lastProg, lastHunter, gone, snoozed, bodySyncedAt sql.NullString
+	var firstResp, triaged, firstBounty, closed, lastAct, lastProg, lastHunter, gone, snoozed, detailAt, bodySyncedAt sql.NullString
 	var orig platform.ReportOriginal
 	var origCVSS sql.NullFloat64
 	var origAt sql.NullString
@@ -142,7 +143,7 @@ func scanMyReport(sc interface{ Scan(...any) error }) (MyReport, error) {
 	err := sc.Scan(&r.ID, &r.Platform, &r.Key, &programID, &r.ProgramHandle, &r.ProgramName, &r.ProgramPrivate, &r.Title, &r.URL,
 		&r.State, &r.RawState, &r.Severity, &r.SeverityLabel, &r.SubmittedSeverity, &r.SeverityChanged, &cvss, &submitted,
 		&firstResp, &triaged, &firstBounty, &closed, &lastAct, &lastProg, &lastHunter, &r.WaitingOn, &r.Comments, &r.Unread,
-		&r.DuplicateOf, &r.Source, &gone, &snoozed, &r.Muted, &edits, &seen, &updated,
+		&r.DuplicateOf, &r.Source, &gone, &snoozed, &r.Muted, &edits, &seen, &updated, &detailAt,
 		&r.Body, &r.PoC, &r.Impact, &bodySyncedAt,
 		&orig.Severity, &orig.SeverityFrom, &origCVSS, &origAt, &orig.State,
 		&orig.Title, &orig.VRT, &orig.Target, &vrt.Submitted, &vrt.SubmittedSeverity, &vrt.Now, &vrt.NowSeverity, &ownOrig)
@@ -173,6 +174,7 @@ func scanMyReport(sc interface{ Scan(...any) error }) (MyReport, error) {
 	r.FirstResponseAt, r.TriagedAt, r.FirstBountyAt = parseTSPtr(firstResp), parseTSPtr(triaged), parseTSPtr(firstBounty)
 	r.ClosedAt, r.LastActivityAt, r.LastProgramAt = parseTSPtr(closed), parseTSPtr(lastAct), parseTSPtr(lastProg)
 	r.LastHunterAt, r.GoneAt, r.SnoozedUntil = parseTSPtr(lastHunter), parseTSPtr(gone), parseTSPtr(snoozed)
+	r.DetailAt = parseTSPtr(detailAt)
 	r.BodySyncedAt = parseTSPtr(bodySyncedAt)
 	r.Edits = parseEdits(edits)
 	return r, nil

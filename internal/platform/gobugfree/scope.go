@@ -16,6 +16,7 @@ import (
 
 	"github.com/mdpsec/huntdeck/internal/platform"
 	"github.com/mdpsec/huntdeck/internal/scope"
+	"golang.org/x/net/publicsuffix"
 )
 
 type engagementDetailJSON struct {
@@ -547,7 +548,7 @@ func convertScopeEntries(items []scopeEntryJSON, offersBounty bool) []platform.S
 			inScope = false
 		}
 		instr := joinNotes(prefixNote, parenNote, item.Description, item.Instructions)
-		assetType := normalizeAssetType(item.Kind, cleaned)
+		assetType := normalizeAssetTypeWithHint(item.Kind, cleaned, prefixNote, parenNote)
 		eligible := inScope && offersBounty
 
 		targets := scope.Targets(assetType, cleaned)
@@ -574,6 +575,31 @@ func convertScopeEntries(items []scopeEntryJSON, offersBounty bool) []platform.S
 			continue
 		}
 
+		if inScope && !looksLikeTarget(cleaned) && len(cleaned) <= 50 {
+			if extracted := extractStructuredDescTargets(item.Kind, item.Description, item.Instructions); len(extracted) > 0 {
+				for i, ex := range extracted {
+					entryType := ex.target.Kind
+					if ex.assetType == scope.AssetAPI && (ex.target.Kind == scope.KindDomain || ex.target.Kind == scope.KindURL) {
+						entryType = scope.AssetAPI
+					}
+					pid := item.ScopeEntryID
+					if i > 0 && pid != "" {
+						pid = fmt.Sprintf("%s#%d", pid, i+1)
+					}
+					add(platform.ScopeEntry{
+						PlatformID:        pid,
+						InScope:           inScope,
+						AssetType:         entryType,
+						PlatformAssetType: strings.TrimSpace(item.Kind),
+						Identifier:        ex.target.Value,
+						BountyEligible:    eligible,
+						Instruction:       joinNotes(cleaned, ex.note, instr),
+					})
+				}
+				continue
+			}
+		}
+
 		add(platform.ScopeEntry{
 			PlatformID:        item.ScopeEntryID,
 			InScope:           inScope,
@@ -585,6 +611,62 @@ func convertScopeEntries(items []scopeEntryJSON, offersBounty bool) []platform.S
 		})
 	}
 	return entries
+}
+
+var (
+	descBulletRE        = regexp.MustCompile(`^\s*[-*•]\s+(.+)$`)
+	descStandaloneURLRE = regexp.MustCompile(`^\s*(https?://[^\s<>"]+)\s*$`)
+	descLabeledURLRE    = regexp.MustCompile(`(?im)^\s*(?:Launch\s+URL|Server|Target\s+URL|Base\s+URL|Endpoint|URL)\s*[-:]\s*(https?://[^\s<>"]+)`)
+	iosAppIDRE          = regexp.MustCompile(`(^|/)id\d{6,}$`)
+	javaPkgIDRE         = regexp.MustCompile(`^[a-z]{2,6}\.[a-z0-9_]+(\.[a-z0-9_]+)+$`)
+)
+
+type extractedDescTarget struct {
+	assetType string
+	target    scope.Target
+	note      string
+}
+
+func extractStructuredDescTargets(kind, desc, instructions string) []extractedDescTarget {
+	text := strings.TrimSpace(strings.Join([]string{desc, instructions}, "\n"))
+	if text == "" {
+		return nil
+	}
+	var out []extractedDescTarget
+	appendCand := func(rawCand string) {
+		cand, bPrefix, bParen := cleanScopePattern(rawCand)
+		if !looksLikeTarget(cand) {
+			return
+		}
+		candType := normalizeAssetTypeWithHint(kind, cand, bPrefix, bParen)
+		targets := scope.Targets(candType, cand)
+		if len(targets) == 0 {
+			return
+		}
+		note := joinNotes(bPrefix, bParen)
+		for _, t := range targets {
+			out = append(out, extractedDescTarget{
+				assetType: candType,
+				target:    t,
+				note:      note,
+			})
+		}
+	}
+
+	for _, line := range strings.Split(text, "\n") {
+		switch {
+		case descBulletRE.MatchString(line):
+			m := descBulletRE.FindStringSubmatch(line)
+			appendCand(m[1])
+		case descStandaloneURLRE.MatchString(line):
+			m := descStandaloneURLRE.FindStringSubmatch(line)
+			appendCand(m[1])
+		case descLabeledURLRE.MatchString(line):
+			m := descLabeledURLRE.FindStringSubmatch(line)
+			appendCand(m[1])
+		}
+	}
+	return out
 }
 
 func joinNotes(notes ...string) string {
@@ -600,6 +682,10 @@ func joinNotes(notes ...string) string {
 }
 
 func normalizeAssetType(kind, ident string) string {
+	return normalizeAssetTypeWithHint(kind, ident, "", "")
+}
+
+func normalizeAssetTypeWithHint(kind, ident, prefixNote, parenNote string) string {
 	low := strings.ToLower(strings.TrimSpace(kind))
 	switch low {
 	case "api":
@@ -609,11 +695,16 @@ func normalizeAssetType(kind, ident string) string {
 	case "ios":
 		return scope.AssetIOS
 	case "mobile":
-		lowIdent := strings.ToLower(ident)
+		lowIdent := strings.ToLower(strings.TrimSpace(ident))
+		hint := strings.ToLower(joinNotes(prefixNote, parenNote))
 		switch {
-		case strings.Contains(lowIdent, "apple.com") || strings.Contains(lowIdent, "ios"):
+		case strings.Contains(lowIdent, "apple.com") || strings.Contains(lowIdent, "ios") ||
+			strings.Contains(hint, "apple app") || strings.Contains(hint, "ios") || strings.Contains(hint, "app store") ||
+			iosAppIDRE.MatchString(lowIdent):
 			return scope.AssetIOS
-		case strings.Contains(lowIdent, "play.google") || strings.Contains(lowIdent, "android"):
+		case strings.Contains(lowIdent, "play.google") || strings.Contains(lowIdent, "android") ||
+			strings.Contains(hint, "android") || strings.Contains(hint, "google play") ||
+			isReversedJavaPackageID(lowIdent):
 			return scope.AssetAndroid
 		case scope.WebType(ident) != scope.AssetOther:
 			return scope.WebType(ident)
@@ -628,7 +719,7 @@ func normalizeAssetType(kind, ident string) string {
 			return scope.AssetIP
 		}
 		return scope.AssetIP
-	case "source_code", "code", "repository", "github":
+	case "source_code", "source code", "code", "repository", "github":
 		return scope.AssetSourceCode
 	case "hardware", "iot":
 		return scope.AssetHardware
@@ -659,6 +750,25 @@ func normalizeAssetType(kind, ident string) string {
 		}
 		return scope.WebType(ident)
 	}
+}
+
+func isReversedJavaPackageID(lowIdent string) bool {
+	if !javaPkgIDRE.MatchString(lowIdent) {
+		return false
+	}
+	root, _, ok := strings.Cut(lowIdent, ".")
+	if !ok {
+		return false
+	}
+	switch root {
+	case "www", "api", "my", "dev", "app", "web", "m", "mobile", "mail", "smtp", "imap", "vpn",
+		"cdn", "sso", "auth", "login", "portal", "admin", "test", "stage", "staging", "prod",
+		"beta", "demo", "docs", "shop", "store", "blog", "id", "it", "is", "in", "to", "by",
+		"on", "or", "as", "am", "an", "if", "of", "so", "up", "no", "do", "go":
+		return false
+	}
+	ps, icann := publicsuffix.PublicSuffix(root)
+	return icann && ps == root
 }
 
 func buildScopeDetail(d engagementDetailJSON, auth bool) platform.ScopeDetail {

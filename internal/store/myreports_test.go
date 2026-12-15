@@ -604,3 +604,36 @@ func TestReportSyncBodySettingsAndClearBodies(t *testing.T) {
 		t.Fatalf("ClearStoredReportBodies left data behind: %+v", got)
 	}
 }
+
+func TestMyReportDetailAt(t *testing.T) {
+	ctx := context.Background()
+	st := newTestStore(t, nil)
+
+	if _, err := st.SaveReports(ctx, "fake", []platform.Report{{
+		Key: "r-det", ProgramHandle: "acme", Title: "DetailAt check",
+		State: platform.ReportNew, SubmittedAt: reportAt(1), Detailed: false,
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	rs, err := st.MyReports(ctx, ReportFilter{Platform: "fake"})
+	if err != nil || len(rs) != 1 {
+		t.Fatalf("MyReports: %+v %v", rs, err)
+	}
+	if rs[0].DetailAt != nil {
+		t.Fatalf("expected DetailAt nil before details synced, got %v", rs[0].DetailAt)
+	}
+
+	if _, err := st.SaveReports(ctx, "fake", []platform.Report{{
+		Key: "r-det", ProgramHandle: "acme", Title: "DetailAt check",
+		State: platform.ReportNew, SubmittedAt: reportAt(1), Marker: "m1", Detailed: true,
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := st.MyReportByID(ctx, rs[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.DetailAt == nil {
+		t.Fatal("expected DetailAt non-nil after Detailed=true sync")
+	}
+}
