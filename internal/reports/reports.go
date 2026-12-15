@@ -101,6 +101,30 @@ func Stale(r store.MyReport, now time.Time, after time.Duration) bool {
 	return now.Sub(last) >= after
 }
 
+// InUSD returns the reports with each payment in another currency shown
+// in US dollars at its award day's rate, keeping what was paid in
+// OrigAmount and OrigCurrency; payments without a rate stay as they are.
+// converted says whether any was converted.
+func InUSD(rs []store.MyReport) (out []store.MyReport, converted bool) {
+	out = make([]store.MyReport, len(rs))
+	for i, r := range rs {
+		if len(r.Payments) > 0 {
+			ps := make([]store.MyPayment, len(r.Payments))
+			for j, p := range r.Payments {
+				if p.USD != nil && p.Currency != "USD" {
+					p.OrigAmount, p.OrigCurrency = p.Amount, p.Currency
+					p.Amount, p.Currency = *p.USD, "USD"
+					converted = true
+				}
+				ps[j] = p
+			}
+			r.Payments = ps
+		}
+		out[i] = r
+	}
+	return out, converted
+}
+
 // Amount is money in one currency.
 type Amount struct {
 	Currency string
@@ -161,11 +185,30 @@ func SeverityRank(s string) int {
 	return 0
 }
 
+// NotRated reports whether a report closed in a state that isn't a rating
+// of its severity: not applicable, out of scope or spam. Whatever severity
+// such a report still shows, it says nothing about how triage rated it.
+func NotRated(state string) bool {
+	return state == platform.ReportNotApplicable || state == platform.ReportOutOfScope || state == platform.ReportSpam
+}
+
 // AgreementOf is how triage treated the severity a report was submitted
 // with: "match", "upgraded", "downgraded", "changed" (the platform doesn't
 // say from what) or "" (not known).
+//
+// A report closed as informative counts as rated None, whatever severity
+// it still shows: triage found no security impact, so a report submitted
+// at any severity above None was lowered. Not applicable and out of scope
+// aren't ratings: those are "" whatever severity they still show
+// (NotRated).
 func AgreementOf(r store.MyReport) string {
+	if NotRated(r.State) {
+		return ""
+	}
 	sub, cur := SeverityRank(r.SubmittedSeverity), SeverityRank(r.Severity)
+	if r.State == platform.ReportInformative {
+		cur = SeverityRank(platform.SeverityNone)
+	}
 	switch {
 	case r.SubmittedSeverity == "" && r.SeverityChanged:
 		return "changed"

@@ -45,7 +45,7 @@ func TestPollDeadlinesAreSane(t *testing.T) {
 		mode string
 		max  time.Duration
 	}{
-		{ModeFull, time.Hour}, {ModeQuick, 30 * time.Minute}, {ModeWeb, time.Hour},
+		{ModeFull, time.Hour}, {ModeQuick, 30 * time.Minute}, {ModeWeb, time.Hour}, {ModeReports, 30 * time.Minute},
 	} {
 		if d := PollDeadline(c.mode); d <= 0 || d > c.max {
 			t.Errorf("PollDeadline(%s) = %v, want (0, %v]", c.mode, d, c.max)

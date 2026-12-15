@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mdpsec/huntdeck/internal/fx"
 	"github.com/mdpsec/huntdeck/internal/platform"
 	"github.com/mdpsec/huntdeck/internal/scheduler"
 	"github.com/mdpsec/huntdeck/internal/store"
@@ -62,6 +63,9 @@ func (b *backgroundPoller) PollNow(platformName, mode string) error {
 	if ws, ok := target.Platform.(platform.WebSyncer); mode == syncer.ModeWeb && (!ok || !ws.WebSyncConfigured()) {
 		return web.ErrUnknownPlatform
 	}
+	if rf, ok := target.Platform.(platform.ReportFetcher); mode == syncer.ModeReports && (!ok || !rf.ReportsConfigured()) {
+		return web.ErrUnknownPlatform
+	}
 	if !b.sched.Enabled(platformName) {
 		return web.ErrPlatformDisabled
 	}
@@ -80,6 +84,33 @@ func (b *backgroundPoller) PollNow(platformName, mode string) error {
 		}
 	}()
 	return nil
+}
+
+// The exchange rates are read a few minutes after a start, then twice a
+// day; an update reads nothing unless rates are missing (fx.Updater).
+const (
+	fxPassDelay = 3 * time.Minute
+	fxPassEvery = 12 * time.Hour
+)
+
+// runFXPass keeps the exchange rates current until ctx ends.
+func runFXPass(ctx context.Context, log *slog.Logger, u *fx.Updater) {
+	wait := fxPassDelay
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(wait):
+		}
+		wait = fxPassEvery
+		res, err := u.Update(ctx)
+		switch {
+		case err != nil && ctx.Err() == nil:
+			log.Warn("exchange rates not read", "err", err)
+		case res.Read != "":
+			log.Info("exchange rates read", "read", res.Read, "currencies", res.Needed, "rates", res.Saved, "not quoted", res.Unknown)
+		}
+	}
 }
 
 // How long accepting an invitation may take (a browser sign-in included),
