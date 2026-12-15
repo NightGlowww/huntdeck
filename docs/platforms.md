@@ -119,7 +119,23 @@ What HuntDeck reads from each platform, and how.
   Polling switches them off per platform). HackerOne: the Hacker API's list
   of your reports (100 a page), a report's activities when it changed, and
   your earnings. Bugcrowd: your submissions as the website lists them (25 a
-  page), and a submission and its activity feed when it changed. Intigriti:
+  page), and a submission and its activity feed when it changed. Bugcrowd's
+  feed gives a changed priority's new value, never the old one, so the
+  priority you submitted at is the default of the VRT entry you picked
+  (from the VRT bugcrowd.com serves, read once a poll): the report's own
+  while it never changed, else the one its revisions show (one more
+  request, only for a report whose VRT triage changed). For a duplicate,
+  HackerOne's API names the original but won't show it; with the website
+  login (`H1_EMAIL`, `H1_PASSWORD`) one GraphQL request per duplicate reads
+  what the report page's "Duplicate of" box shows: the original's severity,
+  CVSS score, submission date and state. Bugcrowd's activity feed gives a
+  duplicate's original's title, target, submission date and VRT entry, never
+  its ID, state, bounty or priority: triage moves the duplicate to that
+  entry as it marks it, and HuntDeck takes the entry's default priority as
+  the original's; for an entry whose priority varies (such as SSRF), the
+  priority triage set on the duplicate as it marked it. Intigriti names the
+  original and shows nothing more; a duplicate of one of your own reports,
+  on any platform, takes its original from that report. Intigriti:
   the logged-in web app's submissions (so they need `IT_EMAIL` and
   `IT_PASSWORD`), a submission when it changed, and with the API token your
   payouts' dates. At most 100 reports' details a poll, so a long history is

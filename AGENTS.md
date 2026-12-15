@@ -45,7 +45,9 @@ Rules while doing it:
   on `0.0.0.0` or a public interface, and never put it behind a public
   reverse proxy or tunnel: anyone who reaches it can read the user's private
   programs. For other devices, use a private network (Tailscale, WireGuard)
-  and add the hostname in Settings › Application › Access & security.
+  and add the hostname in Settings › Application › Access & security. Prefer
+  HTTPS there (`tailscale serve --bg 8080`, which keeps HuntDeck on
+  `127.0.0.1`): plain HTTP across a LAN can be read by anyone on it.
 - Don't use `network_mode: host`: the login browser needs the container's own
   network.
 - Don't loosen the container's hardening (`read_only`, `cap_drop: [ALL]`,
@@ -127,6 +129,7 @@ internal/totp/         RFC 6238 codes for platform logins
 internal/huntmail/     reads the user's HuntMail inbox (a catch-all on their Cloudflare): the Email page and program Email tabs;
                        setup/ deploys HuntMail to their Cloudflare from bundle/ (copied from a HuntMail release, never edited)
 internal/humanize/     money and durations as pages show them
+internal/fx/           exchange rates (European Central Bank) for earnings in US dollars
 internal/logging/      the slog setup, with secrets redacted
 internal/version/      the version stamped in at build time
 internal/syncer/       poll orchestration + diff engine → changes
@@ -269,8 +272,10 @@ disagree in either direction.
    (`example.com`, `*.example.net`), fake IDs; never real platform
    responses. No telemetry, no CDN assets, no outbound calls except to
    configured platforms, notification channels, the user's HuntMail (and
-   Cloudflare's API while HuntMail is set up) and the one-time starter-seed
-   download.
+   Cloudflare's API while HuntMail is set up), the one-time starter-seed
+   download and, with earnings in other currencies, the European Central
+   Bank's exchange rates (`internal/fx`; `HUNTDECK_EXCHANGE_RATES=false`
+   turns them off).
 2. **Never record a removal that didn't happen.** Programs and scope entries
    are only marked removed from a *complete* listing or fetch. Partial runs
    may add and update, never remove.
@@ -298,7 +303,10 @@ disagree in either direction.
    the API page. Adding a token must never grow into roles or scopes. Protection is where it's reachable plus the
    guards in `internal/web`: `hostGuard` (DNS rebinding),
    `http.CrossOriginProtection` (CSRF), and a strict CSP (HuntDeck's own
-   scripts, styles and connections only), `no-referrer`, `frame-ancestors 'none'`.
+   scripts, styles and connections only), a `same-origin` referrer policy
+   (other sites get no referrer; `no-referrer` would make browsers send
+   `Origin: null` on HuntDeck's own posts, which over plain HTTP the CSRF
+   check must refuse), `frame-ancestors 'none'`.
 
 ### Go conventions
 
@@ -314,7 +322,7 @@ disagree in either direction.
   never builds a sentence. Three leaks shipped this way before the rule: "32d to
   decision", "accepted at the last poll" and "backlog cleared" sat in a Chinese
   page in English because a struct field held the literal.
-- Small files: split by topic before about 500 lines. Build anything two
+- Small files: split by topic before about 600 lines. Build anything two
   pages need once (a partial in `templates/partials/`, a shared script, a
   stylesheet in `static/css/`, joined in name order).
 - No package-level mutable state and no `init()` side effects beyond
