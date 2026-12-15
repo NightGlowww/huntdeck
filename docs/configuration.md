@@ -160,6 +160,11 @@ on unless passed).
 | `INS_TOKEN` | — | Alternative to a browser login: the 40-hex DRF API token from your browser (`localStorage.getItem("inspectiv")`), as 40 hex digits or `Token <hex>` |
 | `INS_FULL_INTERVAL`, `INS_QUICK_INTERVAL` | `6h`, `30m` | Inspectiv polling (`0` disables) |
 | `INS_RATE`, `INS_CONCURRENCY` | `1.5`, `2` | Inspectiv request rate (`0.1`–`5`) and parallel scope fetches (`1`–`4`) |
+| `CB_EMAIL`, `CB_PASSWORD` | — | CyberBay login (`community.cyberbay.tech`), email or `+<country>-<phone>`, run in the login browser (open Settings › Browser to solve any reCAPTCHA live). Also reads invited programs, program stats, standing, and your own reports (Reports, Analytics) |
+| `CB_TOTP_SECRET` | — | Base32 secret of your CyberBay 2FA authenticator app (if 2FA is on) |
+| `CB_TOKEN` | — | Alternative to a browser login: `accessToken` (raw or `Bearer <tok>`) or `Cookie` header copied from your browser |
+| `CB_FULL_INTERVAL`, `CB_QUICK_INTERVAL` | `6h`, `30m` | CyberBay polling (`0` disables) |
+| `CB_RATE`, `CB_CONCURRENCY` | `1.5`, `2` | CyberBay request rate (`0.1`–`5`) and parallel scope fetches (`1`–`4`) |
 | `HUNTMAIL_URL`, `HUNTMAIL_API_KEY` | — | Your [HuntMail](https://github.com/mdpsec/huntmail) inbox, for the Email page and each program's Email tab: the address with its base path and the API key, as HuntMail's setup printed them (`https://<worker>.<subdomain>.workers.dev/<base path>`), or as HuntDeck saved them when it set HuntMail up (Email › HuntMail › Setup). Both or neither; the address is kept secret like the key, since its path is one. HuntDeck reads it from the server only, straight to Cloudflare (not through `HUNTDECK_PROXY`), when you open a page that shows mail |
 | `HUNTMAIL_DOMAINS` | HuntMail's | Domains to make new addresses on, comma-separated (`example.com, example.net`); empty: the ones HuntMail was set up for, the busiest first |
 

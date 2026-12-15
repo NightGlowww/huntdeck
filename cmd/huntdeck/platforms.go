@@ -18,6 +18,7 @@ import (
 	"github.com/mdpsec/huntdeck/internal/platform"
 	"github.com/mdpsec/huntdeck/internal/platform/bugcrowd"
 	"github.com/mdpsec/huntdeck/internal/platform/custom"
+	"github.com/mdpsec/huntdeck/internal/platform/cyberbay"
 	"github.com/mdpsec/huntdeck/internal/platform/gobugfree"
 	"github.com/mdpsec/huntdeck/internal/platform/hackerone"
 	"github.com/mdpsec/huntdeck/internal/platform/inspectiv"
@@ -287,6 +288,36 @@ func buildPlatforms(cfg config.Config, host *weblogin.Host) ([]configured, error
 		}
 		out = append(out, configured{Platform: c, fullInterval: ins.FullInterval, quickInterval: ins.QuickInterval, concurrency: ins.Concurrency})
 	}
+	if cb := cfg.CyberBay; cb.Enabled() {
+		o := cyberbay.Options{
+			Email:       cb.Email,
+			Password:    cb.Password.Reveal(),
+			TOTPSecret:  cb.TOTPSecret.Reveal(),
+			Token:       cb.Token.Reveal(),
+			Rate:        cb.Rate,
+			Concurrency: cb.Concurrency,
+			ProxyURL:    proxyURL,
+			Log:         slog.Default(),
+		}
+		accountKey := cmp.Or(cb.Email, "token")
+		jar, loginState, err := openPlatformSession(cfg.DataDir, cyberbay.Name, accountKey,
+			"api.cyberbay.tech", "community.cyberbay.tech", "cyberbay.tech")
+		if err != nil {
+			return nil, err
+		}
+		o.Jar = jar
+		if cb.Email != "" {
+			o.WebHost, o.LoginState = host, loginState
+			if host != nil {
+				host.Register(cyberbay.Name, cyberbay.WebHome, jar)
+			}
+		}
+		c, err := cyberbay.New(o)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, configured{Platform: c, fullInterval: cb.FullInterval, quickInterval: cb.QuickInterval, concurrency: cb.Concurrency})
+	}
 	// Custom sources: platforms HuntDeck has no client for, read from a
 	// document a script of the user's writes. New programs are picked up
 	// every quarter of the full interval.
@@ -387,7 +418,7 @@ func openSchedule(ctx context.Context, st *store.Store, ps []configured) (*sched
 // platformAliases maps short names users may type to platform names.
 var platformAliases = map[string]string{
 	"h1": hackerone.Name, "bc": bugcrowd.Name, "it": intigriti.Name, "ywh": yeswehack.Name, "vb": vulbox.Name,
-	"ih": issuehunt.Name, "gbf": gobugfree.Name, "ins": inspectiv.Name,
+	"ih": issuehunt.Name, "gbf": gobugfree.Name, "ins": inspectiv.Name, "cb": cyberbay.Name,
 }
 
 func canonicalPlatform(name string) string {
@@ -424,7 +455,7 @@ func heldPlatforms(ctx context.Context, s *store.Store) ([]web.PlatformInfo, err
 		return nil, err
 	}
 	rank := func(name string) int {
-		if i := slices.Index([]string{hackerone.Name, bugcrowd.Name, intigriti.Name, yeswehack.Name, vulbox.Name, issuehunt.Name, gobugfree.Name, inspectiv.Name}, name); i >= 0 {
+		if i := slices.Index([]string{hackerone.Name, bugcrowd.Name, intigriti.Name, yeswehack.Name, vulbox.Name, issuehunt.Name, gobugfree.Name, inspectiv.Name, cyberbay.Name}, name); i >= 0 {
 			return i
 		}
 		return 99

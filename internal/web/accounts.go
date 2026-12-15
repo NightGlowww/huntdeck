@@ -81,11 +81,11 @@ type restartState struct {
 }
 
 // accountGroups are the groups' keys in order, platforms first.
-var accountGroups = []string{config.GroupHackerOne, config.GroupBugcrowd, config.GroupIntigriti, config.GroupYesWeHack, config.GroupVulBox, config.GroupIssueHunt, config.GroupGObugfree, config.GroupInspectiv,
+var accountGroups = []string{config.GroupHackerOne, config.GroupBugcrowd, config.GroupIntigriti, config.GroupYesWeHack, config.GroupVulBox, config.GroupIssueHunt, config.GroupGObugfree, config.GroupInspectiv, config.GroupCyberBay,
 	config.GroupHuntMail, config.GroupNetwork, config.GroupPojia, config.GroupScan, config.GroupJev}
 
 // accountPlatforms are the groups that are platforms, polled once saved.
-var accountPlatforms = []string{config.GroupHackerOne, config.GroupBugcrowd, config.GroupIntigriti, config.GroupYesWeHack, config.GroupVulBox, config.GroupIssueHunt, config.GroupGObugfree, config.GroupInspectiv}
+var accountPlatforms = []string{config.GroupHackerOne, config.GroupBugcrowd, config.GroupIntigriti, config.GroupYesWeHack, config.GroupVulBox, config.GroupIssueHunt, config.GroupGObugfree, config.GroupInspectiv, config.GroupCyberBay}
 
 // settingsTabOf keeps application preferences easy to reach without moving
 // established platform/service links out of the Accounts tab.

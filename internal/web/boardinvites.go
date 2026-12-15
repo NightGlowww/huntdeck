@@ -21,6 +21,7 @@ var acceptURLs = map[string]string{
 	"intigriti": "https://app.intigriti.com/researcher/programs/invites-and-applications",
 	"vulbox":    "https://user.vulbox.com/InfoCenter/receive",
 	"gobugfree": "https://app.gobugfree.com/engagements",
+	"cyberbay":  "https://community.cyberbay.tech/bounty/list?type=invited",
 }
 
 // boardInvites is the Invites box.

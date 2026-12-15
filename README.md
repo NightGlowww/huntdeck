@@ -165,12 +165,13 @@ scope tracker, on this machine with Docker Compose, then check it works.
 | IssueHunt | User API key from Preferences › API, or public-program mode | Official REST API (`api.issuehunt.io`) |
 | GObugfree | Email, password and authenticator secret, `GBF_TOKEN`, or public-program mode | The API (`app.gobugfree.com`) and Keycloak OAuth / login browser |
 | Inspectiv | Email and password, or `INS_TOKEN` (40-hex DRF token) | The researcher DRF API (`api.bounty.inspectiv.com`), signed in via browser/VNC or token |
+| CyberBay | Email or `+<country>-<phone>`, password, and optional authenticator secret, or `CB_TOKEN` (`accessToken` or `Cookie`) | The API (`api.cyberbay.tech`) and login browser (`community.cyberbay.tech`) |
 | Anything else | A script of yours that writes a JSON document | [Custom sources](docs/custom-sources.md) |
 
 Your own reports (Reports, Analytics) come with the HackerOne token, the
 Bugcrowd login, the Intigriti website login, the VulBox login/session (CNY),
-the IssueHunt API key (JPY), the GObugfree login/token (CHF/EUR/USD) and the
-Inspectiv login/token (USD); YesWeHack's aren't read yet.
+the IssueHunt API key (JPY), the GObugfree login/token (CHF/EUR/USD), the
+Inspectiv login/token (USD) and the CyberBay login/token; YesWeHack's aren't read yet.
 
 Programs that aren't on any platform can be added by hand (**Add program** on
 Programs). Where HuntDeck reads a platform's website rather than an official

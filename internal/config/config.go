@@ -146,6 +146,7 @@ type Config struct {
 	IssueHunt IssueHunt
 	GObugfree GObugfree
 	Inspectiv Inspectiv
+	CyberBay  CyberBay
 	// HuntMail is the user's HuntMail inbox, read by the Email page.
 	HuntMail HuntMail
 	// HUNTDECK_SOURCES: platforms HuntDeck has no client for, read from
@@ -289,6 +290,22 @@ type Inspectiv struct {
 
 // Enabled reports whether Inspectiv should be polled.
 func (i Inspectiv) Enabled() bool { return i.Email != "" || i.Token != "" }
+
+// CyberBay holds CyberBay credentials and polling settings. CyberBay's
+// invited and program listings require an account or token.
+type CyberBay struct {
+	Email         string        // CB_EMAIL: email or +<country>-<phone>
+	Password      Secret        // CB_PASSWORD
+	TOTPSecret    Secret        // CB_TOTP_SECRET: optional base32 TOTP secret for 2FA
+	Token         Secret        // CB_TOKEN: accessToken, "Bearer <tok>", or "Cookie: ..."
+	FullInterval  time.Duration // CB_FULL_INTERVAL
+	QuickInterval time.Duration // CB_QUICK_INTERVAL
+	Rate          float64       // CB_RATE
+	Concurrency   int           // CB_CONCURRENCY
+}
+
+// Enabled reports whether CyberBay should be polled.
+func (c CyberBay) Enabled() bool { return c.Email != "" || c.Token != "" }
 
 // HuntMail is the user's HuntMail inbox: a catch-all for hunting on their
 // own Cloudflare account (https://github.com/mdpsec/huntmail). Its address
@@ -578,6 +595,17 @@ func Load(src Source) (Config, error) {
 		Concurrency:   r.int("INS_CONCURRENCY", 2, 1, 4),
 	}
 
+	cfg.CyberBay = CyberBay{
+		Email:         r.get("CB_EMAIL", ""),
+		Password:      Secret(r.get("CB_PASSWORD", "")),
+		TOTPSecret:    Secret(r.get("CB_TOTP_SECRET", "")),
+		Token:         Secret(r.get("CB_TOKEN", "")),
+		FullInterval:  r.duration("CB_FULL_INTERVAL", 6*time.Hour),
+		QuickInterval: r.duration("CB_QUICK_INTERVAL", 30*time.Minute),
+		Rate:          r.float("CB_RATE", 1.5, 0.1, 5),
+		Concurrency:   r.int("CB_CONCURRENCY", 2, 1, 4),
+	}
+
 	cfg.HuntMail = HuntMail{URL: Secret(strings.TrimSpace(r.get("HUNTMAIL_URL", ""))), Key: Secret(strings.TrimSpace(r.get("HUNTMAIL_API_KEY", "")))}
 	if h := cfg.HuntMail; (h.URL == "") != (h.Key == "") {
 		r.errs = append(r.errs, errors.New("HUNTMAIL_URL and HUNTMAIL_API_KEY must be set together"))
@@ -720,6 +748,7 @@ func readOnlyConflicts(cfg Config) []error {
 		{cfg.IssueHunt.Enabled(), "IssueHunt credentials (IH_*)"},
 		{cfg.GObugfree.Enabled(), "GObugfree credentials (GBF_*)"},
 		{cfg.Inspectiv.Enabled(), "Inspectiv credentials (INS_*)"},
+		{cfg.CyberBay.Enabled(), "CyberBay credentials (CB_*)"},
 		{cfg.VNC, "HUNTDECK_VNC"},
 		{cfg.Proxy != nil, "HUNTDECK_PROXY"},
 		{len(cfg.Sources.List) > 0, "HUNTDECK_SOURCES"},
@@ -887,6 +916,12 @@ func Check(cfg Config) error {
 	}
 	if i := cfg.Inspectiv; (i.Email == "") != (i.Password == "") {
 		errs = append(errs, errors.New("INS_EMAIL and INS_PASSWORD must be set together"))
+	}
+	if c := cfg.CyberBay; (c.Email == "") != (c.Password == "") {
+		errs = append(errs, errors.New("CB_EMAIL and CB_PASSWORD must be set together"))
+	}
+	if c := cfg.CyberBay; c.TOTPSecret != "" && c.Email == "" {
+		errs = append(errs, errors.New("CB_TOTP_SECRET needs CB_EMAIL and CB_PASSWORD"))
 	}
 	return errors.Join(errs...)
 }

@@ -26,6 +26,8 @@ start) stay compatible within a major version.
   - Added the **Per report** tile on Analytics (`earned_per_report` and `earned_per_non_duplicate`) and reordered total tiles for tablet and phone layouts.
 - **Optional Cloudflare Turnstile Pre-Clearance (`HUNTDECK_TURNSTILE_SITEKEY`)**:
   - Support optional Turnstile pre-clearance (off unless configured) when an instance's API sits behind Turnstile.
+- **CyberBay Platform Support (`platform/cyberbay`, `CB_*`, `cb`)**:
+  - Added full CyberBay platform integration across programs, scope, invites (`participate`), terms/rules acceptance, researcher standing, program stats, and own reports/payout transactions, with direct/TOTP/browser login (`community.cyberbay.tech`) or `CB_TOKEN` (`accessToken` / `Cookie`), `cb` CLI/URL alias, Settings › Accounts, OpenAPI, MCP tools, and Chinese i18n.
 
 ### Changed
 
@@ -46,6 +48,8 @@ start) stay compatible within a major version.
 - **Website Login & Bugcrowd Okta Passkey Handling (`browser`, `weblogin`, `bugcrowd`)**:
   - Keep pre-filled matching email inputs and clear mismatched ones instead of failing with `"the field doesn't hold what was typed"`.
   - Automatically select `"Verify with something else"` and authenticator TOTP when Bugcrowd's Okta login prompts for a passkey first, instead of timing out.
+- **GObugfree Report Sync, Scope Extraction & Rules Parsing (`platform/gobugfree`, `store`, `web`)**:
+  - Fixed GObugfree report detail sync (timeline, comments, milestones, and opt-in write-ups via `/reports/{id}` with SSR HTML fallback), structured scope target extraction, rules of engagement classification, and synced-empty report UI handling.
 
 ### Security
 

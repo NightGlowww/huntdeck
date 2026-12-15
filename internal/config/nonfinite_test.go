@@ -18,6 +18,7 @@ func TestRequestRatesMustBeFinite(t *testing.T) {
 		{"IH_RATE", func(c Config) float64 { return c.IssueHunt.Rate }},
 		{"GBF_RATE", func(c Config) float64 { return c.GObugfree.Rate }},
 		{"INS_RATE", func(c Config) float64 { return c.Inspectiv.Rate }},
+		{"CB_RATE", func(c Config) float64 { return c.CyberBay.Rate }},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

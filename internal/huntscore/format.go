@@ -48,6 +48,8 @@ func platformLabel(name string) string {
 		return "GObugfree"
 	case "inspectiv":
 		return "Inspectiv"
+	case "cyberbay":
+		return "CyberBay"
 	}
 	return name
 }

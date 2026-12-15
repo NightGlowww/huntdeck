@@ -125,6 +125,9 @@ func TestLoadErrors(t *testing.T) {
 		{"ins rate too high", map[string]string{"INS_RATE": "10"}, []string{"INS_RATE"}},
 		{"ins concurrency", map[string]string{"INS_CONCURRENCY": "9"}, []string{"INS_CONCURRENCY"}},
 		{"ins interval too short", map[string]string{"INS_QUICK_INTERVAL": "10s"}, []string{"INS_QUICK_INTERVAL"}},
+		{"cb rate too high", map[string]string{"CB_RATE": "10"}, []string{"CB_RATE"}},
+		{"cb concurrency", map[string]string{"CB_CONCURRENCY": "9"}, []string{"CB_CONCURRENCY"}},
+		{"cb interval too short", map[string]string{"CB_QUICK_INTERVAL": "10s"}, []string{"CB_QUICK_INTERVAL"}},
 		{"bad proxy", map[string]string{"HUNTDECK_PROXY": "127.0.0.1:8080"}, []string{"HUNTDECK_PROXY"}},
 		{"bad time zone", map[string]string{"HUNTDECK_TIMEZONE": "Brisbane"}, []string{"HUNTDECK_TIMEZONE"}},
 		{"local time zone", map[string]string{"HUNTDECK_TIMEZONE": "Local"}, []string{"HUNTDECK_TIMEZONE"}},
@@ -380,6 +383,47 @@ func TestInspectivConfig(t *testing.T) {
 	}
 }
 
+func TestCyberBayConfig(t *testing.T) {
+	cfg, err := Load(source(nil, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cb := cfg.CyberBay
+	if cb.Enabled() || cb.FullInterval != 6*time.Hour || cb.QuickInterval != 30*time.Minute || cb.Rate != 1.5 || cb.Concurrency != 2 {
+		t.Errorf("defaults: %+v", cb)
+	}
+	for _, tt := range []struct {
+		name string
+		env  map[string]string
+	}{
+		{"token", map[string]string{"CB_TOKEN": "tok-abc"}},
+		{"login", map[string]string{"CB_EMAIL": "hunter@example.com", "CB_PASSWORD": "p#ss$word!", "CB_TOTP_SECRET": "JBSWY3DPEHPK3PXP"}},
+	} {
+		cfg, err := Load(source(tt.env, nil))
+		if err != nil {
+			t.Fatalf("%s: %v", tt.name, err)
+		}
+		if !cfg.CyberBay.Enabled() {
+			t.Errorf("%s: not enabled", tt.name)
+		}
+	}
+	cfg, err = Load(source(map[string]string{
+		"CB_EMAIL": "+86-13800138000", "CB_PASSWORD": "p#ss$word!", "CB_TOTP_SECRET": "JBSWY3DPEHPK3PXP",
+		"CB_TOKEN": "Bearer tok-xyz", "CB_RATE": "2", "CB_CONCURRENCY": "3", "CB_FULL_INTERVAL": "12h",
+	}, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cb = cfg.CyberBay
+	if cb.Email != "+86-13800138000" || cb.Password.Reveal() != "p#ss$word!" || cb.TOTPSecret.Reveal() != "JBSWY3DPEHPK3PXP" ||
+		cb.Token.Reveal() != "Bearer tok-xyz" || cb.Rate != 2 || cb.Concurrency != 3 || cb.FullInterval != 12*time.Hour {
+		t.Errorf("parsed: %+v", cb)
+	}
+	if out := fmt.Sprintf("%+v", cb); strings.Contains(out, "p#ss$word!") || strings.Contains(out, "tok-xyz") || strings.Contains(out, "JBSWY3DPEHPK3PXP") {
+		t.Errorf("secret printed: %s", out)
+	}
+}
+
 func TestSecretNeverPrints(t *testing.T) {
 	s := Secret("tok-xyz")
 	var buf bytes.Buffer
@@ -409,6 +453,8 @@ func TestReadOnly(t *testing.T) {
 		{map[string]string{"HUNTDECK_READ_ONLY": "1", "GBF_TOKEN": "tok"}, []string{"GBF_*"}},
 		{map[string]string{"HUNTDECK_READ_ONLY": "1", "INS_TOKEN": "tok"}, []string{"INS_*"}},
 		{map[string]string{"HUNTDECK_READ_ONLY": "1", "INS_EMAIL": "me@example.com", "INS_PASSWORD": "p"}, []string{"INS_*"}},
+		{map[string]string{"HUNTDECK_READ_ONLY": "1", "CB_TOKEN": "tok"}, []string{"CB_*"}},
+		{map[string]string{"HUNTDECK_READ_ONLY": "1", "CB_EMAIL": "me@example.com", "CB_PASSWORD": "p"}, []string{"CB_*"}},
 		{map[string]string{"HUNTDECK_READ_ONLY": "1", "HUNTMAIL_URL": "https://mail.example.workers.dev/0123456789abcdef", "HUNTMAIL_API_KEY": "k"}, []string{"HUNTMAIL_URL"}},
 		{map[string]string{"H1_USERNAME": "u", "H1_TOKEN": "t"}, nil},
 	}

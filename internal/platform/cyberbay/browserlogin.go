@@ -16,7 +16,7 @@ import (
 
 const who = "cyberbay: website login"
 
-var errRecaptchaChallenge = errors.New("reCAPTCHA challenge appeared; open Settings > Browser to complete sign-in, or set CYBERBAY_TOKEN")
+var errRecaptchaChallenge = errors.New("reCAPTCHA challenge appeared; open Settings > Browser to complete sign-in, or set CB_TOKEN")
 
 // browserSignInLocked runs the Chrome sign-in through weblogin.History,
 // protecting any existing working sessionjar and accessToken with
@@ -101,7 +101,7 @@ func (c *Client) browserLogin(ctx context.Context) error {
 		Refused: func(msg, after string) error {
 			low := strings.ToLower(msg)
 			if strings.Contains(low, "captcha") || strings.Contains(low, "recaptcha") {
-				return fmt.Errorf("%s: %s; open Settings > Browser to complete sign-in, or set CYBERBAY_TOKEN", who, msg)
+				return fmt.Errorf("%s: %s; open Settings > Browser to complete sign-in, or set CB_TOKEN", who, msg)
 			}
 			return &weblogin.Rejection{Who: who, Msg: msg + " (after " + cmp.Or(after, "the start") + ")"}
 		},

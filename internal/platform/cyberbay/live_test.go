@@ -14,9 +14,9 @@ func TestLivePublicSmoke(t *testing.T) {
 		t.Skip("set HUNTDECK_LIVE_TESTS=1 to run live CyberBay smoke tests")
 	}
 	c, err := New(Options{
-		Token:    os.Getenv("CYBERBAY_TOKEN"),
-		Email:    os.Getenv("CYBERBAY_EMAIL"),
-		Password: os.Getenv("CYBERBAY_PASSWORD"),
+		Token:    os.Getenv("CB_TOKEN"),
+		Email:    os.Getenv("CB_EMAIL"),
+		Password: os.Getenv("CB_PASSWORD"),
 		Rate:     1,
 	})
 	if err != nil {

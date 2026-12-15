@@ -43,6 +43,7 @@ func TestPaletteContrast(t *testing.T) {
 		{"pf-issuehunt", "surface"}, {"pf-issuehunt", "bg"},
 		{"pf-gobugfree", "surface"}, {"pf-gobugfree", "bg"},
 		{"pf-inspectiv", "surface"}, {"pf-inspectiv", "bg"},
+		{"pf-cyberbay", "surface"}, {"pf-cyberbay", "bg"},
 	}
 	for name, vars := range palettes {
 		if _, ok := vars["pf-hackenproof"]; !ok {

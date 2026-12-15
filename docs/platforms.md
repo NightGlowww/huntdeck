@@ -115,6 +115,15 @@ What HuntDeck reads from each platform, and how.
   paste `INS_TOKEN` (the 40-hex token from `localStorage`). Bounties and
   reports are stored in USD (`$`), with program stats including company
   introductions, start dates, and reward tables.
+- **CyberBay** uses the API behind `community.cyberbay.tech`
+  (`api.cyberbay.tech`, `/userservice/*`, `/bountyservice/*`, and
+  `/rewardservice/*`). Authenticate with your email or `+<country>-<phone>` and
+  password (`CB_EMAIL`, `CB_PASSWORD`, optional `CB_TOTP_SECRET` — via direct
+  sign-in or the login browser; open Settings › Browser to solve any reCAPTCHA
+  live), or paste `CB_TOKEN` (`accessToken` or `Cookie` header from your
+  browser). Pending invitations and program rules/terms can be accepted from
+  HuntDeck (`participate` / `instruction`). Bounties, program stats, standing,
+  and reports are stored in the program/payout currency (typically `USD`).
 - **Your own reports** are read in polls, at most once an hour (Settings ›
   Polling switches them off per platform). HackerOne: the Hacker API's list
   of your reports (100 a page), a report's activities when it changed, and
@@ -151,7 +160,11 @@ What HuntDeck reads from each platform, and how.
   (metadata and bounties only). Inspectiv reads your submissions list and
   payout transactions (`/submissions/list/`, `/transactions/list/`,
   `/transactions/researcher-pending/`, metadata and USD payout dates/statuses
-  only; never `/submissions/{uuid}/` or `/threads/{uuid}/`).
+  only; never `/submissions/{uuid}/` or `/threads/{uuid}/`). CyberBay reads your
+  submitted reports (`/bountyservice/reports`), payout transactions
+  (`/rewardservice/payment/transactions`), comments, and unique-issue metadata
+  (plus opt-in write-ups when enabled in Settings › Reports; internal notes are
+  never kept).
 - **Other platforms** (HackenProof, Immunefi, a company's own portal…) can be
   added as custom sources: a script of yours reads the platform and writes a
   JSON document, which HuntDeck polls (`HUNTDECK_SOURCES`;

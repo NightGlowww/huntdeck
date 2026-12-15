@@ -40,6 +40,7 @@ const (
 	GroupIssueHunt = "issuehunt"
 	GroupGObugfree = "gobugfree"
 	GroupInspectiv = "inspectiv"
+	GroupCyberBay  = "cyberbay"
 	GroupHuntMail  = "huntmail"
 	GroupNetwork   = "network"
 	// GroupAI is the optional model: an OpenAI-compatible endpoint that reads
@@ -145,6 +146,16 @@ var credentialFields = []Field{
 		Help: "Instead of a login: the 40-character token from your browser, as 40 hex digits or Token <hex>."},
 	{Name: "INS_RATE", Group: GroupInspectiv, Label: "Requests per second", Kind: KindNumber, Default: "1.5", Help: "0.1 to 5."},
 	{Name: "INS_CONCURRENCY", Group: GroupInspectiv, Label: "Parallel scope fetches", Kind: KindNumber, Default: "2", Help: "1 to 4."},
+
+	{Name: "CB_EMAIL", Group: GroupCyberBay, Label: "Email or phone", Kind: KindText,
+		Help: "Email or +<country>-<phone>. Signs in via community.cyberbay.tech in the login browser (open Settings › Browser to solve any reCAPTCHA live)."},
+	{Name: "CB_PASSWORD", Group: GroupCyberBay, Label: "Password", Kind: KindSecret},
+	{Name: "CB_TOTP_SECRET", Group: GroupCyberBay, Label: "2FA secret", Kind: KindSecret,
+		Help: "The authenticator app's secret (base32), if 2FA is on."},
+	{Name: "CB_TOKEN", Group: GroupCyberBay, Label: "API token", Kind: KindSecret,
+		Help: "Instead of a login: the accessToken or Cookie header from your browser."},
+	{Name: "CB_RATE", Group: GroupCyberBay, Label: "Requests per second", Kind: KindNumber, Default: "1.5", Help: "0.1 to 5."},
+	{Name: "CB_CONCURRENCY", Group: GroupCyberBay, Label: "Parallel scope fetches", Kind: KindNumber, Default: "2", Help: "1 to 4."},
 
 	{Name: "HUNTMAIL_URL", Group: GroupHuntMail, Label: "Address", Kind: KindSecret,
 		Help: "Your HuntMail's address with its base path, as its setup printed it: https://<worker>.<subdomain>.workers.dev/<base path>. Kept secret like the key."},

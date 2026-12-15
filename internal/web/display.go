@@ -45,6 +45,8 @@ func platformLabel(name string) string {
 		return "GObugfree"
 	case "inspectiv":
 		return "Inspectiv"
+	case "cyberbay":
+		return "CyberBay"
 	case store.Independent:
 		return "Independent"
 	}
@@ -77,6 +79,8 @@ func platformShort(name string) string {
 		return "GBF"
 	case "inspectiv":
 		return "INS"
+	case "cyberbay":
+		return "CB"
 	case store.Independent:
 		return "IND"
 	}

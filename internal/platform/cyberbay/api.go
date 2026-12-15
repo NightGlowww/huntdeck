@@ -312,7 +312,7 @@ func (c *Client) directSignInLocked(ctx context.Context) error {
 
 		if strings.Contains(msg, "AUTH_FORCE_VERIFY_2FA") && attempt == 0 {
 			if c.totpSecret == "" {
-				rej := &weblogin.Rejection{Who: who, Msg: "2FA required (AUTH_FORCE_VERIFY_2FA); set CYBERBAY_TOTP_SECRET"}
+				rej := &weblogin.Rejection{Who: who, Msg: "2FA required (AUTH_FORCE_VERIFY_2FA); set CB_TOTP_SECRET"}
 				c.setDirectStuck(rej)
 				c.cred.Refused(rej.Error(), true)
 				return rej

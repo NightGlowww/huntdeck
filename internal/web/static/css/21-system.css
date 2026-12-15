@@ -171,6 +171,7 @@ table.glance tbody tr:hover td { background: var(--row-hover); }
 .mpf-dot.ih { background: var(--pf-issuehunt); }
 .mpf-dot.gbf { background: var(--pf-gobugfree); }
 .mpf-dot.ins { background: var(--pf-inspectiv); }
+.mpf-dot.cb { background: var(--pf-cyberbay); }
 
 /* Visual HuntScore panel (#huntscore) */
 .mscore-wrap { display: grid; gap: 18px; }

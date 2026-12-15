@@ -29,6 +29,8 @@ func TestSources(t *testing.T) {
 		{"taken gbf alias", "gbf=/data/x.json", nil, "taken by a platform"},
 		{"taken inspectiv name", "inspectiv=/data/x.json", nil, "taken by a platform"},
 		{"taken ins alias", "ins=/data/x.json", nil, "taken by a platform"},
+		{"taken cyberbay name", "cyberbay=/data/x.json", nil, "taken by a platform"},
+		{"taken cb alias", "cb=/data/x.json", nil, "taken by a platform"},
 		{"bad name", "in_spectiv=/data/x.json", nil, "lowercase letters"},
 		{"twice", "a1=/data/a.json a1=/data/b.json", []CustomSource{{"a1", "/data/a.json"}}, "named twice"},
 	} {

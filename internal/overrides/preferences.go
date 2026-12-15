@@ -98,6 +98,7 @@ func pollingValues(c config.Config) map[string]scheduleValue {
 		config.GroupIssueHunt: makeValue(c.IssueHunt.QuickInterval, c.IssueHunt.FullInterval),
 		config.GroupGObugfree: makeValue(c.GObugfree.QuickInterval, c.GObugfree.FullInterval),
 		config.GroupInspectiv: makeValue(c.Inspectiv.QuickInterval, c.Inspectiv.FullInterval),
+		config.GroupCyberBay:  makeValue(c.CyberBay.QuickInterval, c.CyberBay.FullInterval),
 	}
 }
 

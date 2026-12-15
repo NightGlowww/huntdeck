@@ -43,6 +43,10 @@ var seedRawFields = map[string][]string{
 		"startsOn", "endsOn", "badges", "logoUrl", "updatedAt"},
 	"inspectiv": {"uuid", "name", "active", "frozen", "critical", "high", "medium", "low", "domains",
 		"logo", "created", "updated"},
+	"cyberbay": {"bountyId", "type", "status", "entry", "currency", "ceiling", "description", "sitesCount",
+		"totalVerified", "openingFrom8601", "openingTo8601", "publicOpenAt8601", "updatedAt8601", "timezone", "tags",
+		"amount.low", "amount.medium", "amount.high", "amount.critical",
+		"corporate.corporateId", "corporate.name", "corporate.description", "corporate.status", "corporate.type", "corporate.websiteMain"},
 }
 
 // seedRaw is the seed's raw column: for each platform, a JSON object of

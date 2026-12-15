@@ -70,7 +70,7 @@ func (reportForm) Severities() []struct{ Key, Label string } { return reportSeve
 // reportFormPlatforms are the platforms a report can be added for: the
 // four, HackenProof (whose reports HuntDeck doesn't read), extra platforms,
 // programs added by hand, and anywhere else.
-var reportFormPlatforms = []string{"hackerone", "bugcrowd", "intigriti", "yeswehack", "hackenproof", "vulbox", "issuehunt", "gobugfree", "inspectiv", "independent", "other"}
+var reportFormPlatforms = []string{"hackerone", "bugcrowd", "intigriti", "yeswehack", "hackenproof", "vulbox", "issuehunt", "gobugfree", "inspectiv", "cyberbay", "independent", "other"}
 
 const paymentRows = 3
 
