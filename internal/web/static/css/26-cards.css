@@ -41,7 +41,11 @@
   table.cards td[data-label]::before { content: attr(data-label); color: var(--muted); font: 500 calc(11px * var(--fs, 1)) var(--sans); flex: none; }
   /* A badge value (state, project, type, verdict) is already a pill: the cell around it
      drops its own border so the card doesn't show a pill inside a pill. */
-  table.cards td[data-label]:has(> :is(.chip, .rstate, .verdict, .tag, .ptag):only-child) { border-color: transparent; background: transparent; padding: 2px 0; gap: 6px; }
+  table.cards td[data-label]:has(> .chip:only-child),
+  table.cards td[data-label]:has(> .rstate:only-child),
+  table.cards td[data-label]:has(> .verdict:only-child),
+  table.cards td[data-label]:has(> .tag:only-child),
+  table.cards td[data-label]:has(> .ptag:only-child) { border-color: transparent; background: transparent; padding: 2px 0; gap: 6px; }
 }
 
 /* Mobile shell alignment, comfortable touch targets, and horizontally scrollable rails. */
