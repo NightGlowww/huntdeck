@@ -39,7 +39,8 @@
 .qkind { flex: none; padding: 2px 6px; border-radius: 4px; background: var(--surface-3); color: var(--text-2); font: 600 calc(10.5px * var(--fs, 1))/16px var(--mono); letter-spacing: .02em; text-transform: uppercase; }
 html[lang="zh"] .qkind { font-family: var(--sans); letter-spacing: 0; text-transform: none; }
 .qtags { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; min-width: 0; }
-.qtag { display: inline-flex; align-items: center; padding: 3px 8px; border-radius: var(--radius-badge); border: 1px solid transparent; background: var(--surface-3); color: var(--text-2); font-size: calc(11.5px * var(--fs, 1)); font-weight: 550; line-height: 1.35; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.qtags:empty { display: none; }
+.qtag { display: inline-flex; align-items: center; max-width: 100%; padding: 3px 8px; border-radius: var(--radius-badge); border: 1px solid transparent; background: var(--surface-3); color: var(--text-2); font-size: calc(11.5px * var(--fs, 1)); font-weight: 550; line-height: 1.35; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .qtag.tag-money { background: var(--good-weak); border-color: color-mix(in srgb, var(--good) 20%, transparent); color: var(--good); font-weight: 600; }
 .qtag.tag-money-est { background: var(--surface-2); border-color: var(--border-2); border-style: dashed; color: var(--text-2); }
 .qtag.tag-fresh { background: var(--accent-weak); border-color: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent); }
@@ -66,6 +67,11 @@ html[lang="zh"] .qkind { font-family: var(--sans); letter-spacing: 0; text-trans
 .score-evidence p { flex-basis: 100%; margin: 0; color: var(--muted); }
 .score-cohorts { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 0; margin: 6px 0 0; list-style: none; color: var(--muted); font-size: calc(11px * var(--fs, 1)); }
 .qstrip .qtarget-link { min-width: 0; overflow-wrap: anywhere; }
+
+/* Queue filter chips scale with --fs without clipping and keep clear active affordance. */
+.queue-filters .chip { min-height: 28px; height: auto; padding: 5px 11px; }
+.queue-filters .chip.on { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent); }
+
 @media (max-width: 700px) {
   .queue-lead { margin-bottom: 8px; }
   .queue-lead .lead { margin-bottom: 4px; font-size: calc(12.5px * var(--fs, 1)); line-height: 1.45; }
@@ -76,19 +82,27 @@ html[lang="zh"] .qkind { font-family: var(--sans); letter-spacing: 0; text-trans
   .score-meaning { grid-template-columns: minmax(0, 1fr); }
   .queue-filters { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; margin: 8px 0 10px; padding-bottom: 2px; }
   .queue-filters::-webkit-scrollbar { display: none; }
-  .queue-filters .chip { flex: none; min-height: 36px; padding: 0 12px; }
-  .qlist .q-prepare { min-height: 44px; padding: 0 14px; font-size: calc(13px * var(--fs, 1)); }
+  .queue-filters .chip { flex: none; min-height: 36px; padding: 6px 12px; }
+  .qlist .q-prepare { min-height: 44px; padding: 8px 14px; max-width: 100%; font-size: calc(13px * var(--fs, 1)); }
   .qlist .qtarget { display: flex; align-items: flex-start; gap: 6px; width: 100%; }
   .qlist .qtarget-link { flex: 1 1 auto; align-items: flex-start; min-width: 0; }
+  .queue-selection .link { min-height: 36px; display: inline-flex; align-items: center; }
   button.icon-btn.qcopy, .icon-btn.qcopy { width: 40px; height: 40px; min-width: 40px; min-height: 40px; }
 }
 
 .decision-selection > span { min-width: 0; overflow-wrap: anywhere; }
-.queue-selection { margin: 0 0 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.queue-selection { margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+
+/* Blocked targets table: give the target column room and let handles truncate cleanly. */
+table.qblocked th.c-prog { width: 240px; }
+table.qblocked th.c-why { width: 220px; }
+.qblocked .pn a.link { flex: 1 1 5em; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+table.qblocked td.c-target code { max-width: 100%; overflow-wrap: anywhere; }
 
 /* Explanations belong in the full-width reason area, never in the score cell. */
 table.qlist th.c-qscore { width: 100px; }
 table.qlist td { vertical-align: top; padding-block: 12px; }
+.qlist .qtarget { max-width: 100%; }
 .qlist .queue-reasons { margin: 0; }
 .qlist .why-score { margin-top: 8px; max-width: 100%; }
 .qlist .why-score > summary { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border: 1px solid var(--border); border-radius: var(--radius-badge);
@@ -109,13 +123,29 @@ table.qlist .why-score .factors .fbar { grid-column: 1 / -1; grid-row: 2; }
   table.cards.qlist td.c-qscore[data-label] { order: -1; flex: none; margin-left: auto; align-items: flex-end; }
   table.cards.qlist td.c-qscore[data-label]::before { display: none; }
   table.cards.qlist td.c-qscore .qscore-wrap { padding: 5px 10px; border: 1px solid color-mix(in srgb, var(--accent) 24%, transparent); border-radius: var(--radius-badge); background: var(--accent-weak); }
-  table.cards.qlist td.c-wide[data-label] { display: block; min-width: 0; flex-basis: 100%; }
-  table.cards.qlist td.c-wide[data-label]::before { display: block; margin-bottom: 5px; }
-  table.cards.qlist td.c-wide[data-label] { border: 0; border-top: 1px solid var(--border); border-radius: 0; background: transparent; padding: 8px 0 0; }
-  .qlist .why-score > summary { min-height: 44px; padding: 0 12px; }
+  table.cards:is(.qlist, .qblocked) td.c-wide[data-label] { display: block; min-width: 0; flex-basis: 100%; }
+  table.cards:is(.qlist, .qblocked) td.c-wide[data-label]::before { display: block; margin-bottom: 5px; }
+  table.cards:is(.qlist, .qblocked) td.c-wide[data-label] { border: 0; border-top: 1px solid var(--border); border-radius: 0; background: transparent; padding: 8px 0 0; }
+  .qblocked .pn a.link { white-space: normal; overflow-wrap: anywhere; }
+  .qlist .why-score > summary { min-height: 44px; padding: 8px 12px; }
 }
 @media (max-width: 520px) {
   .evidence-grid { grid-template-columns: minmax(0, 1fr); }
 }
+@media (max-width: 480px) {
+  .qtag { white-space: normal; overflow-wrap: anywhere; }
+  table.qlist .why-score .factors .fval { max-width: 112px; overflow-wrap: anywhere; }
+}
 
 .mw-75 { width: 75%; }
+
+/* Bar-chart readability & contrast across light/dark palettes (extends 32-reports.css). */
+.bchart { container-type: inline-size; }
+.bc-axis { fill: var(--muted); paint-order: stroke fill; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; }
+.bc-total { fill: var(--text); paint-order: stroke fill; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; }
+svg.bc-months { min-height: 18px; height: calc(18px * var(--fs, 1)); }
+.bc-months text { fill: var(--text-2); }
+.bc-col rect { transition: opacity .14s ease; }
+@container (max-width: 560px) {
+  .bc-total, .bc-axis, .bc-months text { font-size: calc(9.5px * var(--fs, 1)); }
+}

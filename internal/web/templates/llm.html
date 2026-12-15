@@ -28,7 +28,7 @@
         <button type="submit" class="small"{{if or (not .CanSave) .KeyUnavailable}} disabled{{end}}>{{T "Save settings"}}</button>
         <button type="submit" form="llm-test" class="small secondary"{{if or (not .Configured) .Restart .KeyUnavailable .Unreadable}} disabled{{end}}>{{T "Test model"}}</button>
         {{if .Configured}}<details class="acct-disconnect"><summary class="button ghost small">{{T "Turn off model"}}</summary><p class="muted small">{{T "This removes the model connection settings. Previously extracted information is kept."}}</p><button type="submit" name="disconnect" value="1" class="small secondary danger" formnovalidate{{if .KeyUnavailable}} disabled{{end}}>{{T "Turn off model"}}</button></details>{{end}}
-        {{if .Checked}}{{if .CheckError}}<span class="llm-result bad">{{T .CheckError}}</span>{{else}}<span class="llm-result ok">{{TF "Test request succeeded in %s." .CheckMS}}</span>{{end}}{{end}}
+        {{if .Checked}}{{if .CheckError}}<span class="llm-result bad" role="alert">{{T .CheckError}}</span>{{else}}<span class="llm-result ok" role="status" aria-live="polite">{{TF "Test request succeeded in %s." .CheckMS}}</span>{{end}}{{end}}
       </div>
     </form>
     <p data-config-recovery hidden><button type="button" class="linkish" data-config-reload>{{T "Reload settings"}}</button></p>

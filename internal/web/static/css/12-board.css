@@ -26,6 +26,8 @@
 .board .panel { border-radius: var(--radius-lg, var(--radius)); }
 .board .panel + .panel { margin-top: 0; }
 .board .stats { margin-bottom: 0; }
+.board .stat { min-width: 0; }
+.board .empty-state.small p:last-child { margin-bottom: 0; }
 .board .panel-head, .queue-strip .panel-head { padding: 11px 18px; background: color-mix(in srgb, var(--surface-2) 55%, var(--surface)); }
 .board .panel-head h2, .queue-strip .panel-head h2 { color: var(--text); font-size: calc(14.5px * var(--fs, 1)); font-weight: 650; letter-spacing: -0.01em; text-transform: none; }
 .board .panel-head .sub, .queue-strip .panel-head .sub { margin-right: auto; color: var(--muted); font-size: calc(12.5px * var(--fs, 1)); }
@@ -37,8 +39,8 @@
 .chipbar .sep { width: 1px; height: 18px; margin: 0 2px; background: var(--border-2); }
 .chipbar .grow { flex: 1; }
 .chipbar .fnot { width: 204px; max-width: 100%; }
-.chipbar .fnot input { height: 28px; font-size: calc(12.5px * var(--fs, 1)); }
-.fchip { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 11px; border: 1px solid var(--border-input); border-radius: 999px; background: var(--surface); color: var(--text-2); font-size: calc(12px * var(--fs, 1)); font-weight: 500; white-space: nowrap;
+.chipbar .fnot input { min-height: 28px; height: calc(28px * var(--fs, 1)); font-size: calc(12.5px * var(--fs, 1)); }
+.fchip { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; height: auto; padding: 4px 11px; border: 1px solid var(--border-input); border-radius: 999px; background: var(--surface); color: var(--text-2); font-size: calc(12px * var(--fs, 1)); font-weight: 500; white-space: nowrap;
   transition: border-color .14s ease, background-color .14s ease, color .14s ease, box-shadow .14s ease; }
 .fchip:hover { border-color: var(--accent); color: var(--text); background: var(--surface-2); }
 .fchip.on { border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: var(--accent-weak); color: var(--accent); font-weight: 600;
@@ -69,10 +71,10 @@ table.surface th:first-child, table.surface td:first-child { padding-left: 16px;
 table.surface td.asset { font-weight: 600; font-size: calc(13px * var(--fs, 1)); }
 table.surface tr:has(input.pick:checked) td { background: var(--accent-weak); }
 .kd { display: inline-block; width: 78px; padding: 1px 0; border-radius: 4px; background: var(--surface-3); color: var(--muted);
-  font: 600 calc(10.5px * var(--fs, 1))/17px var(--mono); text-align: center; text-transform: uppercase; }
+  font: 600 calc(10.5px * var(--fs, 1))/calc(17px * var(--fs, 1)) var(--mono); text-align: center; text-transform: uppercase; }
 .kd.wildcard { background: var(--accent-weak); color: var(--accent); }
 .kd.ios, .lbl.kind.ios { text-transform: none; }
-.lbl { display: inline-block; margin-right: 4px; padding: 0 6px; border-radius: 4px; background: var(--surface-3); color: var(--muted); font: 600 calc(11px * var(--fs, 1))/18px var(--mono); }
+.lbl { display: inline-block; margin-right: 4px; padding: 0 6px; border-radius: 4px; background: var(--surface-3); color: var(--muted); font: 600 calc(11px * var(--fs, 1))/calc(18px * var(--fs, 1)) var(--mono); }
 .lbl.kind { text-transform: uppercase; } .lbl.kind.wildcard { background: var(--accent-weak); color: var(--accent); }
 /* HuntScore and target scores: just the number, the same on every page. */
 .score { color: var(--accent); font: 700 calc(13px * var(--fs, 1)) var(--mono); font-variant-numeric: tabular-nums; }
@@ -166,7 +168,7 @@ tr.xl, li.xl, .dcard.xl { display: none; }
   table.surface .prog-under .pn { flex-wrap: nowrap; }
   table.surface .prog-under .pn::before { display: none; }
   table.surface .kind-under { margin-top: 5px; }
-  table.surface th.c-check { width: 38px; } table.surface th.c-score { width: 46px; } table.surface th.c-acts { width: 50px; }
+  table.surface th.c-check { width: 38px; } table.surface th.c-score { width: 46px; } table.surface th.c-acts { width: 62px; }
   table.surface th, table.surface td { padding: 10px 8px; }
   table.surface th:first-child, table.surface td:first-child { padding-left: 12px; }
   table.surface th:last-child, table.surface td:last-child { padding-right: 12px; }
@@ -209,7 +211,7 @@ td.acts .open-ext { width: 28px; height: 28px; }
   .chipbar::-webkit-scrollbar { display: none; }
   .chipgroup { flex-wrap: nowrap; flex: none; }
   .chipbar .fnot { flex: none; width: 176px; }
-  .fchip { min-height: 32px; padding: 0 12px; }
+  .fchip { min-height: 36px; padding: 5px 12px; }
   .diffs { columns: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px; }
   .dcard { margin-bottom: 0; }
   .picks li { padding: 12px 14px; }
@@ -252,9 +254,15 @@ td.acts .open-ext { width: 28px; height: 28px; }
   .qstrip .qtags { margin-top: 2px; }
 }
 @media (max-width: 700px) {
-  .qstrip .qtarget { max-width: 100%; }
+  .qstrip .qtarget { display: flex; align-items: flex-start; gap: 6px; width: 100%; max-width: 100%; }
+  .qstrip .qtarget-link { flex: 1 1 auto; align-items: flex-start; min-width: 0; }
   .qstrip .qtarget code { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
   .qstrip .qcopy { width: 38px; height: 38px; }
+}
+@media (max-width: 420px) {
+  .board .stat { padding: 12px; }
+  .board .stat .v { font-size: calc(21px * var(--fs, 1)); }
+  .qstrip .qs-prog .link { white-space: normal; overflow-wrap: anywhere; }
 }
 
 /* A long URL is one unbreakable token: at phone width it has to wrap inside its
@@ -266,8 +274,8 @@ td.acts .open-ext { width: 28px; height: 28px; }
 
 /* The kind chip is inline-block inside its cell, so it sits on the cell's
    line box and lands a few pixels below the amount in the next cell, which
-   is a flex block. An explicit line height gives both the same 18px box. */
-table.surface td.c-kind { line-height: 18px; }
+   is a flex block. An explicit line height gives both the same scaled box. */
+table.surface td.c-kind { line-height: calc(18px * var(--fs, 1)); }
 
 /* The hunt board's row actions (copy, open on the platform) are a finger's target
    on a phone and on any touch screen, not the 28px a mouse needs. */
