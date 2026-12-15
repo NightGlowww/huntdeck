@@ -207,41 +207,41 @@
   </div>
   <div class="panel-body mqueue-wrap">
     <div class="mq-arch">
-      <svg class="mq-svg" viewBox="0 0 760 128" role="img" aria-label="狩猎队列三阶段架构：候选目标 → 硬性准入闸门 → 八因子乘法评分 → 今日 Top 50 队列">
+      <svg class="mq-svg" viewBox="0 0 920 148" role="img" aria-label="狩猎队列三阶段架构：候选目标 → 硬性准入闸门 → 八因子乘法评分 → 今日 Top 50 队列">
         <defs>
           <marker id="mq-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
             <path d="M 1 2 L 8 5 L 1 8 z" fill="currentColor"/>
           </marker>
         </defs>
-        <rect class="mq-box" x="4" y="16" width="156" height="96" rx="10"/>
-        <text class="mq-kicker" x="18" y="37">输入</text>
-        <text class="mq-title" x="18" y="59">候选目标</text>
-        <text class="mq-sub" x="18" y="79">各平台所有已存</text>
-        <text class="mq-sub" x="18" y="95">范围内的目标资产</text>
+        <rect class="mq-box" x="4" y="12" width="204" height="124" rx="10"/>
+        <text class="mq-kicker" x="18" y="36">输入</text>
+        <text class="mq-title" x="18" y="62">候选目标</text>
+        <text class="mq-sub" x="18" y="87">各平台所有已存</text>
+        <text class="mq-sub" x="18" y="110">范围内的目标资产</text>
 
-        <path class="mq-arrow" d="M 164 64 L 194 64" marker-end="url(#mq-arr)"/>
+        <path class="mq-arrow" d="M 212 74 L 238 74" marker-end="url(#mq-arr)"/>
 
-        <rect class="mq-box-gate" x="198" y="16" width="170" height="96" rx="10"/>
-        <text class="mq-kicker" x="212" y="37">阶段 1</text>
-        <text class="mq-title" x="212" y="59">硬性准入闸门</text>
-        <text class="mq-sub" x="212" y="79">暂停、待接受、无范围等</text>
-        <text class="mq-sub" x="212" y="95">当前不可行动的范围不推荐</text>
+        <rect class="mq-box-gate" x="242" y="12" width="218" height="124" rx="10"/>
+        <text class="mq-kicker" x="256" y="36">阶段 1</text>
+        <text class="mq-title" x="256" y="62">硬性准入闸门</text>
+        <text class="mq-sub" x="256" y="87">暂停、待接受、无范围等</text>
+        <text class="mq-sub" x="256" y="110">当前不可行动的范围不推荐</text>
 
-        <path class="mq-arrow" d="M 372 64 L 402 64" marker-end="url(#mq-arr)"/>
+        <path class="mq-arrow" d="M 464 74 L 490 74" marker-end="url(#mq-arr)"/>
 
-        <rect class="mq-box-score" x="406" y="16" width="184" height="96" rx="10"/>
-        <text class="mq-kicker" x="420" y="37">阶段 2</text>
-        <text class="mq-title" x="420" y="59">八因子乘法评分</text>
-        <text class="mq-sub" x="420" y="79">几何加权平均 × 个人先验</text>
-        <text class="mq-sub" x="420" y="95">缺失依据使用明确的先验值</text>
+        <rect class="mq-box-score" x="494" y="12" width="226" height="124" rx="10"/>
+        <text class="mq-kicker" x="508" y="36">阶段 2</text>
+        <text class="mq-title" x="508" y="62">八因子乘法评分</text>
+        <text class="mq-sub" x="508" y="87">几何加权平均 × 个人先验</text>
+        <text class="mq-sub" x="508" y="110">缺失依据使用明确的先验值</text>
 
-        <path class="mq-arrow" d="M 594 64 L 624 64" marker-end="url(#mq-arr)"/>
+        <path class="mq-arrow" d="M 724 74 L 750 74" marker-end="url(#mq-arr)"/>
 
-        <rect class="mq-box-out" x="628" y="16" width="128" height="96" rx="10"/>
-        <text class="mq-badge" x="642" y="37">阶段 3</text>
-        <text class="mq-title" x="642" y="59">今日 Top 50</text>
-        <text class="mq-sub" x="642" y="79">首页前 5 · 队列 50 条</text>
-        <text class="mq-sub" x="642" y="95">支持 4 种拆解视图</text>
+        <rect class="mq-box-out" x="754" y="12" width="162" height="124" rx="10"/>
+        <text class="mq-badge" x="768" y="36">阶段 3</text>
+        <text class="mq-title" x="768" y="62">今日 Top 50</text>
+        <text class="mq-sub" x="768" y="87">首页前 5 · 队列 50 条</text>
+        <text class="mq-sub" x="768" y="110">支持 4 种拆解视图</text>
       </svg>
     </div>
 
@@ -251,42 +251,42 @@
         <div class="mfactors">
           <div class="mfactor-row">
             <div class="mfactor-top"><span class="mfactor-name">质量</span><span class="mfactor-wt">24% · w=0.24</span></div>
-            <div class="mfactor-track"><div class="mfactor-fill 100"></div></div>
+            <div class="mfactor-track"><div class="mfactor-fill mw-100"></div></div>
             <p class="mfactor-desc">将狩猎评分（<code>huntscore-v4</code>）的非新鲜度分项按剩余权重归一化；完全缺失质量时使用 45/100。</p>
           </div>
           <div class="mfactor-row">
             <div class="mfactor-top"><span class="mfactor-name">金额</span><span class="mfactor-wt">22% · w=0.22</span></div>
-            <div class="mfactor-track"><div class="mfactor-fill 83"></div></div>
+            <div class="mfactor-track"><div class="mfactor-fill mw-83"></div></div>
             <p class="mfactor-desc">根据目标赏金资格、严重程度上限与赏金表解析结果取证；已知典型（平均）赏金时，与最高情形各占一半。统一赏金表或精确匹配的资产/档位可直接认定，未匹配目标的多档位项目整体上限仍视为未确认的目标依据，按 0.35 计。仅高危与严重级别发放赏金乘 0.85，已运营一段时间的付费项目若近 90 天无任何支出乘 0.65。支持的币种使用固定的近似美元换算；未知单位不当作美元，已记录的零赏金也不等于缺失数据。</p>
           </div>
           <div class="mfactor-row">
             <div class="mfactor-top"><span class="mfactor-name">速度</span><span class="mfactor-wt">12% · w=0.12</span></div>
-            <div class="mfactor-track"><div class="mfactor-fill 50"></div></div>
+            <div class="mfactor-track"><div class="mfactor-fill mw-50"></div></div>
             <p class="mfactor-desc">在同平台、同口径下按项目比较接受或响应用时：优先用项目自身的已接受报告中位数，否则用较新的公开分诊、验证或首次响应时间（理由中会写明口径）。少于 3 个有数据项目时采用中性排名，并明确显示未知依据。</p>
           </div>
           <div class="mfactor-row">
             <div class="mfactor-top"><span class="mfactor-name">重复</span><span class="mfactor-wt">16% · w=0.16</span></div>
-            <div class="mfactor-track"><div class="mfactor-fill 75"></div></div>
+            <div class="mfactor-track"><div class="mfactor-fill mw-75"></div></div>
             <p class="mfactor-desc">四个拥挤度信号，各自相对范围规模并在同平台按项目排名：披露数、近 90 天报告数、研究者数与已知问题数，按 <code>0.70 × 最拥挤 + 0.30 × 平均</code> 合成。只有 30 天内完整同步过，零披露才算已观测；缺少覆盖不代表竞争少。</p>
           </div>
           <div class="mfactor-row">
             <div class="mfactor-top"><span class="mfactor-name">新鲜度</span><span class="mfactor-wt">10% · w=0.10</span></div>
-            <div class="mfactor-track"><div class="mfactor-fill 35"></div></div>
+            <div class="mfactor-track"><div class="mfactor-fill mw-35"></div></div>
             <p class="mfactor-desc">已知目标日期按 21 天半衰期衰减；缺失或未来日期使用 0.5，不获得新目标加成。</p>
           </div>
           <div class="mfactor-row">
             <div class="mfactor-top"><span class="mfactor-name">攻击面</span><span class="mfactor-wt">7% · w=0.07</span></div>
-            <div class="mfactor-track"><div class="mfactor-fill 30"></div></div>
+            <div class="mfactor-track"><div class="mfactor-fill mw-30"></div></div>
             <p class="mfactor-desc">按资产类型衡量攻击面广度（<code>通配符 &gt; 网段 &gt; 移动应用 &gt; 域名 &gt; IP &gt; URL</code>），偏向更广或更丰富的入口而非单个端点。</p>
           </div>
           <div class="mfactor-row">
             <div class="mfactor-top"><span class="mfactor-name">就绪度</span><span class="mfactor-wt">9% · w=0.09</span></div>
-            <div class="mfactor-track"><div class="mfactor-fill 35"></div></div>
+            <div class="mfactor-track"><div class="mfactor-fill mw-35"></div></div>
             <p class="mfactor-desc">反映已记录的准备条件：未知或待核对参与条件为 0.7，待申请凭据为 0.7，仅限手工为 0.5，已退出平台标准为 0.75，反复暂停/开放再乘 0.8；你自己的研究者数据显示低于 Signal 门槛时再乘 0.35。这些并不表示个人资格已获确认。</p>
           </div>
           <div class="mfactor-row">
             <div class="mfactor-top"><span class="mfactor-name">个人先验</span><span class="mfactor-wt">无历史时 ×0.75</span></div>
-            <div class="mfactor-track"><div class="mfactor-fill prior 75"></div></div>
+            <div class="mfactor-track"><div class="mfactor-fill prior mw-75"></div></div>
             <p class="mfactor-desc">将个人有效/总报告数（你的报告与项目自身的统计合并，不重复计数）向 25% 的先验收缩，先验权重相当于 4 份报告：<code>0.50 + 0.50 × 命中率 ÷ (命中率 + 0.25)</code>。无个人历史时为 0.75，最终分数保持在 0–100。若要求身份验证而你尚未满足，或报告额度已用尽，研究者数据会直接把目标挡在队列之外。</p>
           </div>
         </div>

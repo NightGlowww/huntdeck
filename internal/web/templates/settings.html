@@ -12,7 +12,7 @@
 <section class="panel" id="platforms">
   <div class="panel-head"><h2>{{T "Platforms"}}<span class="count">{{len .Platforms}}</span></h2><span class="aside">{{if .CanSave}}<a class="link" href="/settings?tab=accounts">{{T "Manage platform connections"}}</a>{{else}}{{T "Connection settings are managed by the owner."}}{{end}}</span></div>
   {{if .Platforms}}
-  <form method="post" action="/settings/platform" id="sched">{{range .Platforms}}<input type="hidden" name="platform" value="{{.Name}}">{{with .Web}}<input type="hidden" name="web" value="{{.Name}}">{{end}}{{with .Reports}}<input type="hidden" name="reports" value="{{.Name}}">{{end}}{{with .Terms}}<input type="hidden" name="terms" value="{{.Name}}">{{end}}{{end}}</form>
+  <form method="post" action="/settings/platform" id="sched" data-busy="{{T "Saving…"}}">{{range .Platforms}}<input type="hidden" name="platform" value="{{.Name}}">{{with .Web}}<input type="hidden" name="web" value="{{.Name}}">{{end}}{{with .Reports}}<input type="hidden" name="reports" value="{{.Name}}">{{end}}{{with .Terms}}<input type="hidden" name="terms" value="{{.Name}}">{{end}}{{end}}</form>
   <div class="sched-head" aria-hidden="true"><span>{{T "Platform"}}</span><span>{{T "Sign-in"}}</span><span>{{T "Schedule"}}</span><span class="num">{{T "Poll now"}}</span></div>
   <div class="sched-list">
     {{range $p := .Platforms}}
@@ -21,7 +21,7 @@
         <div class="sched-pf">
           <label class="toggle" title="{{TF "Enable %s" $p.Name}}"><input type="checkbox" name="enabled_{{$p.Name}}" value="1" form="sched" aria-label="{{TF "Enable %s" $p.Name}}"{{if $p.Enabled}} checked{{end}}></label>
           <div class="sched-pf-meta">
-            <div class="sched-pf-top">{{template "pf" $p.Name}}{{if not $p.Enabled}} <span class="chip disabled">{{T "disabled"}}</span>{{end}}{{if $p.Overridden}}<form method="post" action="/settings/platform/reset" class="inline"><input type="hidden" name="platform" value="{{$p.Name}}"><button type="submit" class="ghost small" title="{{TF "Use the recommended intervals (quick %s, full %s) and enable the platform" (interval $p.Default.Quick) (interval $p.Default.Full)}}">{{T "Reset"}}</button></form>{{end}}</div>
+            <div class="sched-pf-top">{{template "pf" $p.Name}}{{if not $p.Enabled}} <span class="chip disabled">{{T "disabled"}}</span>{{end}}{{if $p.Overridden}}<form method="post" action="/settings/platform/reset" class="inline" data-busy="{{T "Saving…"}}"><input type="hidden" name="platform" value="{{$p.Name}}"><button type="submit" class="ghost small" title="{{TF "Use the recommended intervals (quick %s, full %s) and enable the platform" (interval $p.Default.Quick) (interval $p.Default.Full)}}">{{T "Reset"}}</button></form>{{end}}</div>
             {{if $p.CapsCap}}<span class="muted small caps-line">{{TF "%d of %d submissions left this week" $p.CapsRemaining $p.CapsCap}}</span>{{end}}
           </div>
         </div>
@@ -67,7 +67,7 @@
           <span class="muted small" title="{{TF "Reads for each program: %s" $w.PullsText}}">{{T "uses the website login, every"}}</span>
           <div class="ival-box"><input type="text" class="interval interval-sm" name="web_interval_{{$w.Name}}" value="{{interval $w.Interval}}" form="sched" aria-label="{{TF "%s browser sync interval" $w.Name}}" spellcheck="false" autocomplete="off" maxlength="12"><span class="ival-hint" aria-live="polite"></span></div>
           {{with $w.Last}}<span class="sched-extra-run">{{template "lastrun" .}}</span>{{else}}<span class="zero">{{T "never"}}</span>{{end}}
-          {{if $w.Overridden}}<form method="post" action="/settings/websync/reset" class="inline"><input type="hidden" name="platform" value="{{$w.Name}}"><button type="submit" class="ghost small" title="{{T "Back to on, once a day"}}">{{T "Reset"}}</button></form>{{end}}
+          {{if $w.Overridden}}<form method="post" action="/settings/websync/reset" class="inline" data-busy="{{T "Saving…"}}"><input type="hidden" name="platform" value="{{$w.Name}}"><button type="submit" class="ghost small" title="{{T "Back to on, once a day"}}">{{T "Reset"}}</button></form>{{end}}
           {{if $w.Running}}<form method="post" action="/settings/poll" class="inline sched-extra-act" data-busy="{{T "Polling…"}}"><input type="hidden" name="platform" value="{{$w.Name}}"><button name="mode" value="web" type="submit" class="secondary small"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg>{{T "Run"}}</button></form>{{end}}
         </div>
         {{end}}
@@ -198,7 +198,7 @@
     <div class="bwr-clipboard">
       <span class="bwr-zone-label">{{T "Clipboard"}}</span>
       <div class="bwr-clip-controls">
-        <input type="text" class="bwr-clip-input" data-vnc-clip-input placeholder="{{T "Text to paste into browser, or copied text from browser"}}" autocomplete="off" spellcheck="false">
+        <input type="text" class="bwr-clip-input" data-vnc-clip-input placeholder="{{T "Text to paste into browser, or copied text from browser"}}" aria-label="{{T "Clipboard"}}" autocomplete="off" spellcheck="false">
         <div class="bwr-clip-btns">
           <button type="button" class="secondary small" data-vnc-paste>{{T "Paste to browser"}}</button>
           <button type="button" class="secondary small" data-vnc-copy>{{T "Copy from browser"}}</button>
@@ -238,7 +238,7 @@
 {{else if eq .Tab "you"}}
 <section class="panel" id="huntscore">
   <div class="panel-head"><h2>{{T "HuntScore weighting"}}</h2><span class="aside">{{T "how much each part counts towards a program's HuntScore"}}</span></div>
-  <form method="post" action="/settings/huntscore" class="panel-body profile-form">
+  <form method="post" action="/settings/huntscore" class="panel-body profile-form" data-busy="{{T "Saving…"}}">
     <fieldset><legend>{{T "Weighting"}}</legend>
       {{range huntPresets}}<label class="check" title="{{huntWeights .}}"><input type="radio" name="preset" value="{{.Key}}"{{if eq .Key $.Data.HuntPreset}} checked{{end}}> {{T .Label}}</label>{{end}}</fieldset>
     <button type="submit" class="small">{{T "Save and rescore"}}</button>
@@ -253,7 +253,7 @@
 <div class="stack">
 <section class="panel" id="quiet">
   <div class="panel-head"><h2>{{T "Gone quiet"}}</h2><span class="aside">{{T "when an undecided report is flagged"}}</span></div>
-  <form method="post" action="/settings/reports" class="panel-body zone-form">
+  <form method="post" action="/settings/reports" class="panel-body zone-form" data-busy="{{T "Saving…"}}">
     <div class="zone-field">
       <label for="quiet-days"><span>{{T "Days without a word from the program"}}</span></label>
       <input type="number" class="quiet-days" id="quiet-days" name="quiet_days" value="{{.QuietDays}}" min="1" max="365" step="1" required inputmode="numeric">
@@ -269,7 +269,7 @@
 
 <section class="panel" id="report-content">
   <div class="panel-head"><h2>{{T "Report sync & content"}}</h2><span class="aside">{{T "what HuntDeck pulls from platform reports"}}</span></div>
-  <form method="post" action="/settings/reports/content" class="panel-body zone-form">
+  <form method="post" action="/settings/reports/content" class="panel-body zone-form" data-busy="{{T "Saving…"}}">
     <div class="report-sync-opts">
       <label class="report-sync-opt">
         <input type="checkbox" name="sync_comments" value="1"{{if .ReportSyncComments}} checked{{end}}>
@@ -284,7 +284,7 @@
       <button type="submit" class="small">{{T "Save"}}</button>
     </div>
   </form>
-  <form method="post" action="/settings/reports/clear-bodies" class="panel-body zone-form report-clear-row" data-confirm="{{T "Remove all stored report write-ups (description, PoC, impact) from the database? Your reports and timeline replies stay."}}">
+  <form method="post" action="/settings/reports/clear-bodies" class="panel-body zone-form report-clear-row" data-busy="{{T "Clearing…"}}" data-confirm="{{T "Remove all stored report write-ups (description, PoC, impact) from the database? Your reports and timeline replies stay."}}">
     <button type="submit" class="button secondary danger small">{{T "Clear stored write-ups"}}</button>
   </form>
   <p class="panel-foot">{{T "Enabling write-up sync resets sync markers so existing reports pull their content on the next sync without duplicate notifications."}}</p>
@@ -295,7 +295,7 @@
 <div class="pair2">
 <section class="panel" id="timezone">
   <div class="panel-head"><h2>{{T "Time zone"}}</h2><span class="aside">{{T "dates and times show in it"}}</span></div>
-  <form method="post" action="/settings/timezone" class="panel-body zone-form">
+  <form method="post" action="/settings/timezone" class="panel-body zone-form" data-busy="{{T "Saving…"}}">
     <div class="zone-field">
       <label for="timezone-input"><span>{{T "Time zone"}}</span></label>
       {{template "zone-picker" .Zone}}
