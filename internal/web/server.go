@@ -383,6 +383,7 @@ func NewHandler(d Deps) (http.Handler, error) {
 	mux.HandleFunc("GET /reports.csv", s.myReportsCSV)
 	mux.HandleFunc("GET /reports/new", s.newReportForm)
 	mux.HandleFunc("POST /reports/new", s.saveNewReport)
+	mux.HandleFunc("POST /reports/update", s.updateReports)
 	mux.HandleFunc("GET /reports/{id}", s.myReport)
 	mux.HandleFunc("GET /reports/{id}/edit", s.editReportForm)
 	mux.HandleFunc("POST /reports/{id}/edit", s.saveReportEdit)
@@ -833,6 +834,8 @@ var flashMessages = map[string]string{
 	"report-reset":               "The platform's values come back with the next sync.",
 	"report-synced":              "Report timeline and replies synced from the platform.",
 	"report-deleted":             "Report deleted.",
+	"reports-updating":           "Checking these reports for updates: each platform's list is read now, and the reports that changed are read again. New activity shows here in a minute or two.",
+	"reports-updating-some":      "Checking these reports for updates, except on a platform being polled right now: that poll checks them if it's due to (an hour after the last check). New activity shows here in a minute or two.",
 	"invite-accepting":           "Accepting: the platform is slow to answer (it may be signing in). Refresh in a minute; the program refreshes once it's accepted.",
 	"browser-signin-started":     "Sign-in started. Watch the screen or refresh in a moment.",
 	"standing-refreshed":         "Standing refreshed from configured platforms.",
@@ -844,6 +847,8 @@ var flashMessages = map[string]string{
 
 var flashErrors = map[string]string{ //nolint:gosec // flash message keys, not credentials
 	"poll-running":               "A poll of that platform is already running.",
+	"reports-busy":               "Those platforms are being polled right now: Update all again once the poll ends (Settings shows it).",
+	"reports-none":               "None of these reports is read from a platform: there's nothing to update.",
 	"seed-failed":                "The demo seed couldn't be exported or saved; the log says why.",
 	"poll-unknown":               "That platform isn't configured.",
 	"poll-disabled":              "Polling isn't available in this process.",

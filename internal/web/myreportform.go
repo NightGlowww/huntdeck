@@ -16,7 +16,9 @@ import (
 // Adding a report by hand (/reports/new) and correcting one
 // (/reports/{id}/edit). On a synced report only the fields changed are
 // kept as set by hand; syncs leave them alone until "Use the platform's
-// values" undoes that.
+// values" undoes that. A synced report also takes payments the platform
+// doesn't show (a make-it-right payment, one paid outside it): the
+// platform's own are listed, and syncs replace only those.
 
 type reportPaymentForm struct {
 	Kind, Amount, Currency, Date string
@@ -34,7 +36,8 @@ type reportForm struct {
 	SubmittedSeverity string
 	Submitted         string // YYYY-MM-DD
 	Closed            string
-	Payments          []reportPaymentForm
+	Payments          []reportPaymentForm // a manual report's, or those added by hand to a synced one
+	PlatformPayments  []store.MyPayment   // a synced report's from the platform, shown as they are
 	Edits             map[string]bool
 	Error             string
 	Platforms         []string
@@ -65,8 +68,9 @@ func (reportForm) States() []struct{ Key, Label string }     { return reportStat
 func (reportForm) Severities() []struct{ Key, Label string } { return reportSeverityOptions() }
 
 // reportFormPlatforms are the platforms a report can be added for: the
-// four, programs added by hand, and anywhere else.
-var reportFormPlatforms = []string{"hackerone", "bugcrowd", "intigriti", "yeswehack", "vulbox", "issuehunt", "gobugfree", "inspectiv", "independent", "other"}
+// four, HackenProof (whose reports HuntDeck doesn't read), extra platforms,
+// programs added by hand, and anywhere else.
+var reportFormPlatforms = []string{"hackerone", "bugcrowd", "intigriti", "yeswehack", "hackenproof", "vulbox", "issuehunt", "gobugfree", "inspectiv", "independent", "other"}
 
 const paymentRows = 3
 
@@ -102,6 +106,10 @@ func (s *server) formOf(rep store.MyReport) reportForm {
 		f.Closed = rep.ClosedAt.In(zone).Format(time.DateOnly)
 	}
 	for _, p := range rep.Payments {
+		if rep.Source == store.ReportFromPlatform && !p.ByHand() {
+			f.PlatformPayments = append(f.PlatformPayments, p)
+			continue
+		}
 		f.Payments = append(f.Payments, reportPaymentForm{Kind: p.Kind, Amount: strconv.FormatFloat(p.Amount, 'f', -1, 64),
 			Currency: p.Currency, Date: p.AwardedAt.In(zone).Format(time.DateOnly)})
 	}
@@ -110,7 +118,7 @@ func (s *server) formOf(rep store.MyReport) reportForm {
 
 func (s *server) renderReportForm(w http.ResponseWriter, r *http.Request, status int, f reportForm) {
 	f.Platforms = reportFormPlatforms
-	for len(f.Payments) < paymentRows && f.Manual() {
+	for len(f.Payments) < paymentRows {
 		f.Payments = append(f.Payments, reportPaymentForm{Kind: "bounty"})
 	}
 	s.render(w, r, status, "reportform", pageData{Title: f.Heading(), Nav: "reports", Data: f, FlashErr: f.Error})
@@ -153,9 +161,6 @@ func (s *server) readReportForm(form url.Values, f *reportForm) (store.ReportInp
 		}
 		cu := c.UTC()
 		in.ClosedAt = &cu
-	}
-	if !f.Manual() {
-		return in, ""
 	}
 	f.Payments = nil
 	for i := range paymentRows {
@@ -271,9 +276,7 @@ func (s *server) saveReportEdit(w http.ResponseWriter, r *http.Request) {
 			in.Set = append(in.Set, field)
 		}
 	}
-	if rep.Source == store.ReportByHand {
-		in.Set = append(in.Set, "payments")
-	}
+	in.Set = append(in.Set, "payments") // a manual report's, or those added to a synced one
 	if err := s.Store.UpdateReport(r.Context(), id, in); err != nil {
 		s.serverError(w, r, err)
 		return

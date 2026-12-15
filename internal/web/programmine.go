@@ -54,6 +54,7 @@ func (s *server) programMine(ctx context.Context, p *store.ProgramDetail) (*prog
 	if err != nil || len(rs) == 0 {
 		return nil, err
 	}
+	rs, _ = s.inUSD(rs)
 	published, err := s.Store.PublishedTimes(ctx, []int64{p.ID})
 	if err != nil {
 		return nil, err

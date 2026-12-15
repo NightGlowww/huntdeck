@@ -76,6 +76,37 @@ type reportView struct {
 	Snoozed *time.Time
 }
 
+// OriginalState names the state of the report this one duplicates.
+func (v reportView) OriginalState() string {
+	if v.Original == nil || v.Original.State == "" {
+		return ""
+	}
+	return reports.Label(v.Original.State)
+}
+
+// DuplicateOfURL is where the original is: one of the user's own reports'
+// page here, else the platform's page for it ("" when there's none).
+func (v reportView) DuplicateOfURL() string {
+	if v.OriginalID != nil {
+		return "/reports/" + strconv.FormatInt(*v.OriginalID, 10)
+	}
+	return reports.DuplicateOfURL(v.MyReport)
+}
+
+// OriginalSeverity is the original's severity, "na" where it's unrated.
+func (v reportView) OriginalSeverity() string { return reports.OriginalSeverity(v.MyReport) }
+
+// VRTChange says how triage moved the report's Bugcrowd VRT priority.
+func (v reportView) VRTChange() string { return reports.VRTChange(v.MyReport) }
+
+// DaysBehind is how many days after its original the report came, or -1.
+func (v reportView) DaysBehind() int {
+	if d := reports.DaysBehind(v.MyReport); d != nil {
+		return *d
+	}
+	return -1
+}
+
 var reportEditFieldOrder = []struct{ Key, Label string }{
 	{"title", "Title"},
 	{"program_name", "Program"},
@@ -105,6 +136,9 @@ func (s *server) myReport(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.serverError(w, r, err)
 		return
+	}
+	if conv, _ := s.inUSD([]store.MyReport{rep}); len(conv) == 1 {
+		rep = conv[0]
 	}
 	events, err := s.Store.MyReportEvents(r.Context(), id)
 	if err != nil {

@@ -3397,7 +3397,7 @@
         ],
         "operationId": "poll",
         "summary": "Start a poll",
-        "description": "Polls a platform now, in the background; Status shows how it went. A quick poll reads the program listing and changed programs; a full one reads every program.",
+        "description": "Polls a platform now, in the background; Status shows how it went. A quick poll reads the program listing and changed programs; a full one reads every program; reports reads only your own reports (the list, and again the details of those that changed), as the Reports page's Update all does.",
         "parameters": [
           {
             "name": "platform",
@@ -3427,7 +3427,8 @@
               "type": "string",
               "enum": [
                 "quick",
-                "full"
+                "full",
+                "reports"
               ],
               "default": "quick"
             },
@@ -3951,7 +3952,7 @@
           {
             "name": "status",
             "in": "query",
-            "description": "Which reports: open, waiting on you, gone quiet (undecided, no word from the program for the days set in Settings › Reports, 14 by default), valid with nothing paid yet (unpaid), valid, closed, paid, or all (the default).",
+            "description": "Which reports: open, waiting on you, gone quiet (undecided, no word from the program for the days set in Settings › Reports, 14 by default), valid with nothing paid yet (unpaid), valid, duplicate, closed, paid, or all (the default).",
             "schema": {
               "type": "string",
               "enum": [
@@ -3960,6 +3961,7 @@
                 "stale",
                 "unpaid",
                 "valid",
+                "duplicate",
                 "closed",
                 "paid",
                 "all"
@@ -3980,6 +3982,7 @@
                   "bugcrowd",
                   "intigriti",
                   "yeswehack",
+                  "hackenproof",
                   "vulbox",
                   "issuehunt",
                   "gobugfree",

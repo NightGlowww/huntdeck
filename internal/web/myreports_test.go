@@ -163,6 +163,32 @@ func TestReportActions(t *testing.T) {
 		t.Errorf("bad edit: %d", res.StatusCode)
 	}
 
+	// A payment the platform doesn't show, added to the synced report: kept
+	// as added by hand, and shown so.
+	form.Set("pay_kind_0", "other")
+	form.Set("pay_amount_0", "4,500")
+	form.Set("pay_currency_0", "usd")
+	form.Set("pay_date_0", "2026-08-05")
+	if res, _ := e.do(c, "POST", "/reports/"+id+"/edit", form, h); res.StatusCode != http.StatusSeeOther {
+		t.Fatalf("edit with a payment: %d", res.StatusCode)
+	}
+	r, _ = e.store.MyReportByID(context.Background(), open.ID)
+	var hand []store.MyPayment
+	for _, p := range r.Payments {
+		if p.ByHand() {
+			hand = append(hand, p)
+		}
+	}
+	if len(hand) != 1 || hand[0].Amount != 4500 || hand[0].Currency != "USD" || hand[0].Kind != "other" {
+		t.Errorf("hand-added payments %+v", hand)
+	}
+	if _, body := e.do(c, "GET", "/reports/"+id, nil, nil); !strings.Contains(body, "added by you") {
+		t.Error("the report page doesn't say the payment was added by hand")
+	}
+	if _, body := e.do(c, "GET", "/reports/"+id+"/edit", nil, nil); !strings.Contains(body, "make-it-right") || !strings.Contains(body, `value="4500"`) {
+		t.Error("the edit form doesn't offer the hand-added payment back")
+	}
+
 	add := url.Values{"platform": {"independent"}, "program": {"Example Corp"}, "title": {"SQLi"}, "state": {"resolved"},
 		"severity": {"critical"}, "submitted_severity": {"critical"}, "submitted": {"2026-02-01"}, "closed": {"2026-02-10"},
 		"pay_kind_0": {"bounty"}, "pay_amount_0": {"2,000"}, "pay_currency_0": {"eur"}, "pay_date_0": {"2026-02-12"}}

@@ -224,10 +224,19 @@ type analyticsView struct {
 	Programs                            []reports.ProgramRow
 	Compared                            []reports.ProgramRow // programs with both your times and theirs
 	Sum                                 reports.Month        // the months' outcomes added up, for the legend
+	Converted                           bool                 // payments in other currencies are shown in US dollars
 }
 
 type analyticsPlatform struct {
 	reports.PlatformRow
+}
+
+// Per is an amount per report in the main currency, "—" for none.
+func (v analyticsView) Per(f float64) string {
+	if math.IsNaN(f) || v.Main == "" {
+		return "—"
+	}
+	return humanize.Money(f, v.Main)
 }
 
 // Pct shows a share, or a dash for none.
@@ -267,6 +276,23 @@ func (analyticsView) Versus(s reports.Stat, h *float64) string {
 		return "bad"
 	}
 	return "flat"
+}
+
+// OrigRow is a row of the duplicates' box, for its template.
+func (analyticsView) OrigRow(r reports.OriginalsRow) originalsRow { return originalsRow{r} }
+
+// originalsRow is one row of the duplicates' box.
+type originalsRow struct{ reports.OriginalsRow }
+
+// Share is n's share of the row's compared duplicates.
+func (r originalsRow) Share(n int) string { return analyticsView{}.Share(n, r.Known()) }
+
+// Behind shows the median of the row's days behind their originals.
+func (r originalsRow) Behind() string {
+	if r.DaysBehind.N == 0 {
+		return "—"
+	}
+	return humanize.Days(r.DaysBehind.Median)
 }
 
 // Share shows n of a total as a percentage.
@@ -314,7 +340,7 @@ type agreePart struct {
 // AgreeBar splits a bar by how triage treated the severities.
 func (v analyticsView) AgreeBar() []agreePart {
 	a := v.Agreement
-	k := a.Known()
+	k := a.Total()
 	if k == 0 {
 		return nil
 	}
@@ -324,7 +350,8 @@ func (v analyticsView) AgreeBar() []agreePart {
 		class, title string
 		n            int
 	}{{"a-match", "Kept as submitted", a.Match}, {"a-up", "Raised by triage", a.Upgraded}, {"a-down", "Lowered by triage", a.Downgraded},
-		{"a-changed", "Changed, from what not known", a.Changed}} {
+		{"a-changed", "Changed, from what not known", a.Changed}, {"a-na", "Not comparable (NA/OOS)", a.NotRated},
+		{"a-unrated", "Not comparable (unrated)", a.Unknown}} {
 		if p.n == 0 {
 			continue
 		}
@@ -350,6 +377,7 @@ func (s *server) reportsAnalytics(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
+	all, converted := s.inUSD(all)
 	var ids []int64
 	for _, rep := range all {
 		if rep.ProgramID != nil {
@@ -378,7 +406,7 @@ func (s *server) reportsAnalytics(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	v := analyticsView{Analytics: a, RangeKey: key, RangeLabel: label, Ranges: analyticsRanges, Total: len(all),
-		From: fromVal, To: toVal}
+		From: fromVal, To: toVal, Converted: converted}
 	switch key {
 	case "all", "3m", "12m":
 		v.RangeLabelKey = label

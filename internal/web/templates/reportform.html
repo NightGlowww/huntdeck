@@ -21,8 +21,11 @@
       <label><span>{{T "Severity now"}}</span><select name="severity"><option value="">{{T "Unrated"}}</option>{{range .Severities}}<option value="{{.Key}}"{{if eq .Key $.Data.Severity}} selected{{end}}>{{T .Label}}</option>{{end}}</select></label>
     </div>
   </section>
-  {{if .Manual}}<section class="panel">
-    <div class="panel-head"><h2>{{T "Earned"}}</h2><span class="aside">{{T "in the currency paid; leave an amount blank to skip the row"}}</span></div>
+  <section class="panel">
+    <div class="panel-head"><h2>{{T "Earned"}}</h2><span class="aside">{{if .Manual}}{{T "in the currency paid; leave an amount blank to skip the row"}}{{else}}{{T "payments the platform doesn't show, such as a make-it-right payment, in the currency paid; syncs keep them"}}{{end}}</span></div>
+    {{if .PlatformPayments}}<table class="kv rpays-platform">
+      {{range .PlatformPayments}}<tr><th>{{T .Kind}}</th><td class="num"><span title="{{moneyFull .Amount .Currency}}">{{money .Amount .Currency}}</span></td><td class="muted">{{date .AwardedAt}} · {{TF "from %s" (platformLabel $.Data.Platform)}}</td></tr>{{end}}
+    </table>{{end}}
     <div class="panel-body rpays">
       {{range $i, $p := .Payments}}<div class="profile-form">
         <label><span>{{T "Kind"}}</span><select name="pay_kind_{{$i}}">{{range list "bounty" "bonus" "retest" "other"}}<option value="{{.}}"{{if eq . $p.Kind}} selected{{end}}>{{T .}}</option>{{end}}</select></label>
@@ -31,7 +34,7 @@
         <label><span>{{T "Awarded"}}</span><input type="date" name="pay_date_{{$i}}" value="{{$p.Date}}"></label>
       </div>{{end}}
     </div>
-  </section>{{end}}
+  </section>
   <div class="actbar">
     <button type="submit" class="act-save">{{if .ID}}{{T "Save"}}{{else}}{{T "Add report"}}{{end}}</button>
     <a class="button ghost act-cancel" href="{{if .ID}}/reports/{{.ID}}{{else}}/reports{{end}}">{{T "Cancel"}}</a>

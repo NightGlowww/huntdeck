@@ -190,7 +190,7 @@
   {{if .Payments}}
   {{with .Earned}}<div class="rearned-hero">{{range $i, $a := .}}{{if $i}}<span class="rearned-sep">+</span>{{end}}<span class="rearned-amt" title="{{moneyFull $a.Value $a.Currency}}">{{money $a.Value $a.Currency}}</span>{{end}}</div>{{end}}
   <table class="kv">
-    {{range .Payments}}<tr><th>{{T .Kind}}</th><td class="num"><span title="{{moneyFull .Amount .Currency}}">{{money .Amount .Currency}}</span></td><td class="muted"><span class="nowrap">{{date .AwardedAt}}</span>{{with .PaidAt}} · <span class="nowrap">{{TF "paid %s" (datePtr .)}}</span>{{end}}</td></tr>{{end}}
+    {{range .Payments}}<tr><th>{{T .Kind}}</th><td class="num"><span title="{{moneyFull .Amount .Currency}}{{if .OrigCurrency}}: {{TF "%s at the award day's rate" (moneyFull .OrigAmount .OrigCurrency)}}{{end}}">{{money .Amount .Currency}}</span>{{if .OrigCurrency}} <span class="muted">({{money .OrigAmount .OrigCurrency}})</span>{{end}}</td><td class="muted"><span class="nowrap">{{date .AwardedAt}}</span>{{with .PaidAt}} · <span class="nowrap">{{TF "paid %s" (datePtr .)}}</span>{{end}}{{if .ByHand}} · <span class="nowrap">{{T "added by you"}}</span>{{end}}</td></tr>{{end}}
   </table>{{else}}<div class="empty-state small">{{T "Nothing awarded."}}</div>{{end}}
 </section>
 <section class="panel">
@@ -200,7 +200,16 @@
     <tr><th>{{T "Replies"}}</th><td>{{num .DisplayReplies}}{{if or .ProgramReplies .YouReplies}} <span class="muted small">({{TF "Program: %s · You: %s" (num .ProgramReplies) (num .YouReplies)}})</span>{{end}}{{if .Unread}} <span class="chip creds">{{T "unread"}}</span>{{end}}</td></tr>
     {{with .CVSS}}<tr><th>CVSS</th><td>{{printf "%.1f" (floatv .)}}</td></tr>{{end}}
     {{with .RawState}}<tr><th>{{T "On the platform"}}</th><td>{{.}}</td></tr>{{end}}
-    {{with .DuplicateOf}}<tr><th>{{T "Duplicate of"}}</th><td>{{.}}</td></tr>{{end}}
+    {{with .VRT}}{{if .Submitted}}<tr><th>{{T "VRT submitted"}}</th><td>{{.Submitted}}{{with .SubmittedSeverity}} <span class="sev {{.}}">{{T .}}</span>{{end}}</td></tr>{{end}}
+    <tr><th>{{T "VRT now"}}</th><td>{{.Now}}{{with .NowSeverity}} <span class="sev {{.}}">{{T .}}</span>{{end}}{{with $.Data.VRTChange}} <span class="muted">· {{if eq . "kept"}}{{T "kept"}}{{else}}{{TF "%s by triage" (T .)}}{{end}}</span>{{end}}</td></tr>{{end}}
+    {{with .DuplicateOf}}<tr><th>{{T "Duplicate of"}}</th><td>{{with $.Data.DuplicateOfURL}}<a href="{{.}}"{{if not $.Data.OriginalID}} target="_blank" rel="noopener noreferrer"{{end}}>{{$.Data.DuplicateOf}}</a>{{else}}{{.}}{{end}}{{if $.Data.OriginalID}} <span class="muted">· {{T "one of yours"}}</span>{{end}}</td></tr>{{end}}
+    {{with .Original}}{{with .Title}}<tr><th>{{T "Original's title"}}</th><td>{{.}}</td></tr>{{end}}
+    {{with .VRT}}<tr><th>{{T "Original's VRT"}}</th><td>{{.}}</td></tr>{{end}}
+    {{with .Target}}<tr><th>{{T "Original's target"}}</th><td>{{.}}</td></tr>{{end}}
+    <tr><th>{{T "Original's severity"}}</th><td>{{with $.Data.OriginalSeverity}}{{if eq . "na"}}{{T "N/A"}}{{else}}<span class="sev {{.}}">{{T .}}</span>{{end}}{{else}}<span class="zero" title="{{T "Not shown"}}">—</span>{{end}}{{with .CVSS}} · CVSS {{printf "%.1f" (floatv .)}}{{end}}{{if eq .SeverityFrom "bug_type"}} <span class="muted" title="{{T "Bugcrowd doesn't show it: the default priority of the original's bug type (VRT)"}}">{{T "from its bug type"}}</span>{{else if eq .SeverityFrom "triage"}} <span class="muted" title="{{T "Its bug type's priority varies: the priority triage set on your report as it marked it a duplicate"}}">{{T "set by triage"}}</span>{{else if eq .SeverityFrom "screenshot"}} <span class="muted">{{T "from a screenshot"}}</span>{{end}}</td></tr>
+    {{with $.Data.OriginalState}}<tr><th>{{T "Original's state"}}</th><td>{{T .}}</td></tr>{{end}}
+    {{with .Bounty}}<tr><th>{{T "Original earned"}}</th><td>{{if gt (floatv .) 0.0}}{{money (floatv .) $.Data.Original.BountyCurrency}}{{else}}<span class="zero">{{T "nothing"}}</span>{{end}}</td></tr>{{end}}
+    {{with .SubmittedAt}}<tr><th>{{T "Original submitted"}}</th><td><span title="{{datetime .}}">{{date .}}</span>{{if ge $.Data.DaysBehind 0}} <span class="muted">· {{if eq $.Data.DaysBehind 1}}{{TF "%s day before yours" (num $.Data.DaysBehind)}}{{else}}{{TF "%s days before yours" (num $.Data.DaysBehind)}}{{end}}</span>{{end}}</td></tr>{{end}}{{end}}
     <tr><th>{{T "Last activity"}}</th><td>{{with .LastActivityAt}}<span title="{{datetime .}}">{{ago .}}</span>{{else}}<span class="zero">—</span>{{end}}</td></tr>
     <tr><th>{{T "First seen"}}</th><td><span title="{{datetime .FirstSeenAt}}">{{date .FirstSeenAt}}</span></td></tr>
   </table>
