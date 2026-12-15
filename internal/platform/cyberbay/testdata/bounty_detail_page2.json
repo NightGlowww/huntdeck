@@ -1,0 +1,18 @@
+{
+  "bountyId": "bounty-alpha-001",
+  "sites": [
+    {
+      "siteId": "site-003",
+      "site": "com.example.acme",
+      "rootDomain": "",
+      "type": "ANDROID",
+      "verified": true
+    }
+  ],
+  "pagination": {
+    "page": 2,
+    "limit": 250,
+    "total": 3,
+    "totalPages": 2
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "hits": [
+    {
+      "transactionId": "tx-001",
+      "reportId": "rep-002",
+      "amount": 800,
+      "currency": "USD",
+      "type": "BOUNTY",
+      "status": "PAID",
+      "awardedAt8601": "2026-02-11T09:00:00Z",
+      "paidAt8601": "2026-02-12T12:00:00Z"
+    }
+  ]
+}

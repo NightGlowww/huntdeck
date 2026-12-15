@@ -1,0 +1,46 @@
+{
+  "hits": [
+    {
+      "reportId": "rep-001",
+      "bountyId": "bounty-alpha-001",
+      "corporateName": "Acme Corp",
+      "bountyName": "Web & API Bug Bounty",
+      "title": "IDOR on billing invoice endpoint",
+      "status": "NEED_MORE_INFO",
+      "severity": "HIGH",
+      "submittedSeverity": "CRITICAL",
+      "cvssScore": 7.5,
+      "submittedAt8601": "2026-02-20T10:00:00Z",
+      "updatedAt8601": "2026-02-22T15:30:00Z",
+      "uniqueIssueId": "ui-001",
+      "currency": "USD",
+      "amountSnapshot": {
+        "low": "100",
+        "medium": "500",
+        "high": "1500",
+        "critical": "5000"
+      },
+      "commentsCount": 3
+    },
+    {
+      "reportId": "rep-002",
+      "bountyId": "bounty-locked-002",
+      "corporateName": "Globex Labs",
+      "bountyName": "Private Core Program",
+      "title": "Stored XSS in dashboard profile",
+      "status": "RESOLVED",
+      "severity": "MEDIUM",
+      "submittedSeverity": "MEDIUM",
+      "submittedAt8601": "2026-02-05T08:00:00Z",
+      "updatedAt8601": "2026-02-12T12:00:00Z",
+      "uniqueIssueId": "ui-002",
+      "currency": "USD",
+      "amountSnapshot": {
+        "amount": 800,
+        "currency": "USD"
+      },
+      "commentsCount": 1
+    }
+  ],
+  "total": 2
+}

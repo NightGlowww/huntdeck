@@ -1,0 +1,8 @@
+{
+  "userid": "user-hunter-001",
+  "email": "hunter@example.com",
+  "firstName": "Alex",
+  "lastName": "Mercer",
+  "role": "RESEARCHER",
+  "status": "ACTIVE"
+}

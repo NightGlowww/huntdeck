@@ -1,0 +1,3 @@
+{
+  "instruction": "Do not run automated scanners above 5 req/s. Test accounts may use @example.net."
+}
