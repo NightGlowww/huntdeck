@@ -207,41 +207,41 @@
   </div>
   <div class="panel-body mqueue-wrap">
     <div class="mq-arch">
-      <svg class="mq-svg" viewBox="0 0 760 128" role="img" aria-label="HuntQueue 3-stage pipeline: Candidates to Hard Admission Gates to 8-Factor Multiplicative Score to Top 50 Today Queue">
+      <svg class="mq-svg" viewBox="0 0 920 148" role="img" aria-label="HuntQueue 3-stage pipeline: Candidates to Hard Admission Gates to 8-Factor Multiplicative Score to Top 50 Today Queue">
         <defs>
           <marker id="mq-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
             <path d="M 1 2 L 8 5 L 1 8 z" fill="currentColor"/>
           </marker>
         </defs>
-        <rect class="mq-box" x="4" y="16" width="156" height="96" rx="10"/>
-        <text class="mq-kicker" x="18" y="37">Input</text>
-        <text class="mq-title" x="18" y="59">Candidates</text>
-        <text class="mq-sub" x="18" y="79">All stored in-scope</text>
-        <text class="mq-sub" x="18" y="95">targets across platforms</text>
+        <rect class="mq-box" x="4" y="12" width="204" height="124" rx="10"/>
+        <text class="mq-kicker" x="18" y="36">Input</text>
+        <text class="mq-title" x="18" y="62">Candidates</text>
+        <text class="mq-sub" x="18" y="87">All stored in-scope</text>
+        <text class="mq-sub" x="18" y="110">targets across platforms</text>
 
-        <path class="mq-arrow" d="M 164 64 L 194 64" marker-end="url(#mq-arr)"/>
+        <path class="mq-arrow" d="M 212 74 L 238 74" marker-end="url(#mq-arr)"/>
 
-        <rect class="mq-box-gate" x="198" y="16" width="170" height="96" rx="10"/>
-        <text class="mq-kicker" x="212" y="37">Stage 1</text>
-        <text class="mq-title" x="212" y="59">Admission Gates</text>
-        <text class="mq-sub" x="212" y="79">Paused, invite waiting,</text>
-        <text class="mq-sub" x="212" y="95">unavailable scope → excluded</text>
+        <rect class="mq-box-gate" x="242" y="12" width="218" height="124" rx="10"/>
+        <text class="mq-kicker" x="256" y="36">Stage 1</text>
+        <text class="mq-title" x="256" y="62">Admission Gates</text>
+        <text class="mq-sub" x="256" y="87">Paused, invite waiting,</text>
+        <text class="mq-sub" x="256" y="110">unavailable scope → excluded</text>
 
-        <path class="mq-arrow" d="M 372 64 L 402 64" marker-end="url(#mq-arr)"/>
+        <path class="mq-arrow" d="M 464 74 L 490 74" marker-end="url(#mq-arr)"/>
 
-        <rect class="mq-box-score" x="406" y="16" width="184" height="96" rx="10"/>
-        <text class="mq-kicker" x="420" y="37">Stage 2</text>
-        <text class="mq-title" x="420" y="59">8-Factor Product</text>
-        <text class="mq-sub" x="420" y="79">Geometric mean × Personal</text>
-        <text class="mq-sub" x="420" y="95">Missing data → explicit prior</text>
+        <rect class="mq-box-score" x="494" y="12" width="226" height="124" rx="10"/>
+        <text class="mq-kicker" x="508" y="36">Stage 2</text>
+        <text class="mq-title" x="508" y="62">8-Factor Product</text>
+        <text class="mq-sub" x="508" y="87">Geometric mean × Personal</text>
+        <text class="mq-sub" x="508" y="110">Missing data → explicit prior</text>
 
-        <path class="mq-arrow" d="M 594 64 L 624 64" marker-end="url(#mq-arr)"/>
+        <path class="mq-arrow" d="M 724 74 L 750 74" marker-end="url(#mq-arr)"/>
 
-        <rect class="mq-box-out" x="628" y="16" width="128" height="96" rx="10"/>
-        <text class="mq-badge" x="642" y="37">Stage 3</text>
-        <text class="mq-title" x="642" y="59">Top 50 Queue</text>
-        <text class="mq-sub" x="642" y="79">Top 5 on Hunt Board</text>
-        <text class="mq-sub" x="642" y="95">4 explain surfaces</text>
+        <rect class="mq-box-out" x="754" y="12" width="162" height="124" rx="10"/>
+        <text class="mq-badge" x="768" y="36">Stage 3</text>
+        <text class="mq-title" x="768" y="62">Top 50 Queue</text>
+        <text class="mq-sub" x="768" y="87">Top 5 on Hunt Board</text>
+        <text class="mq-sub" x="768" y="110">4 explain surfaces</text>
       </svg>
     </div>
 
@@ -251,42 +251,42 @@
         <div class="mfactors">
           <div class="mfactor-row">
             <div class="mfactor-top"><span class="mfactor-name">Quality</span><span class="mfactor-wt">24% · w=0.24</span></div>
-            <div class="mfactor-track"><div class="mfactor-fill 100"></div></div>
+            <div class="mfactor-track"><div class="mfactor-fill mw-100"></div></div>
             <p class="mfactor-desc">The non-fresh HuntScore components (<code>huntscore-v4</code>), normalized by their remaining weights. Fully missing quality uses 45/100.</p>
           </div>
           <div class="mfactor-row">
             <div class="mfactor-top"><span class="mfactor-name">Money</span><span class="mfactor-wt">22% · w=0.22</span></div>
-            <div class="mfactor-track"><div class="mfactor-fill 83"></div></div>
+            <div class="mfactor-track"><div class="mfactor-fill mw-83"></div></div>
             <p class="mfactor-desc">Target-level bounty eligibility, severity cap and reward-table resolution, blended 50/50 with the typical (average) payout when one is known. Uniform tables or rows matching the target resolve directly, whereas a multi-tier program ceiling without target matching stays at 0.35 as unconfirmed target evidence. A table where only high and critical severities pay is ×0.85, and a mature paying program with no payout in the last 90 days ×0.65. Supported currencies use a fixed approximate USD conversion; unknown units are not dollars, and a documented zero reward is not missing data.</p>
           </div>
           <div class="mfactor-row">
             <div class="mfactor-top"><span class="mfactor-name">Speed</span><span class="mfactor-wt">12% · w=0.12</span></div>
-            <div class="mfactor-track"><div class="mfactor-fill 50"></div></div>
+            <div class="mfactor-track"><div class="mfactor-fill mw-50"></div></div>
             <p class="mfactor-desc">Median days compared within a platform and within the same basis, using distinct programs: the program's own accepted-report median first, else a fresh public triage, validation or first-response time (the reason says which). Fewer than 3 observed programs yields a neutral rank; unknown speed remains explicit.</p>
           </div>
           <div class="mfactor-row">
             <div class="mfactor-top"><span class="mfactor-name">Duplicates</span><span class="mfactor-wt">16% · w=0.16</span></div>
-            <div class="mfactor-track"><div class="mfactor-fill 75"></div></div>
+            <div class="mfactor-track"><div class="mfactor-fill mw-75"></div></div>
             <p class="mfactor-desc">Four crowding signals, each relative to scope size and ranked by program within each platform: disclosures, reports in 90 days, hunters and known issues. They combine as <code>0.70 × the busiest + 0.30 × the average</code>. A complete sync within 30 days is needed to treat zero disclosures as observed; absent coverage is not low competition.</p>
           </div>
           <div class="mfactor-row">
             <div class="mfactor-top"><span class="mfactor-name">Freshness</span><span class="mfactor-wt">10% · w=0.10</span></div>
-            <div class="mfactor-track"><div class="mfactor-fill 35"></div></div>
+            <div class="mfactor-track"><div class="mfactor-fill mw-35"></div></div>
             <p class="mfactor-desc">Known target age with a 21-day half-life; missing or future dates use 0.5, not a fresh-target bonus.</p>
           </div>
           <div class="mfactor-row">
             <div class="mfactor-top"><span class="mfactor-name">Surface</span><span class="mfactor-wt">7% · w=0.07</span></div>
-            <div class="mfactor-track"><div class="mfactor-fill 30"></div></div>
+            <div class="mfactor-track"><div class="mfactor-fill mw-30"></div></div>
             <p class="mfactor-desc">Attack-surface breadth by asset kind (<code>wildcard &gt; cidr &gt; mobile apps &gt; domain &gt; ip &gt; url</code>), favoring broader or richer entry points over single endpoints.</p>
           </div>
           <div class="mfactor-row">
             <div class="mfactor-top"><span class="mfactor-name">Readiness</span><span class="mfactor-wt">9% · w=0.09</span></div>
-            <div class="mfactor-track"><div class="mfactor-fill 35"></div></div>
+            <div class="mfactor-track"><div class="mfactor-fill mw-35"></div></div>
             <p class="mfactor-desc">Recorded practical constraints: unknown or unconfirmed access uses 0.7, credentials to request 0.7, manual-only testing 0.5, opted-out platform standards 0.75, and repeated state flips multiply by 0.8. A Signal minimum you are below, from your own researcher stats, multiplies by 0.35. These are not proof of personal eligibility.</p>
           </div>
           <div class="mfactor-row">
             <div class="mfactor-top"><span class="mfactor-name">Personal prior</span><span class="mfactor-wt">×0.75 with no history</span></div>
-            <div class="mfactor-track"><div class="mfactor-fill prior 75"></div></div>
+            <div class="mfactor-track"><div class="mfactor-fill prior mw-75"></div></div>
             <p class="mfactor-desc">Valid/total personal reports (your reports and the program's own counts, merged without double counting) are shrunk toward a 25% prior with four reports of prior weight: <code>0.50 + 0.50 × rate ÷ (rate + 0.25)</code>. No history gives 0.75, and the total score stays within 0–100. Your researcher stats also gate a target outright when ID verification is required and unmet or the report quota is used up.</p>
           </div>
         </div>

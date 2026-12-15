@@ -80,6 +80,7 @@
   font-size: calc(12.5px * var(--fs, 1)); font-weight: 550; cursor: pointer; list-style: none; }
 .sched-help > summary::-webkit-details-marker { display: none; }
 .sched-help > summary:hover { color: var(--text); }
+.sched-help > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 6px; }
 .sched-help > summary .chev { width: 14px; height: 14px; transition: transform .16s ease; }
 .sched-help[open] > summary .chev { transform: rotate(90deg); }
 .sched-help > p { margin: 0; padding: 0 18px 14px; line-height: 1.6; }
@@ -111,6 +112,7 @@
    and what a run fetched besides scopes wraps under their count. */
 table.runs td { white-space: nowrap; }
 table.runs td:nth-child(8) { white-space: normal; }
+table.runs td.run-status { white-space: normal; min-width: 140px; }
 .run-err { display: inline-block; max-width: 260px; margin-left: 6px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 /* A running poll: its step and count, and how long such runs usually take. */
 .run-prog { display: block; margin-top: 4px; color: var(--text-2); white-space: normal; }
@@ -148,6 +150,9 @@ table.runs td:nth-child(8) { white-space: normal; }
 .msection, .macc { scroll-margin-top: calc(72px + var(--db-h)); }
 .msection + .msection { margin-top: 16px; }
 #score-check { margin-bottom: 16px; border-color: color-mix(in srgb, var(--accent) 30%, var(--border)); }
+#score-check .panel-head { flex-wrap: wrap; gap: 6px 12px; }
+#score-check .table-wrap { margin-bottom: 12px; border: 1px solid var(--border); border-radius: 8px; }
+#score-check .scorecheck-table td { vertical-align: middle; }
 #score-check .policy-check-form { margin-bottom: 10px; }
 
 /* Platform coverage matrix (#glance) */
@@ -195,6 +200,7 @@ table.glance tbody tr:hover td { background: var(--row-hover); }
 .mw-35 { width: 35%; }
 .mw-50 { width: 50%; }
 .mw-55 { width: 55%; }
+.mw-75 { width: 75%; }
 .mw-80 { width: 80%; }
 .mw-83 { width: 83%; }
 .mw-100 { width: 100%; }
@@ -220,21 +226,21 @@ table.glance tbody tr:hover td { background: var(--row-hover); }
 .mdim-head h3 { font-size: calc(13.5px * var(--fs, 1)); color: var(--text); }
 .mdim-head span { color: var(--muted); font: 600 calc(11.5px * var(--fs, 1)) var(--mono); }
 .mdim-card p { margin: 0; color: var(--text-2); font-size: calc(12.5px * var(--fs, 1)); line-height: 1.5; text-wrap: pretty; }
-.mscore-foot { margin: 0; color: var(--muted); font-size: calc(12.5px * var(--fs, 1)); line-height: 1.55; }
+.mscore-foot { max-width: 78ch; margin: 0; color: var(--muted); font-size: calc(12.5px * var(--fs, 1)); line-height: 1.55; text-wrap: pretty; }
 
 /* Visual HuntQueue panel (#huntqueue) */
 .mqueue-wrap { display: grid; gap: 18px; }
 .mq-arch { padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); overflow-x: auto; }
-.mq-svg { display: block; width: 100%; min-width: 560px; height: auto; font-family: var(--sans); }
+.mq-svg { display: block; width: 100%; min-width: 640px; height: auto; font-family: var(--sans); }
 .mq-svg .mq-box { fill: var(--surface); stroke: var(--border-2); stroke-width: 1.3; }
 .mq-svg .mq-box-gate { fill: var(--surface); stroke: var(--warn); stroke-width: 1.4; }
 .mq-svg .mq-box-score { fill: var(--surface); stroke: var(--info); stroke-width: 1.4; }
 .mq-svg .mq-box-out { fill: color-mix(in srgb, var(--accent-weak) 70%, var(--surface)); stroke: var(--accent); stroke-width: 1.5; }
 .mq-svg .mq-arrow { fill: none; color: var(--muted); stroke: var(--muted); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.mq-svg .mq-kicker { fill: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
-.mq-svg .mq-title { fill: var(--text); font-size: 13px; font-weight: 700; }
-.mq-svg .mq-sub { fill: var(--text-2); font-size: 11px; }
-.mq-svg .mq-badge { fill: var(--accent); font-family: var(--mono); font-size: 10.5px; font-weight: 700; }
+.mq-svg .mq-kicker { fill: var(--muted); font-size: calc(10px * var(--fs, 1)); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.mq-svg .mq-title { fill: var(--text); font-size: calc(13px * var(--fs, 1)); font-weight: 700; }
+.mq-svg .mq-sub { fill: var(--text-2); font-size: calc(11px * var(--fs, 1)); }
+.mq-svg .mq-badge { fill: var(--accent); font-family: var(--mono); font-size: calc(10.5px * var(--fs, 1)); font-weight: 700; }
 .mq-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 .mfactors-card, .mq-side-card { padding: 14px 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
 .mfactors { display: grid; gap: 10px; }
@@ -268,12 +274,15 @@ table.glance tbody tr:hover td { background: var(--row-hover); }
 details.macc:target { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-weak); }
 details.macc > summary.macc-head { gap: 12px; padding: 12px 16px; min-height: 54px; transition: background-color .15s ease; }
 details.macc > summary.macc-head:hover { background: var(--surface-2); }
+details.macc > summary.macc-head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 details.macc[open] > summary.macc-head { background: var(--surface-2); border-bottom: 1px solid var(--border); }
 .macc-title-wrap { display: grid; gap: 2px; min-width: 0; }
 .macc-sum { color: var(--muted); font-size: calc(12px * var(--fs, 1)); line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 details.macc[open] .macc-sum { white-space: normal; }
 details.macc > summary.macc-head .chev { flex: none; color: var(--muted); }
 .macc .md { max-width: none; font-size: calc(13px * var(--fs, 1)); line-height: 1.58; }
+.macc .md p, .macc .md li { max-width: 74ch; }
+.macc .md code { overflow-wrap: anywhere; }
 .macc .md p:last-child, .macc .md ul:last-child, .macc .md pre:last-child { margin-bottom: 0; }
 .macc .md ul { margin: 8px 0 10px; padding-left: 18px; }
 .macc .md li + li { margin-top: 5px; }
@@ -290,6 +299,7 @@ details.macc > summary.macc-head .chev { flex: none; color: var(--muted); }
   .mhero { padding: 16px; }
   .mtrust-grid, .mdim-grid { grid-template-columns: minmax(0, 1fr); }
   .mpreset-row { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+  .mbar-seg { font-size: calc(10px * var(--fs, 1)); letter-spacing: -0.02em; }
   .macc-sum { white-space: normal; }
 }
 
@@ -350,11 +360,11 @@ details.macc > summary.macc-head .chev { flex: none; color: var(--muted); }
 .evg { min-width: 0; margin: 0; padding: 0; border: 0; }
 .evg legend { margin-bottom: 8px; padding: 0; color: var(--muted); font-size: calc(11px * var(--fs, 1)); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
 /* At most four to a row, so each group fills its rows on a wide screen. */
-.evgroups .events-grid { grid-template-columns: repeat(auto-fill, minmax(max(240px, calc((100% - 24px) / 4)), 1fr)); gap: 8px; }
+.evgroups .events-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, max(240px, calc((100% - 24px) / 4))), 1fr)); gap: 8px; }
 .actbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 /* Save comes first in the form, so Enter saves; it's shown last. */
 .actbar .act-delete { order: 0; }
-.actbar .act-result { order: 1; margin-left: auto; text-align: right; }
+.actbar .act-result { order: 1; margin-left: auto; text-align: right; overflow-wrap: anywhere; font-weight: 550; }
 .actbar .act-test { order: 2; }
 .actbar .act-cancel { order: 3; }
 .actbar .act-save { order: 4; }
@@ -367,9 +377,13 @@ details.macc > summary.macc-head .chev { flex: none; color: var(--muted); }
 /* Choices wrap rather than widen the page (a fieldset is as wide as its
    content unless told otherwise). */
 .profile-form fieldset { flex-wrap: wrap; min-width: 0; max-width: 100%; }
-.profile-form > * { max-width: 100%; }
+.profile-form > * { max-width: 100%; min-width: 0; }
+.profile-form .muted.small { overflow-wrap: anywhere; }
 .profile-form .check { height: auto; min-height: 32px; padding-block: 5px; white-space: normal; }
+.profile-form .check:has(input:focus-visible),
+.evgroups .check:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .profile-form input.zone { max-width: 100%; }
+.panel-head .aside.mono { overflow-wrap: anywhere; }
 #glance .panel-head { flex-wrap: wrap; }
 #glance .panel-head .aside { flex-wrap: wrap; gap: 6px 8px; }
 @media (max-width: 700px) {
@@ -391,9 +405,22 @@ details.macc > summary.macc-head .chev { flex: none; color: var(--muted); }
   table.glance tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-bottom: 1px solid var(--border); }
   table.glance tr:last-child { border-bottom: 0; }
   table.glance td { border-bottom: 0; }
-  table.glance td:first-child { grid-column: 1 / -1; padding-bottom: 0; }
+  table.glance td:first-child { grid-column: 1 / -1; padding-top: 12px; padding-bottom: 0; font-size: calc(13.5px * var(--fs, 1)); }
   table.glance td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 4px; color: var(--muted); font-size: calc(10.5px * var(--fs, 1));
     font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+  /* Deliveries & scorecheck cards: keep channel/figure unboxed and error rows cleanly wrapped. */
+  #deliveries table.cards td.c-name,
+  #score-check .scorecheck-table.cards td.c-name { border: 0; background: transparent; padding: 0; font-weight: 600; color: var(--text); }
+  #deliveries table.cards td.c-name::before,
+  #score-check .scorecheck-table.cards td.c-name::before { display: none; }
+  #deliveries table.cards td.c-wide,
+  #score-check .scorecheck-table.cards td.c-wide { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; border: 0; background: transparent; padding: 2px 0 0; }
+  #deliveries table.cards td.c-wide::before,
+  #score-check .scorecheck-table.cards td.c-wide::before { margin-right: 2px; }
+  #score-check .scorecheck-table.cards td.c-side { border: 0; background: transparent; padding: 0; }
+  #score-check .scorecheck-table.cards td.c-side::before { display: none; }
+  #deliveries table.cards tr.empty-row { display: block; padding: 0; border: 0; background: transparent; box-shadow: none; }
+  #deliveries table.cards tr.empty-row td.c-wide { display: block; padding: 0; }
 }
 @media (max-width: 1000px) {
   /* Poll history: when, where, how it went and what changed. */
@@ -466,25 +493,52 @@ pre.pv-text { margin: 0 0 10px; padding: 10px 12px; white-space: pre-wrap; overf
   .savebar { justify-content: space-between; padding: 12px 14px; }
   .savebar button { min-height: 44px; height: auto; }
   .zone-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-  .zone-actions button, .report-clear-row button { min-height: 44px; height: auto; }
+  .zone-actions button, .report-clear-row button, .seed-row button { min-height: 44px; height: auto; }
+  .zone-field button.linkish { min-height: 36px; display: inline-flex; align-items: center; }
   .actbar { gap: 10px; }
   .actbar :is(button, .button) { min-height: 44px; height: auto; }
   .actbar .act-result { flex-basis: 100%; margin-left: 0; text-align: left; }
   .nacts :is(button, .button), .channel-add > summary { min-height: 40px; height: auto; }
+  .nrow .ntext, .nrow .nwhere { white-space: normal; overflow-wrap: anywhere; }
   .nfilters .quick { display: inline-flex; flex-wrap: nowrap; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
   .nfilters .quick::-webkit-scrollbar { display: none; }
-  .nfilters .quick a.qv { flex: none; min-height: 34px; display: inline-flex; align-items: center; }
+  .nfilters .quick a.qv, .sample-pick a.qv { flex: none; min-height: 34px; display: inline-flex; align-items: center; }
   .mjump { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
   .mjump::-webkit-scrollbar { display: none; }
   .mjump a { min-height: 36px; flex: none; }
+  .mjump a:focus-visible { outline-offset: -2px; }
   .bwr-item :is(button, .button), .bwr-actions :is(button, .button) { min-height: 42px; height: auto; }
   .profile-form { gap: 14px 16px; }
   .profile-form:not(.column) > :is(button, .button) { margin-top: 0; min-height: 44px; height: auto; }
-  .nfilters .nfchan { margin-left: 0; flex-wrap: wrap; }
+  .nfilters .nfchan { width: 100%; margin-left: 0; flex-wrap: wrap; }
+  .nfilters .nfchan select { flex: 1 1 160px; min-width: 0; max-width: 100%; }
   .nfilters .nfchan button { min-height: 44px; height: auto; }
+  #score-check .policy-check-form select { min-height: 44px; height: auto; font-size: max(16px, calc(13px * var(--fs, 1))); }
+  #textsize .seg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; max-width: 100%; }
+  #textsize .seg button { padding: 8px 4px; min-height: 44px; justify-content: center; text-align: center; }
+  .interval-sm { min-width: 72px; width: 76px; }
   .sched-ival input.interval,
   .interval-sm,
   .zone-form input,
   .profile-form :is(input[type="text"], input[type="password"], input[type="url"], input[type="number"], input[type="time"], select),
   .nfilters select { font-size: max(16px, calc(14px * var(--fs, 1))); min-height: 44px; height: auto; }
+}
+@media (max-width: 480px) {
+  .msg-t { flex-wrap: wrap; gap: 3px 7px; }
+  .msg-t b { white-space: normal; overflow-wrap: anywhere; }
+  table.glance tr { grid-template-columns: minmax(0, 1fr); }
+  .sched-ival-meta { white-space: normal; overflow-wrap: anywhere; }
+  .seed-row > span { flex-basis: 100%; margin-right: 0; }
+  .savebar > span { flex-basis: 100%; }
+  .savebar button { width: 100%; }
+  .nacts { width: 100%; flex-wrap: wrap; }
+  .nacts > * { flex: 1 1 auto; }
+  .nacts .button, .nacts button { width: 100%; justify-content: center; }
+  .actbar :is(button, .button) { flex: 1 1 auto; }
+  #textsize .seg { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #textsize .seg button:nth-child(2) { border-right: 0; }
+  #textsize .seg button:nth-child(-n+2) { border-bottom: 1px solid var(--border); }
+}
+@media (max-width: 360px) {
+  .sched-intervals { grid-template-columns: minmax(0, 1fr); }
 }

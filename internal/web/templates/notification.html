@@ -4,7 +4,7 @@
 <h1 class="m-heading">{{T .Title}}</h1>
 {{if .ConfigUnreadable}}<p class="flash err">{{T "These connection settings cannot be read. Restore the saved key from a backup, or enter the connection details again."}}</p>{{end}}
 <div class="fgrid">
-<form method="post" action="/settings/notifications{{if .ID}}/{{.ID}}{{end}}" class="channel-form" id="channel" data-preview="/settings/notifications/preview">
+<form method="post" action="/settings/notifications{{if .ID}}/{{.ID}}{{end}}" class="channel-form" id="channel" data-preview="/settings/notifications/preview" data-busy="{{T "Saving…"}}">
   {{if not .ID}}<input type="hidden" name="kind" value="{{.Kind}}">{{end}}
   <div class="pair2">
   <section class="panel">
@@ -102,6 +102,6 @@
   <p class="panel-foot">{{T "Change what's ticked and this follows. Digests count as one message each."}}</p>
 </aside>
 </div>
-{{if .ID}}<form method="post" action="/settings/notifications/{{.ID}}/delete" id="delete-channel"></form>{{end}}
+{{if .ID}}<form method="post" action="/settings/notifications/{{.ID}}/delete" id="delete-channel" data-busy="{{T "Clearing…"}}"></form>{{end}}
 <script src="{{static "channel.js"}}" defer></script>
 {{end}}{{end}}

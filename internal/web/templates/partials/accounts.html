@@ -44,7 +44,7 @@
 <nav class="acct-rail" aria-label="{{if eq .Tab "application"}}{{T "Application settings"}}{{else}}{{T "Platform accounts"}}{{end}}">
 {{range .Groups}}
 {{if .NewCategory}}<div class="acct-rail-head">{{T .Category}}</div>{{end}}
-<a class="acct-nav-item" href="#acct-{{.Key}}" data-acct-pick="{{.Key}}"><span class="acct-nav-label">{{if .Platform}}{{template "pf" .Key}}{{else if .Icon}}<svg class="i acct-svc-icon" aria-hidden="true"><use href="#i-{{.Icon}}"/></svg><span>{{T .Label}}</span>{{else}}<span class="acct-svc-dot" aria-hidden="true"></span><span>{{T .Label}}</span>{{end}}</span><span class="chip {{.State}}" data-rail-state="{{.Key}}"{{if eq .StateKey "Waiting for verification"}} data-verifying="1"{{end}}>{{T .StateKey}}</span></a>
+<a class="acct-nav-item" href="#acct-{{.Key}}" data-acct-pick="{{.Key}}"><span class="acct-nav-label">{{if .Platform}}{{template "pf" .Key}}{{else if .Icon}}<svg class="i acct-svc-icon" aria-hidden="true"><use href="#i-{{.Icon}}"/></svg><span>{{T .Label}}</span>{{else}}<span class="acct-svc-dot" aria-hidden="true"></span><span>{{T .Label}}</span>{{end}}</span><span class="chip {{.State}}" data-rail-state="{{.Key}}"{{if eq .StateKey "Waiting for verification"}} data-verifying="1"{{end}} title="{{T .StateKey}}">{{T .StateKey}}</span></a>
 {{end}}
 </nav>{{end}}
 <div class="acct-grid">
