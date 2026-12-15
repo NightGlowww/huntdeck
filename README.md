@@ -104,9 +104,10 @@ including on Apple Silicon and ARM servers. No `.env` file is required.
    channel in Settings › Notifications.
 
 HuntDeck has no user accounts and publishes on `127.0.0.1` by default. Use a
-private network such as Tailscale or WireGuard to reach it from other devices.
-Manage allowed hostnames and the optional access password in Settings › Application › Access
-& security. See [Security](#security).
+private network such as Tailscale or WireGuard to reach it from other devices,
+preferably over HTTPS. Manage allowed hostnames and the optional access
+password in Settings › Application › Access & security. See
+[Security](#security).
 
 Updating this fork: `git pull && docker compose up -d --build`. The database
 upgrades in place after a backup. Existing feature configuration is imported
@@ -222,6 +223,13 @@ meant to be reached only by you:
 - The compose file publishes the port on `127.0.0.1` only. From other
   devices, use a private network such as Tailscale or WireGuard, and add the
   hostname in Settings › Application › Access & security.
+- **Use HTTPS from other devices.** Plain HTTP across a home or office LAN
+  can be read by anyone on that network, private programs and test
+  credentials included. With Tailscale, `tailscale serve --bg 8080` gives
+  you `https://<machine>.<tailnet>.ts.net` while HuntDeck stays on
+  `127.0.0.1` (add that name in Settings › Application › Access & security);
+  a reverse proxy such as Caddy on your private network does the same. Plain
+  HTTP over a tailnet or WireGuard is encrypted by the tunnel and works too.
 - **Enable an access password in Settings › Application › Access & security** as an
   additional gate while keeping network access private. The login page
   asks for the password once, keeps a 30-day signed cookie, and limits one
@@ -243,6 +251,10 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
   (plus Cloudflare's API, `api.cloudflare.com`, only while HuntDeck sets
   HuntMail up or updates it), and, once, a new install's download of the
   public starter seed from GitHub (optional; the request carries nothing of yours).
+  If you have earnings in a currency other than US dollars, it also reads the
+  European Central Bank's public exchange rates (`www.ecb.europa.eu`) about
+  once a day, to show them in dollars; `HUNTDECK_EXCHANGE_RATES=false` (or
+  Settings › Application) turns that off.
 - Account and feature credentials, including notification connections, live
   encrypted in the database. The key is `secret.key` in the data directory.
   Secrets are never logged or returned to forms; legacy environment values

@@ -3746,6 +3746,10 @@
     "Parsed OTP preview": "解析结果预览",
     "Parsing QR code…": "正在解析二维码…",
     "Could not find a valid 2FA QR code or secret.": "未能识别有效的两步验证二维码或密钥。",
-    "Paste a Base32 key, otpauth:// URL, or QR screenshot.": "支持直接粘贴 Base32 密钥、otpauth:// 链接或二维码截图。"
+    "Paste a Base32 key, otpauth:// URL, or QR screenshot.": "支持直接粘贴 Base32 密钥、otpauth:// 链接或二维码截图。",
+    "Convert earnings to USD": "将收入换算为美元",
+    "Turnstile site key": "Turnstile 站点密钥",
+    "Fetch daily European Central Bank reference rates to convert non-USD earnings into US dollars.": "每日获取欧洲央行参考汇率，将非美元收入换算为美元。",
+    "Optional Cloudflare Turnstile site key for pre-clearance on a read-only copy behind a Cloudflare challenge.": "可选的 Cloudflare Turnstile 站点密钥，用于对受 Cloudflare 验证保护的只读副本进行预验证放行。"
   }
 }
