@@ -10,21 +10,21 @@
     "status": "fulfilled"
   },
   "summary": {
-    "reportCount": 14
+    "reportCount": "14"
   },
   "leaderboard": {
     "hits": [
       {
         "userid": "user-other-999",
         "username": "top_hunter",
-        "points": 9000,
-        "rank": 1
+        "points": "9000",
+        "rank": "1"
       },
       {
         "userid": "user-hunter-001",
         "username": "alex_hunter",
-        "points": 1450,
-        "rank": 7
+        "points": "1450",
+        "rank": "7"
       }
     ]
   }

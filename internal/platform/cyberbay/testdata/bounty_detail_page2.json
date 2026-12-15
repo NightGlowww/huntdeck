@@ -10,8 +10,8 @@
     }
   ],
   "pagination": {
-    "page": 2,
-    "limit": 250,
+    "page": "2",
+    "limit": "250",
     "total": 3,
     "totalPages": 2
   }

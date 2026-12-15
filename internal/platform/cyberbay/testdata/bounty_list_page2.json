@@ -10,11 +10,14 @@
       "ceiling": "6000",
       "publicOpenAt8601": "2026-02-01T00:00:00Z",
       "updatedAt8601": "2026-02-12T00:00:00Z",
-      "sitesCount": 2,
+      "sitesCount": "2",
+      "totalVerified": 2,
       "enrolled": true,
       "entry": "AUTO_ACCEPT",
-      "corporate": { "name": "Umbrella Cloud" }
+      "corporate": { "name": "Umbrella Cloud", "websiteMain": "https://umbrella.example.com" }
     }
   ],
+  "limit": 15,
+  "offset": 15,
   "total": 16
 }

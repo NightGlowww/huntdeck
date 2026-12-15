@@ -15,7 +15,9 @@
   "openingFrom8601": "2026-01-15T00:00:00Z",
   "openingTo8601": "2026-12-31T23:59:59Z",
   "updatedAt8601": "2026-02-10T12:00:00Z",
-  "sitesCount": 3,
+  "sitesCount": "3",
+  "totalVerified": 3,
+  "totalSites": 3,
   "enrolled": true,
   "entry": "AUTO_ACCEPT",
   "criteriaEnroll": {
@@ -25,12 +27,16 @@
     "corporateId": "corp-acme-001",
     "name": "Acme Corp",
     "description": "Acme builds cloud widgets.",
-    "website": "https://acme.example.com"
+    "websiteMain": "https://acme.example.com"
   },
   "report": {
-    "hunterCount": 42,
-    "reportCount": 128,
-    "paidBounty": 25000
+    "activeSessionCount": "1",
+    "durationHoursTotal": "2.5",
+    "hunterCount": "42",
+    "paidBounty": "25000",
+    "reportCount": "128",
+    "resolvedProportion": "0.85",
+    "unreadReportCount": "0"
   },
   "sites": [
     {
@@ -48,9 +54,19 @@
       "verified": true
     }
   ],
+  "schedule": {
+    "availableNotBefore8601": "2026-01-15T00:00:00Z",
+    "inUse": false,
+    "isExpired": false,
+    "isLightHouseSessionEverActivated": false,
+    "linkActivation": "",
+    "pendingTerminate": false,
+    "updatedAt8601": "2026-02-10T12:00:00Z",
+    "vpnToken": ""
+  },
   "pagination": {
-    "page": 1,
-    "limit": 250,
+    "page": "1",
+    "limit": "250",
     "total": 3,
     "totalPages": 2
   }

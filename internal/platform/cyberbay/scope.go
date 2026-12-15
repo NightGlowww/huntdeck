@@ -25,25 +25,27 @@ type siteJSON struct {
 }
 
 type paginationJSON struct {
-	Page       int `json:"page"`
-	Limit      int `json:"limit"`
-	Total      int `json:"total"`
-	TotalPages int `json:"totalPages"`
+	Page       flexInt `json:"page"`
+	Limit      flexInt `json:"limit"`
+	Total      flexInt `json:"total"`
+	TotalPages flexInt `json:"totalPages"`
 }
 
 type bountyDetailJSON struct {
 	BountyID         string             `json:"bountyId"`
 	Description      string             `json:"description"`
-	Type             int                `json:"type"`
+	Type             flexInt            `json:"type"`
 	Status           string             `json:"status"`
 	Currency         string             `json:"currency"`
 	Amount           amountJSON         `json:"amount"`
-	Ceiling          flexNumber         `json:"ceiling"`
+	Ceiling          flexFloat          `json:"ceiling"`
 	PublicOpenAt8601 string             `json:"publicOpenAt8601"`
 	OpeningFrom8601  string             `json:"openingFrom8601"`
 	OpeningTo8601    string             `json:"openingTo8601"`
 	UpdatedAt8601    string             `json:"updatedAt8601"`
-	SitesCount       int                `json:"sitesCount"`
+	SitesCount       flexInt            `json:"sitesCount"`
+	TotalVerified    flexInt            `json:"totalVerified"`
+	TotalSites       flexInt            `json:"totalSites"`
 	Enrolled         bool               `json:"enrolled"`
 	Entry            string             `json:"entry"`
 	CriteriaEnroll   criteriaEnrollJSON `json:"criteriaEnroll"`
@@ -92,7 +94,7 @@ func (c *Client) FetchScopeDetail(ctx context.Context, p platform.Program) ([]pl
 	}
 
 	_, maxReward := rewardRangeFromAmount(detail.Amount, detail.Ceiling.Float64())
-	offersBounty := detail.Type != bountyTypeVDP && (len(scopeDetail.Rewards) > 0 || maxReward > 0)
+	offersBounty := detail.Type.Int() != bountyTypeVDP && (len(scopeDetail.Rewards) > 0 || maxReward > 0)
 	entries := convertScopeEntries(sites, offersBounty)
 	return entries, scopeDetail, nil
 }
@@ -108,8 +110,8 @@ func (c *Client) fetchBountyDetail(ctx context.Context, bountyID string, limit i
 	}
 
 	allSites := append([]siteJSON(nil), first.Sites...)
-	if first.Pagination != nil && first.Pagination.TotalPages > 1 && limit > 1 {
-		for page := 2; page <= first.Pagination.TotalPages && page <= maxPages; page++ {
+	if first.Pagination != nil && first.Pagination.TotalPages.Int() > 1 && limit > 1 {
+		for page := 2; page <= first.Pagination.TotalPages.Int() && page <= maxPages; page++ {
 			var next bountyDetailJSON
 			if err := c.getJSON(ctx, fmt.Sprintf("%s?page=%d&limit=%d", basePath, page, limit), &next); err != nil {
 				return bountyDetailJSON{}, nil, fmt.Errorf("cyberbay: bounty %s detail page %d: %w", bountyID, page, err)
@@ -128,8 +130,8 @@ func (c *Client) recordDetailMeta(bountyID string, d bountyDetailJSON) {
 		if d.Description != "" {
 			m.Description = strings.TrimSpace(d.Description)
 		}
-		if d.Type != 0 {
-			m.Type = d.Type
+		if d.Type.Int() != 0 {
+			m.Type = d.Type.Int()
 		}
 		if d.Status != "" {
 			m.Status = strings.TrimSpace(d.Status)
@@ -155,15 +157,15 @@ func (c *Client) recordDetailMeta(bountyID string, d bountyDetailJSON) {
 		if d.UpdatedAt8601 != "" {
 			m.UpdatedAt8601 = strings.TrimSpace(d.UpdatedAt8601)
 		}
-		if d.SitesCount > 0 {
-			m.SitesCount = d.SitesCount
+		if d.SitesCount.Int() > 0 {
+			m.SitesCount = d.SitesCount.Int()
 		}
 		m.Enrolled = d.Enrolled
 		if d.Entry != "" {
 			m.Entry = strings.TrimSpace(d.Entry)
 		}
 		m.CriteriaEnroll = d.CriteriaEnroll
-		if d.Corporate.Name != "" || d.Corporate.Description != "" || d.Corporate.Website != "" || d.Corporate.URL != "" {
+		if d.Corporate.Name != "" || d.Corporate.Description != "" || d.Corporate.WebsiteMain != "" || d.Corporate.Website != "" || d.Corporate.URL != "" {
 			m.Corporate = d.Corporate
 		}
 		if d.Report != nil {
@@ -239,7 +241,8 @@ func parseInstructionText(raw json.RawMessage) string {
 }
 
 func buildScopeDetail(d bountyDetailJSON, instruction string) platform.ScopeDetail {
-	rewards := buildRewardRows(d.Amount, d.Type)
+	bountyType := d.Type.Int()
+	rewards := buildRewardRows(d.Amount, bountyType)
 	var state string
 	if strings.TrimSpace(d.Status) != "" {
 		state = mapProgramState(d.Status)
@@ -248,7 +251,7 @@ func buildScopeDetail(d bountyDetailJSON, instruction string) platform.ScopeDeta
 		Policy:       buildPolicy(d.Corporate.Description, d.Description, d.OpeningFrom8601, d.OpeningTo8601, instruction),
 		Rewards:      rewards,
 		Requirements: buildRequirements(d.Enrolled, d.Entry, d.CriteriaEnroll.Certificates),
-		Facts:        buildFacts(d.Type, rewards, firstNonEmpty(d.PublicOpenAt8601, d.OpeningFrom8601)),
+		Facts:        buildFacts(bountyType, rewards, firstNonEmpty(d.PublicOpenAt8601, d.OpeningFrom8601)),
 		State:        state,
 	}
 }

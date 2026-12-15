@@ -24,6 +24,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
@@ -737,10 +738,10 @@ func (s webSession) Saved(host string) []*http.Cookie {
 	return nil
 }
 
-// flexNumber decodes JSON numbers or numeric strings (e.g. "1000", "1,500.50", "").
-type flexNumber float64
+// flexFloat decodes JSON numbers or numeric strings (e.g. "1000", "1,500.50", "", null).
+type flexFloat float64
 
-func (f *flexNumber) UnmarshalJSON(b []byte) error {
+func (f *flexFloat) UnmarshalJSON(b []byte) error {
 	trimmed := bytes.TrimSpace(b)
 	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
 		*f = 0
@@ -748,7 +749,7 @@ func (f *flexNumber) UnmarshalJSON(b []byte) error {
 	}
 	var num float64
 	if err := json.Unmarshal(trimmed, &num); err == nil {
-		*f = flexNumber(num)
+		*f = flexFloat(num)
 		return nil
 	}
 	var s string
@@ -762,13 +763,58 @@ func (f *flexNumber) UnmarshalJSON(b []byte) error {
 		if perr != nil {
 			return perr
 		}
-		*f = flexNumber(v)
+		*f = flexFloat(v)
 		return nil
 	}
 	return fmt.Errorf("cyberbay: invalid numeric value %s", string(trimmed))
 }
 
-func (f flexNumber) Float64() float64 { return float64(f) }
+func (f flexFloat) Float64() float64 { return float64(f) }
+
+// flexInt decodes JSON integers/numbers or quoted numeric strings (e.g. "123", "1,500", "", null).
+type flexInt int
+
+func (i *flexInt) UnmarshalJSON(b []byte) error {
+	trimmed := bytes.TrimSpace(b)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
+		*i = 0
+		return nil
+	}
+	var n int
+	if err := json.Unmarshal(trimmed, &n); err == nil {
+		*i = flexInt(n)
+		return nil
+	}
+	var num float64
+	if err := json.Unmarshal(trimmed, &num); err == nil && !math.IsNaN(num) && !math.IsInf(num, 0) && math.Trunc(num) == num {
+		if v, perr := strconv.Atoi(strconv.FormatFloat(num, 'f', 0, 64)); perr == nil {
+			*i = flexInt(v)
+			return nil
+		}
+	}
+	var s string
+	if err := json.Unmarshal(trimmed, &s); err == nil {
+		s = strings.ReplaceAll(strings.TrimSpace(s), ",", "")
+		if s == "" {
+			*i = 0
+			return nil
+		}
+		if v, perr := strconv.Atoi(s); perr == nil {
+			*i = flexInt(v)
+			return nil
+		}
+		if fv, perr := strconv.ParseFloat(s, 64); perr == nil && !math.IsNaN(fv) && !math.IsInf(fv, 0) && math.Trunc(fv) == fv {
+			if v, ierr := strconv.Atoi(strconv.FormatFloat(fv, 'f', 0, 64)); ierr == nil {
+				*i = flexInt(v)
+				return nil
+			}
+		}
+		return fmt.Errorf("cyberbay: invalid integer value %q", s)
+	}
+	return fmt.Errorf("cyberbay: invalid integer value %s", string(trimmed))
+}
+
+func (i flexInt) Int() int { return int(i) }
 
 func firstNonEmpty(vals ...string) string {
 	for _, v := range vals {

@@ -19,7 +19,7 @@ var errCaptchaRequired = errors.New("cyberbay: CAPTCHA verification required")
 
 // apiError represents CyberBay's JSON error envelope.
 type apiError struct {
-	Status   int      `json:"statusCode"`
+	Status   flexInt  `json:"statusCode"`
 	Message  string   `json:"message"`
 	ErrorMsg string   `json:"error"`
 	Paths    []string `json:"paths"`
@@ -29,22 +29,22 @@ func (e *apiError) Error() string {
 	msg := firstNonEmpty(e.Message, e.ErrorMsg)
 	if msg != "" {
 		if len(e.Paths) > 0 {
-			return fmt.Sprintf("cyberbay: HTTP %d: %s (%s)", e.Status, msg, strings.Join(e.Paths, ", "))
+			return fmt.Sprintf("cyberbay: HTTP %d: %s (%s)", e.Status.Int(), msg, strings.Join(e.Paths, ", "))
 		}
-		return fmt.Sprintf("cyberbay: HTTP %d: %s", e.Status, msg)
+		return fmt.Sprintf("cyberbay: HTTP %d: %s", e.Status.Int(), msg)
 	}
-	return fmt.Sprintf("cyberbay: HTTP %d", e.Status)
+	return fmt.Sprintf("cyberbay: HTTP %d", e.Status.Int())
 }
 
 func decodeStatusError(res *httpclient.Response) *apiError {
 	var ae apiError
 	if len(res.Body) > 0 && json.Unmarshal(res.Body, &ae) == nil && (ae.Message != "" || ae.ErrorMsg != "" || ae.Status != 0) {
 		if ae.Status == 0 {
-			ae.Status = res.StatusCode
+			ae.Status = flexInt(res.StatusCode)
 		}
 		return &ae
 	}
-	return &apiError{Status: res.StatusCode}
+	return &apiError{Status: flexInt(res.StatusCode)}
 }
 
 func (c *Client) getJSON(ctx context.Context, path string, into any) error {
@@ -139,9 +139,21 @@ func (c *Client) attachHeaders(req *http.Request, hasBody bool) {
 	}
 }
 
+// attachWebOrigin sets Origin and Referer headers matching the CyberBay web app.
+func (c *Client) attachWebOrigin(req *http.Request) {
+	if c.web == nil {
+		return
+	}
+	origin := strings.TrimSuffix(c.web.String(), "/")
+	if origin != "" {
+		req.Header.Set("Origin", origin)
+		req.Header.Set("Referer", origin+"/")
+	}
+}
+
 type refreshResp struct {
-	AccessToken    string `json:"accessToken"`
-	TokenExpiresIn int    `json:"tokenExpiresIn"`
+	AccessToken    string  `json:"accessToken"`
+	TokenExpiresIn flexInt `json:"tokenExpiresIn"`
 }
 
 // refreshTokenLocked exchanges refresh cookies in c.jar via POST /userservice/refresh.
@@ -153,6 +165,7 @@ func (c *Client) refreshTokenLocked(ctx context.Context) error {
 	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("Content-Type", "application/json")
+	c.attachWebOrigin(req)
 
 	res, err := c.action.Do(ctx, req)
 	if err != nil {
@@ -179,8 +192,8 @@ func (c *Client) refreshTokenLocked(ctx context.Context) error {
 
 	c.seedToken(tok)
 	var exp *time.Time
-	if out.TokenExpiresIn > 0 {
-		t := c.now().Add(time.Duration(out.TokenExpiresIn) * time.Second).UTC()
+	if expIn := out.TokenExpiresIn.Int(); expIn > 0 {
+		t := c.now().Add(time.Duration(expIn) * time.Second).UTC()
 		c.setTokenExpiry(t)
 		exp = &t
 	}
@@ -188,7 +201,7 @@ func (c *Client) refreshTokenLocked(ctx context.Context) error {
 	if c.logins != nil {
 		c.logins.Renewed()
 	}
-	c.log.Info("cyberbay: refreshed access token", "expires_in", out.TokenExpiresIn)
+	c.log.Info("cyberbay: refreshed access token", "expires_in", out.TokenExpiresIn.Int())
 	return nil
 }
 
@@ -227,8 +240,8 @@ type signInReq struct {
 }
 
 type signInResp struct {
-	AccessToken    string `json:"accessToken"`
-	TokenExpiresIn int    `json:"tokenExpiresIn"`
+	AccessToken    string  `json:"accessToken"`
+	TokenExpiresIn flexInt `json:"tokenExpiresIn"`
 }
 
 // splitLoginID splits "+<cc>-<num>" into (cc, num); otherwise returns ("", email).
@@ -276,6 +289,7 @@ func (c *Client) directSignInLocked(ctx context.Context) error {
 		}
 		req.Header.Set("Accept", "application/json")
 		req.Header.Set("Content-Type", "application/json")
+		c.attachWebOrigin(req)
 		if otpCode != "" {
 			req.Header.Set("data-otp", otpCode)
 		}
@@ -293,8 +307,8 @@ func (c *Client) directSignInLocked(ctx context.Context) error {
 			if tok := normalizeAccessToken(out.AccessToken); tok != "" {
 				c.seedToken(tok)
 				var exp *time.Time
-				if out.TokenExpiresIn > 0 {
-					t := c.now().Add(time.Duration(out.TokenExpiresIn) * time.Second).UTC()
+				if expIn := out.TokenExpiresIn.Int(); expIn > 0 {
+					t := c.now().Add(time.Duration(expIn) * time.Second).UTC()
 					c.setTokenExpiry(t)
 					exp = &t
 				}
