@@ -7,8 +7,14 @@ table.fixed.flist td.asset { white-space: nowrap; }
 .flist .c-open { padding-left: 4px; padding-right: 10px; text-align: center; }
 .flist th.c-open { width: 44px; }
 .flist .chips { flex-wrap: nowrap; }
+.flist .pn { flex-wrap: nowrap; }
 .flist td .view { margin-left: 8px; }
 .flist .c-report .small { margin-left: 4px; }
+.empty-state code { overflow-wrap: anywhere; }
+.pojia-answer { overflow-wrap: anywhere; max-width: 100%; }
+.pojia-results li a.link { min-width: 0; overflow-wrap: anywhere; }
+.pojia-results .chip.sev { height: auto; min-height: 20px; padding: 2px 7px; }
+.pojia-chip:focus-visible, .pojia-ext:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .queue-empty { max-width: 760px; }
 .queue-empty .empty-state { padding: 48px 24px 44px; }
@@ -104,9 +110,29 @@ tbody tr[data-href] { cursor: pointer; }
   .paylist th.c-took { width: 78px; }
 }
 @media (max-width: 900px) {
-  table.fixed.flist.cards td { height: auto; white-space: normal; }
+  table.fixed.flist.cards td { height: auto; overflow: visible; text-overflow: clip; white-space: normal; }
+  table.fixed.flist.cards .pn { flex-wrap: wrap; }
+  table.fixed.flist.cards .pn .name { max-width: none; overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
+  table.fixed.flist.cards td.c-prog .prog .name { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
   table.fixed.flist.cards td.asset,
   table.fixed.flist.cards td.c-detail,
   table.fixed.flist.cards td.c-report { white-space: normal; overflow-wrap: anywhere; }
-  table.fixed.flist.cards td .view { margin-left: 0; margin-top: 4px; display: inline-flex; }
+  table.fixed.flist.cards td .view { margin-left: 0; margin-top: 4px; display: inline-flex; align-items: center; }
+}
+@media (max-width: 700px) {
+  .activef .qv, .activef :is(button.link, a.link) { min-height: 44px; }
+  .flist .open-ext { width: 44px; height: 44px; }
+  table.fixed.flist.cards td[data-label] { flex-wrap: wrap; }
+  .ptable .pager { flex-wrap: wrap; padding: 10px 14px; }
+  .ptable .pager .buttons { flex-wrap: wrap; }
+  .match-form .search.big input[type="search"] { font-size: max(16px, calc(15px * var(--fs, 1))); }
+  .panel-head .aside.icon-link, .pojia-back { min-height: 44px; display: inline-flex; align-items: center; }
+  .pojia-ext { min-width: 44px; min-height: 44px; }
+  .pojia-chip { min-height: 44px; align-content: center; }
+}
+@media (max-width: 420px) {
+  .match-form .search.big { flex: 1 1 100%; min-width: 0; }
+  .match-form :is(button[type="submit"], .button) { flex: 1 1 auto; min-height: 44px; }
+  table.cards .verdict { min-width: 0; padding: 0 8px; }
+  .pojia-classes-grid { grid-template-columns: minmax(0, 1fr); }
 }

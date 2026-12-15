@@ -20,14 +20,14 @@
 .ov-spark .tchart svg { display: block; width: 100%; height: 34px; }
 .tchart .line.rest { stroke-dasharray: 3 3; }
 .tchart .area.rest { opacity: .45; }
-.ov-ends { display: flex; justify-content: space-between; gap: 6px; margin-top: 2px; color: var(--faint); font-size: calc(10.5px * var(--fs, 1)); white-space: nowrap; }
+.ov-ends { display: flex; justify-content: space-between; gap: 6px; margin-top: 2px; color: var(--muted); font-size: calc(10.5px * var(--fs, 1)); white-space: nowrap; }
 .ov-wait { color: var(--muted); font-size: calc(11.5px * var(--fs, 1)); line-height: 1.35; }
 
 .ov-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .ov-table th { padding: 7px 12px; border-bottom: 1px solid var(--border); background: var(--surface-2); color: var(--muted); font-size: calc(10.5px * var(--fs, 1));
   font-weight: 650; letter-spacing: .07em; text-align: left; text-transform: uppercase; vertical-align: bottom; } /* as thead th (04-tables.css) */
 .ov-table th:first-child { width: 170px; }
-.ov-table th small { display: block; color: var(--faint); font-size: calc(10.5px * var(--fs, 1)); font-weight: 400; letter-spacing: 0; text-transform: none; }
+.ov-table th small { display: block; color: var(--muted); font-size: calc(10.5px * var(--fs, 1)); font-weight: 400; letter-spacing: 0; text-transform: none; }
 .ov-table td { padding: 12px; border-bottom: 1px solid var(--border); vertical-align: top; transition: background-color .12s ease; }
 .ov-table tbody tr:not(.ov-all):hover td { background: var(--row-hover); }
 .ov-table td:first-child { vertical-align: middle; }
@@ -36,7 +36,7 @@
 .ov-table tr.ov-all, .ov-table tr.ov-all td, .ov-table tr.ov-all:hover td { background: var(--surface-2); }
 .ov-table tr:last-child td { border-bottom: 0; }
 .ov-plat { display: inline-flex; align-items: center; gap: 9px; font-weight: 600; white-space: nowrap; }
-a.ov-plat { color: var(--text); }
+a.ov-plat { color: var(--text); border-radius: 6px; }
 a.ov-plat:hover { color: var(--accent); }
 .ov-go { display: inline-flex; align-items: center; color: var(--faint); font-weight: 400; transition: transform .14s ease, color .14s ease; }
 .ov-go .i { width: 13px; height: 13px; }
@@ -77,6 +77,8 @@ a.ov-plat:hover .ov-go { color: var(--accent); transform: translateX(2px); }
   .ov-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-flow: row; }
   .ov-tile:nth-child(3n + 1) { border-left: 0; }
   .ov-tile:nth-child(n + 4) { border-top: 1px solid var(--border); }
+  .ov-programs .pn { flex-wrap: wrap; }
+  .ov-programs .pn .name { max-width: none; overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
 }
 /* The Stats page's tiles: one row as long as they fit, then two by two
    (an odd one out across both). */
@@ -98,9 +100,28 @@ a.ov-plat:hover .ov-go { color: var(--accent); transform: translateX(2px); }
   .ov-tile .l { white-space: normal; }
   .ov-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ov-tile { padding: 11px 12px; border-top: 0; border-left: 1px solid var(--border); }
-  .ov-tile .v { font-size: calc(20px * var(--fs, 1)); }
+  .ov-tile .v { font-size: calc(20px * var(--fs, 1)); white-space: normal; overflow-wrap: anywhere; }
   .ov-tile:nth-child(odd) { border-left: 0; }
   .ov-tile:nth-child(n + 3) { border-top: 1px solid var(--border); }
+  .ov-toolbar input[type="search"] { min-height: 44px; font-size: max(16px, calc(13.5px * var(--fs, 1))); }
+  .ov-toolbar .check { min-height: 44px; height: auto; padding: 6px 12px; }
+  .ov-toolbar .end :is(button, .button) { min-height: 44px; height: auto; }
+  .ov-programs-head .aside a.icon-link { min-height: 44px; display: inline-flex; align-items: center; }
+}
+@media (max-width: 420px) {
+  .ov-split { gap: 8px; }
+  .ov-ends { font-size: calc(9.5px * var(--fs, 1)); }
+  .ov-ends span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .ov-toolbar .end { width: 100%; }
+  .ov-toolbar .end :is(button, .button) { flex: 1; }
+}
+@media (max-width: 360px) {
+  .ov-tiles, .ov-highlights.ov-tiles { grid-template-columns: minmax(0, 1fr); }
+  .ov-tile, .ov-highlights .ov-tile { border-left: 0; border-top: 1px solid var(--border); }
+  .ov-tile:first-child, .ov-highlights .ov-tile:first-child { border-top: 0; }
+  .ov-highlights .ov-tile:last-child:nth-child(odd) { grid-column: auto; }
+  .ov-table tr, .ov-table.ov-programs tr { grid-template-columns: minmax(0, 1fr); }
+  .ov-table:not(.ov-programs) td:last-child { grid-column: auto; }
 }
 /* The last column opens the program on its platform. */
 .ov-programs th.c-open { width: 44px; }
@@ -110,4 +131,9 @@ a.ov-plat:hover .ov-go { color: var(--accent); transform: translateX(2px); }
   .ov-programs tr { position: relative; }
   .ov-programs td.c-open { position: absolute; top: 6px; right: 6px; padding: 0; }
   .ov-programs td:first-child { padding-right: 44px; }
+}
+@media (max-width: 700px) {
+  .ov-programs td.c-open { top: 4px; right: 4px; }
+  .ov-programs td:first-child { padding-right: 52px; }
+  .ov-programs .open-ext { width: 44px; height: 44px; }
 }

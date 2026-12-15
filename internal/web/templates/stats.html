@@ -37,7 +37,11 @@
   {{if .OwnLeftOut}}<p class="panel-foot">{{T "Programs added by hand aren't counted here: they're on no platform to compare."}}</p>{{end}}
   {{template "ov-legend"}}
   {{else}}
-  <div class="empty-state">{{T "No platform numbers yet: they appear after the first poll, and a platform that publishes nothing shows dashes rather than zeroes."}} <a class="link" href="/settings">{{T "Check the accounts"}}</a></div>
+  <div class="empty-state">
+    <svg class="i big-i" aria-hidden="true"><use href="#i-chart"/></svg>
+    <p>{{T "No platform numbers yet: they appear after the first poll, and a platform that publishes nothing shows dashes rather than zeroes."}}</p>
+    <div class="empty-actions"><a class="button secondary small" href="/settings">{{T "Check the accounts"}}</a></div>
+  </div>
   {{end}}
 </section>
 {{end}}{{template "spark-defs"}}{{end}}
