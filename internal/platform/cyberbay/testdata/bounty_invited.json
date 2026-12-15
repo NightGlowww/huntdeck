@@ -1,0 +1,34 @@
+{
+  "hits": [
+    {
+      "bountyId": "bounty-locked-002",
+      "description": "Private Core Program",
+      "type": 5,
+      "status": "ACTIVE",
+      "currency": "USD",
+      "amount": { "low": "200", "medium": "800", "high": "2500", "critical": "8000" },
+      "ceiling": "8000",
+      "openingFrom8601": "2026-02-01T00:00:00Z",
+      "updatedAt8601": "2026-02-15T00:00:00Z",
+      "invitedAt8601": "2026-02-14T10:00:00Z",
+      "sitesCount": 4,
+      "enrolled": false,
+      "entry": "AUTO_ACCEPT",
+      "criteriaEnroll": { "certificates": true },
+      "corporate": { "name": "Globex Labs", "description": "Globex enterprise platform." },
+      "report": { "hunterCount": 10, "reportCount": 18, "paidBounty": 6400 }
+    },
+    {
+      "bountyId": "bounty-priv-joined-003",
+      "description": "Private Academy",
+      "type": 7,
+      "status": "ACTIVE",
+      "currency": "USD",
+      "amount": { "low": "100", "critical": "2000" },
+      "enrolled": true,
+      "entry": "AUTO_ACCEPT",
+      "corporate": { "name": "Stark Academy" }
+    }
+  ],
+  "total": 2
+}

@@ -1,0 +1,20 @@
+{
+  "hits": [
+    {
+      "bountyId": "bounty-page2-016",
+      "description": "Cloud Edge Bounty",
+      "type": 10,
+      "status": "ACTIVE",
+      "currency": "USD",
+      "amount": { "low": "250", "medium": "750", "high": "2000", "critical": "6000" },
+      "ceiling": "6000",
+      "publicOpenAt8601": "2026-02-01T00:00:00Z",
+      "updatedAt8601": "2026-02-12T00:00:00Z",
+      "sitesCount": 2,
+      "enrolled": true,
+      "entry": "AUTO_ACCEPT",
+      "corporate": { "name": "Umbrella Cloud" }
+    }
+  ],
+  "total": 16
+}

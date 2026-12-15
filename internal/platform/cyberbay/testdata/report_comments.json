@@ -1,0 +1,40 @@
+[
+  {
+    "commentId": "c-001",
+    "authorId": "triage-001",
+    "authorName": "CyberBay Triage",
+    "authorRole": "CYBERBAY_TRIAGE",
+    "body": "Can you share the exact HTTP request?",
+    "type": "REQUEST",
+    "internal": false,
+    "createdAt8601": "2026-02-21T09:00:00Z"
+  },
+  {
+    "commentId": "c-internal",
+    "authorId": "triage-001",
+    "authorName": "Internal Reviewer",
+    "authorRole": "CYBERBAY_TRIAGE",
+    "body": "Internal triage note: verify reproduction.",
+    "internal": true,
+    "createdAt8601": "2026-02-21T09:05:00Z"
+  },
+  {
+    "commentId": "c-002",
+    "authorId": "user-hunter-001",
+    "authorName": "Alex",
+    "authorRole": "RESEARCHER",
+    "body": "Added sanitized curl request.",
+    "internal": false,
+    "createdAt8601": "2026-02-21T11:00:00Z"
+  },
+  {
+    "commentId": "c-003",
+    "authorId": "corp-rep-001",
+    "authorName": "Acme Security",
+    "authorRole": "CORPORATE",
+    "body": "Please confirm if this affects v2 endpoints too.",
+    "type": "NEED_MORE_INFO",
+    "internal": false,
+    "createdAt8601": "2026-02-22T15:30:00Z"
+  }
+]

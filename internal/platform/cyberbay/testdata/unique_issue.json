@@ -1,0 +1,7 @@
+{
+  "uniqueIssueId": "ui-001",
+  "title": "IDOR on billing invoice endpoint",
+  "description": "Invoice IDs can be enumerated without ownership check.",
+  "poc": "GET /api/v1/invoices/1002 HTTP/1.1",
+  "impact": "Cross-tenant invoice disclosure."
+}

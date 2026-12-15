@@ -1,0 +1,52 @@
+{
+  "hits": [
+    {
+      "bountyId": "bounty-alpha-001",
+      "description": "Web & API Bug Bounty",
+      "type": 10,
+      "status": "ACTIVE",
+      "currency": "usd",
+      "amount": { "low": "100", "medium": "500", "high": "1500", "critical": "5000" },
+      "ceiling": "5000",
+      "publicOpenAt8601": "2026-01-15T00:00:00Z",
+      "updatedAt8601": "2026-02-10T12:00:00Z",
+      "sitesCount": 3,
+      "enrolled": true,
+      "entry": "AUTO_ACCEPT",
+      "criteriaEnroll": { "certificates": false },
+      "corporate": { "name": "Acme Corp", "description": "Acme builds cloud widgets.", "website": "https://acme.example.com" },
+      "report": { "hunterCount": 42, "reportCount": 128, "paidBounty": 25000 }
+    },
+    {
+      "bountyId": "bounty-vdp-002",
+      "description": "Public VDP",
+      "type": 15,
+      "status": "PAUSED",
+      "currency": "USD",
+      "amount": { "low": "0", "medium": "0", "high": "0", "critical": "0" },
+      "ceiling": "0",
+      "openingFrom8601": "2026-01-01T00:00:00Z",
+      "updatedAt8601": "2026-02-01T00:00:00Z",
+      "sitesCount": 1,
+      "enrolled": false,
+      "entry": "MANUAL",
+      "criteriaEnroll": { "certificates": false },
+      "corporate": { "name": "Initech", "description": "Initech software." },
+      "report": { "hunterCount": 5, "reportCount": 11, "paidBounty": 0 }
+    },
+    { "bountyId": "bounty-page1-003", "description": "Portal 03", "type": 10, "status": "ACTIVE", "currency": "USD", "amount": { "low": "50", "critical": "1000" }, "enrolled": true, "entry": "AUTO_ACCEPT", "corporate": { "name": "Corp 03" } },
+    { "bountyId": "bounty-page1-004", "description": "Portal 04", "type": 10, "status": "ACTIVE", "currency": "USD", "amount": { "low": "50", "critical": "1000" }, "enrolled": true, "entry": "AUTO_ACCEPT", "corporate": { "name": "Corp 04" } },
+    { "bountyId": "bounty-page1-005", "description": "Portal 05", "type": 10, "status": "ACTIVE", "currency": "USD", "amount": { "low": "50", "critical": "1000" }, "enrolled": true, "entry": "AUTO_ACCEPT", "corporate": { "name": "Corp 05" } },
+    { "bountyId": "bounty-page1-006", "description": "Portal 06", "type": 10, "status": "ACTIVE", "currency": "USD", "amount": { "low": "50", "critical": "1000" }, "enrolled": true, "entry": "AUTO_ACCEPT", "corporate": { "name": "Corp 06" } },
+    { "bountyId": "bounty-page1-007", "description": "Portal 07", "type": 10, "status": "ACTIVE", "currency": "USD", "amount": { "low": "50", "critical": "1000" }, "enrolled": true, "entry": "AUTO_ACCEPT", "corporate": { "name": "Corp 07" } },
+    { "bountyId": "bounty-page1-008", "description": "Portal 08", "type": 10, "status": "ACTIVE", "currency": "USD", "amount": { "low": "50", "critical": "1000" }, "enrolled": true, "entry": "AUTO_ACCEPT", "corporate": { "name": "Corp 08" } },
+    { "bountyId": "bounty-page1-009", "description": "Portal 09", "type": 10, "status": "ACTIVE", "currency": "USD", "amount": { "low": "50", "critical": "1000" }, "enrolled": true, "entry": "AUTO_ACCEPT", "corporate": { "name": "Corp 09" } },
+    { "bountyId": "bounty-page1-010", "description": "Portal 10", "type": 10, "status": "ACTIVE", "currency": "USD", "amount": { "low": "50", "critical": "1000" }, "enrolled": true, "entry": "AUTO_ACCEPT", "corporate": { "name": "Corp 10" } },
+    { "bountyId": "bounty-page1-011", "description": "Portal 11", "type": 10, "status": "ACTIVE", "currency": "USD", "amount": { "low": "50", "critical": "1000" }, "enrolled": true, "entry": "AUTO_ACCEPT", "corporate": { "name": "Corp 11" } },
+    { "bountyId": "bounty-page1-012", "description": "Portal 12", "type": 10, "status": "ACTIVE", "currency": "USD", "amount": { "low": "50", "critical": "1000" }, "enrolled": true, "entry": "AUTO_ACCEPT", "corporate": { "name": "Corp 12" } },
+    { "bountyId": "bounty-page1-013", "description": "Portal 13", "type": 10, "status": "ACTIVE", "currency": "USD", "amount": { "low": "50", "critical": "1000" }, "enrolled": true, "entry": "AUTO_ACCEPT", "corporate": { "name": "Corp 13" } },
+    { "bountyId": "bounty-page1-014", "description": "Portal 14", "type": 10, "status": "ACTIVE", "currency": "USD", "amount": { "low": "50", "critical": "1000" }, "enrolled": true, "entry": "AUTO_ACCEPT", "corporate": { "name": "Corp 14" } },
+    { "bountyId": "bounty-page1-015", "description": "Portal 15", "type": 20, "status": "CLOSED", "currency": "USD", "amount": { "low": "50", "critical": "1000" }, "enrolled": true, "entry": "AUTO_ACCEPT", "corporate": { "name": "Corp 15" } }
+  ],
+  "total": 16
+}

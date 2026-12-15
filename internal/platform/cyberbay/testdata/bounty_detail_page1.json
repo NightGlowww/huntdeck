@@ -1,0 +1,57 @@
+{
+  "bountyId": "bounty-alpha-001",
+  "description": "Web & API Bug Bounty",
+  "type": 10,
+  "status": "ACTIVE",
+  "currency": "usd",
+  "amount": {
+    "low": "100",
+    "medium": "500",
+    "high": "1500",
+    "critical": "5000"
+  },
+  "ceiling": "5000",
+  "publicOpenAt8601": "2026-01-15T00:00:00Z",
+  "openingFrom8601": "2026-01-15T00:00:00Z",
+  "openingTo8601": "2026-12-31T23:59:59Z",
+  "updatedAt8601": "2026-02-10T12:00:00Z",
+  "sitesCount": 3,
+  "enrolled": true,
+  "entry": "AUTO_ACCEPT",
+  "criteriaEnroll": {
+    "certificates": false
+  },
+  "corporate": {
+    "corporateId": "corp-acme-001",
+    "name": "Acme Corp",
+    "description": "Acme builds cloud widgets.",
+    "website": "https://acme.example.com"
+  },
+  "report": {
+    "hunterCount": 42,
+    "reportCount": 128,
+    "paidBounty": 25000
+  },
+  "sites": [
+    {
+      "siteId": "site-001",
+      "site": "*.acme.example.com",
+      "rootDomain": "acme.example.com",
+      "type": "WEB",
+      "verified": true
+    },
+    {
+      "siteId": "site-002",
+      "site": "https://api.acme.example.com/v1",
+      "rootDomain": "acme.example.com",
+      "type": "API",
+      "verified": true
+    }
+  ],
+  "pagination": {
+    "page": 1,
+    "limit": 250,
+    "total": 3,
+    "totalPages": 2
+  }
+}
