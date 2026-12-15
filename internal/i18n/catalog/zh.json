@@ -3833,6 +3833,8 @@
     "None of these reports is read from a platform: there's nothing to update.": "这些报告均非从平台读取：没有可更新的内容。",
     "English": "英文",
     "TypeSafe": "TypeSafe",
-    "Cloudflare": "Cloudflare"
+    "Cloudflare": "Cloudflare",
+    "Updating…": "更新中…",
+    "Converted to US dollars at each payment's award-day rate.": "按每次付款获赏当日汇率折算为美元。"
   }
 }
