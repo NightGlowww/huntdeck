@@ -50,6 +50,37 @@ func TestCrossSitePostRejected(t *testing.T) {
 	}
 }
 
+// Over plain HTTP to anything but localhost a browser sends no
+// Sec-Fetch-Site, only the Origin: HuntDeck's own posts carry the real one
+// (its referrer policy is same-origin, which no-referrer would turn into
+// "null"), so they pass, and anything else is still refused.
+func TestPlainHTTPPostByOrigin(t *testing.T) {
+	t.Parallel()
+	e := newTestEnv(t)
+	c := e.client()
+	host := strings.TrimPrefix(e.srv.URL, "http://")
+	for _, tt := range []struct {
+		name    string
+		header  http.Header
+		refused bool
+	}{
+		{"its own page, by IP", http.Header{"Origin": {e.srv.URL}}, false},
+		{"its own page, by LAN address", http.Header{"Host": {"192.0.2.10:8080"}, "Origin": {"http://192.0.2.10:8080"}}, false},
+		{"no-referrer's null origin", http.Header{"Origin": {"null"}}, true},
+		{"another site", http.Header{"Origin": {"http://evil.example"}}, true},
+		{"another port", http.Header{"Origin": {"http://" + strings.Split(host, ":")[0] + ":9999"}}, true},
+	} {
+		res, _ := e.do(c, "POST", "/settings/huntscore", url.Values{}, tt.header)
+		if (res.StatusCode == http.StatusForbidden) != tt.refused {
+			t.Errorf("%s: POST = %d, refused want %v", tt.name, res.StatusCode, tt.refused)
+		}
+	}
+	res, body := e.do(c, "GET", "/", nil, nil)
+	if res.Header.Get("Referrer-Policy") != "same-origin" || !strings.Contains(body, `<meta name="referrer" content="same-origin">`) {
+		t.Errorf("referrer policy %q, or the page's meta isn't same-origin", res.Header.Get("Referrer-Policy"))
+	}
+}
+
 func TestHostGuardBlocksRebinding(t *testing.T) {
 	e := newTestEnv(t)
 	c := e.client()
@@ -148,7 +179,7 @@ func TestPagesRenderAndEscape(t *testing.T) {
 		if strings.Contains(body, "<script>alert") || strings.Contains(body, "<img src=x") {
 			t.Errorf("GET %s: unescaped HTML", tt.path)
 		}
-		if res.Header.Get("Content-Security-Policy") == "" || res.Header.Get("Referrer-Policy") != "no-referrer" {
+		if res.Header.Get("Content-Security-Policy") == "" || res.Header.Get("Referrer-Policy") != "same-origin" {
 			t.Errorf("GET %s: missing security headers", tt.path)
 		}
 	}

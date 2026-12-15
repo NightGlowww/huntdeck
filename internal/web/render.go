@@ -235,7 +235,10 @@ type readOnlyLinks struct {
 	RepoURL  string // HuntDeck's source repository, to run your own (Deps.RepoURL)
 }
 
-func loadTemplates(zone func() *time.Location, version string, readOnly bool, links readOnlyLinks, langs []string, messages *i18n.Bundle) (map[string]map[string]*template.Template, error) {
+// turnstile is a Cloudflare Turnstile site key in pre-clearance mode
+// (Deps.TurnstileSitekey), carried by the pages for app.js; "" leaves
+// them as they are.
+func loadTemplates(zone func() *time.Location, version string, readOnly bool, links readOnlyLinks, turnstile string, langs []string, messages *i18n.Bundle) (map[string]map[string]*template.Template, error) {
 	if !readOnly {
 		links = readOnlyLinks{}
 	}
@@ -256,6 +259,10 @@ func loadTemplates(zone func() *time.Location, version string, readOnly bool, li
 		// repoURL is HuntDeck's source repository, if any (Deps.RepoURL);
 		// a full install shows none.
 		"repoURL": func() string { return links.RepoURL },
+		// turnstileKey is the Cloudflare Turnstile site key the pages hand
+		// to app.js for pre-clearance, if any (Deps.TurnstileSitekey). It's
+		// public: the page shows it, Cloudflare checks the cookie it earns.
+		"turnstileKey": func() string { return turnstile },
 	}
 	out := map[string]map[string]*template.Template{}
 	for _, lang := range langs {

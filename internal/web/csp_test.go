@@ -22,6 +22,38 @@ func TestImagePolicy(t *testing.T) {
 	}
 }
 
+// Pre-clearance (Deps.TurnstileSitekey) is all that moves the pages'
+// policy: Cloudflare's Turnstile may then be loaded and framed, and the
+// site key reaches the scripts on <html>. Unset, every header and page is
+// exactly as it was.
+func TestTurnstilePolicy(t *testing.T) {
+	t.Parallel()
+	const key = "1x00000000000000000000BB"
+	const base = "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self' 'nonce-N'"
+	const tail = "form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+	nonce := regexp.MustCompile(`'nonce-[A-Za-z0-9+/]{22}=='`)
+	for _, tt := range []struct {
+		name, sitekey, csp string
+	}{
+		{"off", "", base + "; " + tail},
+		{"on", key, base + " https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; " + tail},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			e := newTestEnv(t, func(d *Deps) { d.TurnstileSitekey = tt.sitekey })
+			for _, path := range []string{"/", "/programs/fake/acme", "/api", "/api/v1/programs"} {
+				res, body := e.do(e.client(), http.MethodGet, path, nil, nil)
+				if got := nonce.ReplaceAllString(res.Header.Get("Content-Security-Policy"), "'nonce-N'"); got != tt.csp {
+					t.Errorf("%s: CSP %q, want %q", path, got, tt.csp)
+				}
+				if has := strings.Contains(body, `data-turnstile="`+key+`"`); has != (tt.sitekey != "" && !strings.HasPrefix(path, "/api/")) {
+					t.Errorf("%s: site key on the page = %v", path, has)
+				}
+			}
+		})
+	}
+}
+
 // Each answer's policy carries a fresh nonce (for Cloudflare's injected
 // bot detection) and still refuses any other inline script.
 func TestCSPNonce(t *testing.T) {

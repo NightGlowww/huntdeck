@@ -132,10 +132,13 @@ button.nav-group-toggle:focus-visible { background: transparent; color: var(--te
    never collide with the search box or clip at the viewport edge, while
    compact rules trim lower-priority text as space tightens. */
 .tb-right { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
-.tb-right .updated { color: var(--muted); font-size: calc(12.5px * var(--fs, 1)); white-space: nowrap; }
+.tb-right .updated { min-width: 0; overflow: hidden; color: var(--muted); font-size: calc(12.5px * var(--fs, 1)); white-space: nowrap; text-overflow: ellipsis; }
+.tb-right > :not(.updated) { flex: none; } /* short of room, "Updated" gives way rather than a button sliding under the search */
 .tb-right:has(.poll-run:not([hidden])) .updated { display: none; }
 @container topbar (max-width: 1220px) { .tb-right .updated { display: none; } }
 @container topbar (max-width: 1020px) { .tb-right .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } } /* still the button's name */
+/* Three or more page actions (Reports) drop their labels sooner so the search and title keep their room. */
+@container topbar (max-width: 1240px) { .tb-right:has(> .tb-btn + .tb-btn + .tb-btn) .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
 @container topbar (max-width: 1240px) { .tb-right:has(.poll-run:not([hidden])) .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
 @container topbar (max-width: 600px) { .tb-right:has([data-reload-hint]:not([hidden])) [data-poll-watch] { display: none; } }
 
