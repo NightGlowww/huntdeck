@@ -64,10 +64,17 @@ type Report struct {
 	LastProgramActivityAt *time.Time
 	LastHunterActivityAt  *time.Time
 
-	WaitingOn   string // "program", "you" or ""
-	Comments    int
-	Unread      bool
+	WaitingOn string // "program", "you" or ""
+	Comments  int
+	Unread    bool
+	// DuplicateOf is the platform's ID for the report this one duplicates,
+	// when it says; Original what it says about that report, read with the
+	// details (nil when it says nothing).
 	DuplicateOf string
+	Original    *ReportOriginal
+	// VRT is the report's bug type as submitted and now (Bugcrowd's VRT),
+	// nil when the platform has none or it wasn't read this time.
+	VRT *ReportVRT
 
 	// Marker changes whenever anything on the report does; details are
 	// read again only when it moved since the last read.
@@ -91,6 +98,47 @@ type Report struct {
 	Impact     string
 	BodySynced bool
 }
+
+// ReportOriginal is what a platform shows a duplicate's author about the
+// report it duplicates: never its text.
+type ReportOriginal struct {
+	// Severity is the original's (a Severity* constant), "" when it has
+	// none or it isn't known; SeverityFrom says where it came from, ""
+	// when it isn't known (so "" with a source is an original rated N/A).
+	Severity     string
+	SeverityFrom string
+	CVSS         *float64
+	SubmittedAt  *time.Time
+	State        string // a Report* constant, or "" when not shown
+	// Bounty is what the original earned, in BountyCurrency; nil when it
+	// isn't known (no platform shows another hunter's bounty, so it's
+	// known only for an original of the user's own).
+	Bounty         *float64
+	BountyCurrency string
+	// Title, VRT and Target are what Bugcrowd shows of it: its title, its
+	// VRT entry's last part and the target it was filed against.
+	Title  string
+	VRT    string
+	Target string
+}
+
+// ReportVRT is a report's Bugcrowd VRT entry ("Category > Subcategory >
+// Variant") when submitted and now, with the severity each gives: the
+// submitted entry's default priority, and the priority triage set now
+// (or the entry's default while it has none). "" where it isn't known.
+type ReportVRT struct {
+	Submitted, SubmittedSeverity string
+	Now, NowSeverity             string
+}
+
+// Where an original's severity came from (ReportOriginal.SeverityFrom).
+const (
+	OriginalFromPlatform = "platform"   // the platform shows it
+	OriginalFromBugType  = "bug_type"   // the default priority of its bug type (Bugcrowd's VRT)
+	OriginalFromImport   = "screenshot" // entered from a reading of the platform's page
+	OriginalFromOwn      = "own_report" // the original is one of the user's own reports
+	OriginalFromTriage   = "triage"     // the priority triage set on the duplicate as it marked it (Bugcrowd, where the VRT entry's varies)
+)
 
 // ReportPayment is money a report earned, in the currency awarded.
 type ReportPayment struct {

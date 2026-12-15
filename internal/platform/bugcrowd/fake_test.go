@@ -192,6 +192,8 @@ func (f *fakeBugcrowd) serveBase(w http.ResponseWriter, r *http.Request) {
 		f.write(w, js, "activities_3.json")
 	case "/acme/submissions/r2/activities":
 		f.write(w, js, "activities_2.json")
+	case "/vulnerability-rating-taxonomy":
+		f.write(w, js, "vrt.json")
 	case "/engagements/acme-bb/changelog.json":
 		f.write(w, js, "changelog_acme.json")
 	case "/engagements/acme-bb/changelog/0d5e0c1a-1111-4aaa-8bbb-000000000002.json":

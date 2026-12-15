@@ -10,15 +10,22 @@ package bugcrowd
 //     GET /submissions/{uuid} (JSON with Accept: application/json; status,
 //     reward, close date, and the activity feed's address), then that feed
 //     (/{program}/submissions/{ref}/activities, newest first): state and
-//     priority changes, rewards with their dates, who commented when.
+//     priority changes, rewards with their dates, who commented when, and
+//     for a duplicate what it shows of the original (addBCOriginal).
+//   - For a report whose VRT triage changed, its revisions
+//     (/submissions/{id}/submission_revisions): the VRT entry submitted.
 //
-// So the first run costs two requests per report (spread over runs by
-// maxDetails), later ones only the changed reports'. At BC_RATE.
+// So the first run costs two requests per report (three where the VRT
+// changed; spread over runs by maxDetails), later ones only the changed
+// reports'. At BC_RATE.
 //
 // Bugcrowd's feed gives the new priority when triage changes it, never the
-// old one: a report whose priority was changed has no known submitted
-// severity unless the user enters it. Comment bodies and actor usernames/names
-// are synced; the description, bug URL, and emails are never kept.
+// old one. A hunter picks a VRT entry rather than a priority, so the
+// submitted severity is the default priority of the entry submitted: the
+// report's own while its VRT never changed (the whole feed read, and no
+// VRT change in it), else the one its revisions show (vrt.go; the VRT is
+// one more request a run). Comment bodies and actor usernames/names are
+// synced; the description, bug URL, and emails are never kept.
 
 import (
 	"context"
@@ -69,6 +76,9 @@ type bcDetailJSON struct {
 		ActivityFeedURL       string `json:"activityFeedUrl"`
 		SubmissionDetailProps *struct {
 			Submission *struct {
+				VRTLineage     string `json:"vrt_lineage"`
+				Priority       *int   `json:"priority"`
+				RevisionURL    string `json:"revision_url"`
 				Description    string `json:"description"`
 				ProofOfConcept string `json:"proofOfConcept"`
 				ProofSnake     string `json:"proof_of_concept"`
@@ -100,7 +110,36 @@ type bcActivityJSON struct {
 		Body     *string `json:"body"`
 		Comment  *string `json:"comment"`
 		Reason   *string `json:"reason"`
+		// Detail is an object on submission.duplicated (bcDuplicatedJSON),
+		// a string on some other activities: read only where it's needed.
+		Detail json.RawMessage `json:"detail"`
 	} `json:"params"`
+}
+
+// bcOriginalJSON is what submission.duplicated shows about the original
+// (verified 2026-12-08): its title, target, when it was submitted and its
+// VRT entry's last part; never its ID, priority, state or bounty (its
+// ID and reference number are null).
+type bcDuplicatedJSON struct {
+	DuplicateOf *bcOriginalJSON `json:"duplicate_of"`
+}
+
+type bcOriginalJSON struct {
+	Title       string `json:"title"`
+	Target      string `json:"target"`
+	SubmittedAt string `json:"submitted_at"` // "27 May 2026 00:25:55 UTC"
+	VRTID       string `json:"vrt_id"`
+}
+
+// bcRevisionsJSON is a submission's revisions (revision_url, verified
+// 2026-12-08): for a changed VRT, a diff of the entry's ID path as
+// submitted (the deleted line) and now (the inserted one), in HTML.
+type bcRevisionsJSON struct {
+	Revisions struct {
+		VRT *struct {
+			Original string `json:"original"`
+		} `json:"VRT"`
+	} `json:"revisions"`
 }
 
 // FetchReports implements platform.ReportFetcher.
@@ -137,6 +176,7 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 	var batch []platform.Report
 	details := 0
 	var detailErr error
+	vrt := &vrtReader{read: c.readVRT}
 	for _, s := range list {
 		r := convertBCSubmission(s)
 		if r.Key == "" || r.SubmittedAt.IsZero() || s.Draft {
@@ -144,7 +184,7 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 		}
 		if known[r.Key] != r.Marker && details < maxDetails && detailErr == nil {
 			details++
-			if err := c.addBCDetail(ctx, &r); err != nil {
+			if err := c.addBCDetail(ctx, &r, vrt); err != nil {
 				if ctx.Err() != nil {
 					return false, err
 				}
@@ -165,9 +205,9 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 		}
 	}
 	if !complete {
-		return false, errors.Join(detailErr, fmt.Errorf("bugcrowd: listed %d of %d reports", len(list), total))
+		return false, errors.Join(detailErr, vrt.err, fmt.Errorf("bugcrowd: listed %d of %d reports", len(list), total))
 	}
-	return true, detailErr
+	return true, errors.Join(detailErr, vrt.err)
 }
 
 var bcSubmissionPath = regexp.MustCompile(`/submissions/([0-9a-fA-F-]{8,})/?$`)
@@ -258,8 +298,44 @@ func convertBCSubmission(s bcSubmissionJSON) platform.Report {
 	return r
 }
 
+// vrtReader reads the taxonomy once a run, the first time a report needs
+// it. A failure is kept in err (the run's error) and the reports go on
+// without it: their submitted severity stays unknown.
+type vrtReader struct {
+	read  func(context.Context) (vrtTaxonomy, error)
+	done  bool
+	taxon vrtTaxonomy
+	err   error
+}
+
+func (v *vrtReader) priority(ctx context.Context, lineage string) (int, bool) {
+	if !v.load(ctx) {
+		return 0, false
+	}
+	return v.taxon.priority(lineage)
+}
+
+// entryPriority is the default priority of the VRT entry named.
+func (v *vrtReader) entryPriority(ctx context.Context, name string) (int, bool) {
+	if !v.load(ctx) {
+		return 0, false
+	}
+	return v.taxon.entryPriority(name)
+}
+
+// load reads the taxonomy the first time; false if it couldn't.
+func (v *vrtReader) load(ctx context.Context) bool {
+	if !v.done {
+		v.done = true
+		if v.taxon, v.err = v.read(ctx); v.err != nil {
+			v.err = fmt.Errorf("bugcrowd: read the VRT: %w", v.err)
+		}
+	}
+	return v.err == nil
+}
+
 // addBCDetail reads a report's page JSON and its activity feed.
-func (c *Client) addBCDetail(ctx context.Context, r *platform.Report) error {
+func (c *Client) addBCDetail(ctx context.Context, r *platform.Report, vrt *vrtReader) error {
 	var d bcDetailJSON
 	if err := c.getJSON(ctx, c.base.String()+"/submissions/"+url.PathEscape(r.Key), &d); err != nil {
 		return err
@@ -270,18 +346,28 @@ func (c *Client) addBCDetail(ctx context.Context, r *platform.Report) error {
 	}
 	r.Detailed, r.PaymentsKnown = true, true
 	opt := platform.ReportSyncOptionsFrom(ctx)
-	if opt.IncludeBody {
-		if d.SubmissionData.SubmissionDetailProps != nil && d.SubmissionData.SubmissionDetailProps.Submission != nil {
-			sub := d.SubmissionData.SubmissionDetailProps.Submission
+	var vrtLineage, revisionURL string
+	var subPriority *int
+	if d.SubmissionData.SubmissionDetailProps != nil && d.SubmissionData.SubmissionDetailProps.Submission != nil {
+		sub := d.SubmissionData.SubmissionDetailProps.Submission
+		vrtLineage = sub.VRTLineage
+		subPriority = sub.Priority
+		revisionURL = sub.RevisionURL
+		if opt.IncludeBody {
 			r.Body = platform.TrimReportBody(firstNonEmpty(strings.TrimSpace(sub.Description), strings.TrimSpace(sub.ExtraInfo), strings.TrimSpace(sub.ExtraInfoSnake)))
 			r.PoC = platform.TrimReportBody(firstNonEmpty(strings.TrimSpace(sub.ProofOfConcept), strings.TrimSpace(sub.ProofSnake)))
 			r.Impact = platform.TrimReportBody(strings.TrimSpace(sub.Impact))
 		}
+	}
+	if opt.IncludeBody {
 		r.BodySynced = true
 	}
 	r.ClosedAt = bcTime(d.SubmissionHeader.ClosedAt)
 	slices.SortStableFunc(acts, func(a, b bcActivityJSON) int { return strings.Compare(str(a.CreatedAt), str(b.CreatedAt)) })
-	changed := false
+	changed, created, vrtMoved := false, false, false
+	var original *bcOriginalJSON
+	var dupAt *time.Time // when it was last marked a duplicate
+	var prioritySet []bcPrioritySet
 	var lastMove *time.Time // the last change of state
 	lastComment := ""
 	prevState := ""
@@ -317,6 +403,8 @@ func (c *Client) addBCDetail(ctx context.Context, r *platform.Report) error {
 			))
 		}
 		switch a.Key {
+		case "submission.created":
+			created = true
 		case "comment.created":
 			kind := platform.EventCommentYou
 			if program {
@@ -345,11 +433,17 @@ func (c *Client) addBCDetail(ctx context.Context, r *platform.Report) error {
 				Author: author, AuthorRole: role, Body: body, ExternalID: a.UUID,
 			})
 			lastMove = at
+			var dup bcDuplicatedJSON
+			if json.Unmarshal(a.Params.Detail, &dup) == nil && dup.DuplicateOf != nil {
+				original, dupAt = dup.DuplicateOf, at // the last one, if it was moved
+			}
 		case "submission.priority_set", "submission.vrt_updated":
+			vrtMoved = vrtMoved || a.Key == "submission.vrt_updated"
 			if a.Params.Priority == nil {
 				continue
 			}
 			changed = true
+			prioritySet = append(prioritySet, bcPrioritySet{*at, *a.Params.Priority})
 			sev, _ := bcPriority(a.Params.Priority)
 			r.Events = append(r.Events, platform.ReportEvent{
 				At: *at, Kind: platform.EventSeverity, To: sev,
@@ -402,8 +496,19 @@ func (c *Client) addBCDetail(ctx context.Context, r *platform.Report) error {
 		r.ClosedAt = lastMove // the header has no close date for most rejected reports
 	}
 	r.SeverityChanged = changed
-	if !changed {
+	v, err := c.reportVRT(ctx, vrtLineage, subPriority, revisionURL, created, vrtMoved, vrt)
+	if err != nil {
+		return err
+	}
+	r.VRT = v
+	switch {
+	case !changed:
 		r.SubmittedSeverity = r.Severity
+	case v != nil && v.SubmittedSeverity != "":
+		r.SubmittedSeverity = v.SubmittedSeverity
+	}
+	if original != nil && r.State == platform.ReportDuplicate {
+		addBCOriginal(ctx, r, *original, dupPriority(dupAt, prioritySet), vrt)
 	}
 	// Waiting on you only when Bugcrowd says so (a request for a response,
 	// or a blocker on you); a staff comment may need nothing back.
@@ -412,6 +517,132 @@ func (c *Client) addBCDetail(ctx context.Context, r *platform.Report) error {
 	}
 	slices.SortStableFunc(r.Events, func(a, b platform.ReportEvent) int { return a.At.Compare(b.At) })
 	return nil
+}
+
+// bcPrioritySet is a priority triage set on the report, and when.
+type bcPrioritySet struct {
+	at       time.Time
+	priority int
+}
+
+// dupWindow is how close to the duplicate mark a priority triage set
+// counts as set with it: Bugcrowd logs the two in the same second, give or
+// take.
+const dupWindow = 2 * time.Minute
+
+// dupPriority is the priority triage set on the report as it marked it a
+// duplicate (the last one set within dupWindow of it), or 0.
+func dupPriority(dupAt *time.Time, set []bcPrioritySet) int {
+	if dupAt == nil {
+		return 0
+	}
+	p := 0
+	for _, s := range set {
+		if d := s.at.Sub(*dupAt); d >= -dupWindow && d <= dupWindow && s.priority >= 1 && s.priority <= 5 {
+			p = s.priority
+		}
+	}
+	return p
+}
+
+// addBCOriginal keeps what the duplicate's activity shows about the
+// original. Bugcrowd shows no priority for it, but triage moves the
+// duplicate to the original's VRT entry as it marks it, and the original's
+// priority is that entry's default: its severity comes from there
+// (OriginalFromBugType). Where the entry has no single default (its
+// priority varies, as SSRF's does, or its name is ambiguous), it's the
+// priority triage set on the duplicate as it marked it (atDup,
+// OriginalFromTriage), else unknown.
+func addBCOriginal(ctx context.Context, r *platform.Report, o bcOriginalJSON, atDup int, vrt *vrtReader) {
+	out := &platform.ReportOriginal{}
+	if t, err := time.Parse("2 Jan 2006 15:04:05 MST", strings.TrimSpace(o.SubmittedAt)); err == nil {
+		t = t.UTC()
+		out.SubmittedAt = &t
+	} else if t := bcTime(&o.SubmittedAt); t != nil {
+		out.SubmittedAt = t
+	}
+	if p, ok := vrt.entryPriority(ctx, o.VRTID); ok {
+		out.Severity, _ = bcPriority(&p)
+		out.SeverityFrom = platform.OriginalFromBugType
+	} else if atDup != 0 {
+		out.Severity, _ = bcPriority(&atDup)
+		out.SeverityFrom = platform.OriginalFromTriage
+	}
+	out.Title, out.VRT, out.Target = strings.TrimSpace(o.Title), strings.TrimSpace(o.VRTID), strings.TrimSpace(o.Target)
+	r.Original = out
+}
+
+// reportVRT is the report's VRT entry now and as submitted, with the
+// severity each gives. Unchanged (the whole feed read, and no VRT change
+// in it), the submitted entry is today's; changed, it's the one the
+// submission's revisions show (one more request, only for such a report).
+func (c *Client) reportVRT(ctx context.Context, lineage string, priority *int, revisions string, created, moved bool, vrt *vrtReader) (*platform.ReportVRT, error) {
+	lineage = strings.Join(strings.Fields(lineage), " ")
+	if lineage == "" {
+		return nil, nil
+	}
+	out := &platform.ReportVRT{Now: lineage}
+	out.NowSeverity, _ = bcPriority(priority)
+	if p, ok := vrt.priority(ctx, lineage); ok && out.NowSeverity == "" {
+		out.NowSeverity, _ = bcPriority(&p)
+	}
+	switch {
+	case !moved && created:
+		out.Submitted = lineage
+		if p, ok := vrt.priority(ctx, lineage); ok {
+			out.SubmittedSeverity, _ = bcPriority(&p)
+		}
+	case moved && revisions != "":
+		u, err := c.sameSite(revisions)
+		if err != nil {
+			return nil, fmt.Errorf("revisions: %w", err)
+		}
+		var rv bcRevisionsJSON
+		if err := c.getJSON(ctx, u, &rv); err != nil {
+			return nil, fmt.Errorf("revisions: %w", err)
+		}
+		if rv.Revisions.VRT == nil {
+			break
+		}
+		id := diffLine(rv.Revisions.VRT.Original, "del")
+		if id == "" {
+			break
+		}
+		out.Submitted = id // its ID path, where the taxonomy no longer has it
+		if vrt.load(ctx) {
+			if names, p, ok := vrt.taxon.lineageOfID(id); ok {
+				out.Submitted = names
+				if p != 0 {
+					out.SubmittedSeverity, _ = bcPriority(&p)
+				}
+			}
+		}
+	}
+	return out, nil
+}
+
+var (
+	diffTag    = regexp.MustCompile(`<[^>]*>`)
+	vrtIDShape = regexp.MustCompile(`^[a-z0-9_]+(\.[a-z0-9_]+)*$`)
+)
+
+// diffLine is the text of a revisions diff's first line of the class
+// given ("del" for the old value), or "" when it has none or it isn't a
+// VRT ID path.
+func diffLine(html, class string) string {
+	start := strings.Index(html, `<li class="`+class+`">`)
+	if start < 0 {
+		return ""
+	}
+	rest := html[start:]
+	if end := strings.Index(rest, "</li>"); end >= 0 {
+		rest = rest[:end]
+	}
+	text := strings.Join(strings.Fields(diffTag.ReplaceAllString(rest, "")), "")
+	if !vrtIDShape.MatchString(text) {
+		return ""
+	}
+	return text
 }
 
 func (c *Client) fetchBCActivities(ctx context.Context, feedURL string) ([]bcActivityJSON, error) {

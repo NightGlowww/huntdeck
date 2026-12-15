@@ -21,7 +21,9 @@ func (f *fakeAPI) reportRoutes() {
 	f.override["/hackers/reports/5001"] = func(w http.ResponseWriter, _ *http.Request) { f.fixture(w, "report_5001.json") }
 	f.override["/hackers/reports/5002"] = func(w http.ResponseWriter, _ *http.Request) { f.fixture(w, "report_5002.json") }
 	f.override["/hackers/reports/5000"] = func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(`{"data": {"id": "5000", "relationships": {"activities": {"data": []}}}}`))
+		_, _ = w.Write([]byte(`{"data": {"id": "5000", "relationships": {"activities": {"data": [
+			{"type": "activity-bug-duplicate", "attributes": {"created_at": "2026-01-20T10:00:00.000Z", "internal": false,
+				"message": "Duplicate of #4999.", "original_report_id": 4999}}]}}}}`))
 	}
 	f.override["/hackers/payments/earnings"] = func(w http.ResponseWriter, _ *http.Request) { f.fixture(w, "earnings.json") }
 }
@@ -78,6 +80,9 @@ func TestFetchReports(t *testing.T) {
 	}
 	if dup.State != platform.ReportDuplicate || dup.Severity != "" || len(dup.Payments) != 0 || !dup.PaymentsKnown {
 		t.Errorf("duplicate: %+v", dup)
+	}
+	if dup.DuplicateOf != "4999" || dup.Original != nil {
+		t.Errorf("duplicate of %q, original %+v: want 4999 from the API and nothing more without the website login", dup.DuplicateOf, dup.Original)
 	}
 	// Verify comment bodies, authors, roles, and external IDs on 5001 (sorted by CreatedAt).
 	if len(xss.Events) != 8 {
@@ -234,5 +239,80 @@ func TestFetchReportsWithBodyAndCommentsOptions(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// With the website login, a duplicate whose details are read gets what
+// the website shows about its original; when that can't be read, the
+// report's marker is cleared so the next run tries again.
+func TestDuplicateOriginals(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name  string
+		info  any
+		fail  bool
+		want  *platform.ReportOriginal
+		retry bool
+	}{
+		{name: "rated", info: map[string]any{"_id": "4999", "severity_rating": "critical", "severity_score": 9.1,
+			"submitted_at": "2026-01-02T03:04:05.000Z", "substate": "triaged", "title": "NEVER keep this"},
+			want: &platform.ReportOriginal{Severity: platform.SeverityCritical, SeverityFrom: platform.OriginalFromPlatform,
+				State: platform.ReportAccepted}},
+		{name: "not rated", info: map[string]any{"_id": "4999", "severity_rating": nil, "submitted_at": "2026-01-02T03:04:05.000Z",
+			"substate": "informative"},
+			want: &platform.ReportOriginal{SeverityFrom: platform.OriginalFromPlatform, State: platform.ReportInformative}},
+		{name: "none shown", info: nil},
+		{name: "website fails", fail: true, retry: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			api := newFakeAPI(t)
+			api.reportRoutes()
+			site := newFakeSite(t)
+			site.fail = tc.fail
+			site.extra = func(query string, vars map[string]any, signedIn bool) (any, bool) {
+				if !strings.Contains(query, "duplicate_information") {
+					return nil, false
+				}
+				if id, _ := vars["id"].(float64); id != 5000 {
+					t.Errorf("original asked of report %v, want the duplicate 5000 only", vars["id"])
+				}
+				return map[string]any{"data": map[string]any{"me": map[string]any{"id": "x"},
+					"report": map[string]any{"duplicate_information": tc.info}}}, true
+			}
+			logins := 0
+			c := webClient(t, api, site, &logins, nil)
+			got, _, err := fetchAll(t, c, nil, 10)
+			if (err != nil) != tc.retry {
+				t.Fatalf("err %v", err)
+			}
+			dup := got[2]
+			if tc.retry {
+				if dup.Marker != "" || dup.Original != nil {
+					t.Errorf("failed original: marker %q original %+v, want the marker cleared", dup.Marker, dup.Original)
+				}
+				return
+			}
+			if dup.Marker == "" || dup.DuplicateOf != "4999" {
+				t.Errorf("marker %q duplicate of %q", dup.Marker, dup.DuplicateOf)
+			}
+			if tc.want == nil {
+				if dup.Original != nil {
+					t.Errorf("original %+v, want none", dup.Original)
+				}
+				return
+			}
+			o := dup.Original
+			if o == nil || o.Severity != tc.want.Severity || o.SeverityFrom != tc.want.SeverityFrom || o.State != tc.want.State ||
+				o.SubmittedAt == nil || o.SubmittedAt.Format("2006-01-02 15:04") != "2026-01-02 03:04" {
+				t.Fatalf("original %+v, want %+v submitted 2026-01-02 03:04", o, tc.want)
+			}
+			if tc.want.Severity != "" && (o.CVSS == nil || *o.CVSS != 9.1) {
+				t.Errorf("cvss %v, want 9.1", o.CVSS)
+			}
+			if b, _ := json.Marshal(dup); strings.Contains(string(b), "NEVER") {
+				t.Errorf("keeps the original's title: %s", b)
+			}
+		})
 	}
 }

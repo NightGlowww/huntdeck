@@ -310,9 +310,12 @@ const clearFieldInputValueJS = `((sel) => {
 	return el.value === '';
 })`
 
-// Fill clicks a field, clears any pre-filled value, and types text into it key
-// by key, then checks the field holds it: a lost or changed keystroke would
-// read as a wrong password.
+// Fill clicks a field and types text into it key by key, then checks the
+// field holds it: a lost or changed keystroke would read as a wrong
+// password. A field the site filled in already (an email it remembers
+// from the last sign-in) is left as it is when it holds the text, and
+// emptied first when it holds something else (using Clear, falling back to
+// clearFieldInputValueJS for reactive inputs).
 func (p Page) Fill(ctx context.Context, selector, text string) error {
 	if err := p.Click(ctx, selector); err != nil {
 		return err
@@ -321,23 +324,46 @@ func (p Page) Fill(ctx context.Context, selector, text string) error {
 		return err
 	}
 	q, _ := json.Marshal(selector)
-	var cleared bool
-	if err := p.Eval(ctx, clearFieldInputValueJS+"("+string(q)+")", &cleared); err != nil {
+	want, _ := json.Marshal(text)
+	holds := "document.querySelector(" + string(q) + ").value === " + string(want)
+	var same, empty bool
+	if err := p.Eval(ctx, holds, &same); err != nil {
 		return err
 	}
-	if !cleared {
-		return fmt.Errorf("clearing %s: field could not be cleared", selector)
+	if same {
+		return sleep(ctx, 600*time.Millisecond)
+	}
+	if err := p.Eval(ctx, "document.querySelector("+string(q)+").value === ''", &empty); err != nil {
+		return err
+	}
+	if !empty {
+		if err := p.Clear(ctx); err != nil {
+			return err
+		}
+		if err := p.Eval(ctx, "document.querySelector("+string(q)+").value === ''", &empty); err != nil {
+			return err
+		}
+		if !empty {
+			var cleared bool
+			if err := p.Eval(ctx, clearFieldInputValueJS+"("+string(q)+")", &cleared); err != nil {
+				return err
+			}
+			if !cleared {
+				return fmt.Errorf("clearing %s: field could not be cleared", selector)
+			}
+		}
 	}
 	if err := p.Type(ctx, text, 70*time.Millisecond); err != nil {
 		return err
 	}
-	var same bool
-	want, _ := json.Marshal(text)
-	if err := p.Eval(ctx, "document.querySelector("+string(q)+").value === "+string(want), &same); err != nil {
+	if err := p.Eval(ctx, holds, &same); err != nil {
 		return err
 	}
 	if !same {
-		return fmt.Errorf("typing into %s: the field doesn't hold what was typed", selector)
+		var got, typed int
+		_ = p.Eval(ctx, "document.querySelector("+string(q)+").value.length", &got)
+		typed = len([]rune(text))
+		return fmt.Errorf("typing into %s: the field doesn't hold what was typed (%d characters for %d)", selector, got, typed)
 	}
 	return sleep(ctx, 600*time.Millisecond)
 }
