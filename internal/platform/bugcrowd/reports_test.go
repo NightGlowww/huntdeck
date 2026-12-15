@@ -39,8 +39,8 @@ func TestFetchReports(t *testing.T) {
 		ato.URL != "https://bugcrowd.com/submissions/aaaaaaaa-0000-4000-8000-000000000003" {
 		t.Errorf("ato: %+v", ato)
 	}
-	if ato.Severity != platform.SeverityHigh || ato.SeverityLabel != "P2" || ato.SubmittedSeverity != "" || !ato.SeverityChanged {
-		t.Errorf("ato severity %q %q submitted %q changed %v, want P2, submitted unknown", ato.Severity, ato.SeverityLabel, ato.SubmittedSeverity, ato.SeverityChanged)
+	if ato.Severity != platform.SeverityHigh || ato.SeverityLabel != "P2" || ato.SubmittedSeverity != platform.SeverityMedium || !ato.SeverityChanged {
+		t.Errorf("ato severity %q %q submitted %q changed %v, want P2, submitted P3 (its VRT's)", ato.Severity, ato.SeverityLabel, ato.SubmittedSeverity, ato.SeverityChanged)
 	}
 	if ato.FirstResponseAt == nil || ato.FirstResponseAt.Hour() != 15 || ato.TriagedAt == nil || ato.TriagedAt.Day() != 11 || ato.WaitingOn != "" {
 		t.Errorf("ato response %v triaged %v waiting %q", ato.FirstResponseAt, ato.TriagedAt, ato.WaitingOn)
@@ -74,6 +74,14 @@ func TestFetchReports(t *testing.T) {
 		dup.SeverityChanged || dup.ClosedAt == nil || len(dup.Payments) != 0 || !dup.PaymentsKnown {
 		t.Errorf("dup: %+v", dup)
 	}
+	if o := dup.Original; o == nil || o.Severity != platform.SeverityMedium || o.SeverityFrom != platform.OriginalFromBugType ||
+		o.SubmittedAt == nil || o.SubmittedAt.Format("2006-01-02 15:04") != "2026-01-27 00:25" || o.State != "" || dup.DuplicateOf != "" ||
+		o.Title != "Session cookie sent over HTTP" || o.VRT != "Over HTTP" || o.Target != "Acme Web" {
+		t.Errorf("dup's original %+v (duplicate of %q), want P3 from its VRT entry's default, submitted 27 Jan, its title, VRT and target, no ID", o, dup.DuplicateOf)
+	}
+	if ato.Original != nil {
+		t.Errorf("ato isn't a duplicate, but has an original: %+v", ato.Original)
+	}
 	if hdr.Detailed || hdr.State != platform.ReportNew || hdr.WaitingOn != "you" {
 		t.Errorf("header report (feed refused): %+v", hdr)
 	}
@@ -82,6 +90,9 @@ func TestFetchReports(t *testing.T) {
 		if s := string(b); strings.Contains(s, "NEVER") || strings.Contains(s, "hunter") {
 			t.Errorf("%s keeps text it mustn't: %s", r.Key, s)
 		}
+	}
+	if f.hit(vrtPath) != 1 {
+		t.Errorf("VRT read %d times, want once", f.hit(vrtPath))
 	}
 	if f.hit("/submissions.json") != 2 {
 		t.Errorf("listing pages read %d, want 2", f.hit("/submissions.json"))

@@ -43,6 +43,11 @@ func (c *Client) ReportsConfigured() bool { return c.loggedIn() }
 type submissionState struct {
 	Status      int  `json:"status"`
 	CloseReason *int `json:"closeReason"`
+	// DuplicateSubmission names the original of a duplicate (its code),
+	// which Intigriti won't show unless it's the hunter's own.
+	DuplicateSubmission *struct {
+		Code string `json:"code"`
+	} `json:"duplicateSubmission"`
 }
 
 type submissionJSON struct {
@@ -271,6 +276,9 @@ func staff(e submissionEventJSON) bool {
 
 func addSubmissionDetail(r *platform.Report, d submissionDetailJSON, paid map[string]time.Time, opt platform.ReportSyncOptions) {
 	r.Detailed, r.PaymentsKnown = true, true
+	if ds := d.State.DuplicateSubmission; ds != nil && ds.Code != "" {
+		r.DuplicateOf = ds.Code
+	}
 	if opt.IncludeBody {
 		r.Body = platform.TrimReportBody(firstNonEmpty(decodeReportText(d.Report), decodeReportText(d.Description)))
 		r.PoC = platform.TrimReportBody(firstNonEmpty(decodeReportText(d.PocDescription), decodeReportText(d.Poc)))

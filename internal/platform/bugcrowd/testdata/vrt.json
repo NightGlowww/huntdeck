@@ -1,0 +1,10 @@
+{"metadata": {"release_date": "2026-07-08T00:00:00+00:00"}, "content": [
+  {"id": "broken_authentication_and_session_management", "name": "Broken Authentication and Session Management", "type": "category", "children": [
+    {"id": "weak_login_function", "name": "Weak Login Function", "type": "subcategory", "children": [
+      {"id": "over_http", "name": "Over HTTP", "type": "variant", "priority": 3},
+      {"id": "other", "name": "Other", "type": "variant", "priority": null}
+    ]},
+    {"id": "authentication_bypass", "name": "Authentication Bypass", "type": "subcategory", "priority": 1}
+  ]},
+  {"id": "other", "name": "Other", "type": "category", "priority": null}
+]}

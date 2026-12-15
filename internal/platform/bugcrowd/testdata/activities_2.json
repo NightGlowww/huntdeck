@@ -1,4 +1,7 @@
 {"activities": [
-  {"key": "submission.duplicated", "uuid": "b-1", "created_at": "2026-02-11T10:00:00.000Z", "created_by_staff": true, "params": {}},
+  {"key": "submission.duplicated", "uuid": "b-1", "created_at": "2026-02-11T10:00:00.000Z", "created_by_staff": true, "params": {"detail": {"duplicate_of": {
+    "viewable": true, "linkable": false, "message": "NEVER keep this", "retests": [], "title": "Session cookie sent over HTTP", "target": "Acme Web",
+    "submitted_at": "27 Jan 2026 00:25:55 UTC", "vrt_id": "Over HTTP", "id": null, "reference_number": null, "bounty_id": null, "bounty_code": null}}}},
+  {"key": "comment.created", "uuid": "b-2", "created_at": "2026-02-10T12:00:00.000Z", "params": {"detail": "a string on some activities"}},
   {"key": "submission.created", "uuid": "b-0", "created_at": "2026-02-10T10:00:00.000Z", "params": {}}
 ], "paginationMeta": {"totalPages": 1}}
