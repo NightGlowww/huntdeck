@@ -383,6 +383,17 @@ svg.bc-months { display: block; width: 100%; height: 18px; margin-top: 4px; over
    style, not the Hunt board's. */
 .aboard .panel-head h2 { color: var(--text-2); font-size: calc(11.5px * var(--fs, 1)); letter-spacing: .07em; text-transform: uppercase; }
 .aboard .stats { margin-bottom: 0; }
+/* Seven totals: narrower tiles keep them on one row where a 1,000px page
+   has room (the phone layout keeps its two columns). */
+@media (min-width: 701px) { .stats.astats { grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); } .astats .stat { padding-inline: 16px; } }
+/* Short of room for seven: four and three (the money together below), then
+   two a row, the last one alone across the box. */
+.aboard [data-box="totals"] { container: totals / inline-size; }
+@container totals (max-width: 895px) { .stats.astats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@container totals (max-width: 520px) {
+  .stats.astats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .astats .stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
 .atable { width: 100%; border-collapse: collapse; }
 @media (max-width: 900px) {
   .aboard .atable, .aboard .atable tbody, .aboard .atable tr, .aboard .atable td { display: block; min-width: 0; }
@@ -390,8 +401,10 @@ svg.bc-months { display: block; width: 100%; height: 18px; margin-top: 4px; over
   .aboard .atable tbody { display: grid; gap: 8px; padding: 10px 12px; background: color-mix(in srgb, var(--surface-2) 55%, var(--surface)); }
   .aboard .atable tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; padding: 11px 12px; border: 1px solid var(--border); border-radius: var(--radius-ctrl); background: var(--surface); box-shadow: var(--shadow-xs); }
   .aboard .atable tr:has(> td[colspan]) { grid-template-columns: minmax(0, 1fr); }
+  .aboard .atable tr.sub { grid-template-columns: minmax(0, 1fr); border: 0; background: transparent; box-shadow: none; padding: 6px 2px 2px; }
+  .aboard .atable tr.sub th { display: block; padding: 0; border-top: 0; text-align: left; }
   .aboard .atable td { padding: 2px 0; border-top: 0; text-align: left; white-space: normal; overflow-wrap: anywhere; }
-  .aboard .atable td:is(.c-sev-lbl, .c-plat-lbl, .c-prog) { grid-column: 1 / -1; max-width: none; padding-bottom: 6px; margin-bottom: 2px; border-bottom: 1px solid var(--border); font-weight: 600; }
+  .aboard .atable td:is(.c-sev-lbl, .c-plat-lbl, .c-prog, .c-orig-lbl) { grid-column: 1 / -1; max-width: none; padding-bottom: 6px; margin-bottom: 2px; border-bottom: 1px solid var(--border); font-weight: 600; }
   .aboard .atable td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 2px; color: var(--muted); font-size: calc(10.5px * var(--fs, 1)); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
   .aboard .atable .ibar-cell { justify-content: flex-start; }
   .aboard .atable td.num { text-align: left; }
@@ -415,6 +428,7 @@ svg.bc-months { display: block; width: 100%; height: 18px; margin-top: 4px; over
 .atable .c-prog { max-width: 320px; }
 .aboard .atable th, .aboard .atable td { padding-inline: 10px; }
 .atable tr.overall td { font-weight: 600; }
+.atable tr.sub th { padding-top: 14px; border-top: 1px solid var(--border); }
 .atime.good b { color: var(--good); }
 .atime.bad b { color: var(--bad); }
 svg.agree { display: block; width: 100%; height: 12px; margin-bottom: 10px; border-radius: 3px; overflow: hidden; }
@@ -422,6 +436,8 @@ svg.agree { display: block; width: 100%; height: 12px; margin-bottom: 10px; bord
 .a-up { fill: var(--info); background: var(--info); }
 .a-down { fill: var(--warn); background: var(--warn); }
 .a-changed { fill: var(--faint); background: var(--faint); }
+.a-na { fill: var(--muted); background: var(--muted); }
+.a-unrated { fill: var(--faint); background: var(--faint); opacity: .5; }
 .kv th .sw { margin: 0 6px 0 0; }
 
 /* A program's "Your reports" (partials/program-mine.html). */

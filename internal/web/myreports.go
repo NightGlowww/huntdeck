@@ -33,6 +33,7 @@ var reportGroups = []struct {
 	{"stale", "Gone quiet", "Not decided yet, and no word from the program for a while (Settings › Reports sets how long)", true},
 	{"unpaid", "Awaiting bounty", "Valid, with nothing paid yet", true},
 	{"valid", "Valid", "Accepted, resolved, or valid but not to be fixed", false},
+	{"duplicate", "Duplicate", "Closed as a duplicate of an earlier report", false},
 	{"closed", "Closed", "Decided and not open", false},
 	{"paid", "Paid", "Earned a bounty, bonus or retest", false},
 }
@@ -60,6 +61,8 @@ func inReportGroup(r store.MyReport, group string, now time.Time, quiet time.Dur
 		return reports.Stale(r, now, quiet)
 	case "valid":
 		return reports.Valid(r.State)
+	case "duplicate":
+		return r.State == platform.ReportDuplicate
 	case "closed":
 		return !reports.Open(r.State)
 	case "paid":
@@ -193,6 +196,7 @@ type reportsView struct {
 	EarnedYTD      []reports.Amount
 	Year           int
 	Synced         bool // any platform's reports were read
+	CanUpdate      bool // Update all: this process can poll
 	Dist           []reportDistPart
 	PlatformCounts []reportPlatformCount
 	StatusTabs     []reportStatusTab
@@ -212,6 +216,16 @@ func (v reportsView) SortClass(key string) string { return sortClass(v.Sort == k
 
 const reportsPerPage = 100
 
+// inUSD shows the reports' earnings in US dollars where the exchange rates
+// are on (ExchangeRates) and there's a rate for a payment; converted says
+// whether any payment was.
+func (s *server) inUSD(rs []store.MyReport) ([]store.MyReport, bool) {
+	if !s.ExchangeRates {
+		return rs, false
+	}
+	return reports.InUSD(rs)
+}
+
 func (s *server) myReports(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	all, err := s.Store.MyReports(ctx, store.ReportFilter{})
@@ -219,6 +233,7 @@ func (s *server) myReports(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
+	all, _ = s.inUSD(all)
 	now := s.Store.Now()
 	quietDays, quiet := s.quietAfter(ctx)
 	q := r.URL.Query()
@@ -268,6 +283,7 @@ func (s *server) myReports(w http.ResponseWriter, r *http.Request) {
 		v.Rows = append(v.Rows, s.reportRow(rep, now, quiet))
 	}
 	v.OpenOnly = f.group == "open"
+	v.CanUpdate = v.Synced && s.Poller != nil
 
 	// The filter rail. Status is one choice, Open by default; the rest
 	// take several.
@@ -567,4 +583,67 @@ func buildReportSummary(all []store.MyReport) ([]reportDistPart, []reportPlatfor
 		return cmp.Or(cmp.Compare(b.Count, a.Count), strings.Compare(a.Key, b.Key))
 	})
 	return parts, plats
+}
+
+// updateReports (Update all) checks the platforms of the reports in the
+// posted view for changes now: a reports run (mode reports) of each, in
+// the background. A platform being polled is left to its poll.
+func (s *server) updateReports(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 16<<10)
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "bad form", http.StatusBadRequest)
+		return
+	}
+	ctx := r.Context()
+	q := url.Values{}
+	for k, vs := range r.PostForm {
+		if k != "msg" && k != "err" && k != "page" {
+			q[k] = vs
+		}
+	}
+	back := func(flash string) {
+		u := "/reports?"
+		if len(q) > 0 {
+			u += q.Encode() + "&"
+		}
+		http.Redirect(w, r, u+flash, http.StatusSeeOther)
+	}
+	all, err := s.Store.MyReports(ctx, store.ReportFilter{})
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	now := s.Store.Now()
+	_, quiet := s.quietAfter(ctx)
+	f := reportQueryFrom(q, "open", s.shownZone(), now, quiet)
+	var plats []string
+	for _, rep := range all {
+		if rep.Source == store.ReportFromPlatform && f.match(rep, "") && !slices.Contains(plats, rep.Platform) {
+			plats = append(plats, rep.Platform)
+		}
+	}
+	if len(plats) == 0 {
+		back("err=reports-none")
+		return
+	}
+	slices.Sort(plats)
+	started, busy := 0, 0
+	for _, p := range plats {
+		switch s.startPoll(p, "reports") {
+		case "msg=poll-started":
+			started++
+		case "err=poll-running":
+			busy++
+		}
+	}
+	switch {
+	case started > 0 && busy > 0:
+		back("msg=reports-updating-some")
+	case started > 0:
+		back("msg=reports-updating")
+	case busy > 0:
+		back("err=reports-busy")
+	default:
+		back("err=poll-unknown")
+	}
 }

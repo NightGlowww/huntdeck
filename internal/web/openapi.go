@@ -174,7 +174,9 @@ func (o *openAPI) serveSpec(w http.ResponseWriter, r *http.Request) {
 
 // schemaGen builds JSON Schemas from Go types as encoding/json writes
 // them: a named struct becomes a component, a pointer may be null unless
-// omitempty leaves it out, and omitempty fields aren't required.
+// omitempty leaves it out, and omitempty fields aren't required. A field's
+// doc tag becomes its description, and its enum tag (values separated by
+// commas) the values it may take.
 type schemaGen struct {
 	defs  map[string]any
 	types map[string]reflect.Type
@@ -267,7 +269,14 @@ func (g *schemaGen) object(t reflect.Type, name string) map[string]any {
 			if omit && ft.Kind() == reflect.Pointer {
 				ft = ft.Elem() // left out rather than null
 			}
-			props[key] = g.schema(ft)
+			ps := g.schema(ft)
+			if doc := f.Tag.Get("doc"); doc != "" {
+				ps["description"] = doc
+			}
+			if enum, ok := f.Tag.Lookup("enum"); ok {
+				ps["enum"] = enumValues(enum, ft.Kind() == reflect.Pointer)
+			}
+			props[key] = ps
 			order = append(order, key)
 			if !omit {
 				required = append(required, key)
@@ -279,6 +288,20 @@ func (g *schemaGen) object(t reflect.Type, name string) map[string]any {
 	out := map[string]any{"type": "object", "properties": props}
 	if len(required) > 0 {
 		out["required"] = required
+	}
+	return out
+}
+
+// enumValues are an enum tag's comma-separated values ("" among them where
+// the tag starts or ends with a comma, or has two in a row), with null too
+// for a field that may be null.
+func enumValues(tag string, null bool) []any {
+	var out []any
+	for v := range strings.SplitSeq(tag, ",") {
+		out = append(out, v)
+	}
+	if null {
+		out = append(out, nil)
 	}
 	return out
 }

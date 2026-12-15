@@ -196,7 +196,7 @@ func TestAPIResponsesFitSchemas(t *testing.T) {
 
 // schemaCheck checks a JSON value against the generated schemas: the
 // subset of JSON Schema schemaGen writes ($ref, anyOf, type, properties,
-// required, items, additionalProperties). An object may hold no key its
+// required, items, additionalProperties, enum). An object may hold no key its
 // schema doesn't name.
 type schemaCheck struct{ defs map[string]any }
 
@@ -231,6 +231,9 @@ func (v schemaCheck) check(s map[string]any, val any, at string) []string {
 		}
 	default:
 		return nil // anything goes
+	}
+	if enum, ok := s["enum"].([]any); ok && !slices.Contains(enum, val) {
+		return []string{fmt.Sprintf("%s: %v isn't one of %v", at, val, enum)}
 	}
 	got := jsonType(val)
 	if !slices.Contains(types, got) && (got != "integer" || !slices.Contains(types, "number")) {

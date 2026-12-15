@@ -18,6 +18,8 @@ import (
 	"github.com/mdpsec/huntdeck/internal/browser"
 	"github.com/mdpsec/huntdeck/internal/config"
 	"github.com/mdpsec/huntdeck/internal/db"
+	"github.com/mdpsec/huntdeck/internal/fx"
+	"github.com/mdpsec/huntdeck/internal/httpclient"
 	"github.com/mdpsec/huntdeck/internal/huntmail"
 	"github.com/mdpsec/huntdeck/internal/huntmail/setup"
 	"github.com/mdpsec/huntdeck/internal/huntscore"
@@ -332,6 +334,7 @@ func serveOnce(parent context.Context, stderr io.Writer) (code int, again bool) 
 		Metrics: web.NewMetrics(), DB: a.db, Store: a.store, Poller: poller, Progress: progress, Platforms: infos, BugcrowdCaps: bcCaps, WebSyncs: webSyncs, Schedule: sched,
 		Version: version.Display(), AllowedHosts: a.cfg.AllowedHosts, Timezone: config.DefaultTimezone, Notify: notifier, VNC: vnc,
 		Language: a.cfg.Language, Password: a.cfg.Password.Reveal(),
+		TurnstileSitekey: a.cfg.TurnstileSitekey, ExchangeRates: a.cfg.ExchangeRates,
 		Browser: host, Accounts: a.saved, Restart: restart, ReadOnly: a.cfg.ReadOnly, AIBaseURL: a.cfg.AIBaseURL, AIModel: a.cfg.AIModel, AI: aiClient(a.cfg), PojiaURL: a.cfg.PojiaURL, PojiaKey: a.cfg.PojiaKey, ScanURL: a.cfg.ScanURL, ScanKey: a.cfg.ScanKey, ScanReadBatch: a.cfg.ScanReadBatch, JevURL: a.cfg.JevURL, JevKey: a.cfg.JevKey, JevModel: a.cfg.JevModel, JevProxy: a.cfg.JevProxy, JevProvider: a.cfg.JevProvider, JevAccountID: a.cfg.JevAccountID, JevWorkspaceID: a.cfg.JevWorkspaceID, FeedbackEmail: a.cfg.FeedbackEmail, ClientIPHeader: a.cfg.ClientIPHeader, PublicURL: a.cfg.PublicURL, XAccount: a.cfg.XAccount, RepoURL: a.cfg.RepoURL,
 		SignIn: func(ctx context.Context, name string) error {
 			c := poller.find(name)
@@ -406,6 +409,14 @@ func serveOnce(parent context.Context, stderr io.Writer) (code int, again bool) 
 			defer poller.wg.Done()
 			poller.runAutoAccept()
 		}()
+		if a.cfg.ExchangeRates {
+			rates := &fx.Updater{Client: fx.New("", httpclient.Options{}), Store: a.store}
+			poller.wg.Add(1)
+			go func() { // exchange rates, for earnings in US dollars
+				defer poller.wg.Done()
+				runFXPass(ctx, log, rates)
+			}()
+		}
 	}
 	if a.cfg.ReadOnly {
 		deps.Accounts, deps.Restart, deps.Browser = nil, nil, nil

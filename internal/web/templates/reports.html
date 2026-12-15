@@ -33,6 +33,7 @@
     {{if .Total}}<nav class="seg rstatus-segs" aria-label="{{T "Status"}}">{{range .StatusTabs}}<a href="{{.URL}}"{{if .On}} class="on" aria-current="true"{{end}} title="{{T .Title}}">{{T .Label}} <em>{{num .Count}}</em></a>{{end}}</nav>{{end}}
     {{if and .OpenOnly (gt .Total .Open)}}<a class="link rview-all" href="/reports?status=all">{{TF "View all %s reports →" (num .Total)}}</a>{{end}}
     {{template "pills" .}}
+    {{- if .CanUpdate}}<form class="quick" method="post" action="/reports/update">{{range .UpdateParams}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}<button class="button secondary small mrefresh" type="submit" title="{{T "Check the platforms for changes to the reports in this view now, rather than at the next poll: each platform's list is read, and only the reports that changed are read again"}}"><svg class="i"><use href="#i-refresh"/></svg> {{T "Update all"}}</button></form>{{end}}
   </div>
 {{if .Rows}}
   <div class="table-wrap">
