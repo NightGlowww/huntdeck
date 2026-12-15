@@ -9,8 +9,8 @@
       <td class="c-when" data-label="{{T "Last"}}">{{with .LastHit}}<span title="{{datetime .}}">{{ago .}}</span>{{else}}<span class="zero">{{T "never"}}</span>{{end}}</td>
       <td class="c-when" data-label="{{T "Added"}}"><span title="{{datetime .CreatedAt}}">{{ago .CreatedAt}}</span></td>
       <td class="acts c-acts"><div class="mblock-btns">
-        {{with .OtherScope}}<form method="post" action="/email/blocks"><input type="hidden" name="kind" value="sender"><input type="hidden" name="value" value="{{$b.Value}}"><input type="hidden" name="scope" value="{{.}}"><button type="submit" class="secondary small" title="{{if eq . "all"}}{{T "Turn away all its mail, account mail too"}}{{else}}{{T "Let its account mail through again: codes, links, anything without list headers"}}{{end}}">{{if eq . "all"}}{{T "Block all"}}{{else}}{{T "Only newsletters"}}{{end}}</button></form>{{end}}
-        <form method="post" action="/email/blocks/{{.ID}}/delete" data-confirm="{{T "Unblock it? What it already turned away is gone; what comes next gets through."}}"><button type="submit" class="secondary small" title="{{T "Remove the block: HuntMail takes this mail again"}}">{{T "Unblock"}}</button></form>
+        {{with .OtherScope}}<form method="post" action="/email/blocks" data-busy="{{T "Saving…"}}"><input type="hidden" name="kind" value="sender"><input type="hidden" name="value" value="{{$b.Value}}"><input type="hidden" name="scope" value="{{.}}"><button type="submit" class="secondary small" title="{{if eq . "all"}}{{T "Turn away all its mail, account mail too"}}{{else}}{{T "Let its account mail through again: codes, links, anything without list headers"}}{{end}}">{{if eq . "all"}}{{T "Block all"}}{{else}}{{T "Only newsletters"}}{{end}}</button></form>{{end}}
+        <form method="post" action="/email/blocks/{{.ID}}/delete" data-busy="{{T "Saving…"}}" data-confirm="{{T "Unblock it? What it already turned away is gone; what comes next gets through."}}"><button type="submit" class="secondary small" title="{{T "Remove the block: HuntMail takes this mail again"}}">{{T "Unblock"}}</button></form>
       </div></td>
     </tr>{{end}}</tbody>
   </table></div>

@@ -25,7 +25,7 @@
 <div class="mpanes">
 <section class="panel ptable">
   <form class="activef mfilter" method="get" action="/email">
-    <label class="search-field"><svg class="i"><use href="#i-search"/></svg><input type="search" name="q" value="{{.Q}}" placeholder="{{T "Subject, sender or address"}}" aria-label="{{T "Search mail"}}" maxlength="200"></label>
+    <label class="search-field"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><input type="search" name="q" value="{{.Q}}" placeholder="{{T "Subject, sender or address"}}" aria-label="{{T "Search mail"}}" maxlength="200"></label>
     {{if .Programs}}<select name="program" aria-label="{{T "Program"}}">
       <option value="">{{T "Every program"}}</option>
       {{range .Programs}}<option value="{{.ProgramID}}"{{if eq (printf "%d" .ProgramID) $.Data.ProgramID}} selected{{end}}>{{.Name}} ({{platformShort .Platform}})</option>{{end}}
@@ -40,11 +40,11 @@
     <button type="submit" class="small">{{T "Show"}}</button>
     {{with .To}}<a class="pill" href="{{$.Data.FilterOn "to" ""}}" title="{{T "Show every address"}}">{{TF "to %s" .}} <span aria-hidden="true">×</span></a>{{end}}
     <span class="what">{{T "newest first"}}{{with .Total}} · {{num .}} {{if eq $.Data.NL "only"}}{{if eq . 1}}{{T "newsletter"}}{{else}}{{T "newsletters"}}{{end}}{{else}}{{if eq . 1}}{{T "message"}}{{else}}{{T "messages"}}{{end}}{{end}}{{end}}</span>
-    <a class="button secondary small mrefresh" href="{{.Here}}" title="{{T "Ask HuntMail for new mail: the page doesn't check by itself, so it costs nothing until you do"}}"><svg class="i"><use href="#i-refresh"/></svg> {{T "Refresh"}}</a>
+    <a class="button secondary small mrefresh" href="{{.Here}}" title="{{T "Ask HuntMail for new mail: the page doesn't check by itself, so it costs nothing until you do"}}"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg> {{T "Refresh"}}</a>
   </form>
-  {{with .Problem}}<div class="empty-state err">{{.}}</div>{{end}}
+  {{with .Problem}}<div class="empty-state small err" role="alert"><svg class="i big-i" aria-hidden="true"><use href="#i-alert"/></svg><p>{{.}}</p></div>{{end}}
   {{if .Rows}}{{template "mail-table" .Table}}
-  {{else if not .Problem}}<div class="empty-state">{{if eq .NL "only"}}{{T "No newsletters"}}{{if or .Q .To .Program .Domain}} {{T "match"}}{{end}}. <a class="link" href="{{.FilterOn "nl" ""}}">{{T "Show the rest of the mail"}}</a>{{else if or .Q .To .Program .Domain}}{{T "No mail matches."}} <a class="link" href="/email">{{T "Show all mail"}}</a>{{else}}{{T "No mail yet. Make an address on a program's Email tab, or use any address on your HuntMail domain."}}{{end}}</div>{{end}}
+  {{else if not .Problem}}<div class="empty-state small"><svg class="i big-i" aria-hidden="true"><use href="#i-{{if or .Q .To .Program .Domain}}search{{else}}mail{{end}}"/></svg><p>{{if eq .NL "only"}}{{T "No newsletters"}}{{if or .Q .To .Program .Domain}} {{T "match"}}{{end}}. <a class="link" href="{{.FilterOn "nl" ""}}">{{T "Show the rest of the mail"}}</a>{{else if or .Q .To .Program .Domain}}{{T "No mail matches."}} <a class="link" href="/email">{{T "Show all mail"}}</a>{{else}}{{T "No mail yet. Make an address on a program's Email tab, or use any address on your HuntMail domain."}}{{end}}</p></div>{{end}}
   {{if and .Rows (or .NextURL .PrevURL (ne .Size 30))}}<nav class="pager mpager" aria-label="{{T "Pages"}}">
     <span>{{num .From}}–{{num .Last}}{{with .Total}} {{TF "of %s" (num .)}}{{end}} · {{TF "page %d" .Page}}
       <span class="mp-size">· {{T "show"}} {{range $i, $n := .Sizes}}{{if $i}} / {{end}}{{if eq $n $.Data.Size}}<b>{{$n}}</b>{{else}}<a class="link" href="{{$.Data.SizeURL $n}}">{{$n}}</a>{{end}}{{end}}</span></span>

@@ -31,7 +31,7 @@
           <h2>{{T "Client configuration"}}</h2>
           <p class="mcp-hero-sub">{{T "Add this HTTP connection to your MCP client. Use a separate key for each client."}}</p>
         </div>
-        <form method="post" action="/mcp/token" class="mcp-mint-form">
+        <form method="post" action="/mcp/token" class="mcp-mint-form" data-busy="{{T "Saving…"}}">
           <button type="submit"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>{{T "Create connection key"}}</button>
         </form>
       </div>
@@ -55,7 +55,7 @@
               <button type="button" class="mcp-tab" role="tab" id="tab-http" aria-controls="panel-http" aria-selected="false" data-mcp-tab="http" data-mcp-copy="#mcp-cfg-http">Streamable HTTP</button>
               <button type="button" class="mcp-tab" role="tab" id="tab-stdio" aria-controls="panel-stdio" aria-selected="false" data-mcp-tab="stdio" data-mcp-copy="#mcp-cfg-stdio">Stdio</button>
             </div>
-            <button type="button" class="mcp-console-copy" data-copy="#mcp-cfg-claude-desktop" data-mcp-active-copy><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span class="label">{{T "Copy"}}</span></button>
+            <button type="button" class="mcp-console-copy" data-copy="#mcp-cfg-claude-desktop" data-mcp-active-copy title="{{T "Copy"}}" aria-label="{{T "Copy"}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span class="label">{{T "Copy"}}</span></button>
           </div>
 
           <div class="mcp-tab-panel" role="tabpanel" id="panel-claude-desktop" aria-labelledby="tab-claude-desktop" data-mcp-panel="claude-desktop">
@@ -125,15 +125,15 @@ huntdeck-mcp</code></pre>
       <details open>
         <summary class="credential-summary"><span class="credential-title">{{T "Connection keys"}}</span><span class="credential-count">{{add (len .Keys) .Hidden}}</span><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></summary>
         <div class="credential-body">
-          {{if eq .Flash "deleted"}}<p class="flash ok">{{TF "Deleted %d key(s)." .Deleted}}</p>{{else if eq .Flash "deletefailed"}}<p class="flash err">{{T "Those keys were not deleted; the log says why."}}</p>{{else if eq .Flash "revoked"}}<p class="flash ok">{{T "Revoked. Anything still sending it gets 401 from now on."}}</p>{{else if eq .Flash "nounused"}}<p class="flash ok">{{T "No unused keys older than one hour."}}</p>{{else if eq .Flash "missing"}}<p class="flash err">{{T "No such live key: it was already revoked, or another tab revoked it first."}}</p>{{end}}
+          {{if eq .Flash "deleted"}}<p class="flash ok" role="status">{{TF "Deleted %d key(s)." .Deleted}}</p>{{else if eq .Flash "deletefailed"}}<p class="flash err" role="alert">{{T "Those keys were not deleted; the log says why."}}</p>{{else if eq .Flash "revoked"}}<p class="flash ok" role="status">{{T "Revoked. Anything still sending it gets 401 from now on."}}</p>{{else if eq .Flash "nounused"}}<p class="flash ok" role="status">{{T "No unused keys older than one hour."}}</p>{{else if eq .Flash "missing"}}<p class="flash err" role="alert">{{T "No such live key: it was already revoked, or another tab revoked it first."}}</p>{{end}}
           {{if .Keys}}
           <div class="credential-bulk">
             <label class="credential-select-all"><input type="checkbox" data-select-all> {{T "Select all"}}</label>
             <span class="credential-selection muted small" data-selbar hidden role="status" aria-live="polite"><span data-selcount></span></span>
-            <form method="post" action="/mcp/delete" id="mcp-delete" data-confirm="{{T "Delete the ticked keys from the list?"}}">
+            <form method="post" action="/mcp/delete" id="mcp-delete" data-busy="{{T "Saving…"}}" data-confirm="{{T "Delete the ticked keys from the list?"}}">
               <button type="submit" class="small secondary danger" data-need-selection>{{T "Delete selected"}}</button>
             </form>
-            <form method="post" action="/mcp/delete-unused" data-confirm="{{T "Delete every key that was never used and is more than an hour old? A key that never authenticated cannot be a working client."}}">
+            <form method="post" action="/mcp/delete-unused" data-busy="{{T "Saving…"}}" data-confirm="{{T "Delete every key that was never used and is more than an hour old? A key that never authenticated cannot be a working client."}}">
               <button type="submit" class="small ghost danger">{{T "Delete never-used"}}</button>
             </form>
           </div>
@@ -146,17 +146,17 @@ huntdeck-mcp</code></pre>
               <td class="nowrap" data-label="{{T "Last used"}}">{{if .LastUsedAt}}<span class="when" title="{{datetime .LastUsedAt}}" data-ago data-at="{{iso .LastUsedAt}}">{{ago .LastUsedAt}}</span>{{else}}<span class="zero">—</span>{{end}}</td>
               <td class="c-side">{{if .RevokedAt}}<span class="chip failed">{{T "revoked"}}</span>{{else}}<span class="chip ok">{{T "live"}}</span>{{end}}</td>
               <td class="credential-actions"><div>
-                {{if not .RevokedAt}}<form method="post" action="/mcp/revoke" data-confirm="{{T "Revoke this key? The client using it gets 401 from now on."}}">
+                {{if not .RevokedAt}}<form method="post" action="/mcp/revoke" data-busy="{{T "Saving…"}}" data-confirm="{{T "Revoke this key? The client using it gets 401 from now on."}}">
                   <input type="hidden" name="id" value="{{.ID}}"><button type="submit" class="small secondary danger" aria-label="{{T "Revoke"}} {{.Name}} #{{.ID}}">{{T "Revoke"}}</button>
                 </form>{{end}}
-                <form method="post" action="/mcp/delete" data-confirm="{{if .RevokedAt}}{{T "Delete this key from the list?"}}{{else}}{{T "Delete this active key? Clients using it will lose access immediately."}}{{end}}">
+                <form method="post" action="/mcp/delete" data-busy="{{T "Saving…"}}" data-confirm="{{if .RevokedAt}}{{T "Delete this key from the list?"}}{{else}}{{T "Delete this active key? Clients using it will lose access immediately."}}{{end}}">
                   <input type="hidden" name="id" value="{{.ID}}"><button type="submit" class="small ghost danger" aria-label="{{T "Delete"}} {{.Name}} #{{.ID}}">{{T "Delete"}}</button>
                 </form>
               </div></td>
             </tr>{{end}}</tbody>
           </table></div>
           {{if .Hidden}}<p class="credential-more">{{TF "%d older key(s) are not shown." .Hidden}} <a class="link" href="/mcp?all=1#mcp-keys">{{T "Show every key"}}</a></p>{{end}}
-          {{else}}<div class="empty-state small"><p>{{T "No connection keys yet."}}</p></div>{{end}}
+          {{else}}<div class="empty-state small"><svg class="i big-i" aria-hidden="true"><use href="#i-key"/></svg><p>{{T "No connection keys yet."}}</p></div>{{end}}
         </div>
       </details>
     </section>
@@ -167,7 +167,7 @@ huntdeck-mcp</code></pre>
         <div class="mcp-console mcp-console-compact">
           <div class="mcp-console-head">
             <span>{{T "Command"}}</span>
-            <button type="button" class="mcp-console-copy" data-copy="#mcp-cmd"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span class="label">{{T "Copy"}}</span></button>
+            <button type="button" class="mcp-console-copy" data-copy="#mcp-cmd" title="{{T "Copy"}}" aria-label="{{T "Copy"}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span class="label">{{T "Copy"}}</span></button>
           </div>
           <pre class="mcp-console-code"><code id="mcp-cmd">HUNTDECK_URL={{.Base}} HUNTDECK_TOKEN={{if .NewToken}}{{.NewToken}}{{else}}mcp_…{{end}} huntdeck-mcp</code></pre>
         </div>
@@ -211,7 +211,7 @@ huntdeck-mcp</code></pre>
                 <thead><tr><th scope="col">{{T "Argument"}}</th><th scope="col">{{T "Type"}}</th><th scope="col">{{T "What it is for"}}</th></tr></thead>
                 <tbody>
                   {{range $tool.Arguments}}<tr>
-                    <td><code>{{.Name}}</code>{{if .Required}} <span class="mcp-req">{{T "required"}}</span>{{end}}</td>
+                    <td><code>{{.Name}}</code>{{if .Required}} <span class="mcp-req">{{T "required"}}</span>{{else}} <span class="mcp-opt">{{T "optional"}}</span>{{end}}</td>
                     <td><span class="mcp-type-pill">{{.Type}}</span></td>
                     <td>{{T .What}}</td>
                   </tr>{{end}}
@@ -223,7 +223,7 @@ huntdeck-mcp</code></pre>
               <div class="mcp-console mcp-console-tool">
                 <div class="mcp-console-head">
                   <span>JSON-RPC · tools/call</span>
-                  <button type="button" class="mcp-console-copy" data-copy="#rpc-{{$tool.Name}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span class="label">{{T "Copy"}}</span></button>
+                  <button type="button" class="mcp-console-copy" data-copy="#rpc-{{$tool.Name}}" title="{{T "Copy"}}" aria-label="{{T "Copy"}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span class="label">{{T "Copy"}}</span></button>
                 </div>
                 <pre class="mcp-console-code"><code id="rpc-{{$tool.Name}}">{{$tool.ExampleJSON}}</code></pre>
               </div>
@@ -234,7 +234,7 @@ huntdeck-mcp</code></pre>
       {{end}}
       {{end}}{{end}}
 
-      <div class="panel empty-state small" data-mcp-empty hidden>{{T "No tools match that filter."}}</div>
+      <div class="panel empty-state small" data-mcp-empty hidden><svg class="i big-i" aria-hidden="true"><use href="#i-search"/></svg><p>{{T "No tools match that filter."}}</p></div>
     </section>
   </div>
 </div>
