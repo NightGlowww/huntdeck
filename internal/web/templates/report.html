@@ -1,9 +1,9 @@
-{{define "topbar-actions"}}<a class="tb-btn" href="/reports" title="{{T "All your reports"}}"><svg class="i"><use href="#i-flag"/></svg><span class="label">{{T "Reports"}}</span></a>{{end}}
+{{define "topbar-actions"}}<a class="tb-btn" href="/reports" title="{{T "All your reports"}}"><svg class="i" aria-hidden="true"><use href="#i-flag"/></svg><span class="label">{{T "Reports"}}</span></a>{{end}}
 {{define "content"}}{{with .Data}}
 <div class="page-head rhead">
   <div>
     <div class="crumbs"><a href="/reports">{{T "Reports"}}</a> › {{platformLabel .Platform}}</div>
-    <h1>{{.Title}}{{with .URL}} <a class="ext" href="{{.}}" target="_blank" rel="noopener noreferrer" title="{{T "Open on the platform"}}" aria-label="{{T "Open on the platform"}}"><svg class="i"><use href="#i-external"/></svg></a>{{end}}</h1>
+    <h1>{{.Title}}{{with .URL}} <a class="ext" href="{{.}}" target="_blank" rel="noopener noreferrer" title="{{T "Open on the platform"}}" aria-label="{{T "Open on the platform"}}"><svg class="i" aria-hidden="true"><use href="#i-external"/></svg></a>{{end}}</h1>
     <div class="sub title-row">
       {{if .Program.ID}}{{template "pname" (plink .Program)}}{{else}}<span class="pn">{{template "ptag" .Platform}}<span class="name">{{or .ProgramName "—"}}</span>{{if .ProgramName}} <span class="muted small">{{T "(not in HuntDeck)"}}</span>{{end}}</span>{{end}}
       <span class="rstate {{.StateClass}}" title="{{with .RawState}}{{T "On the platform:"}} {{.}}{{end}}">{{T .StateLabel}}</span>
@@ -57,7 +57,7 @@
       <span id="writeup-raw" hidden>{{.WriteupCopyText}}</span>
     </div>
   </div>
-  <div class="rwriteup-body-wrap"{{if .WriteupLong}} data-collapsible data-collapsed="true"{{end}}>
+  <div id="writeup-body" class="rwriteup-body-wrap"{{if .WriteupLong}} data-collapsible data-collapsed="true"{{end}}>
     <div class="rwriteup-sections">
       {{if .BodyHTML}}
       <div class="rwriteup-sec">
@@ -80,7 +80,7 @@
     </div>
   </div>
   {{if .WriteupLong}}
-  <div class="rcomment-more rwriteup-more"><button type="button" class="button ghost small" data-thread-expand data-label-expand="{{T "Show full write-up"}}" data-label-collapse="{{T "Collapse write-up"}}" aria-expanded="false"><svg class="i" aria-hidden="true"><use href="#i-chev-down"/></svg><span>{{T "Show full write-up"}}</span></button></div>
+  <div class="rcomment-more rwriteup-more"><button type="button" class="button ghost small" data-thread-expand data-label-expand="{{T "Show full write-up"}}" data-label-collapse="{{T "Collapse write-up"}}" aria-expanded="false" aria-controls="writeup-body"><svg class="i" aria-hidden="true"><use href="#i-chev-down"/></svg><span>{{T "Show full write-up"}}</span></button></div>
   {{end}}
 </section>
 {{else if eq .Source "platform"}}
@@ -145,10 +145,10 @@
             <button type="button" class="icon-btn rcopy" data-thread-copy="#ev-raw-{{.Index}}" title="{{T "Copy reply"}}" aria-label="{{T "Copy reply"}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg></button>
           </div>
         </header>
-        <div class="rcomment-body-wrap"{{if .IsLong}} data-collapsible data-collapsed="true"{{end}}>
+        <div id="ev-body-{{.Index}}" class="rcomment-body-wrap"{{if .IsLong}} data-collapsible data-collapsed="true"{{end}}>
           <div class="rcomment-body md">{{.BodyHTML}}</div>
         </div>
-        {{if .IsLong}}<div class="rcomment-more"><button type="button" class="button ghost small" data-thread-expand aria-expanded="false"><svg class="i" aria-hidden="true"><use href="#i-chev-down"/></svg><span>{{T "Show full reply"}}</span></button></div>{{end}}
+        {{if .IsLong}}<div class="rcomment-more"><button type="button" class="button ghost small" data-thread-expand aria-expanded="false" aria-controls="ev-body-{{.Index}}"><svg class="i" aria-hidden="true"><use href="#i-chev-down"/></svg><span>{{T "Show full reply"}}</span></button></div>{{end}}
       </article>
       {{else if .IsComment}}
       <span class="rnode role-{{.RoleClass}}" aria-hidden="true"><span class="rnode-dot"></span></span>
@@ -189,10 +189,27 @@
   <div class="panel-head"><h2>{{T "Earned"}}</h2></div>
   {{if .Payments}}
   {{with .Earned}}<div class="rearned-hero">{{range $i, $a := .}}{{if $i}}<span class="rearned-sep">+</span>{{end}}<span class="rearned-amt" title="{{moneyFull $a.Value $a.Currency}}">{{money $a.Value $a.Currency}}</span>{{end}}</div>{{end}}
-  <table class="kv">
-    {{range .Payments}}<tr><th>{{T .Kind}}</th><td class="num"><span title="{{moneyFull .Amount .Currency}}{{if .OrigCurrency}}: {{TF "%s at the award day's rate" (moneyFull .OrigAmount .OrigCurrency)}}{{end}}">{{money .Amount .Currency}}</span>{{if .OrigCurrency}} <span class="muted">({{money .OrigAmount .OrigCurrency}})</span>{{end}}</td><td class="muted"><span class="nowrap">{{date .AwardedAt}}</span>{{with .PaidAt}} · <span class="nowrap">{{TF "paid %s" (datePtr .)}}</span>{{end}}{{if .ByHand}} · <span class="nowrap">{{T "added by you"}}</span>{{end}}</td></tr>{{end}}
-  </table>{{else}}<div class="empty-state small">{{T "Nothing awarded."}}</div>{{end}}
+  <table class="kv rpay-kv">
+    {{range .Payments}}<tr><th>{{T .Kind}}</th><td class="num"><span title="{{moneyFull .Amount .Currency}}{{if .OrigCurrency}}: {{TF "%s at the award day's rate" (moneyFull .OrigAmount .OrigCurrency)}}{{end}}">{{money .Amount .Currency}}</span>{{if .OrigCurrency}} <span class="muted rpay-orig">({{money .OrigAmount .OrigCurrency}})</span>{{end}}</td><td class="muted rpay-meta"><span class="nowrap">{{date .AwardedAt}}</span>{{with .PaidAt}} · <span class="nowrap">{{TF "paid %s" (datePtr .)}}</span>{{end}}{{if .ByHand}} · <span class="nowrap">{{T "added by you"}}</span>{{end}}</td></tr>{{end}}
+  </table>
+  {{$fx := false}}{{range .Payments}}{{if .OrigCurrency}}{{$fx = true}}{{end}}{{end}}{{if $fx}}<p class="panel-foot">{{T "Converted to US dollars at each payment's award-day rate."}}</p>{{end}}
+  {{else}}<div class="empty-state small">{{T "Nothing awarded."}}</div>{{end}}
 </section>
+{{if or .DuplicateOf .Original}}
+<section class="panel rdup">
+  <div class="panel-head"><h2>{{T "Duplicate"}}</h2></div>
+  <table class="kv">
+    {{with .DuplicateOf}}<tr><th>{{T "Duplicate of"}}</th><td>{{with $.Data.DuplicateOfURL}}<a class="link rdup-link" href="{{.}}"{{if not $.Data.OriginalID}} target="_blank" rel="noopener noreferrer" title="{{T "Open on the platform"}}"{{end}}><span>{{$.Data.DuplicateOf}}</span>{{if not $.Data.OriginalID}} <svg class="i" aria-hidden="true"><use href="#i-external"/></svg>{{end}}</a>{{else}}{{.}}{{end}}{{if $.Data.OriginalID}} <span class="muted">· {{T "one of yours"}}</span>{{end}}</td></tr>{{end}}
+    {{with .Original}}{{with .Title}}<tr><th>{{T "Original's title"}}</th><td>{{.}}</td></tr>{{end}}
+    {{with .VRT}}<tr><th>{{T "Original's VRT"}}</th><td>{{.}}</td></tr>{{end}}
+    {{with .Target}}<tr><th>{{T "Original's target"}}</th><td>{{.}}</td></tr>{{end}}
+    <tr><th>{{T "Original's severity"}}</th><td>{{with $.Data.OriginalSeverity}}{{if eq . "na"}}{{T "N/A"}}{{else}}<span class="sev {{.}}">{{T .}}</span>{{end}}{{else}}<span class="zero" title="{{T "Not shown"}}">—</span>{{end}}{{with .CVSS}} · CVSS {{printf "%.1f" (floatv .)}}{{end}}{{if eq .SeverityFrom "bug_type"}} <span class="muted" title="{{T "Bugcrowd doesn't show it: the default priority of the original's bug type (VRT)"}}">{{T "from its bug type"}}</span>{{else if eq .SeverityFrom "triage"}} <span class="muted" title="{{T "Its bug type's priority varies: the priority triage set on your report as it marked it a duplicate"}}">{{T "set by triage"}}</span>{{else if eq .SeverityFrom "screenshot"}} <span class="muted">{{T "from a screenshot"}}</span>{{end}}</td></tr>
+    {{with $.Data.OriginalState}}<tr><th>{{T "Original's state"}}</th><td>{{T .}}</td></tr>{{end}}
+    {{with .Bounty}}<tr><th>{{T "Original earned"}}</th><td>{{if gt (floatv .) 0.0}}{{money (floatv .) $.Data.Original.BountyCurrency}}{{else}}<span class="zero">{{T "nothing"}}</span>{{end}}</td></tr>{{end}}
+    {{with .SubmittedAt}}<tr><th>{{T "Original submitted"}}</th><td><span title="{{datetime .}}">{{date .}}</span>{{if ge $.Data.DaysBehind 0}} <span class="muted">· {{if eq $.Data.DaysBehind 1}}{{TF "%s day before yours" (num $.Data.DaysBehind)}}{{else}}{{TF "%s days before yours" (num $.Data.DaysBehind)}}{{end}}</span>{{end}}</td></tr>{{end}}{{end}}
+  </table>
+</section>
+{{end}}
 <section class="panel">
   <div class="panel-head"><h2>{{T "Details"}}</h2></div>
   <table class="kv">
@@ -202,19 +219,11 @@
     {{with .RawState}}<tr><th>{{T "On the platform"}}</th><td>{{.}}</td></tr>{{end}}
     {{with .VRT}}{{if .Submitted}}<tr><th>{{T "VRT submitted"}}</th><td>{{.Submitted}}{{with .SubmittedSeverity}} <span class="sev {{.}}">{{T .}}</span>{{end}}</td></tr>{{end}}
     <tr><th>{{T "VRT now"}}</th><td>{{.Now}}{{with .NowSeverity}} <span class="sev {{.}}">{{T .}}</span>{{end}}{{with $.Data.VRTChange}} <span class="muted">· {{if eq . "kept"}}{{T "kept"}}{{else}}{{TF "%s by triage" (T .)}}{{end}}</span>{{end}}</td></tr>{{end}}
-    {{with .DuplicateOf}}<tr><th>{{T "Duplicate of"}}</th><td>{{with $.Data.DuplicateOfURL}}<a href="{{.}}"{{if not $.Data.OriginalID}} target="_blank" rel="noopener noreferrer"{{end}}>{{$.Data.DuplicateOf}}</a>{{else}}{{.}}{{end}}{{if $.Data.OriginalID}} <span class="muted">· {{T "one of yours"}}</span>{{end}}</td></tr>{{end}}
-    {{with .Original}}{{with .Title}}<tr><th>{{T "Original's title"}}</th><td>{{.}}</td></tr>{{end}}
-    {{with .VRT}}<tr><th>{{T "Original's VRT"}}</th><td>{{.}}</td></tr>{{end}}
-    {{with .Target}}<tr><th>{{T "Original's target"}}</th><td>{{.}}</td></tr>{{end}}
-    <tr><th>{{T "Original's severity"}}</th><td>{{with $.Data.OriginalSeverity}}{{if eq . "na"}}{{T "N/A"}}{{else}}<span class="sev {{.}}">{{T .}}</span>{{end}}{{else}}<span class="zero" title="{{T "Not shown"}}">—</span>{{end}}{{with .CVSS}} · CVSS {{printf "%.1f" (floatv .)}}{{end}}{{if eq .SeverityFrom "bug_type"}} <span class="muted" title="{{T "Bugcrowd doesn't show it: the default priority of the original's bug type (VRT)"}}">{{T "from its bug type"}}</span>{{else if eq .SeverityFrom "triage"}} <span class="muted" title="{{T "Its bug type's priority varies: the priority triage set on your report as it marked it a duplicate"}}">{{T "set by triage"}}</span>{{else if eq .SeverityFrom "screenshot"}} <span class="muted">{{T "from a screenshot"}}</span>{{end}}</td></tr>
-    {{with $.Data.OriginalState}}<tr><th>{{T "Original's state"}}</th><td>{{T .}}</td></tr>{{end}}
-    {{with .Bounty}}<tr><th>{{T "Original earned"}}</th><td>{{if gt (floatv .) 0.0}}{{money (floatv .) $.Data.Original.BountyCurrency}}{{else}}<span class="zero">{{T "nothing"}}</span>{{end}}</td></tr>{{end}}
-    {{with .SubmittedAt}}<tr><th>{{T "Original submitted"}}</th><td><span title="{{datetime .}}">{{date .}}</span>{{if ge $.Data.DaysBehind 0}} <span class="muted">· {{if eq $.Data.DaysBehind 1}}{{TF "%s day before yours" (num $.Data.DaysBehind)}}{{else}}{{TF "%s days before yours" (num $.Data.DaysBehind)}}{{end}}</span>{{end}}</td></tr>{{end}}{{end}}
     <tr><th>{{T "Last activity"}}</th><td>{{with .LastActivityAt}}<span title="{{datetime .}}">{{ago .}}</span>{{else}}<span class="zero">—</span>{{end}}</td></tr>
     <tr><th>{{T "First seen"}}</th><td><span title="{{datetime .FirstSeenAt}}">{{date .FirstSeenAt}}</span></td></tr>
   </table>
-  {{if and .EditLabels (ne .Source "manual")}}<div class="panel-body small muted">{{T "Set by hand:"}} {{range $i, $l := .EditLabels}}{{if $i}}, {{end}}{{T $l}}{{end}} · {{T "syncs keep your values."}}
-    <form method="post" action="/reports/{{.ID}}/reset" class="inline"><button class="link" type="submit">{{T "Use the platform's values"}}</button></form></div>{{end}}
+  {{if and .EditLabels (ne .Source "manual")}}<p class="panel-foot">{{T "Set by hand:"}} {{range $i, $l := .EditLabels}}{{if $i}}, {{end}}{{T $l}}{{end}} · {{T "syncs keep your values."}}
+    <form method="post" action="/reports/{{.ID}}/reset" class="inline"><button class="link" type="submit">{{T "Use the platform's values"}}</button></form></p>{{end}}
   {{if eq .Source "manual"}}<div class="panel-body"><form method="post" action="/reports/{{.ID}}/delete" data-confirm="{{T "Delete this report? This can't be undone."}}"><button class="button secondary danger small" type="submit">{{T "Delete report"}}</button></form></div>{{end}}
 </section>
 </div>

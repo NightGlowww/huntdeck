@@ -1,4 +1,4 @@
-{{define "topbar-actions"}}<a class="tb-btn" href="/reports/new" title="{{T "Add a report HuntDeck can't read from a platform"}}"><svg class="i"><use href="#i-plus"/></svg><span class="label">{{T "Add a report"}}</span></a><a class="tb-btn" href="{{.Data.CSVURL}}" data-csv-cols="reports" title="{{T "These reports as a spreadsheet (CSV): every page, the columns shown"}}"><svg class="i"><use href="#i-download"/></svg><span class="label">CSV</span></a>{{template "colpick" .Data.Columns}}{{end}}
+{{define "topbar-actions"}}<a class="tb-btn" href="/reports/new" title="{{T "Add a report HuntDeck can't read from a platform"}}"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg><span class="label">{{T "Add a report"}}</span></a><a class="tb-btn" href="{{.Data.CSVURL}}" data-csv-cols="reports" title="{{T "These reports as a spreadsheet (CSV): every page, the columns shown"}}"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg><span class="label">CSV</span></a>{{template "colpick" .Data.Columns}}{{end}}
 {{define "content"}}{{with .Data}}
 <h1 class="m-heading">{{T "Reports"}}</h1>
 <nav class="seg rsubnav" aria-label="{{T "Reports sections"}}"><a class="on" aria-current="page" href="/reports">{{T "Reports"}}</a><a href="/reports/analytics">{{T "Analytics"}}</a></nav>
@@ -33,7 +33,7 @@
     {{if .Total}}<nav class="seg rstatus-segs" aria-label="{{T "Status"}}">{{range .StatusTabs}}<a href="{{.URL}}"{{if .On}} class="on" aria-current="true"{{end}} title="{{T .Title}}">{{T .Label}} <em>{{num .Count}}</em></a>{{end}}</nav>{{end}}
     {{if and .OpenOnly (gt .Total .Open)}}<a class="link rview-all" href="/reports?status=all">{{TF "View all %s reports →" (num .Total)}}</a>{{end}}
     {{template "pills" .}}
-    {{- if .CanUpdate}}<form class="quick" method="post" action="/reports/update">{{range .UpdateParams}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}<button class="button secondary small mrefresh" type="submit" title="{{T "Check the platforms for changes to the reports in this view now, rather than at the next poll: each platform's list is read, and only the reports that changed are read again"}}"><svg class="i"><use href="#i-refresh"/></svg> {{T "Update all"}}</button></form>{{end}}
+    {{- if .CanUpdate}}<form class="quick" method="post" action="/reports/update" data-busy="{{T "Updating…"}}">{{range .UpdateParams}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}<button class="button secondary small mrefresh" type="submit" title="{{T "Check the platforms for changes to the reports in this view now, rather than at the next poll: each platform's list is read, and only the reports that changed are read again"}}"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg><span>{{T "Update all"}}</span></button></form>{{end}}
   </div>
 {{if .Rows}}
   <div class="table-wrap">
@@ -60,12 +60,12 @@
           {{- if .Muted}}<span class="chip req">{{T "muted"}}</span>{{else if .Quiet}}<span class="chip req"{{with .SnoozedUntil}} title="{{TF "Snoozed until %s" (datePtr .)}}"{{end}}>{{T "snoozed"}}</span>{{end}}
           {{- if .GoneAt}}<span class="chip removed" title="{{TF "No longer listed by the platform since %s" (datePtr .GoneAt)}}">{{T "gone"}}</span>{{end}}
           {{- if eq .Source "manual"}}<span class="chip req" title="{{T "Added by hand"}}">{{T "manual"}}</span>{{end}}
-          {{- with .URL}}<a class="ext" href="{{.}}" target="_blank" rel="noopener noreferrer" title="{{T "Open on the platform"}}" aria-label="{{T "Open on the platform"}}"><svg class="i"><use href="#i-external"/></svg></a>{{end}}</div></td>
+          {{- with .URL}}<a class="ext" href="{{.}}" target="_blank" rel="noopener noreferrer" title="{{T "Open on the platform"}}" aria-label="{{T "Open on the platform"}}"><svg class="i" aria-hidden="true"><use href="#i-external"/></svg></a>{{end}}</div></td>
         <td class="c-sev nowrap" data-label="{{T "Severity"}}">{{template "rsev" .}}</td>
         <td class="c-state" data-label="{{T "State"}}"><span class="rstate {{.StateClass}}" title="{{with .RawState}}{{T "On the platform:"}} {{.}}{{end}}">{{T .StateLabel}}</span></td>
         <td class="c-bounty num nowrap" data-label="{{T "Earned"}}">{{range $i, $a := .Earned}}{{if $i}}<br>{{end}}<span title="{{moneyFull $a.Value $a.Currency}}">{{money $a.Value $a.Currency}}</span>{{else}}<span class="zero">—</span>{{end}}</td>
         <td class="c-submitted nowrap" data-label="{{T "Submitted"}}"><span class="when" title="{{datetime .SubmittedAt}}">{{date .SubmittedAt}}</span></td>
-        <td class="c-activity nowrap" data-label="{{T "Activity"}}">{{with .LastActivityAt}}<span class="when" title="{{datetime .}}">{{ago .}}</span>{{else}}<span class="zero">—</span>{{end}}{{if .Comments}} <span class="rcomments muted small" title="{{.Comments}} {{plural .Comments "comment" "comments"}}"><span aria-hidden="true">·</span><span>{{num .Comments}}</span><svg class="i ic" aria-hidden="true"><use href="#i-chat"/></svg></span>{{end}}</td>
+        <td class="c-activity nowrap" data-label="{{T "Activity"}}">{{with .LastActivityAt}}<span class="when" title="{{datetime .}}">{{ago .}}</span>{{else}}<span class="zero">—</span>{{end}}{{if .Comments}} <span class="rcomments muted small" title="{{num .Comments}} {{T (plural .Comments "reply" "replies")}}"><span aria-hidden="true">·</span><span>{{num .Comments}}</span><svg class="i ic" aria-hidden="true"><use href="#i-chat"/></svg></span>{{end}}</td>
         <td class="c-triaged nowrap" data-label="{{T "Triaged"}}">{{with .TriagedAt}}<span class="when" title="{{datetime .}}">{{date .}}</span>{{else}}<span class="zero">—</span>{{end}}</td>
         <td class="c-closed nowrap" data-label="{{T "Closed"}}">{{with .ClosedAt}}<span class="when" title="{{datetime .}}">{{date .}}</span>{{else}}<span class="zero">—</span>{{end}}</td>
       </tr>
@@ -78,9 +78,9 @@
 {{else if .Pager.Beyond}}
   {{template "past-end" .Pager}}
 {{else if .Total}}
-  <div class="empty-state">{{T "No reports match these filters."}} <a class="link" href="{{.ClearURL}}">{{T "Clear filters"}}</a></div>
+  <div class="empty-state"><svg class="i big-i" aria-hidden="true"><use href="#i-search"/></svg><p>{{T "No reports match these filters."}} <a class="link" href="{{.ClearURL}}">{{T "Clear filters"}}</a></p></div>
 {{else}}
-  <div class="empty-state">{{T "No reports yet. HuntDeck reads your reports from HackerOne (its API token), Bugcrowd (a login or session), Intigriti (its web login) and YesWeHack (a login or token) as it polls; for others,"}} <a class="link" href="/reports/new">{{T "add one by hand"}}</a>.</div>
+  <div class="empty-state"><svg class="i big-i" aria-hidden="true"><use href="#i-flag"/></svg><p>{{T "No reports yet. HuntDeck reads your reports from HackerOne (its API token), Bugcrowd (a login or session), Intigriti (its web login) and YesWeHack (a login or token) as it polls; for others,"}} <a class="link" href="/reports/new">{{T "add one by hand"}}</a>.</p></div>
 {{end}}
 </section>
 </div>

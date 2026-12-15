@@ -2,6 +2,8 @@
 // flip chronological order, copy raw Markdown replies, and expand/collapse
 // long replies. Cleanly re-binds across PJAX transitions via HuntDeck.onMount.
 (() => {
+  const tr = (msg, ...args) => (typeof window.t === "function" ? window.t(msg, ...args) : msg);
+
   const init = (root, signal) => {
     const scope = root || document;
     const thread = scope.querySelector("[data-rthread]");
@@ -54,7 +56,7 @@
         orderBtn.dataset.threadOrder = next;
         orderBtn.setAttribute("aria-pressed", String(next === "desc"));
         if (orderLabel) {
-          orderLabel.textContent = next === "desc" ? t("Newest first") : t("Oldest first");
+          orderLabel.textContent = next === "desc" ? tr("Newest first") : tr("Oldest first");
         }
         const sorted = items().sort((a, b) => {
           const ia = Number(a.dataset.idx || 0);
@@ -66,11 +68,8 @@
     }
 
     const copyTimers = new WeakMap();
-    const copyText = async (text) => {
-      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
-        await navigator.clipboard.writeText(text);
-        return;
-      }
+    const copyFallback = (text) => {
+      const was = document.activeElement;
       const ta = document.createElement("textarea");
       ta.value = text;
       ta.setAttribute("readonly", "");
@@ -78,9 +77,22 @@
       ta.style.opacity = "0";
       document.body.append(ta);
       ta.select();
-      const ok = document.execCommand("copy");
+      let ok = false;
+      try { ok = document.execCommand("copy"); } catch { ok = false; }
       ta.remove();
+      was?.focus?.();
       if (!ok) throw new Error("copy failed");
+    };
+    const copyText = async (text) => {
+      if (navigator.clipboard && window.isSecureContext && typeof navigator.clipboard.writeText === "function") {
+        try {
+          await navigator.clipboard.writeText(text);
+          return;
+        } catch {
+          // Fall back when Clipboard API rejects (e.g. non-secure LAN context).
+        }
+      }
+      copyFallback(text);
     };
 
     const handleActionClick = (e) => {
@@ -94,9 +106,12 @@
         expandBtn.setAttribute("aria-expanded", String(expanded));
         const label = expandBtn.querySelector("span");
         if (label) {
-          const expandTxt = expandBtn.dataset.labelExpand || t("Show full reply");
-          const collapseTxt = expandBtn.dataset.labelCollapse || t("Collapse reply");
+          const expandTxt = expandBtn.dataset.labelExpand || tr("Show full reply");
+          const collapseTxt = expandBtn.dataset.labelCollapse || tr("Collapse reply");
           label.textContent = expanded ? collapseTxt : expandTxt;
+        }
+        if (!expanded && card.getBoundingClientRect().top < 72) {
+          card.scrollIntoView({ block: "nearest" });
         }
         return;
       }
@@ -113,7 +128,7 @@
       copyBtn.dataset.origLabel = prevLabel;
 
       const finish = (ok) => {
-        const msg = ok ? t("Copied") : t("Couldn't copy");
+        const msg = ok ? tr("Copied") : tr("Couldn't copy");
         copyBtn.classList.toggle("copied", ok);
         copyBtn.setAttribute("title", msg);
         copyBtn.setAttribute("aria-label", msg);

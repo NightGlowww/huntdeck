@@ -60,6 +60,11 @@
     pop.hidden = true;
     pop.setAttribute("role", "dialog");
     pop.setAttribute("aria-modal", "false");
+    if (form.getAttribute("aria-label")) pop.setAttribute("aria-label", form.getAttribute("aria-label"));
+    [fromInput, toInput].forEach((inp) => {
+      inp.setAttribute("aria-haspopup", "dialog");
+      inp.setAttribute("aria-expanded", "false");
+    });
 
     const caret = document.createElement("span");
     caret.className = "drp-caret";
@@ -258,7 +263,7 @@
 
       pop.dataset.placement = placement;
       pop.style.left = Math.round(left) + "px";
-      pop.style.top = Math.round(top) + "px";
+      pop.style.top = Math.round(Math.max(margin, Math.min(top, vh - ph - margin))) + "px";
       pop.style.setProperty("--drp-caret-x", caretX + "px");
     }
 
@@ -285,6 +290,7 @@
       hoverKey = null;
       isOpen = true;
       pill.classList.add("is-open");
+      [fromInput, toInput].forEach((inp) => inp.setAttribute("aria-expanded", "true"));
       pop.hidden = false;
       render();
       position();
@@ -296,7 +302,30 @@
       pickStart = null;
       hoverKey = null;
       pill.classList.remove("is-open");
+      [fromInput, toInput].forEach((inp) => inp.setAttribute("aria-expanded", "false"));
       pop.hidden = true;
+    }
+
+    function focusDate(dateKey) {
+      let btn = pop.querySelector(`.drp-cal--left .drp-day[data-date="${dateKey}"]`) ||
+        pop.querySelector(`.drp-day[data-date="${dateKey}"]`);
+      if (!btn) {
+        const parsed = parseDate(dateKey, false);
+        if (parsed) {
+          viewYear = parsed.getFullYear();
+          viewMonth = parsed.getMonth();
+          render();
+          position();
+          btn = pop.querySelector(`.drp-day[data-date="${dateKey}"]`);
+        }
+      }
+      if (btn) {
+        btn.focus();
+        if (pickStart) {
+          hoverKey = dateKey;
+          applyClasses();
+        }
+      }
     }
 
     function shiftMonth(delta) {
@@ -398,6 +427,41 @@
           position();
         }
       });
+      inp.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          open();
+          const f = parseDate(fromInput.value, false);
+          const t = parseDate(toInput.value, false);
+          const target = (inp === toInput ? (t || f) : (f || t)) || today;
+          focusDate(keyOf(target));
+        }
+      });
+    });
+
+    pop.addEventListener("keydown", (e) => {
+      const dayBtn = e.target.closest(".drp-day");
+      if (!dayBtn) return;
+      const cur = parseDate(dayBtn.dataset.date, false);
+      if (!cur) return;
+      let deltaDays = 0;
+      let nextMonth = null;
+      switch (e.key) {
+        case "ArrowLeft": deltaDays = -1; break;
+        case "ArrowRight": deltaDays = 1; break;
+        case "ArrowUp": deltaDays = -7; break;
+        case "ArrowDown": deltaDays = 7; break;
+        case "Home": deltaDays = -cur.getDay(); break;
+        case "End": deltaDays = 6 - cur.getDay(); break;
+        case "PageUp": nextMonth = -1; break;
+        case "PageDown": nextMonth = 1; break;
+        default: return;
+      }
+      e.preventDefault();
+      const next = nextMonth !== null
+        ? new Date(cur.getFullYear(), cur.getMonth() + nextMonth, Math.min(cur.getDate(), new Date(cur.getFullYear(), cur.getMonth() + nextMonth + 1, 0).getDate()))
+        : atMidnight(cur.getFullYear(), cur.getMonth(), cur.getDate() + deltaDays);
+      focusDate(keyOf(next));
     });
 
     clearBtn?.addEventListener("click", (e) => {
@@ -412,10 +476,19 @@
         const dest = form.getAttribute("action") || "/reports/analytics";
         if (window.HuntDeck) window.HuntDeck.navigate(dest);
         else window.location.assign(dest);
+      } else {
+        suppressFocusOpen = true;
+        fromInput.focus();
+        suppressFocusOpen = false;
       }
     });
 
     document.addEventListener("mousedown", (e) => {
+      if (!isOpen) return;
+      if (!pill.contains(e.target) && !pop.contains(e.target)) close();
+    }, { signal });
+
+    document.addEventListener("focusin", (e) => {
       if (!isOpen) return;
       if (!pill.contains(e.target) && !pop.contains(e.target)) close();
     }, { signal });
