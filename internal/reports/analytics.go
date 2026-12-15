@@ -12,9 +12,10 @@ import (
 )
 
 // The Analytics page's numbers. Reports count by when they were submitted,
-// money by when it was awarded; a range keeps both to its months. Money is
-// never converted: each currency is its own total, and charts follow the
-// currency most was earned in.
+// money by when it was awarded; a range keeps both to its months. Each
+// currency is its own total, and charts follow the currency most was
+// earned in; the pages hand in payments converted to US dollars where
+// there are rates for them (InUSD), so that's usually one total.
 
 // Range is the stretch of time analysed: [From, To). A zero From is all
 // time.
@@ -36,15 +37,20 @@ type Analytics struct {
 	Main                      string  // the currency most was earned in
 	PerWeek, PerMonth         float64 // reports, over the range's length
 	EarnedPerMonth            float64 // in Main
-	ThisMonth                 int
-	ThisMonthEarned           []Amount
-	Months                    []Month
-	Severities                []SeverityRow
-	Agreement                 Agreement
-	Platforms                 []PlatformRow
-	Programs                  []ProgramRow
-	Times                     Times
-	Span                      time.Duration // how long the range covers, for the rates
+	// EarnedPerReport is what the range's reports earned (whenever paid),
+	// in Main, per report submitted; EarnedPerNonDuplicate per one that
+	// isn't a duplicate. NaN without such reports.
+	EarnedPerReport, EarnedPerNonDuplicate float64
+	ThisMonth                              int
+	ThisMonthEarned                        []Amount
+	Months                                 []Month
+	Severities                             []SeverityRow
+	Agreement                              Agreement
+	Originals                              Originals // duplicates against their originals
+	Platforms                              []PlatformRow
+	Programs                               []ProgramRow
+	Times                                  Times
+	Span                                   time.Duration // how long the range covers, for the rates
 }
 
 // Month is one month's reports by outcome and money awarded in it.
@@ -77,13 +83,18 @@ func (s SeverityRow) Average() float64 {
 }
 
 // Agreement counts how triage treated the severity decided reports were
-// submitted with.
+// submitted with. NotRated are those closed as not applicable, out of scope
+// or spam (NotRated); Unknown the others without both severities.
 type Agreement struct {
-	Match, Upgraded, Downgraded, Changed, Unknown int
+	Match, Upgraded, Downgraded, Changed, NotRated, Unknown int
 }
 
 // Known is how many reports the comparison covers.
 func (a Agreement) Known() int { return a.Match + a.Upgraded + a.Downgraded + a.Changed }
+
+// Total is every decided report counted, comparable or not: what the
+// page's shares are of, so they add up to the whole.
+func (a Agreement) Total() int { return a.Known() + a.NotRated + a.Unknown }
 
 // PlatformRow is one platform's reports.
 type PlatformRow struct {
@@ -190,6 +201,7 @@ func Analyse(all []store.MyReport, rg Range, zone *time.Location, published map[
 			inRange = append(inRange, r)
 		}
 	}
+	a.Originals = analyseOriginals(inRange)
 	a.Earned = Earned(all, func(p store.MyPayment) bool { return rg.has(p.AwardedAt) })
 	if len(a.Earned) > 0 {
 		a.Main = a.Earned[0].Currency
@@ -256,6 +268,12 @@ func Analyse(all []store.MyReport, rg Range, zone *time.Location, published map[
 		if Decided(r.State) {
 			a.Decided++
 			switch AgreementOf(r) {
+			case "":
+				if NotRated(r.State) {
+					a.Agreement.NotRated++
+				} else {
+					a.Agreement.Unknown++
+				}
 			case "match":
 				a.Agreement.Match++
 			case "upgraded":
@@ -408,6 +426,13 @@ func Analyse(all []store.MyReport, rg Range, zone *time.Location, published map[
 		}
 		a.EarnedPerMonth = mainTotal / (weeks * 12 / 52)
 	}
+	cohort := 0.0
+	for _, e := range Earned(inRange, nil) {
+		if e.Currency == a.Main {
+			cohort = e.Value
+		}
+	}
+	a.EarnedPerReport, a.EarnedPerNonDuplicate = per(cohort, a.Reports), per(cohort, a.Reports-a.Duplicates)
 	for _, s := range Severities {
 		a.Severities = append(a.Severities, *sevs[s.Key])
 	}
@@ -447,4 +472,12 @@ func merge(a, b []Amount) []Amount {
 		by[x.Currency] += x.Value
 	}
 	return amounts(by)
+}
+
+// per is total shared over n, or NaN for none.
+func per(total float64, n int) float64 {
+	if n <= 0 {
+		return math.NaN()
+	}
+	return total / float64(n)
 }

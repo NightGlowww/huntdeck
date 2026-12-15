@@ -169,6 +169,66 @@ func TestManualReports(t *testing.T) {
 	}
 }
 
+// Payments added by hand to a synced report (a make-it-right payment) stay
+// through syncs, which replace only the platform's; an edit replaces only
+// the hand-added ones.
+func TestHandPaymentsOnSyncedReport(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	st := newTestStore(t, nil)
+	synced := platform.Report{Key: "r9", ProgramName: "Acme", Title: "IDOR", State: platform.ReportNotApplicable, SubmittedAt: reportAt(1),
+		Detailed: true, PaymentsKnown: true, Marker: "m1",
+		Payments: []platform.ReportPayment{{Ref: "p1", Kind: "bounty", Amount: 300, Currency: "USD", AwardedAt: reportAt(4)}}}
+	if _, err := st.SaveReports(ctx, "bugcrowd", []platform.Report{synced}); err != nil {
+		t.Fatal(err)
+	}
+	rs, _ := st.MyReports(ctx, ReportFilter{Platform: "bugcrowd"})
+	id := rs[0].ID
+	if err := st.UpdateReport(ctx, id, ReportInput{Set: []string{"payments"}, Payments: []MyPayment{
+		{Kind: "other", Amount: 4500, Currency: "usd", AwardedAt: reportAt(20)}, {Kind: "bonus", Amount: 100, Currency: "EUR", AwardedAt: reportAt(21)}}}); err != nil {
+		t.Fatal(err)
+	}
+	pays := func() (platformTotal, handTotal float64, hand int) {
+		t.Helper()
+		r, err := st.MyReportByID(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range r.Payments {
+			if p.ByHand() {
+				handTotal += p.Amount
+				hand++
+			} else {
+				platformTotal += p.Amount
+			}
+		}
+		return
+	}
+	if pt, ht, n := pays(); pt != 300 || ht != 4600 || n != 2 {
+		t.Fatalf("after adding: platform %v, by hand %v (%d), want 300 and 4600 (2)", pt, ht, n)
+	}
+	// The platform's payments change; the hand-added ones stay.
+	synced.Marker, synced.Payments = "m2", []platform.ReportPayment{{Ref: "p1", Kind: "bounty", Amount: 300, Currency: "USD", AwardedAt: reportAt(4)},
+		{Ref: "p2", Kind: "bonus", Amount: 50, Currency: "USD", AwardedAt: reportAt(25)}}
+	ch, err := st.SaveReports(ctx, "bugcrowd", []platform.Report{synced})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pt, ht, n := pays(); pt != 350 || ht != 4600 || n != 2 {
+		t.Errorf("after a sync: platform %v, by hand %v (%d), want 350 and 4600 (2)", pt, ht, n)
+	}
+	if kinds := changeKinds(ch); kinds != "bounty" {
+		t.Errorf("sync changes %q, want only the platform's new bonus", kinds)
+	}
+	// An edit replaces only the hand-added payments; none clears them.
+	if err := st.UpdateReport(ctx, id, ReportInput{Set: []string{"payments"}}); err != nil {
+		t.Fatal(err)
+	}
+	if pt, ht, n := pays(); pt != 350 || ht != 0 || n != 0 {
+		t.Errorf("after clearing: platform %v, by hand %v (%d), want 350 and none", pt, ht, n)
+	}
+}
+
 // Every editable field has its update.
 func TestReportFieldUpdates(t *testing.T) {
 	for _, f := range EditableReportFields {

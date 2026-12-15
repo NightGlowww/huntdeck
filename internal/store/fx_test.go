@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"database/sql"
 	"math"
 	"testing"
 	"time"
@@ -57,36 +56,14 @@ func TestPaymentsInUSD(t *testing.T) {
 	if len(rs[0].Payments) != len(want) {
 		t.Fatalf("%d payments", len(rs[0].Payments))
 	}
-	// Note: Wave 2 store-reports-syncer will restore the p.USD check on MyPayment
-	// here once internal/store/myreportsread.go is synced; until then verify the
-	// paymentUSD SQL expression directly against my_report_payments.
-	rows, err := st.db.R.QueryContext(ctx, `SELECT y.currency, substr(y.awarded_at, 1, 10), y.amount, `+paymentUSD+`
-		FROM my_report_payments y ORDER BY y.awarded_at, y.id`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = rows.Close() }()
-	count := 0
-	for rows.Next() {
-		var cur, d string
-		var amount float64
-		var usd sql.NullFloat64
-		if err := rows.Scan(&cur, &d, &amount, &usd); err != nil {
-			t.Fatal(err)
-		}
-		count++
+	for _, p := range rs[0].Payments {
 		got := -1.0
-		if usd.Valid {
-			got = usd.Float64
+		if p.USD != nil {
+			got = *p.USD
 		}
-		if w := want[cur+" "+d]; math.Abs(got-w) > 0.01 {
-			t.Errorf("%v %s on %s: USD %v, want %v", amount, cur, d, got, w)
+		if w := want[p.Currency+" "+p.AwardedAt.Format(time.DateOnly)]; math.Abs(got-w) > 0.01 {
+			want := w
+			t.Errorf("%v %s on %s: USD %v, want %v", p.Amount, p.Currency, p.AwardedAt.Format(time.DateOnly), got, want)
 		}
-	}
-	if err := rows.Err(); err != nil {
-		t.Fatal(err)
-	}
-	if count != len(want) {
-		t.Fatalf("got %d payment rows, want %d", count, len(want))
 	}
 }
