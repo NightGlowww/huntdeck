@@ -22,12 +22,12 @@
     {{if .HasHTML}}<a class="button small" href="/email/{{.ID}}/view" target="_blank" rel="noopener noreferrer" title="{{T "HuntMail's own view, locked down: no scripts, no remote images"}}">{{T "Open full view"}}</a>
     <a class="button secondary small" href="/email/{{.ID}}/view?images=1" target="_blank" rel="noopener noreferrer" title="{{T "With remote images, styles and fonts: the sender sees that it was opened"}}">{{T "With images"}}</a>{{end}}
     {{if .CanBlock}}<details class="tb-menu mblock-menu" data-menu>
-      <summary class="button secondary small" title="{{T "Have HuntMail turn away mail like this from now on"}}"><svg class="i"><use href="#i-ban"/></svg>{{T "Block"}}<svg class="i chev-d"><use href="#i-chev"/></svg></summary>
+      <summary class="button secondary small" aria-haspopup="menu" title="{{T "Have HuntMail turn away mail like this from now on"}}"><svg class="i" aria-hidden="true"><use href="#i-ban"/></svg>{{T "Block"}}<svg class="i chev-d" aria-hidden="true"><use href="#i-chev"/></svg></summary>
       <div class="menu">
-        {{range .BlockDomains}}<form method="post" action="/email/blocks" data-confirm="{{TF "Turn away newsletters from %s from now on? Its account mail (codes, links) still gets through." .}}"><input type="hidden" name="kind" value="sender"><input type="hidden" name="value" value="{{.}}"><input type="hidden" name="scope" value="newsletters"><button type="submit"{{if ne . $.SenderDomain}} title="{{TF "Its root domain: it takes %s and every other subdomain" $.SenderDomain}}"{{end}}><span class="label">{{T "Newsletters from"}} <b class="mono">{{.}}</b></span></button></form>
-        <form method="post" action="/email/blocks" data-confirm="{{TF "Turn away all mail from %s from now on, codes and links too?" .}}"><input type="hidden" name="kind" value="sender"><input type="hidden" name="value" value="{{.}}"><input type="hidden" name="scope" value="all"><button type="submit"><span class="label">{{T "All mail from"}} <b class="mono">{{.}}</b></span></button></form>{{end}}
-        <form method="post" action="/email/blocks" data-confirm="{{TF "Turn away all mail to %s from now on, from anyone?" .To}}"><input type="hidden" name="kind" value="recipient"><input type="hidden" name="value" value="{{.To}}"><button type="submit"><span class="label">{{T "All mail to this address"}}</span></button></form>
-        {{with .Program}}<form method="post" action="/email/blocks" data-confirm="{{TF "Turn away all mail to %s's addresses (%s-…) from now on?" .Name .Prefix}}"><input type="hidden" name="kind" value="prefix"><input type="hidden" name="value" value="{{.Prefix}}-"><button type="submit"><span class="label">{{T "All mail to"}} <b class="mono">{{.Prefix}}-…</b> ({{.Name}})</span></button></form>{{end}}
+        {{range .BlockDomains}}<form method="post" action="/email/blocks" data-busy="{{T "Saving…"}}" data-confirm="{{TF "Turn away newsletters from %s from now on? Its account mail (codes, links) still gets through." .}}"><input type="hidden" name="kind" value="sender"><input type="hidden" name="value" value="{{.}}"><input type="hidden" name="scope" value="newsletters"><button type="submit"{{if ne . $.SenderDomain}} title="{{TF "Its root domain: it takes %s and every other subdomain" $.SenderDomain}}"{{end}}><span class="label">{{T "Newsletters from"}} <b class="mono">{{.}}</b></span></button></form>
+        <form method="post" action="/email/blocks" data-busy="{{T "Saving…"}}" data-confirm="{{TF "Turn away all mail from %s from now on, codes and links too?" .}}"><input type="hidden" name="kind" value="sender"><input type="hidden" name="value" value="{{.}}"><input type="hidden" name="scope" value="all"><button type="submit"><span class="label">{{T "All mail from"}} <b class="mono">{{.}}</b></span></button></form>{{end}}
+        <form method="post" action="/email/blocks" data-busy="{{T "Saving…"}}" data-confirm="{{TF "Turn away all mail to %s from now on, from anyone?" .To}}"><input type="hidden" name="kind" value="recipient"><input type="hidden" name="value" value="{{.To}}"><button type="submit"><span class="label">{{T "All mail to this address"}}</span></button></form>
+        {{with .Program}}<form method="post" action="/email/blocks" data-busy="{{T "Saving…"}}" data-confirm="{{TF "Turn away all mail to %s's addresses (%s-…) from now on?" .Name .Prefix}}"><input type="hidden" name="kind" value="prefix"><input type="hidden" name="value" value="{{.Prefix}}-"><button type="submit"><span class="label">{{T "All mail to"}} <b class="mono">{{.Prefix}}-…</b> ({{.Name}})</span></button></form>{{end}}
         <p class="menu-note">{{T "HuntMail turns it away as it arrives; mail already here stays."}} <a class="link" href="/email/stats#mail-blocks">{{T "HuntMail › Blocks"}}</a> {{T "lists them, to unblock one."}}</p>
       </div>
     </details>{{end}}
@@ -55,33 +55,33 @@
   <div class="panel-head"><h2>{{TF "%s link" (T .Kind)}}</h2><span class="aside">{{T "opening it is a click: it can use it up"}}</span></div>
   <div class="panel-body maction-body">
     <div class="maction-what"><b>{{or .Text (T "(no text)")}}</b><span class="mono small muted" title="{{.URL}}">{{.URL}}</span></div>
-    <div class="maction-acts"><a class="button small" href="{{.URL}}" target="_blank" rel="noopener noreferrer nofollow">{{T "Open"}} <svg class="i"><use href="#i-external"/></svg></a>
-      <button type="button" class="button secondary small" data-copy-text="{{.URL}}"><svg class="i"><use href="#i-copy"/></svg><span class="label">{{T "Copy"}}</span></button></div>
+    <div class="maction-acts"><a class="button small" href="{{.URL}}" target="_blank" rel="noopener noreferrer nofollow">{{T "Open"}} <svg class="i" aria-hidden="true"><use href="#i-external"/></svg></a>
+      <button type="button" class="button secondary small" data-copy-text="{{.URL}}" aria-label="{{T "Copy the link"}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span class="label">{{T "Copy"}}</span></button></div>
   </div>
 </section>{{end}}
 {{with .Codes}}<section class="panel">
   <div class="panel-head"><h2>{{plural (len .) "Code" "Codes"}}</h2><span class="aside">{{T "likeliest first"}}</span></div>
-  <div class="panel-body mcodes">{{range .}}<span class="mcode-big"><code>{{.}}</code><button type="button" class="button secondary small" data-copy-text="{{.}}"><svg class="i"><use href="#i-copy"/></svg><span class="label">{{T "Copy"}}</span></button></span>{{end}}</div>
+  <div class="panel-body mcodes">{{range .}}<span class="mcode-big"><code>{{.}}</code><button type="button" class="button secondary small" data-copy-text="{{.}}" aria-label="{{T "Copy the code"}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span class="label">{{T "Copy"}}</span></button></span>{{end}}</div>
 </section>{{end}}
 <section class="panel">
-  <div class="panel-head"><h2>{{T "Text"}}</h2><span class="aside">{{if .HasHTML}}{{T "the mail's plain text; Open full view for its layout"}}{{else}}{{T "plain text"}}{{end}}</span></div>
+  <div class="panel-head"><h2>{{T "Text"}}</h2><div class="aside mtext-switch">{{if .HasHTML}}<span class="chip">{{T "the mail's plain text; Open full view for its layout"}}</span><a class="button secondary small" href="/email/{{.ID}}/view" target="_blank" rel="noopener noreferrer" title="{{T "HuntMail's own view, locked down: no scripts, no remote images"}}">{{T "Open full view"}} <svg class="i" aria-hidden="true"><use href="#i-external"/></svg></a>{{else}}<span>{{T "plain text"}}</span>{{end}}</div></div>
   {{if .Text}}<pre class="mail-text">{{.Text}}</pre>
-  {{else if eq .ParseStatus "pending" "deferred"}}<div class="empty-state">{{T "HuntMail hasn't read this message yet. Reload in a moment."}}</div>
-  {{else if eq .ParseStatus "failed"}}<div class="empty-state">{{T "HuntMail couldn't read this message. Its full view may still show it."}}</div>
-  {{else}}<div class="empty-state">{{T "No text."}}</div>{{end}}
+  {{else if eq .ParseStatus "pending" "deferred"}}<div class="empty-state small"><svg class="i big-i" aria-hidden="true"><use href="#i-refresh"/></svg><p>{{T "HuntMail hasn't read this message yet. Reload in a moment."}}</p></div>
+  {{else if eq .ParseStatus "failed"}}<div class="empty-state small"><svg class="i big-i" aria-hidden="true"><use href="#i-alert"/></svg><p>{{T "HuntMail couldn't read this message. Its full view may still show it."}}</p></div>
+  {{else}}<div class="empty-state small"><svg class="i big-i" aria-hidden="true"><use href="#i-mail"/></svg><p>{{T "No text."}}</p></div>{{end}}
   {{if eq .ParseStatus "partial"}}<p class="panel-foot">{{T "A long message: only its start was read, so codes and links further down may be missing."}}</p>{{end}}
 </section>
 {{with .LinkDetails}}{{$l := $.Links}}<details class="panel mlinks-fold"{{if $.LinksOpen}} open{{end}}>
-  <summary class="panel-head"><h2>{{T "Links"}} <span class="count">{{len $l.Main}}</span></h2><span class="aside"><span class="mfold-show">{{T "show them"}}{{with $l.Other}} · {{TF "%d more of the sender's own" (len .)}}{{end}}</span><span class="mfold-hide">{{T "opening one is a click: it can use up a one-time link"}}</span><svg class="i chev-d"><use href="#i-chev"/></svg></span></summary>
+  <summary class="panel-head"><h2>{{T "Links"}} <span class="count">{{len $l.Main}}</span></h2><span class="aside"><span class="mfold-show">{{T "show them"}}{{with $l.Other}} · {{TF "%d more of the sender's own" (len .)}}{{end}}</span><span class="mfold-hide">{{T "opening one is a click: it can use up a one-time link"}}</span><svg class="i chev-d" aria-hidden="true"><use href="#i-chev"/></svg></span></summary>
   <div class="mlinks-box">{{with $l.Main}}<table class="kv mlinks">{{range .}}{{template "mail-link" .}}{{end}}</table>{{end}}
   {{with $l.Other}}<details class="mlinks-other"><summary>{{TF "%d more %s" (len .) (plural (len .) "link" "links")}} <span class="muted">({{$l.OtherKinds}})</span></summary>
     <table class="kv mlinks">{{range .}}{{template "mail-link" .}}{{end}}</table></details>{{end}}</div>
 </details>{{end}}
 {{with .Attachments}}<section class="panel">
-  <div class="panel-head"><h2>{{T "Attachments"}}</h2><span class="aside">{{T "downloads, never opened here"}}</span></div>
-  <table class="kv">
-    {{range $i, $a := .}}<tr><th><a class="link" href="/email/{{$.ID}}/attachments/{{$i}}" download>{{or $a.Filename (T "attachment")}}</a></th><td class="muted small">{{$a.MimeType}}</td><td class="num muted small">{{filesize $a.Size}}</td></tr>{{end}}
-  </table>
+  <div class="panel-head"><h2>{{T "Attachments"}} <span class="count">{{len .}}</span></h2><span class="aside">{{T "downloads, never opened here"}}</span></div>
+  <div class="panel-body mattach-list">
+    {{range $i, $a := .}}<a class="mattach-pill" href="/email/{{$.ID}}/attachments/{{$i}}" download><svg class="i" aria-hidden="true"><use href="#i-download"/></svg><span class="mattach-name">{{or $a.Filename (T "attachment")}}</span>{{with $a.MimeType}}<span class="chip mattach-mime">{{.}}</span>{{end}}<span class="mattach-size muted small">{{filesize $a.Size}}</span></a>{{end}}
+  </div>
 </section>{{end}}
 </div>
 {{end}}
@@ -89,9 +89,9 @@
 {{/* One of a message's links: the text the sender wrote, the real
    address, copy and open. */}}
 {{define "mail-link"}}<tr{{with .Kind}} data-kind="{{.}}"{{end}}><th title="{{T "The text a reader sees, written by the sender"}}">{{or .Text (T "(no text)")}}</th><td class="mono small" title="{{.URL}}">{{.URL}}</td>
-  <td class="acts nowrap"><button type="button" class="icon-btn" data-copy-text="{{.URL}}" title="{{T "Copy the link"}}" aria-label="{{T "Copy the link"}}"><svg class="i"><use href="#i-copy"/></svg></button>{{with httpURL .URL}}<a class="icon-btn" href="{{.}}" target="_blank" rel="noopener noreferrer nofollow" title="{{T "Open the link"}}" aria-label="{{T "Open the link"}}"><svg class="i"><use href="#i-external"/></svg></a>{{end}}</td></tr>{{end}}
+  <td class="acts nowrap"><button type="button" class="icon-btn" data-copy-text="{{.URL}}" title="{{T "Copy the link"}}" aria-label="{{T "Copy the link"}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg></button>{{with httpURL .URL}}<a class="icon-btn" href="{{.}}" target="_blank" rel="noopener noreferrer nofollow" title="{{T "Open the link"}}" aria-label="{{T "Open the link"}}"><svg class="i" aria-hidden="true"><use href="#i-external"/></svg></a>{{end}}</td></tr>{{end}}
 
 {{/* The Email page's pane: a message, or what to do. */}}
-{{define "mail-pane"}}{{if .}}{{if .Problem}}<section class="panel"><div class="empty-state err">{{.Problem}}</div></section>{{else}}{{template "mail-message" .}}{{end}}{{else}}<section class="panel"><div class="empty-state mpane-empty">{{T "Choose a message to read it here."}}<br><span class="muted small">{{T "j and k move down and up the list, o opens one."}}</span></div></section>{{end}}{{end}}
+{{define "mail-pane"}}{{if .}}{{if .Problem}}<section class="panel"><div class="empty-state small err" role="alert"><svg class="i big-i" aria-hidden="true"><use href="#i-alert"/></svg><p>{{.Problem}}</p></div></section>{{else}}{{template "mail-message" .}}{{end}}{{else}}<section class="panel"><div class="empty-state small mpane-empty"><svg class="i big-i" aria-hidden="true"><use href="#i-mail"/></svg><p>{{T "Choose a message to read it here."}}</p><p class="muted small">{{T "j and k move down and up the list, o opens one."}}</p></div></section>{{end}}{{end}}
 
 {{define "mail-verdict"}}{{if eq . "pass"}}<span class="chip ok">{{T "pass"}}</span>{{else if or (eq . "fail") (eq . "softfail") (eq . "permerror")}}<span class="chip failed">{{.}}</span>{{else}}<span class="zero">{{or . (T "none")}}</span>{{end}}{{end}}

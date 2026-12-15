@@ -5,20 +5,20 @@
 <nav class="seg rsubnav" aria-label="{{T "Email sections"}}"><a href="/email">{{T "Inbox"}}</a><a class="on" aria-current="page" href="/email/stats">{{T "HuntMail"}}</a></nav>
 {{template "huntmail-tabs" "setup"}}
 {{if .Run}}
-<section class="panel msetup-run"{{if .Busy}} data-setup-running{{end}} aria-live="polite">
-  <div class="panel-head"><h2>{{if .Busy}}{{T "Setting up HuntMail…"}}{{else if .Err}}{{T "Stopped"}}{{else}}{{T "Done"}}{{end}}</h2>
+<section class="panel msetup-run{{if .Busy}} is-busy{{else if .Err}} is-err{{else}} is-done{{end}}"{{if .Busy}} data-setup-running{{end}} aria-live="polite">
+  <div class="panel-head"><h2>{{if .Busy}}<svg class="i msetup-spin" aria-hidden="true"><use href="#i-refresh"/></svg>{{T "Setting up HuntMail…"}}{{else if .Err}}{{T "Stopped"}}{{else}}{{T "Done"}}{{end}}</h2>
     <span class="aside">{{T "started"}} <span title="{{datetime .Started}}">{{ago .Started}}</span></span></div>
   <ol class="msetup-steps">
     {{range .Steps}}<li class="{{.State}}"><span class="chip {{if eq .State "done"}}ok{{else if eq .State "failed"}}failed{{else}}running{{end}}">{{if eq .State "done"}}{{T "done"}}{{else if eq .State "failed"}}{{T "stopped"}}{{else}}{{T "working"}}{{end}}</span>
       <b>{{.Title}}</b>{{with .Detail}}<span class="{{if eq $.Data.Err .}}msetup-err{{else}}muted{{end}}">{{.}}</span>{{end}}</li>{{end}}
   </ol>
-  {{if .Err}}{{if not .Steps}}<p class="msetup-err msetup-note">{{.Err}}</p>{{end}}
+  {{if .Err}}{{if not .Steps}}<p class="msetup-err msetup-note" role="alert"><svg class="i" aria-hidden="true"><use href="#i-alert"/></svg> <span>{{.Err}}</span></p>{{end}}
   <p class="msetup-note muted small">{{T "Each step looks before it changes anything: fix what it says and run it again, and it carries on from where it stopped."}}</p>
   {{else if not .Busy}}{{with .Result}}
   <p class="msetup-note">{{TF "HuntMail %s runs at" .Version}} <code>{{.Origin}}</code>{{with .Domains}}{{T ", receiving mail for"}} {{range $i, $d := .}}{{if $i}}, {{end}}<b>{{$d}}</b>{{end}}{{end}}.
     {{if $.Data.Saved}}{{T "Its private address and API key are saved here, encrypted: HuntDeck restarts to use them."}}{{end}}
     {{if not .Healthy}}{{T "It isn't answering yet: a new workers.dev address can take a few minutes."}}{{end}}</p>
-  <p class="msetup-note"><a class="button small" href="/email">{{T "Email"}}</a> <a class="button secondary small" href="/email/stats">{{T "Overview"}}</a></p>
+  <p class="msetup-note msetup-done-acts"><a class="button small" href="/email">{{T "Email"}}</a> <a class="button secondary small" href="/email/stats">{{T "Overview"}}</a></p>
   {{end}}{{end}}
 </section>
 {{end}}
@@ -27,7 +27,7 @@
 <div class="msetup-conn">{{template "accounts" .Accounts}}</div>
 {{if .CanSetUp}}<section class="panel" id="msetup-form">
   <div class="panel-head"><h2 class="nocaps"><svg class="i acct-svc-icon" aria-hidden="true"><use href="#i-sliders"/></svg><span>{{if .Configured}}{{T "Update or add a domain"}}{{else}}{{T "Set up"}}{{end}}</span></h2><span class="aside">HuntMail {{.Version}}</span></div>
-  <form method="post" action="/email/setup" class="panel-body profile-form column" autocomplete="off">
+  <form method="post" action="/email/setup" class="panel-body profile-form column" autocomplete="off" data-busy="{{if .Configured}}{{T "Saving…"}}{{else}}{{T "Setting up HuntMail…"}}{{end}}" data-stay-busy>
     {{with .Problem}}<p class="flash err" role="alert">{{.}}</p>{{end}}
     <label class="wide"><span>{{T "Cloudflare API token"}}</span><input type="password" name="token" required autocomplete="new-password" spellcheck="false" maxlength="400"></label>
     <label class="wide"><span>{{if .Configured}}{{T "Domains to add"}}{{else}}{{T "Domain"}}{{end}}</span><input type="text" name="domains" value="{{.Domains}}" spellcheck="false" maxlength="400" {{if not .Configured}}required {{end}}placeholder="{{T "e.g. example.com"}}">

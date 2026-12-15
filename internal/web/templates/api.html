@@ -74,20 +74,20 @@
   <details{{if .Flash}} open{{end}}>
     <summary class="credential-summary"><span class="credential-title">{{T "API tokens"}}</span><span class="credential-count">{{len .Tokens}}</span><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></summary>
     <div class="credential-body">
-      {{if eq .Flash "token-created"}}<p class="flash ok">{{T "Created. Copy it now: only its digest is stored, so it is never shown again."}}</p>{{end}}
-      {{if eq .Flash "token-revoked"}}<p class="flash ok">{{T "Revoked. Anything still sending it gets 401 from now on."}}</p>{{end}}
-      {{if eq .Flash "token-rotated"}}<p class="flash ok">{{T "Rotated. The old value stops working now; copy the new one: it is shown once, like a creation."}}</p>{{end}}
-      {{if eq .Flash "token-deleted"}}<p class="flash ok">{{T "Deleted."}}</p>{{end}}
-      {{if eq .Flash "token-not-revoked"}}<p class="flash warn">{{T "A live token cannot be deleted: revoke it first, so one click cannot remove something a script still uses."}}</p>{{end}}
-      {{if eq .Flash "token-missing"}}<p class="flash warn">{{T "No such token."}}</p>{{end}}
-      {{if eq .Flash "token-bulk-revoked"}}<p class="flash ok">{{TF "Revoked %d selected token(s)." .BulkCount}}</p>{{end}}
-      {{if eq .Flash "token-bulk-deleted"}}<p class="flash ok">{{TF "Deleted %d revoked token(s)." .BulkCount}}</p>{{end}}
+      {{if eq .Flash "token-created"}}<p class="flash ok" role="status">{{T "Created. Copy it now: only its digest is stored, so it is never shown again."}}</p>{{end}}
+      {{if eq .Flash "token-revoked"}}<p class="flash ok" role="status">{{T "Revoked. Anything still sending it gets 401 from now on."}}</p>{{end}}
+      {{if eq .Flash "token-rotated"}}<p class="flash ok" role="status">{{T "Rotated. The old value stops working now; copy the new one: it is shown once, like a creation."}}</p>{{end}}
+      {{if eq .Flash "token-deleted"}}<p class="flash ok" role="status">{{T "Deleted."}}</p>{{end}}
+      {{if eq .Flash "token-not-revoked"}}<p class="flash warn" role="alert">{{T "A live token cannot be deleted: revoke it first, so one click cannot remove something a script still uses."}}</p>{{end}}
+      {{if eq .Flash "token-missing"}}<p class="flash warn" role="alert">{{T "No such token."}}</p>{{end}}
+      {{if eq .Flash "token-bulk-revoked"}}<p class="flash ok" role="status">{{TF "Revoked %d selected token(s)." .BulkCount}}</p>{{end}}
+      {{if eq .Flash "token-bulk-deleted"}}<p class="flash ok" role="status">{{TF "Deleted %d revoked token(s)." .BulkCount}}</p>{{end}}
       {{if .NewToken}}<div class="connection-example api-token-console">
-        <div class="ex-head"><span>Authorization</span><button type="button" class="small ghost" data-copy="#new-authorization"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span class="label">{{T "Copy"}}</span></button></div>
+        <div class="ex-head"><span>Authorization</span><button type="button" class="small ghost" data-copy="#new-authorization" title="{{T "Copy"}}" aria-label="{{T "Copy"}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span class="label">{{T "Copy"}}</span></button></div>
         <pre class="code"><code id="new-authorization">Authorization: Bearer {{.NewToken}}</code></pre>
       </div>{{end}}
       <p class="credential-help">{{T "Scripts can send a Bearer token with the same access as your password."}}</p>
-      <form method="post" action="/api/tokens" class="credential-create">
+      <form method="post" action="/api/tokens" class="credential-create" data-busy="{{T "Saving…"}}">
         <label for="token-name">{{T "Name"}}</label>
         <input type="text" id="token-name" name="name" maxlength="60" placeholder="{{T "what it is for, e.g. the nightly script"}}">
         <button type="submit"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>{{T "Create token"}}</button>
@@ -95,7 +95,7 @@
       {{if .Tokens}}<div class="credential-bulk">
         <label class="credential-select-all"><input type="checkbox" data-select-all> {{T "Select all"}}</label>
         <span class="credential-selection muted small" data-selbar hidden role="status" aria-live="polite"><span data-selcount></span></span>
-        <form method="post" action="/api/tokens/delete-bulk" id="api-token-delete" class="credential-bulk-actions" data-confirm="{{T "Delete the selected revoked tokens? Live tokens stay until they are revoked."}}">
+        <form method="post" action="/api/tokens/delete-bulk" id="api-token-delete" class="credential-bulk-actions" data-busy="{{T "Saving…"}}" data-confirm="{{T "Delete the selected revoked tokens? Live tokens stay until they are revoked."}}">
           <button type="submit" class="small secondary danger" data-need-selection>{{T "Delete selected revoked"}}</button>
           <button type="submit" formaction="/api/tokens/revoke-bulk" class="small ghost danger" data-need-selection data-confirm="{{T "Revoke the selected tokens? Clients using them will lose access immediately."}}">{{T "Revoke selected"}}</button>
         </form>
@@ -109,21 +109,21 @@
           <td class="nowrap" data-label="{{T "Last used"}}">{{if .LastUsed}}<span class="when" title="{{datetime .LastUsed}}" data-ago data-at="{{iso .LastUsed}}">{{ago .LastUsed}}</span>{{else}}<span class="zero">—</span>{{end}}</td>
           <td class="c-side">{{if .Revoked}}<span class="chip failed">{{T "revoked"}}</span>{{else}}<span class="chip ok">{{T "live"}}</span>{{end}}</td>
           <td class="credential-actions"><div>
-            {{if .Revoked}}<form method="post" action="/api/tokens/delete" data-confirm="{{TF "Delete the token %s and its history? This cannot be undone." .Name}}">
+            {{if .Revoked}}<form method="post" action="/api/tokens/delete" data-busy="{{T "Saving…"}}" data-confirm="{{TF "Delete the token %s and its history? This cannot be undone." .Name}}">
               <input type="hidden" name="id" value="{{.ID}}"><button type="submit" class="small ghost danger" aria-label="{{T "Delete"}} {{.Name}} #{{.ID}}">{{T "Delete"}}</button>
             </form>{{else}}
-            <form method="post" action="/api/tokens/rotate" data-confirm="{{TF "Rotate %s? The current value stops working immediately; the new one is shown once." .Name}}">
+            <form method="post" action="/api/tokens/rotate" data-busy="{{T "Saving…"}}" data-confirm="{{TF "Rotate %s? The current value stops working immediately; the new one is shown once." .Name}}">
               <input type="hidden" name="id" value="{{.ID}}"><button type="submit" class="small secondary" aria-label="{{T "Rotate"}} {{.Name}} #{{.ID}}">{{T "Rotate"}}</button>
             </form>
-            <form method="post" action="/api/tokens/revoke" data-confirm="{{T "Revoke this key? The client using it gets 401 from now on."}}">
+            <form method="post" action="/api/tokens/revoke" data-busy="{{T "Saving…"}}" data-confirm="{{T "Revoke this key? The client using it gets 401 from now on."}}">
               <input type="hidden" name="id" value="{{.ID}}"><button type="submit" class="small ghost danger" aria-label="{{T "Revoke"}} {{.Name}} #{{.ID}}">{{T "Revoke"}}</button>
             </form>{{end}}
           </div></td>
         </tr>{{end}}</tbody>
-      </table></div>{{else}}<div class="empty-state small"><p>{{T "No tokens yet."}}</p></div>{{end}}
+      </table></div>{{else}}<div class="empty-state small"><svg class="i big-i" aria-hidden="true"><use href="#i-key"/></svg><p>{{T "No tokens yet."}}</p></div>{{end}}
     </div>
   </details>
-</section>{{else}}<section class="panel credentials" id="tokens"><details><summary class="credential-summary"><span class="credential-title">{{T "API tokens"}}</span><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></summary><div class="empty-state small"><p>{{T "No access password is set, so there is nothing for a token to unlock: every script reaches this API directly."}}</p></div></details></section>{{end}}
+</section>{{else}}<section class="panel credentials" id="tokens"><details><summary class="credential-summary"><span class="credential-title">{{T "API tokens"}}</span><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></summary><div class="empty-state small"><svg class="i big-i" aria-hidden="true"><use href="#i-key"/></svg><p>{{T "No access password is set, so there is nothing for a token to unlock: every script reaches this API directly."}}</p></div></details></section>{{end}}
 {{range .Groups}}{{if .Ops}}
 <h2 class="apigroup" id="{{.ID}}">{{T .Name}}<span>{{T .Description}}</span></h2>
 {{range .Ops}}
@@ -171,7 +171,7 @@
         <div class="console-tabs" role="tablist" aria-label="{{T "Request"}}">
           <span class="console-lang">{{T "Request"}}</span>
         </div>
-        <button type="button" class="console-copy" data-copy="#curl-{{.ID}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span class="label">{{T "Copy"}}</span></button>
+        <button type="button" class="console-copy" data-copy="#curl-{{.ID}}" title="{{T "Copy"}}" aria-label="{{T "Copy"}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span class="label">{{T "Copy"}}</span></button>
       </div>
       <pre class="code" id="curl-{{.ID}}" data-curl="{{$.Data.Base}}" data-method="{{.Method}}" data-try-default="{{.Try}}"{{if .BodyType}} data-body-type="{{.BodyType}}"{{end}}>{{.Curl}}</pre>
       {{if .Live}}<form class="try" data-try hidden>
@@ -186,7 +186,7 @@
         <span class="resp-badge{{if .Sample}} is-sample{{end}}" data-try-label>{{if .Sample}}{{T "Response"}} · {{.Status}}{{else}}{{T "Response"}}{{end}}</span>
         <div class="console-resp-right">
           <span class="resp-meta" data-try-note>{{if .Sample}}{{T "sample"}}{{end}}</span>
-          <button type="button" class="console-copy" data-copy="#resp-{{.ID}}"{{if not .Sample}} hidden{{end}} data-resp-copy><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span class="label">{{T "Copy"}}</span></button>
+          <button type="button" class="console-copy" data-copy="#resp-{{.ID}}"{{if not .Sample}} hidden{{end}} data-resp-copy title="{{T "Copy"}}" aria-label="{{T "Copy"}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span class="label">{{T "Copy"}}</span></button>
         </div>
       </div>
       {{if .Sample}}<pre class="code resp" id="resp-{{.ID}}" data-try-out tabindex="0" aria-label="{{TF "Response for %s" .ID}}">{{.Sample}}</pre>
@@ -198,7 +198,7 @@
 </details>
 </section>
 {{end}}{{end}}{{end}}
-<div class="panel empty-state small" data-api-empty hidden><p>{{T "No endpoints match that filter."}}</p></div>
+<div class="panel empty-state small" data-api-empty hidden><svg class="i big-i" aria-hidden="true"><use href="#i-search"/></svg><p>{{T "No endpoints match that filter."}}</p></div>
 </div>
 </div>
 <script src="{{static "api.js"}}" defer></script>

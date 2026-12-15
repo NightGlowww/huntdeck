@@ -20,19 +20,21 @@ code.mcode { padding: 2px 7px; border: 1px solid color-mix(in srgb, var(--accent
   .mlist th.c-when { width: 82px; }
 }
 
-.mfilter .search-field { display: inline-flex; flex: 1 1 280px; align-items: center; gap: 6px; max-width: 420px; height: 34px; padding: 0 10px;
+.mfilter .search-field { display: inline-flex; flex: 1 1 280px; align-items: center; gap: 6px; max-width: 420px; min-height: 34px; padding: 2px 10px;
   border: 1px solid var(--border-input); border-radius: var(--radius-ctrl); background: var(--surface); box-shadow: var(--shadow-xs);
   transition: border-color .14s ease, box-shadow .14s ease; }
 .mfilter .search-field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-weak); }
 .mfilter .search-field .i { width: 14px; height: 14px; color: var(--muted); flex: none; }
-.mfilter .search-field input { flex: 1; min-width: 0; height: 30px; padding: 0; border: 0; background: none; box-shadow: none; }
+.mfilter .search-field input { flex: 1; min-width: 0; min-height: 28px; height: auto; padding: 0; border: 0; background: none; box-shadow: none; }
 .mfilter .search-field input:focus-visible { outline: none; border-color: transparent; box-shadow: none; }
-.mfilter select { height: 34px; max-width: 260px; border-radius: var(--radius-ctrl); }
+.mfilter select { min-height: 34px; height: auto; max-width: 260px; border-radius: var(--radius-ctrl); }
 .mfilter :is(button.small, .button.small) { min-height: 34px; }
 .mfilter .what { margin-left: auto; color: var(--muted); font-size: calc(12.5px * var(--fs, 1)); font-variant-numeric: tabular-nums; }
 .mpager { border-top: 1px solid var(--border); }
 .mpager .mp-size b { color: var(--text); }
 .mlist .mnl { margin-right: 6px; padding: 0 5px; color: var(--muted); font-size: calc(10.5px * var(--fs, 1)); font-weight: 500; vertical-align: 1px; } /* before the subject: its ellipsis would hide it after */
+.mlist .mattach-count { display: inline-flex; align-items: center; gap: 3px; margin-left: 5px; padding: 1px 6px; vertical-align: middle; font-size: calc(11px * var(--fs, 1)); color: var(--muted); }
+.mlist .mattach-count .i { width: 11px; height: 11px; }
 #mail-list .panel-head, #mail-list .panel-head .aside { flex-wrap: wrap; }
 .mguess .name { color: var(--text-2); font-weight: 500; }
 .mail-foot { margin: 10px 2px 0; }
@@ -66,7 +68,7 @@ pre.mail-text { margin: 0; padding: 15px 18px; max-height: 70vh; overflow: auto;
 .maddrs td { padding: 7px 16px; border-top: 1px solid var(--border); vertical-align: middle; }
 .maddrs td.acts { width: 80px; text-align: right; }
 .mnote { display: flex; gap: 6px; }
-.mnote input { flex: 1; min-width: 120px; height: 28px; }
+.mnote input { flex: 1; min-width: 120px; min-height: 28px; height: auto; }
 @media (max-width: 700px) {
   .maddrs, .maddrs tbody, .maddrs tr { display: block; }
   .maddrs tr { padding: 8px 0; border-top: 1px solid var(--border); }
@@ -75,15 +77,27 @@ pre.mail-text { margin: 0; padding: 15px 18px; max-height: 70vh; overflow: auto;
 }
 
 /* Settings › HuntMail: setting it up on Cloudflare, and following a run. */
-.msetup-run { margin-bottom: 16px; }
+.msetup-run { margin-bottom: 16px; overflow: hidden; }
+.msetup-run.is-busy { border-color: color-mix(in srgb, var(--accent) 42%, var(--border)); }
+.msetup-run.is-err { border-color: color-mix(in srgb, var(--bad) 42%, var(--border)); }
+.msetup-run.is-done { border-color: color-mix(in srgb, var(--good) 40%, var(--border)); }
+.msetup-spin { width: 14px; height: 14px; color: var(--accent); }
+@media (prefers-reduced-motion: no-preference) {
+  .msetup-spin { animation: msetup-spin 1.1s linear infinite; }
+  @keyframes msetup-spin { to { transform: rotate(360deg); } }
+}
 .msetup-steps { margin: 0; padding: 4px 0; list-style: none; }
-.msetup-steps li { display: grid; grid-template-columns: 72px minmax(0, auto) 1fr; gap: 4px 12px; align-items: baseline; padding: 8px 16px; border-top: 1px solid var(--border); }
+.msetup-steps li { display: grid; grid-template-columns: minmax(72px, auto) minmax(0, auto) 1fr; gap: 4px 12px; align-items: baseline; padding: 9px 16px; border-top: 1px solid var(--border); border-left: 3px solid transparent; }
 .msetup-steps li:first-child { border-top: 0; }
+.msetup-steps li.running { border-left-color: var(--accent); background: color-mix(in srgb, var(--accent-weak) 45%, transparent); }
+.msetup-steps li.failed { border-left-color: var(--bad); background: color-mix(in srgb, var(--bad-weak) 45%, transparent); }
 .msetup-steps .chip { justify-self: start; }
 .msetup-steps b { font-weight: 550; }
 .msetup-steps li > span:last-child:not(.chip) { overflow-wrap: anywhere; }
-.msetup-err { color: var(--bad); }
-.msetup-note { margin: 0; padding: 10px 16px; border-top: 1px solid var(--border); }
+.msetup-err { display: flex; align-items: flex-start; gap: 8px; color: var(--bad); }
+.msetup-err .i { flex: none; margin-top: 2px; }
+.msetup-note { margin: 0; padding: 10px 16px; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.msetup-done-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .msetup-intro p { margin: 0 0 10px; }
 
 /* Email › Stats. */
@@ -183,17 +197,32 @@ h2.mpane-title { margin: 0 0 6px; font-size: calc(18px * var(--fs, 1)); line-hei
 /* A message: who it's from first (two tables side by side where there's
    room), the links folded, Block as a menu beside the view buttons. */
 .mmsg { gap: 12px; }
-.mmeta { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.mhead .sub { min-width: 0; overflow-wrap: anywhere; }
+.mhead .sub .link { overflow-wrap: anywhere; }
+.mmeta { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); }
 .mmeta .kv th { width: 96px; }
 .mchecks { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--muted); font-size: calc(12px * var(--fs, 1)); }
+.mtext-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.mtext-switch .chip { white-space: normal; line-height: 1.3; padding-block: 3px; height: auto; }
+.mattach-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.mattach-pill { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; max-width: 100%; min-height: 34px; padding: 6px 11px;
+  border: 1px solid var(--border-2); border-radius: var(--radius-ctrl); background: var(--surface-2); color: var(--text);
+  font-size: calc(12.5px * var(--fs, 1)); text-decoration: none; transition: border-color .14s ease, background-color .14s ease; }
+.mattach-pill:hover { border-color: var(--accent); background: var(--accent-weak); color: var(--accent); }
+.mattach-pill .i { width: 14px; height: 14px; flex: none; color: var(--accent); }
+.mattach-name { font-weight: 550; overflow-wrap: anywhere; }
+.mattach-mime { font-family: var(--mono); font-size: calc(10.5px * var(--fs, 1)); }
+.mattach-size { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mblock-menu > summary { display: inline-flex; align-items: center; gap: 5px; }
 .mblock-menu > summary .i { width: 13px; height: 13px; }
 .mblock-menu > summary .chev-d { transform: rotate(90deg); }
 .mblock-menu[open] > summary .chev-d { transform: rotate(-90deg); }
 .mblock-menu .menu { top: 34px; min-width: 300px; }
-.mblock-menu .menu b { font-weight: 600; }
+.mblock-menu .menu b { font-weight: 600; overflow-wrap: anywhere; }
+.mblock-menu .menu button { white-space: normal; text-align: left; height: auto; min-height: 36px; padding-block: 6px; }
 .mlinks-fold > summary { list-style: none; cursor: pointer; }
 .mlinks-fold > summary::-webkit-details-marker { display: none; }
+.mlinks-fold > summary:focus-visible { outline-offset: -2px; }
 .mlinks-fold:not([open]) > summary { border-bottom: 0; }
 .mlinks-fold > summary .aside { gap: 6px; }
 .mlinks-fold > summary .chev-d { width: 13px; height: 13px; transform: rotate(90deg); }
@@ -203,6 +232,7 @@ h2.mpane-title { margin: 0 0 6px; font-size: calc(18px * var(--fs, 1)); line-hei
 .maction-what b { overflow-wrap: anywhere; }
 .mlinks-other { border-top: 1px solid var(--border); }
 .mlinks-other > summary { padding: 10px 16px; color: var(--text-2); font-size: calc(12.5px * var(--fs, 1)); cursor: pointer; }
+.mlinks-other > summary:focus-visible { outline-offset: -2px; }
 .mlinks-other > summary .muted { font-size: calc(12px * var(--fs, 1)); }
 .mlinks-other[open] > summary { border-bottom: 1px solid var(--border); }
 #mail-blocks { margin-top: 16px; } /* below the charts on the HuntMail page */
@@ -229,6 +259,7 @@ h2.mpane-title { margin: 0 0 6px; font-size: calc(18px * var(--fs, 1)); line-hei
 .profile-form > label.msetup-check { display: flex; align-items: flex-start; align-self: stretch; width: 100%; box-sizing: border-box; gap: 9px; height: auto; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); color: var(--text); white-space: normal; transition: border-color .14s ease, background-color .14s ease; }
 .profile-form > label.msetup-check:hover { border-color: var(--border-2); }
 .profile-form > label.msetup-check:has(input:checked) { border-color: var(--accent); background: var(--accent-weak); color: var(--accent); }
+.profile-form > label.msetup-check:has(input:focus-visible) { box-shadow: 0 0 0 3px var(--accent-weak); border-color: var(--accent); }
 .msetup-check input { flex: none; margin-top: 3px; }
 .msetup-check > span { font-weight: 550; line-height: 1.4; }
 .msetup-check .hint { display: block; margin-top: 3px; font-weight: 400; line-height: 1.45; }
@@ -261,7 +292,7 @@ h2.mpane-title { margin: 0 0 6px; font-size: calc(18px * var(--fs, 1)); line-hei
 .msenders td.c-acts { text-align: right; }
 
 @media (max-width: 900px) {
-  .mlist.cards td.c-to, .mlist.cards td.c-from .msender { white-space: normal; overflow-wrap: anywhere; }
+  .mlist.cards td.c-to, .mlist.cards td.c-from .msender { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
   .mlist.cards td.c-subj { font-weight: 550; line-height: 1.4; }
   .mlist.cards td.c-code { flex-wrap: wrap; white-space: normal; }
   .msenders.cards td.c-acts, .mblocks.cards td.c-acts { flex: 1 1 100%; text-align: left; }
@@ -285,8 +316,9 @@ h2.mpane-title { margin: 0 0 6px; font-size: calc(18px * var(--fs, 1)); line-hei
   #msetup-form label.wide input { font-size: calc(12.5px * var(--fs, 1)); }
 }
 @media (max-width: 700px) {
-  .msetup-steps li { grid-template-columns: 72px minmax(0, 1fr); }
+  .msetup-steps li { grid-template-columns: auto minmax(0, 1fr); }
   .msetup-steps li > span:last-child:not(.chip) { grid-column: 2; }
+  .msetup-done-acts .button { min-height: 44px; height: auto; }
   .kv.msetup-perms th { white-space: normal; }
   .kv.msetup-perms td code { overflow-wrap: anywhere; word-break: break-word; }
   #msetup-form > form.profile-form > button[type="submit"] { min-height: 44px; }
@@ -295,21 +327,48 @@ h2.mpane-title { margin: 0 0 6px; font-size: calc(18px * var(--fs, 1)); line-hei
   .mfilter .search-field input { height: 40px; font-size: max(16px, calc(13.5px * var(--fs, 1))); }
   .mfilter select { flex: 1 1 160px; max-width: 100%; min-height: 44px; height: auto; font-size: max(16px, calc(13.5px * var(--fs, 1))); }
   .mfilter :is(button.small, .button.small) { min-height: 44px; height: auto; }
-  .mfilter .what { margin-left: 0; }
+  .mfilter .pill { min-height: 36px; max-width: 100%; overflow-wrap: anywhere; }
+  .mfilter .what { margin-left: 0; white-space: normal; }
+  .mblockf > label { flex: 1 1 100%; width: 100%; min-width: 0; }
+  .mblockf > label :is(input, select) { width: 100%; max-width: 100%; min-height: 44px; height: auto; font-size: max(16px, calc(13.5px * var(--fs, 1))); }
+  .mblockf > button[type="submit"] { min-height: 44px; height: auto; }
   .mpager { flex-wrap: wrap; gap: 10px; }
-  .mpager .buttons :is(a, span) { min-height: 40px; }
+  .mpager .buttons { flex-wrap: wrap; }
+  .mpager .buttons :is(a, span) { min-height: 44px; }
+  .mlist td.c-code .icon-btn { width: 36px; height: 36px; }
+  .mlist td.c-code .mlinkbtn { min-height: 36px; padding: 4px 10px; }
   .mhead { position: relative; }
   .mhead h1 { font-size: calc(20px * var(--fs, 1)); overflow-wrap: anywhere; }
   .mhead .actions { width: 100%; }
-  .mhead .actions :is(.button, summary.button) { min-height: 40px; height: auto; }
+  .mhead .actions :is(.button, summary.button) { min-height: 44px; height: auto; }
   .mhead .mblock-menu, .mhead .mblock-menu[open] { position: static; }
   .mblock-menu .menu { left: 0; right: auto; top: auto; margin-top: 6px; min-width: min(300px, calc(100vw - 28px)); max-width: calc(100vw - 28px); }
   .maction-what .mono { white-space: normal; overflow-wrap: anywhere; }
-  .maction-acts { width: 100%; }
-  .maction-acts .button { min-height: 40px; }
-  .mcode-big .button { min-height: 40px; }
+  .maction-acts { width: 100%; flex-wrap: wrap; }
+  .maction-acts .button { min-height: 44px; height: auto; }
+  .mcode-big .button { min-height: 44px; height: auto; }
+  .mattach-pill { width: 100%; min-height: 44px; }
   .mlinks th { width: 38%; }
-  .mlinks td.acts { width: 84px; }
-  .mlinks td.acts .icon-btn { width: 36px; height: 36px; }
+  .mlinks td.acts { width: 88px; }
+  .mlinks td.acts .icon-btn { width: 38px; height: 38px; }
   pre.mail-text { padding: 12px 14px; }
+}
+@media (pointer: coarse) {
+  .mlist td.c-code .icon-btn { width: 36px; height: 36px; }
+  .mlist td.c-code .mlinkbtn { min-height: 36px; padding: 4px 10px; }
+}
+@media (max-width: 520px) {
+  .mlinks, .mlinks tbody, .mlinks tr, .mlinks th, .mlinks td { display: block; width: 100%; }
+  .mlinks tr { padding: 10px 14px; border-top: 1px solid var(--border); }
+  .mlinks tr:first-child { border-top: 0; }
+  .mlinks th, .mlinks td { padding: 0; border-top: 0; white-space: normal; overflow-wrap: anywhere; text-align: left; }
+  .mlinks th { font-weight: 600; margin-bottom: 3px; }
+  .mlinks td.acts { width: auto; margin-top: 6px; display: flex; gap: 6px; }
+}
+@media (max-width: 420px) {
+  .mhead .actions :is(.button, summary.button),
+  .mblock-btns button.small,
+  .mblockf > button[type="submit"],
+  #msetup-form > form.profile-form > button[type="submit"] { white-space: normal; text-align: center; max-width: 100%; }
+  .mmeta .kv th { width: 34%; }
 }

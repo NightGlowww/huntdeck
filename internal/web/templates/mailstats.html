@@ -1,13 +1,13 @@
-{{define "topbar-actions"}}<a class="tb-btn" href="/email/stats" title="{{T "Ask HuntMail again: the page doesn't refresh by itself"}}"><svg class="i"><use href="#i-refresh"/></svg><span class="label">{{T "Refresh"}}</span></a><a class="tb-btn" href="/email" title="{{T "Your HuntMail inbox"}}"><svg class="i"><use href="#i-inbox"/></svg><span class="label">{{T "Inbox"}}</span></a>{{end}}
+{{define "topbar-actions"}}<a class="tb-btn" href="/email/stats" title="{{T "Ask HuntMail again: the page doesn't refresh by itself"}}"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg><span class="label">{{T "Refresh"}}</span></a><a class="tb-btn" href="/email" title="{{T "Your HuntMail inbox"}}"><svg class="i" aria-hidden="true"><use href="#i-inbox"/></svg><span class="label">{{T "Inbox"}}</span></a>{{end}}
 
 {{define "content"}}{{with .Data}}
 <h1 class="m-heading">HuntMail</h1>
 <nav class="seg rsubnav" aria-label="{{T "Email sections"}}"><a href="/email">{{T "Inbox"}}</a><a class="on" aria-current="page" href="/email/stats">{{T "HuntMail"}}</a></nav>
 {{template "huntmail-tabs" "overview"}}
 {{if not .Configured}}
-<section class="panel"><div class="empty-state">{{T "HuntMail isn't set up yet."}} <a class="link" href="/email/setup">{{T "Set it up"}}</a> {{T "and its numbers show here."}}</div></section>
+<section class="panel"><div class="empty-state small"><svg class="i big-i" aria-hidden="true"><use href="#i-mail"/></svg><p>{{T "HuntMail isn't set up yet."}} <a class="link" href="/email/setup">{{T "Set it up"}}</a> {{T "and its numbers show here."}}</p></div></section>
 {{else if .Problem}}
-<section class="panel"><div class="empty-state err">{{.Problem}}</div></section>
+<section class="panel"><div class="empty-state small err" role="alert"><svg class="i big-i" aria-hidden="true"><use href="#i-alert"/></svg><p>{{.Problem}}</p></div></section>
 {{else}}{{with .S}}
 <div class="stats astats mstats">
   <div class="stat"><span class="l">{{T "Messages"}}</span><span class="v{{if not .Messages}} zero{{end}}">{{num .Messages}}</span>
@@ -30,7 +30,7 @@
 <div class="pair2">
 <section class="panel">
   <div class="panel-head"><h2>{{T "Emails per day"}}</h2><span class="aside">{{TF "the last %d days, UTC" (len .S.Days)}}</span></div>
-  <div class="panel-body">{{if .HasDays}}{{template "bar-chart" .Chart}}{{else}}<div class="empty-state small">{{T "This HuntMail doesn't send its daily counts."}}{{if .CanUpdate}} <a class="link" href="/email/setup#msetup-form">{{TF "Update it to %s" .Bundle}}</a> {{T "to see them."}}{{end}}</div>{{end}}</div>
+  <div class="panel-body">{{if .HasDays}}{{template "bar-chart" .Chart}}{{else}}<div class="empty-state small"><svg class="i big-i" aria-hidden="true"><use href="#i-chart"/></svg><p>{{T "This HuntMail doesn't send its daily counts."}}{{if .CanUpdate}} <a class="link" href="/email/setup#msetup-form">{{TF "Update it to %s" .Bundle}}</a> {{T "to see them."}}{{end}}</p></div>{{end}}</div>
 </section>
 <section class="panel">
   <div class="panel-head"><h2>{{T "Mail by domain"}}</h2><span class="aside">{{T "the last 30 days"}}</span></div>
@@ -42,7 +42,7 @@
       <td class="num" data-label="{{T "30 days"}}">{{if .Received}}{{num .Received}}{{else}}<span class="zero">0</span>{{end}}</td>
       <td class="num" data-label="{{T "Today"}}">{{if .Today}}{{num .Today}}{{else}}<span class="zero">0</span>{{end}}</td>
     </tr>{{end}}</tbody>
-  </table></div>{{else}}<div class="empty-state small">{{T "No domains yet."}}</div>{{end}}
+  </table></div>{{else}}<div class="empty-state small"><svg class="i big-i" aria-hidden="true"><use href="#i-globe"/></svg><p>{{T "No domains yet."}}</p></div>{{end}}
 </section>
 </div>
 {{/* Top senders beside the blocks they lead to, where there's room. */}}
@@ -56,14 +56,14 @@
       <td class="num c-n" data-label="{{T "Messages"}}">{{num .Messages}}</td>
       <td class="num c-n" data-label="{{T "Newsletters"}}">{{if .Newsletters}}{{num .Newsletters}}{{else}}<span class="zero">0</span>{{end}}</td>
       <td class="num c-n" data-label="{{T "Size"}}">{{filesize .Bytes}}</td>
-      <td class="acts c-acts">{{$d := .Domain}}{{if .Blocked}}<div class="mblock-btns">{{if eq .Blocked "all"}}<a class="chip failed" href="#mail-blocks" title="{{T "A block turns away all its mail"}}">{{T "all blocked"}}</a>{{else}}<a class="chip ok" href="#mail-blocks" title="{{T "A block turns away its newsletters; its account mail gets through"}}">{{T "newsletters blocked"}}</a>{{end}}{{if $.Data.HasBlocks}}{{with .BlockID}}<form method="post" action="/email/blocks/{{.}}/delete" data-confirm="{{TF "Unblock %s? What it already turned away is gone; what comes next gets through." $d}}"><input type="hidden" name="from" value="senders"><button type="submit" class="secondary small" title="{{T "Remove the block: HuntMail takes this sender's mail again"}}">{{T "Unblock"}}</button></form>{{end}}{{end}}</div>{{else if not .Newsletters}}<span class="muted small" title="{{T "Nothing it sent looked like a newsletter"}}">{{T "no newsletters"}}</span>{{else if $.Data.HasBlocks}}<form method="post" action="/email/blocks" data-confirm="{{TF "Turn away newsletters from %s from now on? Its account mail (codes, links) still gets through." .Domain}}"><input type="hidden" name="kind" value="sender"><input type="hidden" name="value" value="{{.Domain}}"><input type="hidden" name="scope" value="newsletters"><input type="hidden" name="from" value="senders"><button type="submit" class="secondary small"><svg class="i"><use href="#i-ban"/></svg>{{T "Block newsletters"}}</button></form>{{end}}</td>
+      <td class="acts c-acts">{{$d := .Domain}}{{if .Blocked}}<div class="mblock-btns">{{if eq .Blocked "all"}}<a class="chip failed" href="#mail-blocks" title="{{T "A block turns away all its mail"}}">{{T "all blocked"}}</a>{{else}}<a class="chip ok" href="#mail-blocks" title="{{T "A block turns away its newsletters; its account mail gets through"}}">{{T "newsletters blocked"}}</a>{{end}}{{if $.Data.HasBlocks}}{{with .BlockID}}<form method="post" action="/email/blocks/{{.}}/delete" data-confirm="{{TF "Unblock %s? What it already turned away is gone; what comes next gets through." $d}}" data-busy="{{T "Saving…"}}"><input type="hidden" name="from" value="senders"><button type="submit" class="secondary small" title="{{T "Remove the block: HuntMail takes this sender's mail again"}}">{{T "Unblock"}}</button></form>{{end}}{{end}}</div>{{else if not .Newsletters}}<span class="muted small" title="{{T "Nothing it sent looked like a newsletter"}}">{{T "no newsletters"}}</span>{{else if $.Data.HasBlocks}}<form method="post" action="/email/blocks" data-confirm="{{TF "Turn away newsletters from %s from now on? Its account mail (codes, links) still gets through." .Domain}}" data-busy="{{T "Saving…"}}"><input type="hidden" name="kind" value="sender"><input type="hidden" name="value" value="{{.Domain}}"><input type="hidden" name="scope" value="newsletters"><input type="hidden" name="from" value="senders"><button type="submit" class="secondary small"><svg class="i" aria-hidden="true"><use href="#i-ban"/></svg>{{T "Block newsletters"}}</button></form>{{end}}</td>
     </tr>{{end}}</tbody>
-  </table></div>{{else}}<div class="empty-state small">{{TF "No mail in the last %d days." .SenderDays}}</div>{{end}}
+  </table></div>{{else}}<div class="empty-state small"><svg class="i big-i" aria-hidden="true"><use href="#i-inbox"/></svg><p>{{TF "No mail in the last %d days." .SenderDays}}</p></div>{{end}}
 </section>{{end}}
 {{if .HasBlocks}}<section class="panel ptable" id="mail-blocks">
   <div class="panel-head"><h2>{{T "Blocks"}}{{with .Blocks.Rows}} <span class="count">{{len .}}</span>{{end}}</h2><span class="aside">{{T "HuntMail turns matching mail away as it arrives: the sender gets a bounce, and nothing is stored"}}</span></div>
   {{with .Refused}}<p class="flash err mblock-err" role="alert">{{.}}</p>{{end}}
-  <form method="post" action="/email/blocks" class="panel-body profile-form mblockf">
+  <form method="post" action="/email/blocks" class="panel-body profile-form mblockf" data-busy="{{T "Saving…"}}">
     <label><span>{{T "Block"}}</span><select name="kind">
       <option value="sender"{{if eq .Form.Kind "sender"}} selected{{end}}>{{T "Mail from a domain"}}</option>
       <option value="recipient"{{if eq .Form.Kind "recipient"}} selected{{end}}>{{T "Mail to an address"}}</option>
@@ -75,12 +75,12 @@
       <option value="newsletters"{{if ne .Form.Scope "all"}} selected{{end}}>{{T "Only newsletters"}}</option>
       <option value="all"{{if eq .Form.Scope "all"}} selected{{end}}>{{T "All of it"}}</option>
     </select></label>
-    <button type="submit"><svg class="i"><use href="#i-ban"/></svg> {{T "Block"}}</button>
+    <button type="submit"><svg class="i" aria-hidden="true"><use href="#i-ban"/></svg> {{T "Block"}}</button>
   </form>
   <p class="panel-foot muted small">{{T "A domain takes its subdomains too: shop.example blocks news.shop.example, not shopx.example. It goes by the From header, so the sender's domain as the message shows it. Only newsletters lets its account mail through: codes, links and anything without list headers. Mail HuntMail already has stays; a block only turns away what comes next."}}</p>
-  {{if .Blocks.Rows}}{{template "mail-blocks" .Blocks}}{{else}}<div class="empty-state small">{{T "No blocks yet. Add one above, or open a message and use its Block menu."}}</div>{{end}}
+  {{if .Blocks.Rows}}{{template "mail-blocks" .Blocks}}{{else}}<div class="empty-state small"><svg class="i big-i" aria-hidden="true"><use href="#i-ban"/></svg><p>{{T "No blocks yet. Add one above, or open a message and use its Block menu."}}</p></div>{{end}}
 </section>
-{{else}}<section class="panel" id="mail-blocks"><div class="empty-state small">{{T "This HuntMail has no blocks: they came with HuntMail 1.3."}} <a class="link" href="/email/setup#msetup-form">{{T "Update it"}}</a> {{T "to turn away mail you don't want."}}</div></section>{{end}}
+{{else}}<section class="panel" id="mail-blocks"><div class="empty-state small"><svg class="i big-i" aria-hidden="true"><use href="#i-ban"/></svg><p>{{T "This HuntMail has no blocks: they came with HuntMail 1.3."}} <a class="link" href="/email/setup#msetup-form">{{T "Update it"}}</a> {{T "to turn away mail you don't want."}}</p></div></section>{{end}}
 {{if .HasSenders}}</div>{{end}}
 {{end}}
 {{end}}{{end}}
