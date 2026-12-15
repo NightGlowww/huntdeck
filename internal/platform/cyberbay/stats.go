@@ -72,14 +72,14 @@ func convertProgramStats(m bountyMeta) (platform.ProgramStats, bool) {
 		Requirements: buildRequirements(m.Enrolled, m.Entry, m.CriteriaEnroll.Certificates),
 		Facts:        buildFacts(m.Type, rewards, firstNonEmpty(m.PublicOpenAt8601, m.OpeningFrom8601)),
 		Profile: platform.ProgramProfile{
-			Website:      strings.TrimSpace(firstNonEmpty(m.Corporate.Website, m.Corporate.URL)),
+			Website:      strings.TrimSpace(firstNonEmpty(m.Corporate.WebsiteMain, m.Corporate.Website, m.Corporate.URL)),
 			Introduction: buildProfileIntro(m.Corporate.Description, m.Description),
 		},
 	}
 
 	if m.HasReport {
-		hunters := m.Report.HunterCount
-		reports := m.Report.ReportCount
+		hunters := m.Report.HunterCount.Int()
+		reports := m.Report.ReportCount.Int()
 		paid := m.Report.PaidBounty.Float64()
 		s.Hunters = &hunters
 		s.TotalReports = &reports

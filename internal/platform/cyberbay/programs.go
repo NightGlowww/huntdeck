@@ -19,10 +19,10 @@ const (
 )
 
 type amountJSON struct {
-	Low      flexNumber `json:"low"`
-	Medium   flexNumber `json:"medium"`
-	High     flexNumber `json:"high"`
-	Critical flexNumber `json:"critical"`
+	Low      flexFloat `json:"low"`
+	Medium   flexFloat `json:"medium"`
+	High     flexFloat `json:"high"`
+	Critical flexFloat `json:"critical"`
 }
 
 type corporateJSON struct {
@@ -30,6 +30,7 @@ type corporateJSON struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	Website     string `json:"website"`
+	WebsiteMain string `json:"websiteMain"`
 	URL         string `json:"url"`
 }
 
@@ -38,33 +39,41 @@ type criteriaEnrollJSON struct {
 }
 
 type reportSummaryJSON struct {
-	HunterCount int        `json:"hunterCount"`
-	ReportCount int        `json:"reportCount"`
-	PaidBounty  flexNumber `json:"paidBounty"`
+	HunterCount        flexInt   `json:"hunterCount"`
+	ReportCount        flexInt   `json:"reportCount"`
+	PaidBounty         flexFloat `json:"paidBounty"`
+	ActiveSessionCount flexInt   `json:"activeSessionCount"`
+	DurationHoursTotal flexFloat `json:"durationHoursTotal"`
+	ResolvedProportion flexFloat `json:"resolvedProportion"`
+	UnreadReportCount  flexInt   `json:"unreadReportCount"`
 }
 
 type bountyListResp struct {
 	Hits               []json.RawMessage `json:"hits"`
-	Total              int               `json:"total"`
-	TotalHits          int               `json:"totalHits"`
-	EstimatedTotalHits int               `json:"estimatedTotalHits"`
+	Limit              flexInt           `json:"limit"`
+	Offset             flexInt           `json:"offset"`
+	Total              flexInt           `json:"total"`
+	TotalHits          flexInt           `json:"totalHits"`
+	EstimatedTotalHits flexInt           `json:"estimatedTotalHits"`
 }
 
 type bountyHitJSON struct {
 	BountyID         string             `json:"bountyId"`
 	Description      string             `json:"description"`
-	Type             int                `json:"type"`
+	Type             flexInt            `json:"type"`
 	Status           string             `json:"status"`
 	Currency         string             `json:"currency"`
 	Amount           amountJSON         `json:"amount"`
-	Ceiling          flexNumber         `json:"ceiling"`
+	Ceiling          flexFloat          `json:"ceiling"`
 	PublicOpenAt8601 string             `json:"publicOpenAt8601"`
 	OpeningFrom8601  string             `json:"openingFrom8601"`
 	OpeningTo8601    string             `json:"openingTo8601"`
 	UpdatedAt8601    string             `json:"updatedAt8601"`
 	InvitedAt8601    string             `json:"invitedAt8601"`
 	InvitedAt        string             `json:"invitedAt"`
-	SitesCount       int                `json:"sitesCount"`
+	SitesCount       flexInt            `json:"sitesCount"`
+	TotalVerified    flexInt            `json:"totalVerified"`
+	CVECount         flexInt            `json:"cveCount"`
 	Enrolled         bool               `json:"enrolled"`
 	Entry            string             `json:"entry"`
 	CriteriaEnroll   criteriaEnrollJSON `json:"criteriaEnroll"`
@@ -151,15 +160,15 @@ func (c *Client) fetchBountyFeed(ctx context.Context, invited bool) ([]rawBounty
 		if len(page.Hits) == 0 {
 			break
 		}
-		for _, raw := range page.Hits {
+		for i, raw := range page.Hits {
 			var hit bountyHitJSON
-			if json.Unmarshal(raw, &hit) != nil {
-				continue
+			if err := json.Unmarshal(raw, &hit); err != nil {
+				return all, fmt.Errorf("cyberbay: decode bounty hit at offset %d index %d: %w", offset, i, err)
 			}
 			all = append(all, rawBountyHit{hit: hit, raw: raw})
 		}
 		offset += len(page.Hits)
-		total := firstNonZeroInt(page.Total, page.TotalHits, page.EstimatedTotalHits)
+		total := firstNonZeroInt(page.Total.Int(), page.TotalHits.Int(), page.EstimatedTotalHits.Int())
 		if total > 0 {
 			if offset >= total {
 				break
@@ -186,10 +195,11 @@ func (c *Client) toProgram(hit bountyHitJSON, raw json.RawMessage, fromInvited b
 		name = firstNonEmpty(desc, corpName, "CyberBay #"+id)
 	}
 
-	private := hit.Type == bountyTypePrivate || hit.Type == bountyTypePrivateAcademy || fromInvited
+	bountyType := hit.Type.Int()
+	private := bountyType == bountyTypePrivate || bountyType == bountyTypePrivateAcademy || fromInvited
 	currency := strings.ToUpper(strings.TrimSpace(hit.Currency))
 	minReward, maxReward := rewardRangeFromAmount(hit.Amount, hit.Ceiling.Float64())
-	offersBounty := maxReward > 0 && hit.Type != bountyTypeVDP
+	offersBounty := maxReward > 0 && bountyType != bountyTypeVDP
 
 	p := platform.Program{
 		Handle:         id,
@@ -225,7 +235,7 @@ func (c *Client) recordHitMeta(hit bountyHitJSON) {
 	}
 	c.setMeta(id, func(m *bountyMeta) {
 		m.Description = strings.TrimSpace(hit.Description)
-		m.Type = hit.Type
+		m.Type = hit.Type.Int()
 		m.Status = strings.TrimSpace(hit.Status)
 		m.Currency = strings.ToUpper(strings.TrimSpace(hit.Currency))
 		m.Amount = hit.Amount
@@ -234,7 +244,7 @@ func (c *Client) recordHitMeta(hit bountyHitJSON) {
 		m.OpeningFrom8601 = strings.TrimSpace(hit.OpeningFrom8601)
 		m.OpeningTo8601 = strings.TrimSpace(hit.OpeningTo8601)
 		m.UpdatedAt8601 = strings.TrimSpace(hit.UpdatedAt8601)
-		m.SitesCount = hit.SitesCount
+		m.SitesCount = hit.SitesCount.Int()
 		m.Enrolled = hit.Enrolled
 		m.Entry = strings.TrimSpace(hit.Entry)
 		m.CriteriaEnroll = hit.CriteriaEnroll

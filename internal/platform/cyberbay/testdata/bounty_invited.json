@@ -11,12 +11,21 @@
       "openingFrom8601": "2026-02-01T00:00:00Z",
       "updatedAt8601": "2026-02-15T00:00:00Z",
       "invitedAt8601": "2026-02-14T10:00:00Z",
-      "sitesCount": 4,
+      "sitesCount": "4",
+      "totalVerified": 4,
       "enrolled": false,
       "entry": "AUTO_ACCEPT",
       "criteriaEnroll": { "certificates": true },
-      "corporate": { "name": "Globex Labs", "description": "Globex enterprise platform." },
-      "report": { "hunterCount": 10, "reportCount": 18, "paidBounty": 6400 }
+      "corporate": { "name": "Globex Labs", "description": "Globex enterprise platform.", "websiteMain": "https://globex.example.com" },
+      "report": {
+        "activeSessionCount": "0",
+        "durationHoursTotal": "0",
+        "hunterCount": "10",
+        "paidBounty": "6400",
+        "reportCount": "18",
+        "resolvedProportion": "0.5",
+        "unreadReportCount": "0"
+      }
     },
     {
       "bountyId": "bounty-priv-joined-003",

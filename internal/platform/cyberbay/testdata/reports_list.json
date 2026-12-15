@@ -9,7 +9,7 @@
       "status": "NEED_MORE_INFO",
       "severity": "HIGH",
       "submittedSeverity": "CRITICAL",
-      "cvssScore": 7.5,
+      "cvssScore": "7.5",
       "submittedAt8601": "2026-02-20T10:00:00Z",
       "updatedAt8601": "2026-02-22T15:30:00Z",
       "uniqueIssueId": "ui-001",
@@ -20,7 +20,7 @@
         "high": "1500",
         "critical": "5000"
       },
-      "commentsCount": 3
+      "commentsCount": "3"
     },
     {
       "reportId": "rep-002",
@@ -39,8 +39,8 @@
         "amount": 800,
         "currency": "USD"
       },
-      "commentsCount": 1
+      "commentsCount": "1"
     }
   ],
-  "total": 2
+  "total": "2"
 }

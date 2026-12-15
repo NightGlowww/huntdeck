@@ -19,21 +19,23 @@ type reportListResp struct {
 	Reports    []json.RawMessage `json:"reports"`
 	Items      []json.RawMessage `json:"items"`
 	Data       []json.RawMessage `json:"data"`
-	Total      int               `json:"total"`
-	TotalHits  int               `json:"totalHits"`
+	Limit      flexInt           `json:"limit"`
+	Offset     flexInt           `json:"offset"`
+	Total      flexInt           `json:"total"`
+	TotalHits  flexInt           `json:"totalHits"`
 	Pagination *paginationJSON   `json:"pagination"`
 }
 
 type amountSnapshotJSON struct {
-	Amount     flexNumber `json:"amount"`
-	Bounty     flexNumber `json:"bounty"`
-	PaidAmount flexNumber `json:"paidAmount"`
-	Reward     flexNumber `json:"reward"`
-	Currency   string     `json:"currency"`
-	Low        flexNumber `json:"low"`
-	Medium     flexNumber `json:"medium"`
-	High       flexNumber `json:"high"`
-	Critical   flexNumber `json:"critical"`
+	Amount     flexFloat `json:"amount"`
+	Bounty     flexFloat `json:"bounty"`
+	PaidAmount flexFloat `json:"paidAmount"`
+	Reward     flexFloat `json:"reward"`
+	Currency   string    `json:"currency"`
+	Low        flexFloat `json:"low"`
+	Medium     flexFloat `json:"medium"`
+	High       flexFloat `json:"high"`
+	Critical   flexFloat `json:"critical"`
 }
 
 type reportItemJSON struct {
@@ -52,8 +54,8 @@ type reportItemJSON struct {
 	SubmittedSeverity string          `json:"submittedSeverity"`
 	InitialSeverity   string          `json:"initialSeverity"`
 	ReporterSeverity  string          `json:"reporterSeverity"`
-	CVSSScore         *float64        `json:"cvssScore"`
-	CVSS              *float64        `json:"cvss"`
+	CVSSScore         *flexFloat      `json:"cvssScore"`
+	CVSS              *flexFloat      `json:"cvss"`
 	SubmittedAt8601   string          `json:"submittedAt8601"`
 	CreatedAt8601     string          `json:"createdAt8601"`
 	SubmittedAt       string          `json:"submittedAt"`
@@ -66,10 +68,10 @@ type reportItemJSON struct {
 	UniqueIssueID     string          `json:"uniqueIssueId"`
 	Currency          string          `json:"currency"`
 	AmountSnapshot    json.RawMessage `json:"amountSnapshot"`
-	BountyAmount      flexNumber      `json:"bountyAmount"`
-	PaidBounty        flexNumber      `json:"paidBounty"`
+	BountyAmount      flexFloat       `json:"bountyAmount"`
+	PaidBounty        flexFloat       `json:"paidBounty"`
 	Unread            bool            `json:"unread"`
-	CommentsCount     int             `json:"commentsCount"`
+	CommentsCount     flexInt         `json:"commentsCount"`
 	Body              string          `json:"body"`
 	Description       string          `json:"description"`
 	PoC               string          `json:"poc"`
@@ -87,19 +89,19 @@ type paymentTransactionJSON struct {
 		ReportID string `json:"reportId"`
 		ID       string `json:"id"`
 	} `json:"report"`
-	Amount        flexNumber `json:"amount"`
-	NetAmount     flexNumber `json:"netAmount"`
-	BountyAmount  flexNumber `json:"bountyAmount"`
-	Currency      string     `json:"currency"`
-	Type          string     `json:"type"`
-	Kind          string     `json:"kind"`
-	Status        string     `json:"status"`
-	AwardedAt8601 string     `json:"awardedAt8601"`
-	CreatedAt8601 string     `json:"createdAt8601"`
-	AwardedAt     string     `json:"awardedAt"`
-	CreatedAt     string     `json:"createdAt"`
-	PaidAt8601    string     `json:"paidAt8601"`
-	PaidAt        string     `json:"paidAt"`
+	Amount        flexFloat `json:"amount"`
+	NetAmount     flexFloat `json:"netAmount"`
+	BountyAmount  flexFloat `json:"bountyAmount"`
+	Currency      string    `json:"currency"`
+	Type          string    `json:"type"`
+	Kind          string    `json:"kind"`
+	Status        string    `json:"status"`
+	AwardedAt8601 string    `json:"awardedAt8601"`
+	CreatedAt8601 string    `json:"createdAt8601"`
+	AwardedAt     string    `json:"awardedAt"`
+	CreatedAt     string    `json:"createdAt"`
+	PaidAt8601    string    `json:"paidAt8601"`
+	PaidAt        string    `json:"paidAt"`
 }
 
 // ReportsConfigured implements platform.ReportFetcher.
@@ -152,10 +154,11 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 		if len(rawItems) == 0 {
 			break
 		}
-		for _, raw := range rawItems {
+		for i, raw := range rawItems {
 			var it reportItemJSON
-			if json.Unmarshal(raw, &it) != nil {
-				continue
+			if err := json.Unmarshal(raw, &it); err != nil {
+				listErr = fmt.Errorf("cyberbay: decode report at offset %d index %d: %w", offset, i, err)
+				break
 			}
 			id := strings.TrimSpace(firstNonEmpty(it.ReportID, it.ID))
 			if id == "" || seen[id] {
@@ -164,10 +167,13 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 			seen[id] = true
 			allItems = append(allItems, it)
 		}
+		if listErr != nil {
+			break
+		}
 		offset += len(rawItems)
-		total := firstNonZeroInt(page.Total, page.TotalHits)
+		total := firstNonZeroInt(page.Total.Int(), page.TotalHits.Int())
 		if total == 0 && page.Pagination != nil {
-			total = page.Pagination.Total
+			total = page.Pagination.Total.Int()
 		}
 		if total > 0 {
 			if offset >= total {
@@ -441,12 +447,13 @@ func (c *Client) convertReport(item reportItemJSON, txs []platform.ReportPayment
 		}
 	}
 
-	cvss := item.CVSSScore
-	if cvss == nil {
-		cvss = item.CVSS
-	}
-	if cvss != nil && *cvss <= 0 {
-		cvss = nil
+	var cvss *float64
+	if item.CVSSScore != nil && item.CVSSScore.Float64() > 0 {
+		v := item.CVSSScore.Float64()
+		cvss = &v
+	} else if item.CVSS != nil && item.CVSS.Float64() > 0 {
+		v := item.CVSS.Float64()
+		cvss = &v
 	}
 
 	rawMap := map[string]any{
@@ -484,11 +491,11 @@ func (c *Client) convertReport(item reportItemJSON, txs []platform.ReportPayment
 		ClosedAt:          closedAt,
 		LastActivityAt:    updatedAt,
 		WaitingOn:         waitingOn,
-		Comments:          item.CommentsCount,
+		Comments:          item.CommentsCount.Int(),
 		Unread:            item.Unread,
 		PaymentsKnown:     paymentsKnown,
 		Payments:          payments,
-		Marker:            fmt.Sprintf("%s|%s|%.2f|%s|%s|%d", item.Status, sev, totalPaid, firstNonEmpty(item.UpdatedAt8601, item.UpdatedAt), strings.TrimSpace(item.UniqueIssueID), item.CommentsCount),
+		Marker:            fmt.Sprintf("%s|%s|%.2f|%s|%s|%d", item.Status, sev, totalPaid, firstNonEmpty(item.UpdatedAt8601, item.UpdatedAt), strings.TrimSpace(item.UniqueIssueID), item.CommentsCount.Int()),
 		Raw:               rawBytes,
 	}
 	if submittedAt != nil {
@@ -497,14 +504,14 @@ func (c *Client) convertReport(item reportItemJSON, txs []platform.ReportPayment
 	return r
 }
 
-func parseAmountSnapshotPayout(raw json.RawMessage, bountyAmt, paidAmt flexNumber, fallbackCur string) (float64, string) {
+func parseAmountSnapshotPayout(raw json.RawMessage, bountyAmt, paidAmt flexFloat, fallbackCur string) (float64, string) {
 	cur := strings.ToUpper(strings.TrimSpace(fallbackCur))
 	if cur == "" {
 		cur = "USD"
 	}
 	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) > 0 && !bytes.Equal(trimmed, []byte("null")) {
-		var scalar flexNumber
+		var scalar flexFloat
 		if json.Unmarshal(trimmed, &scalar) == nil && scalar.Float64() > 0 {
 			return scalar.Float64(), cur
 		}

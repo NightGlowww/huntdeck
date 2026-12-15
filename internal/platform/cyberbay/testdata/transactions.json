@@ -3,7 +3,7 @@
     {
       "transactionId": "tx-001",
       "reportId": "rep-002",
-      "amount": 800,
+      "amount": "800",
       "currency": "USD",
       "type": "BOUNTY",
       "status": "PAID",

@@ -13,7 +13,9 @@
   "ceiling": "8000",
   "openingFrom8601": "2026-02-01T00:00:00Z",
   "updatedAt8601": "2026-02-15T00:00:00Z",
-  "sitesCount": 4,
+  "sitesCount": "4",
+  "totalVerified": 0,
+  "totalSites": 0,
   "enrolled": false,
   "entry": "AUTO_ACCEPT",
   "criteriaEnroll": {
@@ -22,17 +24,22 @@
   "corporate": {
     "corporateId": "corp-globex-001",
     "name": "Globex Labs",
-    "description": "Globex enterprise platform."
+    "description": "Globex enterprise platform.",
+    "websiteMain": "https://globex.example.com"
   },
   "report": {
-    "hunterCount": 10,
-    "reportCount": 18,
-    "paidBounty": 6400
+    "activeSessionCount": "0",
+    "durationHoursTotal": "0",
+    "hunterCount": "10",
+    "paidBounty": "6400",
+    "reportCount": "18",
+    "resolvedProportion": "0.5",
+    "unreadReportCount": "0"
   },
   "sites": [],
   "pagination": {
-    "page": 1,
-    "limit": 250,
+    "page": "1",
+    "limit": "250",
     "total": 0,
     "totalPages": 1
   }

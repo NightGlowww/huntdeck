@@ -51,6 +51,12 @@ func TestAuthHeaderNoBearerAndTokenInputFormats(t *testing.T) {
 			}
 			_, _ = w.Write(mustReadFixture(t, "account_info.json"))
 		case "/userservice/refresh":
+			if got := r.Header.Get("Origin"); got == "" {
+				t.Errorf("refresh missing Origin header")
+			}
+			if got := r.Header.Get("Referer"); got == "" {
+				t.Errorf("refresh missing Referer header")
+			}
 			ck, err := r.Cookie("refreshToken")
 			if err != nil || ck.Value != "ref-abc-999" {
 				w.WriteHeader(http.StatusUnauthorized)
@@ -197,6 +203,12 @@ func TestDirectSignInPhoneSplitAnd2FA(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
 		case "/userservice/signin/researcher":
+			if got := r.Header.Get("Origin"); got == "" {
+				t.Errorf("signin missing Origin header")
+			}
+			if got := r.Header.Get("Referer"); got == "" {
+				t.Errorf("signin missing Referer header")
+			}
 			var body signInReq
 			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 				t.Fatalf("decode signin body: %v", err)
@@ -483,14 +495,15 @@ func TestInvitesTermsAndStats(t *testing.T) {
 			_, _ = w.Write([]byte(`{
 				"bountyId": "bounty-uncached-999",
 				"description": "Uncached Direct Program",
-				"type": 10,
+				"type": "10",
 				"status": "ACTIVE",
 				"currency": "EUR",
 				"amount": {"low":"50","medium":"200","high":"800","critical":"3000"},
+				"sitesCount": "2",
 				"enrolled": true,
 				"entry": "AUTO_ACCEPT",
-				"corporate": {"name":"Wayne Tech","website":"https://wayne.example.com","description":"Defense R&D"},
-				"report": {"hunterCount": 9, "reportCount": 27, "paidBounty": 4200}
+				"corporate": {"name":"Wayne Tech","websiteMain":"https://wayne.example.com","description":"Defense R&D"},
+				"report": {"hunterCount": "9", "reportCount": "27", "paidBounty": "4200"}
 			}`))
 		default:
 			w.WriteHeader(http.StatusNotFound)
@@ -551,7 +564,7 @@ func TestInvitesTermsAndStats(t *testing.T) {
 		t.Fatalf("alpha website = %q", alpha.Profile.Website)
 	}
 	uncached := gotStats["bounty-uncached-999"]
-	if uncached.Currency != "EUR" || uncached.Hunters == nil || *uncached.Hunters != 9 || uncached.BountiesPaid == nil || *uncached.BountiesPaid != 4200 {
+	if uncached.Currency != "EUR" || uncached.Hunters == nil || *uncached.Hunters != 9 || uncached.BountiesPaid == nil || *uncached.BountiesPaid != 4200 || uncached.Profile.Website != "https://wayne.example.com" {
 		t.Fatalf("uncached stats = %+v", uncached)
 	}
 
@@ -793,6 +806,12 @@ func TestDirectSignInCaptchaFallsBackToBrowserLogin(t *testing.T) {
 			w.WriteHeader(http.StatusForbidden)
 			_, _ = w.Write([]byte(`{"message":"AUTH_RECAPTCHA_REQUIRED"}`))
 		case "/userservice/refresh":
+			if got := r.Header.Get("Origin"); got == "" {
+				t.Errorf("refresh missing Origin header")
+			}
+			if got := r.Header.Get("Referer"); got == "" {
+				t.Errorf("refresh missing Referer header")
+			}
 			ck, err := r.Cookie("refreshToken")
 			if err != nil || ck.Value != "browser-refresh" {
 				w.WriteHeader(http.StatusUnauthorized)
@@ -838,5 +857,139 @@ func TestDirectSignInCaptchaFallsBackToBrowserLogin(t *testing.T) {
 	}
 	if c.currentToken() != "tok-from-browser" {
 		t.Fatalf("currentToken = %q, want tok-from-browser", c.currentToken())
+	}
+}
+
+func TestFlexIntAndFlexFloat(t *testing.T) {
+	type sample struct {
+		I flexInt    `json:"i"`
+		F flexFloat  `json:"f"`
+		P *flexInt   `json:"p"`
+		Q *flexFloat `json:"q"`
+	}
+
+	tests := []struct {
+		name    string
+		raw     string
+		wantI   int
+		wantF   float64
+		wantPN  bool
+		wantP   int
+		wantQN  bool
+		wantQ   float64
+		wantErr bool
+	}{
+		{
+			name:  "numbers",
+			raw:   `{"i":42,"f":123.5,"p":7,"q":7.5}`,
+			wantI: 42, wantF: 123.5, wantPN: true, wantP: 7, wantQN: true, wantQ: 7.5,
+		},
+		{
+			name:  "strings with commas and decimals",
+			raw:   `{"i":"1,250","f":"2,500.75","p":"14","q":"8.5"}`,
+			wantI: 1250, wantF: 2500.75, wantPN: true, wantP: 14, wantQN: true, wantQ: 8.5,
+		},
+		{
+			name:  "empty strings and nulls",
+			raw:   `{"i":"","f":"","p":null,"q":null}`,
+			wantI: 0, wantF: 0, wantPN: false, wantQN: false,
+		},
+		{
+			name:  "integral float for flexInt",
+			raw:   `{"i":"12.0","f":0}`,
+			wantI: 12, wantF: 0,
+		},
+		{
+			name:    "invalid int string",
+			raw:     `{"i":"not-a-number"}`,
+			wantErr: true,
+		},
+		{
+			name:    "non-integral float for flexInt",
+			raw:     `{"i":"12.5"}`,
+			wantErr: true,
+		},
+		{
+			name:    "invalid float string",
+			raw:     `{"f":"nope"}`,
+			wantErr: true,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			var got sample
+			err := json.Unmarshal([]byte(tc.raw), &got)
+			if tc.wantErr {
+				if err == nil {
+					t.Fatalf("expected error for %s, got %+v", tc.raw, got)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("Unmarshal(%s): %v", tc.raw, err)
+			}
+			if got.I.Int() != tc.wantI || got.F.Float64() != tc.wantF {
+				t.Fatalf("got I=%d F=%v, want I=%d F=%v", got.I.Int(), got.F.Float64(), tc.wantI, tc.wantF)
+			}
+			if tc.wantPN && (got.P == nil || got.P.Int() != tc.wantP) {
+				t.Fatalf("got P=%v, want %d", got.P, tc.wantP)
+			}
+			if !tc.wantPN && got.P != nil {
+				t.Fatalf("got P=%v, want nil", got.P)
+			}
+			if tc.wantQN && (got.Q == nil || got.Q.Float64() != tc.wantQ) {
+				t.Fatalf("got Q=%v, want %v", got.Q, tc.wantQ)
+			}
+			if !tc.wantQN && got.Q != nil {
+				t.Fatalf("got Q=%v, want nil", got.Q)
+			}
+		})
+	}
+}
+
+func TestListProgramsMalformedHitReturnsError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/userservice/account/info":
+			_, _ = w.Write(mustReadFixture(t, "account_info.json"))
+		case "/bountyservice/bounty":
+			_, _ = w.Write([]byte(`{
+				"hits": [
+					{
+						"bountyId": "bounty-broken-001",
+						"description": "Broken Hit",
+						"type": 10,
+						"sitesCount": "not-an-int"
+					}
+				],
+				"total": 1
+			}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	c, err := New(Options{
+		BaseURL: srv.URL,
+		WebURL:  srv.URL,
+		Token:   "tok-malformed",
+		Rate:    1000,
+	})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+
+	listing, err := c.ListPrograms(context.Background())
+	if err == nil {
+		t.Fatalf("expected error for malformed hit JSON, got listing=%+v", listing)
+	}
+	if listing.Complete {
+		t.Fatal("expected Complete=false when hit unmarshal fails")
+	}
+	if len(listing.Programs) != 0 {
+		t.Fatalf("len(Programs) = %d, want 0", len(listing.Programs))
 	}
 }

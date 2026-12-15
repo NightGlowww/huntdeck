@@ -35,27 +35,27 @@ type kycStatusResp struct {
 }
 
 type hunterSummaryResp struct {
-	ReportCount  *int       `json:"reportCount"`
-	ReportsCount *int       `json:"reportsCount"`
-	TotalReports *int       `json:"totalReports"`
-	Point        flexNumber `json:"point"`
-	Points       flexNumber `json:"points"`
-	Reputation   flexNumber `json:"reputation"`
+	ReportCount  *flexInt  `json:"reportCount"`
+	ReportsCount *flexInt  `json:"reportsCount"`
+	TotalReports *flexInt  `json:"totalReports"`
+	Point        flexFloat `json:"point"`
+	Points       flexFloat `json:"points"`
+	Reputation   flexFloat `json:"reputation"`
 }
 
 type leaderboardEntryJSON struct {
-	UserID      string     `json:"userid"`
-	UserIDAlt   string     `json:"userId"`
-	ID          string     `json:"id"`
-	HunterID    string     `json:"hunterId"`
-	Username    string     `json:"username"`
-	DisplayName string     `json:"displayName"`
-	Point       flexNumber `json:"point"`
-	Points      flexNumber `json:"points"`
-	Score       flexNumber `json:"score"`
-	Reputation  flexNumber `json:"reputation"`
-	Rank        int        `json:"rank"`
-	Position    int        `json:"position"`
+	UserID      string    `json:"userid"`
+	UserIDAlt   string    `json:"userId"`
+	ID          string    `json:"id"`
+	HunterID    string    `json:"hunterId"`
+	Username    string    `json:"username"`
+	DisplayName string    `json:"displayName"`
+	Point       flexFloat `json:"point"`
+	Points      flexFloat `json:"points"`
+	Score       flexFloat `json:"score"`
+	Reputation  flexFloat `json:"reputation"`
+	Rank        flexInt   `json:"rank"`
+	Position    flexInt   `json:"position"`
 }
 
 // FetchResearcherStats implements platform.ResearcherStatsFetcher.
@@ -100,13 +100,13 @@ func (c *Client) FetchResearcherStats(ctx context.Context) (platform.ResearcherS
 	} else if ok {
 		switch {
 		case summary.ReportCount != nil:
-			v := *summary.ReportCount
+			v := summary.ReportCount.Int()
 			out.ReportsCount = &v
 		case summary.ReportsCount != nil:
-			v := *summary.ReportsCount
+			v := summary.ReportsCount.Int()
 			out.ReportsCount = &v
 		case summary.TotalReports != nil:
-			v := *summary.TotalReports
+			v := summary.TotalReports.Int()
 			out.ReportsCount = &v
 		}
 		if pts := firstPositiveFlex(summary.Reputation, summary.Points, summary.Point); pts > 0 {
@@ -215,7 +215,7 @@ func (c *Client) fetchLeaderboardStanding(ctx context.Context, userID, username 
 		}
 		pts := firstPositiveFlex(e.Reputation, e.Points, e.Point, e.Score)
 		rep = int(math.Round(pts))
-		rank = firstNonZeroInt(e.Rank, e.Position)
+		rank = firstNonZeroInt(e.Rank.Int(), e.Position.Int())
 		if rank <= 0 {
 			rank = i + 1
 		}
@@ -289,7 +289,7 @@ func isOptionalEndpointError(err error) bool {
 	return errors.As(err, &ae) && (ae.Status == http.StatusNotFound || ae.Status == http.StatusForbidden)
 }
 
-func firstPositiveFlex(vals ...flexNumber) float64 {
+func firstPositiveFlex(vals ...flexFloat) float64 {
 	for _, v := range vals {
 		if f := v.Float64(); f > 0 {
 			return f
