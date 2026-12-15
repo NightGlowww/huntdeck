@@ -60,19 +60,25 @@ var reasonShapes = []reasonShape{
 	{re: regexp.MustCompile(`^Most reports triaged within (.+)$`), zh: "多数报告在 %s 内完成分诊"},
 	{re: regexp.MustCompile(`^([\w.-]+) doesn't share report volume$`), zh: "%s 不公开报告量"},
 	{re: regexp.MustCompile(`^([\w.-]+) doesn't share response times$`), zh: "%s 不公开响应时间"},
+	{re: regexp.MustCompile(`^Pays bounties; ([\w.-]+) doesn't publish the amounts$`), zh: "支付赏金；%s 不公开具体金额"},
 	{re: regexp.MustCompile(`^Private: invite-only, far fewer hunters$`), zh: "私有：仅限邀请，竞争者少得多"},
 	{re: regexp.MustCompile(`^Launched (\d+) months ago: not picked over yet$`), zh: "%s 个月前上线：尚未被充分挖掘"},
 	{re: regexp.MustCompile(`^Launched (.+) ago: not picked over yet$`), zh: "%s前上线：尚未被充分挖掘"},
+	{re: regexp.MustCompile(`^New program, launched just now$`), zh: "新项目，刚刚上线"},
+	{re: regexp.MustCompile(`^New program, launched (.+) ago$`), zh: "新项目，%s前上线", alt: durAlt},
+	{re: regexp.MustCompile(`^Invited just now$`), zh: "刚刚收到邀请"},
 	{re: regexp.MustCompile(`^Invited (.+) ago$`), zh: "%s前收到邀请", alt: durAlt},
+	{re: regexp.MustCompile(`^Reopened just now$`), zh: "刚刚重新开放"},
 	{re: regexp.MustCompile(`^Reopened (.+) ago$`), zh: "%s前重新开放", alt: durAlt},
+	{re: regexp.MustCompile(`^Bounty table raised just now$`), zh: "刚刚上调赏金表"},
+	{re: regexp.MustCompile(`^Bounty table raised (.+) ago$`), zh: "%s前上调赏金表", alt: durAlt},
 	{re: regexp.MustCompile(`^Newest: (.+), (.+) ago$`), zh: "最新：%s（%s前）", alt: durAlt2},
 	{re: regexp.MustCompile(`^Newest: (.+), just now$`), zh: "最新：%s（刚刚）"},
 	{re: regexp.MustCompile(`^Newest: (.+), today$`), zh: "最新：%s（今天）"},
-	{re: regexp.MustCompile(`^(\d+) assets? added in the last 30 days$`), zh: "近 30 天新增 %s 个资产"},
-	{re: regexp.MustCompile(`^(\d+) assets? added in the last 30 days \((\d+) this week\)$`), zh: "近 30 天新增 %s 个资产（本周 %s 个）"},
-	{re: regexp.MustCompile(`^(\d+) assets? added in the last 30 days: (.+)$`), zh: "近 30 天新增 %s 个资产：%s", alt: assetDetail},
-	{re: regexp.MustCompile(`^(\d+) assets? added in the last 90 days$`), zh: "近 90 天新增 %s 个资产"},
-	{re: regexp.MustCompile(`^(\d+) assets? added in the last 90 days: (.+)$`), zh: "近 90 天新增 %s 个资产：%s", alt: assetDetail},
+	{re: regexp.MustCompile(`^(\d+) assets? added in the last (30|90) days \((\d+) this week\): (.+)$`), zh: "近 %s 天新增 %s 个资产（本周 %s 个）：%s", alt: freshAddedWeekDetail},
+	{re: regexp.MustCompile(`^(\d+) assets? added in the last (30|90) days \((\d+) this week\)$`), zh: "近 %s 天新增 %s 个资产（本周 %s 个）", alt: freshAddedWeek},
+	{re: regexp.MustCompile(`^(\d+) assets? added in the last (30|90) days: (.+)$`), zh: "近 %s 天新增 %s 个资产：%s", alt: freshAddedDetail},
+	{re: regexp.MustCompile(`^(\d+) assets? added in the last (30|90) days$`), zh: "近 %s 天新增 %s 个资产", alt: freshAdded},
 	{re: regexp.MustCompile(`^Tracked for less than a day; older scope changes unknown$`), zh: "已追踪不足 1 天；更早的范围变更未知"},
 	{re: regexp.MustCompile(`^Tracked for (\d+ days?); older scope changes unknown$`), zh: "已追踪 %s；更早的范围变更未知", alt: durAlt},
 	// A scored target's reasons (huntscore/targets.go).
@@ -195,13 +201,34 @@ func durAlt2(g []string) []string {
 	return []string{g[0], durationText(g[1])}
 }
 
-// assetDetail translates the tail of "3 assets added ...: 1 new root
-// domain, 2 wildcards" word by word.
-func assetDetail(g []string) []string {
+// freshAdded* reorder capture groups for "N assets added in the last 30|90 days
+// [ (W this week)][: detail]" into Chinese order ("近 30|90 天新增 N 个资产...").
+func freshAdded(g []string) []string {
 	if len(g) < 2 {
 		return g
 	}
-	return []string{g[0], translateAssetWords(g[1])}
+	return []string{g[1], g[0]}
+}
+
+func freshAddedDetail(g []string) []string {
+	if len(g) < 3 {
+		return g
+	}
+	return []string{g[1], g[0], translateAssetWords(g[2])}
+}
+
+func freshAddedWeek(g []string) []string {
+	if len(g) < 3 {
+		return g
+	}
+	return []string{g[1], g[0], g[2]}
+}
+
+func freshAddedWeekDetail(g []string) []string {
+	if len(g) < 4 {
+		return g
+	}
+	return []string{g[1], g[0], g[2], translateAssetWords(g[3])}
 }
 
 var assetWord = []struct {
