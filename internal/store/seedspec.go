@@ -189,4 +189,5 @@ var seedLeftOut = map[string]string{
 	"test_credentials":      "the user's test accounts on programs' systems: secrets",
 	"test_credential_reads": "when the user's test accounts were read",
 	"account_notes":         "the user's encrypted account notes and recovery backup codes; never in a seed",
+	"fx_rates":              "each install reads them when it has earnings to convert",
 }
