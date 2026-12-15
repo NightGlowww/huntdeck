@@ -29,7 +29,7 @@ func TestLoadDefaults(t *testing.T) {
 		t.Fatalf("Load: %v", err)
 	}
 	if cfg.Listen != DefaultListen || cfg.DataDir != DefaultDataDir || cfg.LogFormat != "text" || cfg.LogLevel != slog.LevelInfo ||
-		cfg.Timezone != "America/New_York" || cfg.ChromeTimezone != "America/New_York" {
+		cfg.Timezone != "America/New_York" || cfg.ChromeTimezone != "America/New_York" || !cfg.ExchangeRates {
 		t.Errorf("unexpected defaults: %+v", cfg)
 	}
 	if cfg.DBPath() != "/data/huntdeck.db" || cfg.BackupDir() != "/data/backups" {
@@ -39,18 +39,20 @@ func TestLoadDefaults(t *testing.T) {
 
 func TestLoadValues(t *testing.T) {
 	cfg, err := Load(source(map[string]string{
-		"HUNTDECK_LISTEN":           "127.0.0.1:9000",
-		"HUNTDECK_DATA_DIR":         "/tmp/hd",
-		"HUNTDECK_LOG_LEVEL":        "debug",
-		"HUNTDECK_LOG_FORMAT":       "JSON",
-		"HUNTDECK_TIMEZONE":         "Australia/Brisbane",
-		"HUNTDECK_FEEDBACK_EMAIL":   "hello@example.com",
-		"HUNTDECK_CLIENT_IP_HEADER": "CF-Connecting-IP",
-		"HUNTDECK_PUBLIC_URL":       "https://demo.example.com/",
-		"HUNTDECK_X_ACCOUNT":        "@huntdeck",
-		"HUNTDECK_REPO_URL":         "https://github.com/example/huntdeck/",
-		"HUNTDECK_LANGUAGE":         "ZH",
-		"HUNTDECK_PASSWORD":         "a long enough password",
+		"HUNTDECK_LISTEN":            "127.0.0.1:9000",
+		"HUNTDECK_DATA_DIR":          "/tmp/hd",
+		"HUNTDECK_LOG_LEVEL":         "debug",
+		"HUNTDECK_LOG_FORMAT":        "JSON",
+		"HUNTDECK_TIMEZONE":          "Australia/Brisbane",
+		"HUNTDECK_FEEDBACK_EMAIL":    "hello@example.com",
+		"HUNTDECK_CLIENT_IP_HEADER":  "CF-Connecting-IP",
+		"HUNTDECK_PUBLIC_URL":        "https://demo.example.com/",
+		"HUNTDECK_X_ACCOUNT":         "@huntdeck",
+		"HUNTDECK_REPO_URL":          "https://github.com/example/huntdeck/",
+		"HUNTDECK_TURNSTILE_SITEKEY": " 1x00000000000000000000BB ",
+		"HUNTDECK_EXCHANGE_RATES":    "false",
+		"HUNTDECK_LANGUAGE":          "ZH",
+		"HUNTDECK_PASSWORD":          "a long enough password",
 	}, nil))
 	if err != nil {
 		t.Fatalf("Load: %v", err)
@@ -58,7 +60,8 @@ func TestLoadValues(t *testing.T) {
 	if cfg.Listen != "127.0.0.1:9000" || cfg.DataDir != "/tmp/hd" || cfg.LogLevel != slog.LevelDebug || cfg.LogFormat != "json" ||
 		cfg.Timezone != "Australia/Brisbane" || cfg.ChromeTimezone != "Australia/Brisbane" || cfg.FeedbackEmail != "hello@example.com" ||
 		cfg.ClientIPHeader != "CF-Connecting-IP" || cfg.PublicURL != "https://demo.example.com" || cfg.XAccount != "huntdeck" ||
-		cfg.RepoURL != "https://github.com/example/huntdeck" || cfg.Language != "zh" || cfg.Password.Reveal() != "a long enough password" {
+		cfg.RepoURL != "https://github.com/example/huntdeck" || cfg.TurnstileSitekey != "1x00000000000000000000BB" || cfg.ExchangeRates ||
+		cfg.Language != "zh" || cfg.Password.Reveal() != "a long enough password" {
 		t.Errorf("unexpected config: %+v", cfg)
 	}
 }
@@ -101,6 +104,10 @@ func TestLoadErrors(t *testing.T) {
 		{"x account not a handle", map[string]string{"HUNTDECK_X_ACCOUNT": "https://x.com/huntdeck"}, []string{"HUNTDECK_X_ACCOUNT"}},
 		{"seed url not https", map[string]string{"HUNTDECK_SEED_URL": "http://example.com/seed.db.gz"}, []string{"HUNTDECK_SEED_URL"}},
 		{"seed url not a url", map[string]string{"HUNTDECK_SEED_URL": "seed.db.gz"}, []string{"HUNTDECK_SEED_URL"}},
+		{"exchange rates not bool", map[string]string{"HUNTDECK_EXCHANGE_RATES": "maybe"}, []string{"HUNTDECK_EXCHANGE_RATES"}},
+		{"turnstile site key with a space", map[string]string{"HUNTDECK_TURNSTILE_SITEKEY": "0x4AAAAAAA key"}, []string{"HUNTDECK_TURNSTILE_SITEKEY"}},
+		{"turnstile site key a url", map[string]string{"HUNTDECK_TURNSTILE_SITEKEY": "https://challenges.cloudflare.com/0x4AAAAAAA"}, []string{"HUNTDECK_TURNSTILE_SITEKEY"}},
+		{"turnstile site key too short", map[string]string{"HUNTDECK_TURNSTILE_SITEKEY": "0x4AAAAA"}, []string{"HUNTDECK_TURNSTILE_SITEKEY"}},
 		{"x account too long", map[string]string{"HUNTDECK_X_ACCOUNT": "a_very_long_handle_name"}, []string{"HUNTDECK_X_ACCOUNT"}},
 		{"bc rate too high", map[string]string{"BC_RATE": "10"}, []string{"BC_RATE"}},
 		{"it rate", map[string]string{"IT_RATE": "0"}, []string{"IT_RATE"}},
@@ -464,5 +471,28 @@ func TestHuntMailConfig(t *testing.T) {
 	_, err = Load(source(map[string]string{"HUNTMAIL_URL": "https://mail.example.workers.dev/s3cretpath?x=1", "HUNTMAIL_API_KEY": "k"}, nil))
 	if err == nil || strings.Contains(err.Error(), "s3cretpath") {
 		t.Errorf("bad address: %v", err)
+	}
+}
+
+// The site keys Cloudflare issues (0x4AAAAAAA…) and its test keys are
+// accepted; anything that isn't a bare key is a config error, so a broken
+// widget shows up on start rather than in the browser.
+func TestTurnstileSitekeyShapes(t *testing.T) {
+	t.Parallel()
+	for key, want := range map[string]bool{
+		"0x4AAAAAAGdTS3LLZqO1VJH2": true, "1x00000000000000000000BB": true, "2x00000000000000000000AB": true,
+		"a-key_with-dashes_12": true,
+		"":                     true, // unset or empty: pre-clearance is off
+		"0x4AAAAA":             false, "0x4AAAAAAA key": false,
+		"https://challenges.cloudflare.com/turnstile/v0/api.js": false,
+		`<div class="cf-turnstile" data-sitekey="0x4AAA">`:      false,
+	} {
+		cfg, err := Load(source(map[string]string{"HUNTDECK_TURNSTILE_SITEKEY": key}, nil))
+		if (err == nil) != want {
+			t.Errorf("%q: err = %v, want accepted = %v", key, err, want)
+		}
+		if want && cfg.TurnstileSitekey != key {
+			t.Errorf("%q: kept as %q", key, cfg.TurnstileSitekey)
+		}
 	}
 }

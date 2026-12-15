@@ -53,6 +53,10 @@ type Config struct {
 	// unless set; "off" for none). Never fetched again once the database
 	// holds programs, nor by a read-only copy, which loads its own.
 	SeedURL string
+	// HUNTDECK_EXCHANGE_RATES: read the European Central Bank's exchange
+	// rates (when there are earnings in a currency other than US dollars),
+	// so earnings show in dollars. On unless false.
+	ExchangeRates bool
 
 	// HUNTDECK_ALLOWED_HOSTS: hostnames the web UI may be reached by, besides
 	// IP addresses and localhost (guards against DNS rebinding).
@@ -123,6 +127,16 @@ type Config struct {
 	// https://github.com/mdpsec/huntdeck: a read-only copy links to it so
 	// visitors can run their own. None if empty.
 	RepoURL string
+	// HUNTDECK_TURNSTILE_SITEKEY: the site key of a Cloudflare Turnstile
+	// widget in pre-clearance mode, for a copy whose API sits behind a
+	// Cloudflare challenge. With it, the pages get Cloudflare's clearance
+	// cookie from an invisible widget before they call the API, so the
+	// challenge lets them through. The key is public (it's in the page);
+	// Cloudflare checks the cookie itself, so HuntDeck holds no secret,
+	// verifies nothing and sets no cookie or session of its own. Empty
+	// (the default) changes nothing: no script, no widget, no policy
+	// change.
+	TurnstileSitekey string
 
 	HackerOne HackerOne
 	Bugcrowd  Bugcrowd
@@ -429,6 +443,11 @@ func Load(src Source) (Config, error) {
 		}
 	}
 
+	if cfg.TurnstileSitekey = strings.TrimSpace(r.get("HUNTDECK_TURNSTILE_SITEKEY", "")); cfg.TurnstileSitekey != "" && !validSitekey(cfg.TurnstileSitekey) {
+		r.errs = append(r.errs, fmt.Errorf("HUNTDECK_TURNSTILE_SITEKEY %q: not a Turnstile site key like 0x4AAAAAAA… "+
+			"(letters, digits, - and _, 12 to 64 of them; the site key from the widget, never its secret key)", cfg.TurnstileSitekey))
+	}
+
 	if _, _, err := net.SplitHostPort(cfg.Listen); err != nil {
 		r.errs = append(r.errs, fmt.Errorf("HUNTDECK_LISTEN %q: %w", cfg.Listen, err))
 	}
@@ -586,6 +605,7 @@ func Load(src Source) (Config, error) {
 		r.errs = append(r.errs, readOnlyConflicts(cfg)...)
 	}
 	cfg.SeedURL = seedURL(r.get("HUNTDECK_SEED_URL", DefaultSeedURL), &r.errs)
+	cfg.ExchangeRates = r.bool("HUNTDECK_EXCHANGE_RATES", true)
 
 	return cfg, errors.Join(r.errs...)
 }
@@ -771,6 +791,24 @@ func validXAccount(s string) bool {
 	}
 	for _, c := range s {
 		ok := c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_'
+		if !ok {
+			return false
+		}
+	}
+	return true
+}
+
+// validSitekey reports whether s looks like a Cloudflare Turnstile site
+// key: 12 to 64 letters, digits, dashes and underscores (the ones
+// Cloudflare issues read like 0x4AAAAAAA…, and its test keys like
+// 1x00000000000000000000AA). A whole URL, a copied snippet or an empty
+// value is refused rather than quietly serving a broken widget.
+func validSitekey(s string) bool {
+	if len(s) < 12 || len(s) > 64 {
+		return false
+	}
+	for _, c := range s {
+		ok := c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-' || c == '_'
 		if !ok {
 			return false
 		}

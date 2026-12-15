@@ -37,7 +37,8 @@ you:
   rebinding; cross-site form posts and API calls are refused.
 - Pages are served with a strict Content-Security-Policy (scripts, styles
   and connections from HuntDeck itself only; no third-party sources),
-  `frame-ancestors 'none'` and `Referrer-Policy: no-referrer`.
+  `frame-ancestors 'none'` and `Referrer-Policy: same-origin` (no referrer
+  to other sites).
 - The image runs as a non-root user; the compose file adds a read-only root
   filesystem, no capabilities and `no-new-privileges`.
 - Credentials come from the environment, `*_FILE` secrets or Settings, where

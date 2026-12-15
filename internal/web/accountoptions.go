@@ -17,6 +17,8 @@ func (f *accountField) prepareControl() {
 	case "HUNTDECK_LANGUAGE":
 		pairs = [][2]string{{"auto", "Follow browser language"}, {"zh", "Chinese"}, {"en", "English"}}
 		f.HintKey = "Default interface language for new visits. You can still switch languages anytime from the sidebar."
+	case "HUNTDECK_EXCHANGE_RATES":
+		f.HintKey = "Fetch daily European Central Bank reference rates to convert non-USD earnings into US dollars."
 	case "HUNTDECK_LOG_LEVEL":
 		pairs = [][2]string{{"debug", "Debug"}, {"info", "Information"}, {"warn", "Warnings"}, {"error", "Errors"}}
 	case "HUNTDECK_LOG_FORMAT":
@@ -46,6 +48,8 @@ func (f *accountField) prepareControl() {
 		f.HintKey = "One source per line, for example: acme=https://feeds.example.com/programs.json. Use a unique source name and a feed in HuntDeck format."
 	case "HUNTDECK_SOURCES_INTERVAL":
 		f.HintKey = "How often to refresh your sources, for example 1h or 6h."
+	case "HUNTDECK_TURNSTILE_SITEKEY":
+		f.HintKey = "Optional Cloudflare Turnstile site key for pre-clearance on a read-only copy behind a Cloudflare challenge."
 	}
 	matched := false
 	for _, pair := range pairs {
@@ -59,7 +63,7 @@ func (f *accountField) prepareControl() {
 	f.AdvancedControl = f.Name == "HUNTDECK_SEED_URL" || f.Name == "HUNTDECK_FEEDBACK_EMAIL" ||
 		f.Name == "HUNTDECK_PUBLIC_URL" || f.Name == "HUNTDECK_REPO_URL" || f.Name == "HUNTDECK_X_ACCOUNT" ||
 		f.Name == "HUNTDECK_ALLOWED_HOSTS" || f.Name == "HUNTDECK_CLIENT_IP_HEADER" ||
-		f.Name == "HUNTDECK_CHROME_TIMEZONE"
+		f.Name == "HUNTDECK_CHROME_TIMEZONE" || f.Name == "HUNTDECK_TURNSTILE_SITEKEY"
 }
 
 func groupCategory(group string) string {

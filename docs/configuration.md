@@ -73,6 +73,7 @@ above for routine configuration; do not put new account credentials in `.env`.
 | `HUNTDECK_LISTEN` | `0.0.0.0:8080` | HTTP listen address inside the container |
 | `HUNTDECK_DATA_DIR` | `/data` | Database and backups |
 | `HUNTDECK_ALLOWED_HOSTS` | — | Extra hostnames you open HuntDeck by, comma-separated (IPs and `localhost` always work) |
+| `HUNTDECK_EXCHANGE_RATES` | `true` | Show earnings paid in other currencies in US dollars, each payment at its award day's rate: HuntDeck reads the European Central Bank's reference rates (`www.ecb.europa.eu`, no account or key) only when you have such earnings, about once a day, plus once the history back to 1999 if a payment is older than 90 days. `false` reads nothing and keeps each currency's total apart |
 | `HUNTDECK_CLIENT_IP_HEADER` | — | Behind a reverse proxy, the header carrying the visitor's address, so login budgets and rate limits count per person instead of per proxy: `X-Real-IP` (nginx, 1Panel), `CF-Connecting-IP` (Cloudflare). Unset when nothing proxies HuntDeck |
 | `HUNTDECK_SEED_URL` | the public starter seed | Where a new install downloads its starter seed on its first start, once, into an empty database (see [seeds](seeds.md)); `off` to start empty. An https URL, with its SHA-256 at the same URL plus `.sha256` |
 | `HUNTDECK_SOURCES` | — | Platforms HuntDeck has no client for, as custom sources: `name=location` pairs separated by spaces, each location an absolute file path or an http(s) address of a JSON document your own script writes (see [custom sources](custom-sources.md)). Polled like a platform under that name; refused on a read-only copy |
@@ -131,6 +132,7 @@ on unless passed).
 | `HUNTDECK_AI_KEY` | — | The endpoint's API key. Prompted for a local model with no key, leave it unset |
 | `HUNTDECK_X_ACCOUNT` | — | An X account to follow for news (e.g. `huntdeck`): a read-only copy links to it and its link previews name it |
 | `HUNTDECK_REPO_URL` | the project's | HuntDeck's source repository as the UI links it, for a fork that would rather point home |
+| `HUNTDECK_TURNSTILE_SITEKEY` | — | Optional Cloudflare Turnstile site key (e.g. `0x4AAAAAAA…`) in pre-clearance mode, for a **read-only** copy whose API sits behind a Cloudflare challenge. Empty leaves Turnstile off |
 | `YWH_EMAIL`, `YWH_PASSWORD` | — | YesWeHack login. It runs in the login browser (a YesWeHack tab in Settings › Browser); HuntDeck takes the web app's token, saves it in the data directory and renews it as the web app does, signing in again only when it can't; it also reads your own reports (Reports, Analytics) |
 | `YWH_TOTP_SECRET` | — | Base32 secret of your YesWeHack authenticator app (if 2FA is on) |
 | `YWH_TOKEN` | — | Alternative: a bearer token from your browser (expires within hours); also reads your own reports (Reports, Analytics) |

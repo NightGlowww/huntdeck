@@ -21,6 +21,7 @@ var applicationFields = []Field{
 	{Name: "HUNTDECK_ALLOWED_HOSTS", Group: GroupAccess, Label: "Allowed hosts", Kind: KindText},
 	{Name: "HUNTDECK_CLIENT_IP_HEADER", Group: GroupAccess, Label: "Client IP header", Kind: KindText},
 	{Name: "HUNTDECK_LANGUAGE", Group: GroupDisplay, Label: "Language", Kind: KindText, Default: "auto"},
+	{Name: "HUNTDECK_EXCHANGE_RATES", Group: GroupDisplay, Label: "Convert earnings to USD", Kind: KindBool, Default: "true"},
 	{Name: "HUNTDECK_CHROME_HEADLESS", Group: GroupBrowser, Label: "Headless login browser", Kind: KindBool},
 	{Name: "HUNTDECK_VNC", Group: GroupBrowser, Label: "Live browser viewer", Kind: KindText},
 	{Name: "HUNTDECK_SOURCES", Group: GroupSources, Label: "Custom sources", Kind: KindText},
@@ -33,6 +34,7 @@ var applicationFields = []Field{
 	{Name: "HUNTDECK_PUBLIC_URL", Group: GroupDeployment, Label: "Public address", Kind: KindText},
 	{Name: "HUNTDECK_REPO_URL", Group: GroupDeployment, Label: "Source repository", Kind: KindText},
 	{Name: "HUNTDECK_X_ACCOUNT", Group: GroupDeployment, Label: "X account", Kind: KindText},
+	{Name: "HUNTDECK_TURNSTILE_SITEKEY", Group: GroupDeployment, Label: "Turnstile site key", Kind: KindText},
 }
 
 // Editable is the product's configurable field catalog. Preference-owned fields
