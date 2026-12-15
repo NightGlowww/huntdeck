@@ -3,9 +3,9 @@
    app.js runs the menu). Hidden without scripts, since it needs them. */}}
 {{define "theme-menu"}}<div class="tmenu" data-theme-menu hidden>
   <button type="button" class="theme-toggle" data-theme-toggle aria-expanded="false" aria-controls="theme-pop">
-    <svg class="i" data-icon="system"><use href="#i-monitor"/></svg>
-    <svg class="i" data-icon="light" hidden><use href="#i-sun"/></svg>
-    <svg class="i" data-icon="dark" hidden><use href="#i-moon"/></svg>
+    <svg class="i" data-icon="system" aria-hidden="true"><use href="#i-monitor"/></svg>
+    <svg class="i" data-icon="light" hidden aria-hidden="true"><use href="#i-sun"/></svg>
+    <svg class="i" data-icon="dark" hidden aria-hidden="true"><use href="#i-moon"/></svg>
     <span class="label">{{T "Theme"}}</span>
   </button>
   <div class="tm-pop" id="theme-pop" hidden>

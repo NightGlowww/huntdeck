@@ -57,6 +57,7 @@
   --pf-bugcrowd:  light-dark(#963a00, #ff8f3d);
   --pf-intigriti: light-dark(#0a6359, #2dd4bf);
   --pf-yeswehack: light-dark(#a0102f, #ff5277);
+  --pf-hackenproof: light-dark(#4338ca, #a5b4fc);
   --pf-vulbox:    light-dark(#166534, #34d399);
   --pf-issuehunt: light-dark(#0369a1, #38bdf8);
   --pf-gobugfree: light-dark(#b91c1c, #f87171);
@@ -89,6 +90,7 @@
   --pf-bugcrowd:  light-dark(#b8541c, #d9935a);
   --pf-intigriti: light-dark(#2e7d6b, #7fc4a8);
   --pf-yeswehack: light-dark(#b32e5c, #f07090);
+  --pf-hackenproof: light-dark(#4852b5, #a5b4fc);
   --pf-vulbox:    light-dark(#2d6a3e, #88c999);
   --pf-issuehunt: light-dark(#246489, #7bc0e8);
   --pf-gobugfree: light-dark(#a83232, #ee8686);
@@ -121,6 +123,7 @@
   --pf-bugcrowd:  light-dark(#d9580a, #ff8f3d);
   --pf-intigriti: light-dark(#0f8f81, #2dd4bf);
   --pf-yeswehack: light-dark(#c8183e, #ff5277);
+  --pf-hackenproof: light-dark(#4338ca, #a5b4fc);
   --pf-vulbox:    light-dark(#157337, #4ade80);
   --pf-issuehunt: light-dark(#0369a1, #38bdf8);
   --pf-gobugfree: light-dark(#b91c1c, #f87171);
@@ -154,6 +157,7 @@
   --pf-bugcrowd:  light-dark(#a84a0a, #ffab6b);
   --pf-intigriti: light-dark(#087568, #5de0ca);
   --pf-yeswehack: light-dark(#b42343, #ff8a9e);
+  --pf-hackenproof: light-dark(#4338ca, #a5b4fc);
   --pf-vulbox:    light-dark(#157347, #4ade80);
   --pf-issuehunt: light-dark(#0369a1, #38bdf8);
   --pf-gobugfree: light-dark(#b91c1c, #f87171);
@@ -187,6 +191,7 @@
   --pf-bugcrowd:  light-dark(#a84a0a, #ffad6b);
   --pf-intigriti: light-dark(#087568, #5de0ca);
   --pf-yeswehack: light-dark(#b42343, #ff8a9e);
+  --pf-hackenproof: light-dark(#4338ca, #a5b4fc);
   --pf-vulbox:    light-dark(#157347, #34d399);
   --pf-issuehunt: light-dark(#0369a1, #38bdf8);
   --pf-gobugfree: light-dark(#b91c1c, #f87171);

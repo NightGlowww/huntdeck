@@ -39,9 +39,9 @@
     background: var(--surface); font-size: calc(12px * var(--fs, 1)); line-height: 1.35; overflow-wrap: anywhere;
   }
   table.cards td[data-label]::before { content: attr(data-label); color: var(--muted); font: 500 calc(11px * var(--fs, 1)) var(--sans); flex: none; }
-  /* A badge value (state, project, type) is already a pill: the cell around it
+  /* A badge value (state, project, type, verdict) is already a pill: the cell around it
      drops its own border so the card doesn't show a pill inside a pill. */
-  table.cards td[data-label]:has(> .chip) { border-color: transparent; background: transparent; padding: 2px 0; gap: 6px; }
+  table.cards td[data-label]:has(> :is(.chip, .rstate, .verdict, .tag, .ptag):only-child) { border-color: transparent; background: transparent; padding: 2px 0; gap: 6px; }
 }
 
 /* Mobile shell alignment, comfortable touch targets, and horizontally scrollable rails. */
@@ -52,9 +52,10 @@
     border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
     border-radius: var(--radius); box-shadow: var(--shadow-lift);
   }
-  .tb-btn, .ffold { min-height: 40px; }
-  .segs a, nav.seg a, .seg button { min-height: 38px; padding-inline: 12px; }
-  button.small:not(.link), .button.small:not(.link) { min-height: 38px; height: auto; padding: 5px 11px; }
+  .tb-btn, .ffold { min-height: 44px; }
+  .segs a, nav.seg a, .seg button { min-height: 44px; padding-inline: 12px; }
+  button.small:not(.link), .button.small:not(.link) { min-height: 44px; height: auto; padding: 5px 11px; }
+  .tb-menu .menu a { min-height: 44px; }
   :is(.tabs, .stabs, .ptabs, .segs, .rsubnav) {
     display: flex; flex-wrap: nowrap; max-width: 100%;
     overflow-x: auto; overscroll-behavior-x: contain;
@@ -81,7 +82,7 @@
 }
 @media (max-width: 700px) {
   @supports (animation-timeline: scroll(self inline)) {
-    :is(.tabs, .stabs, .queue-filters, .rsubnav, .chipbar, .scope-bar nav.seg) {
+    :is(.tabs, .stabs, .segs, .queue-filters, .rsubnav, .rstatus-segs, .chipbar, .scope-bar nav.seg) {
       animation: rail-fade linear both; animation-timeline: scroll(self inline);
       -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--rail-l), #000 calc(100% - var(--rail-r)), transparent 100%);
       mask-image: linear-gradient(to right, transparent 0, #000 var(--rail-l), #000 calc(100% - var(--rail-r)), transparent 100%);

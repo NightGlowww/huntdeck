@@ -41,7 +41,7 @@
   <footer class="auth-foot">
     <span>HuntDeck · {{T "Protected instance"}}</span>
     {{- if gt (len .Langs) 1}}
-    <form class="auth-langs" method="post" action="/settings/language">
+    <form class="auth-langs" method="post" action="/settings/language" aria-label="{{T "Language"}}">
       <input type="hidden" name="next" value="/login">
       {{- range .Langs}}
       <button type="submit" name="lang" value="{{.Code}}"{{if .Current}} aria-current="true" disabled{{end}}>{{.Name}}</button>

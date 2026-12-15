@@ -66,6 +66,10 @@ body.auth {
 .auth-langs button:hover:not(:disabled) { background: var(--surface-3); color: var(--text); }
 .auth-langs button[aria-current="true"] { color: var(--accent); font-weight: 600; cursor: default; }
 @media (max-width: 420px) { .auth-card { padding: 24px 20px 22px; } }
+@media (max-width: 700px), (pointer: coarse) {
+  .auth-reveal::after { content: ""; position: absolute; inset: -6px; }
+  .auth-langs button { min-height: 44px; padding: 4px 10px; }
+}
 /* The heading carries a small lock: the page is a door, and it says so. */
 .auth-title { display: flex; align-items: center; gap: 9px; }
 .auth-lock { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px;

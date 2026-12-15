@@ -200,7 +200,7 @@
           {{- if .Auth}}
           <form class="sign-out" method="post" action="/logout"><button type="submit" title="{{T "Sign out"}}"><svg class="i" aria-hidden="true"><use href="#i-logout"/></svg><span class="label">{{T "Sign out"}}</span></button></form>
           {{- end}}
-          <button type="button" class="side-toggle" data-side-toggle aria-pressed="false" title="{{T "Fold the sidebar to its icons"}}" aria-label="{{T "Fold the sidebar"}}"><svg class="i"><use href="#i-chev"/></svg></button>
+          <button type="button" class="side-toggle" data-side-toggle aria-pressed="false" title="{{T "Fold the sidebar to its icons"}}" aria-label="{{T "Fold the sidebar"}}"><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button>
         </div>
       </div>
       <div class="version" title="HuntDeck {{.Version}}">HuntDeck {{.Version}}</div>
@@ -216,8 +216,8 @@
         <kbd title="{{T "Press / to search, ? for every shortcut"}}">/</kbd>
       </form>
       <div class="tb-right">
-        <span class="poll-run" data-poll-watch hidden title="{{T "A poll is running: the numbers below move when it finishes"}}"><span class="dot"></span><span class="poll-run-label">{{T "Polling"}}</span></span>
-        <a class="poll-run" data-reload-hint hidden href="{{.Path}}" data-no-pjax><span class="dot"></span><span class="poll-run-label">{{T "New data: reload"}}</span></a>
+        <span class="poll-run" data-poll-watch hidden title="{{T "A poll is running: the numbers below move when it finishes"}}"><span class="dot" aria-hidden="true"></span><span class="poll-run-label">{{T "Polling"}}</span></span>
+        <a class="poll-run" data-reload-hint hidden href="{{.Path}}" data-no-pjax><span class="dot" aria-hidden="true"></span><span class="poll-run-label">{{T "New data: reload"}}</span></a>
         {{- if not .Updated.IsZero}}<span class="updated" title="{{if readOnly}}{{TF "HuntDeck Public's data was last refreshed from the platforms %s" (datetime .Updated)}}{{else}}{{TF "The latest poll finished %s" (datetime .Updated)}}{{end}}">{{T "Updated"}} <span data-ago data-at="{{iso .Updated}}">{{ago .Updated}}</span></span>{{end}}
         {{- block "topbar-actions" .}}{{end}}
         {{template "theme-menu"}}

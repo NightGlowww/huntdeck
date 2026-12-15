@@ -38,12 +38,16 @@ func TestPaletteContrast(t *testing.T) {
 		{"muted", "surface"}, {"faint", "surface"}, {"accent", "surface"},
 		{"on-accent", "accent"}, {"good", "surface"}, {"info", "surface"},
 		{"warn", "surface"}, {"bad", "surface"}, {"priv", "surface"},
+		{"pf-hackenproof", "surface"}, {"pf-hackenproof", "bg"},
 		{"pf-vulbox", "surface"}, {"pf-vulbox", "bg"},
 		{"pf-issuehunt", "surface"}, {"pf-issuehunt", "bg"},
 		{"pf-gobugfree", "surface"}, {"pf-gobugfree", "bg"},
 		{"pf-inspectiv", "surface"}, {"pf-inspectiv", "bg"},
 	}
 	for name, vars := range palettes {
+		if _, ok := vars["pf-hackenproof"]; !ok {
+			t.Errorf("%s: missing --pf-hackenproof", name)
+		}
 		borderInput, okBorder := vars["border-input"]
 		if !okBorder {
 			t.Errorf("%s: missing --border-input", name)
