@@ -33,6 +33,7 @@ html[lang="zh"] .chip { font-family: var(--sans); font-variant-numeric: tabular-
 .pf-bugcrowd  { --pf: var(--pf-bugcrowd); }
 .pf-intigriti { --pf: var(--pf-intigriti); }
 .pf-yeswehack { --pf: var(--pf-yeswehack); }
+.pf-hackenproof { --pf: var(--pf-hackenproof); }
 .pf-vulbox    { --pf: var(--pf-vulbox); }
 .pf-issuehunt { --pf: var(--pf-issuehunt); }
 .pf-gobugfree { --pf: var(--pf-gobugfree); }

@@ -29,4 +29,7 @@
 .zone-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 button.linkish { height: auto; padding: 0; border: 0; background: none; color: var(--accent); font-size: inherit; font-weight: 600; }
 button.linkish:hover { color: var(--accent); text-decoration: underline; filter: none; }
-@media (max-width: 700px) { .combo-list [role="option"] { flex-direction: column; gap: 1px; } }
+@media (max-width: 700px) {
+  .combo-list [role="option"] { flex-direction: column; gap: 1px; min-height: 44px; justify-content: center; }
+  .combo-toggle::after, button.combo-toggle::after { content: ""; position: absolute; inset: -8px; }
+}

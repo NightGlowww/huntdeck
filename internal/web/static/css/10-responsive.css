@@ -12,7 +12,13 @@
   .brand .word, .nav .group, .version, .demo-note .dn-more { display: none; }
   .nav .label, .tb-right .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } /* icons alone show, the labels still name them */
   .demo-note { padding: 4px 2px; font-size: calc(11px * var(--fs, 1)); }
-  .nav a { justify-content: center; width: 42px; padding: 0; }
+  .nav a, .nav a.sub { justify-content: center; width: 42px; padding: 0; }
+  .nav a.sub::after { content: none; }
+  .nav-group-head { width: 42px; height: 31px; margin: 0 auto; padding: 0; justify-content: center; }
+  .nav-group-toggle { display: none; }
+  .nav a.nav-group-link { width: 42px; height: 31px; margin: 0; padding: 0; justify-content: center; border-radius: 7px; }
+  .nav a.nav-group-link .group-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .nav-section { margin: 0; padding-left: 0; border-left: 0; justify-items: center; gap: 2px; }
   .sidebar .foot { border-top: 0; width: 100%; align-items: center; justify-items: center; }
   .foot-row { flex-direction: column; justify-content: center; }
   .foot-actions { margin-left: 0; flex-direction: column; gap: 4px; }
@@ -27,15 +33,6 @@
   .sign-out .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .omni kbd { display: none; }
   .omni input[type="search"] { padding-right: 12px; }
-  .demo-note { padding: 4px 2px; font-size: 11px; }
-  .nav a, .nav a.sub { justify-content: center; width: 42px; padding: 0; }
-  .nav a.sub::after { content: none; }
-  .nav-group-head { width: 42px; height: 31px; margin: 0 auto; padding: 0; justify-content: center; }
-  .nav-group-toggle { display: none; }
-  .nav a.nav-group-link { width: 42px; height: 31px; margin: 0; padding: 0; justify-content: center; border-radius: 7px; }
-  .nav a.nav-group-link .group-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .nav-section { margin: 0; padding-left: 0; border-left: 0; justify-items: center; gap: 2px; }
-  .sidebar .foot { border-top: 0; }
 }
 /* Folded by its button (theme.js, app.js): the same icons-only sidebar,
    on any screen wider than that. */
@@ -45,7 +42,7 @@
   :root[data-side="min"] .brand { padding: 4px 0 14px; }
   :root[data-side="min"] :is(.brand .word, .nav .group, .version, .demo-note .dn-more) { display: none; }
   :root[data-side="min"] .nav .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  :root[data-side="min"] .demo-note { padding: 4px 2px; font-size: 11px; }
+  :root[data-side="min"] .demo-note { padding: 4px 2px; font-size: calc(11px * var(--fs, 1)); }
   :root[data-side="min"] :is(.nav a, .nav a.sub) { justify-content: center; width: 42px; padding: 0; }
   :root[data-side="min"] .nav a.sub::after { content: none; }
   :root[data-side="min"] .nav-group-head { width: 42px; height: 31px; margin: 0 auto; padding: 0; justify-content: center; }

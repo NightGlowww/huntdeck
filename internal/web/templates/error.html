@@ -1,9 +1,15 @@
 {{define "content"}}
 <section class="panel">
   <div class="empty-state">
+    <svg class="big-i" aria-hidden="true"><use href="#i-alert"/></svg>
     <h2>{{T .Title}}</h2>
     <p>{{T .Data}}</p>
-    <p><a class="button secondary" href="/">{{T "Back to the hunt board"}}</a></p>
+    <div class="empty-actions">
+      <a class="button" href="/">{{T "Back to the hunt board"}}</a>
+      <a class="button secondary" href="/programs">{{T "Programs"}}</a>
+      <a class="button secondary" href="/queue">{{T "Hunt queue"}}</a>
+      <a class="button secondary" href="/settings">{{T "Settings"}}</a>
+    </div>
   </div>
 </section>
 {{end}}

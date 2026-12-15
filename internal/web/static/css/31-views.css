@@ -42,6 +42,6 @@
   .fgroups > .myviews .tb-menu .menu { left: 0; right: auto; min-width: min(260px, 90vw); max-width: min(340px, 90vw); }
 }
 @media (max-width: 700px) {
-  .views-menu .vrow .vact { width: 36px; height: 36px; }
-  .views-tools button { min-height: 40px; }
+  .views-menu .vrow .vact { width: 44px; height: 44px; }
+  .views-tools button { min-height: 44px; }
 }
