@@ -8,6 +8,50 @@ start) stay compatible within a major version.
 
 ## [Unreleased]
 
+### Added
+
+- **USD Earnings & Award-Day FX Conversion (`internal/fx`, `HUNTDECK_EXCHANGE_RATES`)**:
+  - Convert report payments in non-USD currencies to US dollars using the European Central Bank's daily reference rates (`amount_usd` in `/api/v1/reports` and `/api/v1/reports/{id}`), showing original amounts beside USD on report pages and Analytics (disable with `HUNTDECK_EXCHANGE_RATES=false` or in Settings).
+- **Manual Payments on Synced Reports (`by_hand`)**:
+  - Allow adding off-platform or make-it-right payments from a synced report's **Edit** form; syncs keep them and the API flags them with `by_hand`.
+- **HackenProof Manual Reports**:
+  - Added **HackenProof** to the **Add a report** platform list.
+- **Duplicates & Their Originals (`/reports`, `/reports/analytics`, `/api/v1/reports`)**:
+  - Show original-report details on duplicate report pages and in the reports API (`duplicate_of`, `duplicate_of_url`, `duplicate_of_report_id`, `original_severity`, `original_severity_source`, `original_cvss`, `original_submitted_at`, `days_behind`, `original_state`, `original_bounty`, `original_bounty_currency`, `original_title`, `original_vrt`, `original_target`, `original_versus`), using HackerOne GraphQL `"Duplicate of"` lookups, Bugcrowd activity-feed and VRT defaults, Intigriti duplicate IDs, and full details from your own original reports; existing duplicates re-sync once over subsequent polls.
+  - Added the **Duplicate** status filter in Reports (`status=duplicate`) and the **Duplicates and their originals** breakdown panel in Analytics (`duplicate_originals`).
+- **Bugcrowd Submitted VRT Tracking (`submitted_vrt`, `vrt`, `vrt_change`)**:
+  - Recover the submitted VRT entry from Bugcrowd report revisions when triage changed it, exposing `submitted_vrt`, `vrt`, `submitted_vrt_severity`, `vrt_severity`, and `vrt_change` on report pages and in the API.
+- **Reports On-Demand Sync & Analytics Per-Report Tile**:
+  - Added **Update all** on Reports (`POST /reports/update`, `POST /api/v1/poll/{platform}?mode=reports`) to check the platforms of the reports in view immediately.
+  - Added the **Per report** tile on Analytics (`earned_per_report` and `earned_per_non_duplicate`) and reordered total tiles for tablet and phone layouts.
+- **Optional Cloudflare Turnstile Pre-Clearance (`HUNTDECK_TURNSTILE_SITEKEY`)**:
+  - Support optional Turnstile pre-clearance (off unless configured) when an instance's API sits behind Turnstile.
+
+### Changed
+
+- **Analytics Severity Agreement (`severity_agreement`)**:
+  - Count `informative` closures as lowered to None (`downgraded`) regardless of their displayed severity.
+  - Group `not_applicable`, `out_of_scope`, and `spam` closures separately as **Not comparable (NA/OOS)** (`severity_agreement.not_rated`, empty `severity_agreement` per report) so shares total 100% across all decided reports, and show conditional "changed, from what not known" and "unrated" rows only when present.
+  - Count Bugcrowd reports whose priority triage changed as kept, raised, or lowered using the submitted VRT entry's default priority when the VRT entry is unchanged.
+- **OpenAPI Schema (`/api/v1/openapi.json`)**:
+  - Described the new report and analytics fields, value enums, `status=duplicate`, and `mode=reports`.
+- **Top Bar Responsive Layout (`02-shell.css`)**:
+  - Narrow the search box first and drop button labels earlier so action buttons do not slide under the search bar on narrower windows.
+
+### Fixed
+
+- **Plain-HTTP LAN/Tailnet Form Saves & Copy Buttons (`Referrer-Policy: same-origin`)**:
+  - Switched `Referrer-Policy` from `no-referrer` to `same-origin` so browsers send `Origin` on same-origin POSTs over plain HTTP (fixing CSRF `"Sec-Fetch-Site is missing, and Origin does not match Host"` failures while still withholding referrers from external sites).
+  - Added a clipboard fallback for copy buttons over plain HTTP outside localhost, reporting `"Couldn't copy"` if the browser refuses it too.
+- **Website Login & Bugcrowd Okta Passkey Handling (`browser`, `weblogin`, `bugcrowd`)**:
+  - Keep pre-filled matching email inputs and clear mismatched ones instead of failing with `"the field doesn't hold what was typed"`.
+  - Automatically select `"Verify with something else"` and authenticator TOTP when Bugcrowd's Okta login prompts for a passkey first, instead of timing out.
+
+### Security
+
+- **Go & `x/net` Updates (`go.mod`, `Dockerfile`)**:
+  - Updated toolchain and dependency versions to Go `1.27.5` and `golang.org/x/net` `v0.64.0`.
+
 ## [2.8.0] - 2026-12-09
 
 ### Added
