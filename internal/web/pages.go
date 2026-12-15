@@ -136,6 +136,8 @@ func canonicalPlatform(name string) string {
 		return "gobugfree"
 	case "ins":
 		return "inspectiv"
+	case "cb", "cyberbay":
+		return "cyberbay"
 	}
 	return n
 }

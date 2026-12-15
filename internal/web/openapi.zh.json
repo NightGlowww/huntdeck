@@ -223,7 +223,7 @@
     "paid": "1：有公开赏金。",
     "parts": "逗号分隔的返回字段：scope、disclosed、facts、brief、announcements、rules、numbers。默认返回全部；未知字段返回 400。",
     "paying": "1/true/yes：仅保留会支付赏金的项目下的目标；保留项目级筛选语义。",
-    "platform": "仅这些平台的项目：一个或多个，逗号分隔，如 hackerone,bugcrowd（hackerone、bugcrowd、intigriti、yeswehack、hackenproof、vulbox、issuehunt、gobugfree、inspectiv；independent 为手工添加的项目）。",
+    "platform": "仅这些平台的项目：一个或多个，逗号分隔，如 hackerone,bugcrowd（hackerone、bugcrowd、intigriti、yeswehack、hackenproof、vulbox、issuehunt、gobugfree、inspectiv、cyberbay；independent 为手工添加的项目）。",
     "private": "1：仅私有项目。",
     "program": "仅该项目的变更，格式 platform/handle，与其变更标签页一致。",
     "q": "名称或 handle 包含该词；以 - 开头的词表示排除含它的项目（acme -staging）。",

@@ -66,7 +66,7 @@ type PollingField struct{ Platform, Prefix string }
 
 var PollingFields = []PollingField{
 	{GroupHackerOne, "H1"}, {GroupBugcrowd, "BC"}, {GroupIntigriti, "IT"}, {GroupYesWeHack, "YWH"},
-	{GroupVulBox, "VB"}, {GroupIssueHunt, "IH"}, {GroupGObugfree, "GBF"}, {GroupInspectiv, "INS"},
+	{GroupVulBox, "VB"}, {GroupIssueHunt, "IH"}, {GroupGObugfree, "GBF"}, {GroupInspectiv, "INS"}, {GroupCyberBay, "CB"},
 }
 
 func ManagedField(name string) (Field, bool) {

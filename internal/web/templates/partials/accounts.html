@@ -116,7 +116,7 @@
 {{end}}
 
 {{define "acct-field"}}
-{{$isTOTP := or (eq .Name "H1_TOTP_SECRET") (eq .Name "BC_TOTP_SECRET") (eq .Name "IT_TOTP_SECRET") (eq .Name "YWH_TOTP_SECRET") (eq .Name "VB_TOTP_SECRET") (eq .Name "GBF_TOTP_SECRET")}}
+{{$isTOTP := or (eq .Name "H1_TOTP_SECRET") (eq .Name "BC_TOTP_SECRET") (eq .Name "IT_TOTP_SECRET") (eq .Name "YWH_TOTP_SECRET") (eq .Name "VB_TOTP_SECRET") (eq .Name "GBF_TOTP_SECRET") (eq .Name "CB_TOTP_SECRET")}}
 <div class="acct-field{{if .Multiline}} acct-field-top{{end}}{{if .ErrorKey}} invalid{{end}}"{{if .Provider}} data-configuration-provider="{{.Provider}}"{{end}}>
   <label for="acct-{{.Name}}" class="acct-label">{{T .Label}}</label>
   <div class="acct-input{{if eq .Name "HUNTDECK_SOURCES"}} acct-input-sources{{else if eq .Name "HUNTDECK_SOURCES_INTERVAL"}} acct-input-interval{{end}}">

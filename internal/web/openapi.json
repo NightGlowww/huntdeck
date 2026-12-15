@@ -82,7 +82,7 @@
           {
             "name": "platform",
             "in": "query",
-            "description": "Only these platforms' programs: one, or several separated by commas, as hackerone,bugcrowd (hackerone, bugcrowd, intigriti, yeswehack, vulbox, issuehunt, gobugfree, inspectiv; independent: programs added by hand).",
+            "description": "Only these platforms' programs: one, or several separated by commas, as hackerone,bugcrowd (hackerone, bugcrowd, intigriti, yeswehack, vulbox, issuehunt, gobugfree, inspectiv, cyberbay; independent: programs added by hand).",
             "schema": {
               "type": "string"
             }
@@ -412,7 +412,7 @@
           {
             "name": "platform",
             "in": "query",
-            "description": "Only these platforms' programs: one, or several separated by commas, as hackerone,bugcrowd (hackerone, bugcrowd, intigriti, yeswehack, vulbox, issuehunt, gobugfree, inspectiv; independent: programs added by hand).",
+            "description": "Only these platforms' programs: one, or several separated by commas, as hackerone,bugcrowd (hackerone, bugcrowd, intigriti, yeswehack, vulbox, issuehunt, gobugfree, inspectiv, cyberbay; independent: programs added by hand).",
             "schema": {
               "type": "string"
             }
@@ -743,7 +743,7 @@
           {
             "name": "platform",
             "in": "query",
-            "description": "Only these platforms' programs: one, or several separated by commas, as hackerone,bugcrowd (hackerone, bugcrowd, intigriti, yeswehack, vulbox, issuehunt, gobugfree, inspectiv).",
+            "description": "Only these platforms' programs: one, or several separated by commas, as hackerone,bugcrowd (hackerone, bugcrowd, intigriti, yeswehack, vulbox, issuehunt, gobugfree, inspectiv, cyberbay).",
             "schema": {
               "type": "string"
             }
@@ -1035,7 +1035,7 @@
           {
             "name": "platform",
             "in": "query",
-            "description": "Only these platforms' programs: one, or several separated by commas, as hackerone,bugcrowd (hackerone, bugcrowd, intigriti, yeswehack, vulbox, issuehunt, gobugfree, inspectiv).",
+            "description": "Only these platforms' programs: one, or several separated by commas, as hackerone,bugcrowd (hackerone, bugcrowd, intigriti, yeswehack, vulbox, issuehunt, gobugfree, inspectiv, cyberbay).",
             "schema": {
               "type": "string"
             }
@@ -1538,6 +1538,7 @@
                 "issuehunt",
                 "gobugfree",
                 "inspectiv",
+                "cyberbay",
                 "independent"
               ]
             },
@@ -1636,6 +1637,7 @@
                 "issuehunt",
                 "gobugfree",
                 "inspectiv",
+                "cyberbay",
                 "independent"
               ]
             },
@@ -1707,6 +1709,7 @@
                 "issuehunt",
                 "gobugfree",
                 "inspectiv",
+                "cyberbay",
                 "independent"
               ]
             },
@@ -1776,6 +1779,7 @@
                 "issuehunt",
                 "gobugfree",
                 "inspectiv",
+                "cyberbay",
                 "independent"
               ]
             },
@@ -1856,6 +1860,7 @@
                 "issuehunt",
                 "gobugfree",
                 "inspectiv",
+                "cyberbay",
                 "independent"
               ]
             },
@@ -2182,6 +2187,7 @@
                 "issuehunt",
                 "gobugfree",
                 "inspectiv",
+                "cyberbay",
                 "independent"
               ]
             }
@@ -2564,6 +2570,7 @@
                 "issuehunt",
                 "gobugfree",
                 "inspectiv",
+                "cyberbay",
                 "independent"
               ]
             }
@@ -2692,7 +2699,8 @@
                 "vulbox",
                 "issuehunt",
                 "gobugfree",
-                "inspectiv"
+                "inspectiv",
+                "cyberbay"
               ]
             }
           },
@@ -2826,7 +2834,8 @@
                 "vulbox",
                 "issuehunt",
                 "gobugfree",
-                "inspectiv"
+                "inspectiv",
+                "cyberbay"
               ]
             }
           },
@@ -2938,7 +2947,7 @@
           {
             "name": "platform",
             "in": "query",
-            "description": "Only these platforms' programs: one, or several separated by commas, as hackerone,bugcrowd (hackerone, bugcrowd, intigriti, yeswehack, vulbox, issuehunt, gobugfree, inspectiv).",
+            "description": "Only these platforms' programs: one, or several separated by commas, as hackerone,bugcrowd (hackerone, bugcrowd, intigriti, yeswehack, vulbox, issuehunt, gobugfree, inspectiv, cyberbay).",
             "schema": {
               "type": "string"
             }
@@ -3251,7 +3260,8 @@
                 "vulbox",
                 "issuehunt",
                 "gobugfree",
-                "inspectiv"
+                "inspectiv",
+                "cyberbay"
               ]
             },
             "example": "hackerone"
@@ -3414,7 +3424,8 @@
                 "vulbox",
                 "issuehunt",
                 "gobugfree",
-                "inspectiv"
+                "inspectiv",
+                "cyberbay"
               ]
             },
             "example": "hackerone"
@@ -3571,7 +3582,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "Only this platform, as the platform slug (hackerone, bugcrowd, intigriti, yeswehack, vulbox, issuehunt, gobugfree, inspectiv)."
+            "description": "Only this platform, as the platform slug (hackerone, bugcrowd, intigriti, yeswehack, vulbox, issuehunt, gobugfree, inspectiv, cyberbay)."
           },
           {
             "name": "kind",
@@ -3987,6 +3998,7 @@
                   "issuehunt",
                   "gobugfree",
                   "inspectiv",
+                  "cyberbay",
                   "independent",
                   "other"
                 ]

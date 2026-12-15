@@ -237,7 +237,7 @@ func TestReportsStandingAndRefresh(t *testing.T) {
 
 	t.Run("renders 3-tier standing cards, meters, recovery, UUID masking, and local report footer counts", func(t *testing.T) {
 		e := newTestEnv(t, func(d *Deps) {
-			for _, p := range []string{"hackerone", "bugcrowd", "intigriti", "yeswehack", "vulbox", "issuehunt", "gobugfree", "inspectiv"} {
+			for _, p := range []string{"hackerone", "bugcrowd", "intigriti", "yeswehack", "vulbox", "issuehunt", "gobugfree", "inspectiv", "cyberbay"} {
 				d.Platforms = append(d.Platforms, PlatformInfo{Name: p})
 			}
 		})
@@ -328,6 +328,11 @@ func TestReportsStandingAndRefresh(t *testing.T) {
 				DisplayName: "Ins Hunter",
 				Verified:    boolPtr(true),
 			},
+			"cyberbay": {
+				Username:    "cb_hunter",
+				DisplayName: "CB Hunter",
+				Verified:    boolPtr(true),
+			},
 		}
 		for plat, rs := range fixtures {
 			if err := e.store.SaveResearcherStats(ctx, plat, rs); err != nil {
@@ -346,7 +351,7 @@ func TestReportsStandingAndRefresh(t *testing.T) {
 			`class="st-mini-meter"`, `@it_hunter`, `title="Sanction cleared · Profile complete"`,
 			`@ywh_hunter`, `>450</span>`, `>#88</span>`,
 			`@vb_hunter`, `9999&#43;`, `白银`, `初级白帽 · 33 / 360 EXP`, `title="Total EXP 114"`,
-			`IH Hunter`, `@gbf_hunter`, `Pending budget`, `10 / 10`, `Used 0`, `<span class="st-kv-k">Tier</span>`, `>New</span>`, `<span class="st-kv-k">Assigned programs</span>`, `@ins_hunter`,
+			`IH Hunter`, `@gbf_hunter`, `Pending budget`, `10 / 10`, `Used 0`, `<span class="st-kv-k">Tier</span>`, `>New</span>`, `<span class="st-kv-k">Assigned programs</span>`, `@ins_hunter`, `@cb_hunter`,
 		} {
 			if !strings.Contains(body, want) {
 				t.Errorf("/standing missing %q", want)

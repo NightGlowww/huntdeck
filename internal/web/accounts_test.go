@@ -91,8 +91,8 @@ func TestAccountsTab(t *testing.T) {
 	e, saved, rs := newAccountsEnv(t)
 	c := e.client()
 	_, body := e.do(c, "GET", "/settings?tab=accounts", nil, nil)
-	for _, want := range []string{`href="/settings?tab=accounts"`, `id="acct-hackerone"`, `id="acct-bugcrowd"`, `id="acct-vulbox"`, `id="acct-issuehunt"`, `id="acct-gobugfree"`, `id="acct-inspectiv"`, `id="acct-network"`,
-		`name="IT_TOKEN"`, `name="VB_ACCOUNT"`, `name="VB_SESSION"`, `name="VB_AUTO_JOIN" value="true" checked`, `name="IH_API_KEY"`, `name="GBF_EMAIL"`, `name="GBF_TOKEN"`, `name="INS_EMAIL"`, `name="INS_TOKEN"`, `name="connection_method"`, `placeholder="Saved · leave blank to keep"`} {
+	for _, want := range []string{`href="/settings?tab=accounts"`, `id="acct-hackerone"`, `id="acct-bugcrowd"`, `id="acct-vulbox"`, `id="acct-issuehunt"`, `id="acct-gobugfree"`, `id="acct-inspectiv"`, `id="acct-cyberbay"`, `id="acct-network"`,
+		`name="IT_TOKEN"`, `name="VB_ACCOUNT"`, `name="VB_SESSION"`, `name="VB_AUTO_JOIN" value="true" checked`, `name="IH_API_KEY"`, `name="GBF_EMAIL"`, `name="GBF_TOKEN"`, `name="INS_EMAIL"`, `name="INS_TOKEN"`, `name="CB_EMAIL"`, `name="CB_TOKEN"`, `name="connection_method"`, `placeholder="Saved · leave blank to keep"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("Accounts tab lacks %s", want)
 		}
@@ -157,6 +157,10 @@ func TestAccountsTab(t *testing.T) {
 	res, body = e.do(c, "POST", "/settings/accounts", url.Values{"group": {"inspectiv"}, "INS_EMAIL": {"me@example.com"}}, nil)
 	if res.StatusCode != http.StatusBadRequest || !strings.Contains(body, "Complete the related fields together.") {
 		t.Errorf("invalid inspectiv save: %d", res.StatusCode)
+	}
+	res, body = e.do(c, "POST", "/settings/accounts", url.Values{"group": {"cyberbay"}, "CB_EMAIL": {"me@example.com"}}, nil)
+	if res.StatusCode != http.StatusBadRequest || !strings.Contains(body, "Complete the related fields together.") {
+		t.Errorf("invalid cyberbay save: %d", res.StatusCode)
 	}
 
 	// Clearing and restoring defaults must never resurrect imported credentials.

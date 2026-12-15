@@ -16,7 +16,8 @@ and the ones that can take `--data` say so.
   Missing or unreadable settings fail without falling back to environment values.
 - **`huntdeck changes [--since 24h] [--limit 200]`** — recent changes, newest first.
 - **`huntdeck reports [--platform h1]`** — read your own reports from the
-  configured platforms (HackerOne, Bugcrowd, Intigriti and YesWeHack) now
+  configured platforms (HackerOne, Bugcrowd, Intigriti, YesWeHack, VulBox,
+  IssueHunt, GObugfree, Inspectiv and CyberBay) now
   (titles, states, severities, dates and bounties; never write-ups or comments),
   the same reading the Polling tab switches on.
 - **`huntdeck score [-n 25]`** — recompute HuntsScores now and print the best.

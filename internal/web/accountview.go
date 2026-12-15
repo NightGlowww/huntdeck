@@ -176,6 +176,8 @@ func connectionConfigured(group string, fields []accountField) bool {
 		return set["GBF_TOKEN"] || set["GBF_PUBLIC_ONLY"] || (set["GBF_EMAIL"] && set["GBF_PASSWORD"])
 	case config.GroupInspectiv:
 		return set["INS_TOKEN"] || (set["INS_EMAIL"] && set["INS_PASSWORD"])
+	case config.GroupCyberBay:
+		return set["CB_TOKEN"] || (set["CB_EMAIL"] && set["CB_PASSWORD"])
 	case config.GroupAI:
 		return set["HUNTDECK_AI_BASE_URL"] && set["HUNTDECK_AI_MODEL"]
 	case config.GroupPojia:

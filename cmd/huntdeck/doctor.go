@@ -606,6 +606,7 @@ func checkWebLogins(ctx context.Context, s *store.Store, dir string, ok, warn fu
 			{"vulbox", cfg.VulBox.Account},
 			{"gobugfree", cfg.GObugfree.Email},
 			{"inspectiv", cfg.Inspectiv.Email},
+			{"cyberbay", cfg.CyberBay.Email},
 		}
 	}
 	reported := 0

@@ -28,6 +28,7 @@ var standingPlatformOrder = []string{
 	"issuehunt",
 	"gobugfree",
 	"inspectiv",
+	"cyberbay",
 }
 
 type standingView struct {
@@ -330,7 +331,7 @@ func standingEmptyHint(platformName string, configured bool) string {
 	switch platformName {
 	case "hackerone", "bugcrowd", "intigriti":
 		return "No standing synced yet. Ensure website login credentials are saved and click Refresh standing."
-	case "yeswehack", "vulbox", "gobugfree", "inspectiv", "issuehunt":
+	case "yeswehack", "vulbox", "gobugfree", "inspectiv", "cyberbay", "issuehunt":
 		return "No standing synced yet. Click Refresh standing or run a poll to fetch your account metrics."
 	default:
 		return "No live standing metrics available for this source."

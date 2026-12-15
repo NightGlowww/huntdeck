@@ -6,6 +6,7 @@ import (
 
 	"github.com/mdpsec/huntdeck/internal/config"
 	"github.com/mdpsec/huntdeck/internal/platform"
+	"github.com/mdpsec/huntdeck/internal/platform/cyberbay"
 	"github.com/mdpsec/huntdeck/internal/platform/fake"
 	"github.com/mdpsec/huntdeck/internal/platform/gobugfree"
 	"github.com/mdpsec/huntdeck/internal/platform/inspectiv"
@@ -53,19 +54,28 @@ func TestBuildPlatformsAndAliasesNewPlatforms(t *testing.T) {
 			Rate:          1.5,
 			Concurrency:   2,
 		},
+		CyberBay: config.CyberBay{
+			Email:         "hunter@example.com",
+			Password:      "secret",
+			FullInterval:  6 * time.Hour,
+			QuickInterval: 30 * time.Minute,
+			Rate:          1.5,
+			Concurrency:   2,
+		},
 	}
 	host := weblogin.NewHost(weblogin.Chrome{Profile: t.TempDir()})
 	ps, err := buildPlatforms(cfg, host)
 	if err != nil {
 		t.Fatalf("buildPlatforms: %v", err)
 	}
-	if len(ps) != 3 {
-		t.Fatalf("got %d platforms, want 3", len(ps))
+	if len(ps) != 4 {
+		t.Fatalf("got %d platforms, want 4", len(ps))
 	}
 	for alias, want := range map[string]string{
 		"ih":  issuehunt.Name,
 		"gbf": gobugfree.Name,
 		"ins": inspectiv.Name,
+		"cb":  cyberbay.Name,
 	} {
 		picked, err := pickPlatforms(ps, alias)
 		if err != nil {

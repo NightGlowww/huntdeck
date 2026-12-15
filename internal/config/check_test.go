@@ -102,6 +102,24 @@ func TestCheckAnswersForTheJoinedPicture(t *testing.T) {
 			name: "Inspectiv complete login",
 			cfg:  Config{Inspectiv: Inspectiv{Email: "hunter@example.com", Password: Secret("p")}},
 		},
+		{
+			name:    "CyberBay half login pair",
+			cfg:     Config{CyberBay: CyberBay{Email: "hunter@example.com"}},
+			wantErr: "CB_EMAIL and CB_PASSWORD must be set together",
+		},
+		{
+			name:    "CyberBay TOTP without login",
+			cfg:     Config{CyberBay: CyberBay{TOTPSecret: Secret("x")}},
+			wantErr: "CB_TOTP_SECRET needs CB_EMAIL and CB_PASSWORD",
+		},
+		{
+			name: "CyberBay token alone",
+			cfg:  Config{CyberBay: CyberBay{Token: Secret("tok-abc")}},
+		},
+		{
+			name: "CyberBay complete login",
+			cfg:  Config{CyberBay: CyberBay{Email: "hunter@example.com", Password: Secret("p"), TOTPSecret: Secret("x")}},
+		},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

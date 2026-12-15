@@ -32,7 +32,7 @@ func connectionModes(group string) []accountMode {
 	case config.GroupVulBox:
 		login.Label = "Account and password"
 		return []accountMode{login, session, public}
-	case config.GroupInspectiv:
+	case config.GroupInspectiv, config.GroupCyberBay:
 		return []accountMode{login, api}
 	}
 	return nil

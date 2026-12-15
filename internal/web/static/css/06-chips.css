@@ -38,6 +38,7 @@ html[lang="zh"] .chip { font-family: var(--sans); font-variant-numeric: tabular-
 .pf-issuehunt { --pf: var(--pf-issuehunt); }
 .pf-gobugfree { --pf: var(--pf-gobugfree); }
 .pf-inspectiv { --pf: var(--pf-inspectiv); }
+.pf-cyberbay  { --pf: var(--pf-cyberbay); }
 .pf-independent { --pf: var(--pf-independent); } /* programs added by hand: slate, apart from the platforms */
 
 .sev { font: 600 calc(11px * var(--fs, 1)) var(--mono); text-transform: uppercase; letter-spacing: .03em; }

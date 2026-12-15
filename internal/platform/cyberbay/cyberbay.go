@@ -58,7 +58,7 @@ const (
 
 // ErrSessionExpired means CyberBay no longer accepts the token or session and
 // HuntDeck cannot renew it automatically.
-var ErrSessionExpired = errors.New("cyberbay: session expired or invalid; set a fresh CYBERBAY_TOKEN or sign in via Settings > Browser")
+var ErrSessionExpired = errors.New("cyberbay: session expired or invalid; set a fresh CB_TOKEN or sign in via Settings > Browser")
 
 var errNotFound = errors.New("cyberbay: resource not found")
 
@@ -236,7 +236,7 @@ func New(opts Options) (*Client, error) {
 			Email:      c.email,
 			Password:   opts.Password,
 			TOTPSecret: c.totpSecret,
-			TOTPEnv:    "CYBERBAY_TOTP_SECRET",
+			TOTPEnv:    "CB_TOTP_SECRET",
 			Now:        c.now,
 		}
 	}
@@ -415,7 +415,7 @@ func (c *Client) signInLocked(ctx context.Context) error {
 			if c.canBrowserLogin() {
 				return c.browserSignInLocked(ctx)
 			}
-			c.cred.Refused("CyberBay sign-in requires CAPTCHA/browser or CYBERBAY_TOKEN", false)
+			c.cred.Refused("CyberBay sign-in requires CAPTCHA/browser or CB_TOKEN", false)
 			return err
 		}
 		return err
@@ -425,22 +425,22 @@ func (c *Client) signInLocked(ctx context.Context) error {
 		return c.browserSignInLocked(ctx)
 	}
 
-	c.cred.Refused("CyberBay session expired or invalid: set a fresh CYBERBAY_TOKEN", true)
+	c.cred.Refused("CyberBay session expired or invalid: set a fresh CB_TOKEN", true)
 	return ErrSessionExpired
 }
 
-// applyTokenInput parses raw CYBERBAY_TOKEN into an access token (stored in
+// applyTokenInput parses raw CB_TOKEN into an access token (stored in
 // memory and persisted as synthetic cyberbay_token cookie) or cookie values
 // seeded onto c.base and c.web in c.jar.
 func (c *Client) applyTokenInput(raw string) error {
 	s := strings.TrimSpace(raw)
 	if s == "" {
-		return errors.New("cyberbay: CYBERBAY_TOKEN is empty")
+		return errors.New("cyberbay: CB_TOKEN is empty")
 	}
 	if len(s) > 7 && strings.EqualFold(s[:7], "Bearer ") {
 		tok := strings.TrimSpace(s[7:])
 		if tok == "" {
-			return errors.New("cyberbay: CYBERBAY_TOKEN Bearer value is empty")
+			return errors.New("cyberbay: CB_TOKEN Bearer value is empty")
 		}
 		c.seedToken(tok)
 		return nil
@@ -448,7 +448,7 @@ func (c *Client) applyTokenInput(raw string) error {
 	if len(s) > 7 && strings.EqualFold(s[:7], "Cookie:") {
 		cs, err := http.ParseCookie(strings.TrimSpace(s[7:]))
 		if err != nil || len(cs) == 0 {
-			return errors.New("cyberbay: CYBERBAY_TOKEN Cookie value is invalid")
+			return errors.New("cyberbay: CB_TOKEN Cookie value is invalid")
 		}
 		c.seedCookies(cs)
 		return nil
