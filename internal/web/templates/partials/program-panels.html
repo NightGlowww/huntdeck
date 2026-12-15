@@ -17,7 +17,7 @@
   </table>
   {{if gt (len .Rewards) 1}}
   <details class="by-asset" id="by-asset">
-    <summary><svg class="i chev"><use href="#i-chev"/></svg>{{T "By asset"}} <span class="count">{{len .Rewards}}</span></summary>
+    <summary><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg>{{T "By asset"}} <span class="count">{{len .Rewards}}</span></summary>
     <div class="table-wrap">
     <table>
       <thead><tr><th>{{T "Applies to"}}</th><th class="num"><span class="sev low">{{T "low"}}</span></th><th class="num"><span class="sev medium">{{T "medium"}}</span></th>

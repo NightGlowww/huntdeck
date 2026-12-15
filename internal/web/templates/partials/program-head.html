@@ -21,7 +21,7 @@
       {{else}}<span{{with $p.ScopeSyncedAt}} title="{{TF "last downloaded %s" (datetime .)}}"{{end}}>{{T "scope checked"}} {{agoPtr $p.ScopeCheckedAt}}</span>{{end}}
       <details class="tb-menu addtag" data-menu>
         <summary><svg class="i" aria-hidden="true"><use href="#i-tag"/></svg>{{if $p.Tags}}{{T "Edit tags"}}{{else}}{{T "Add tag"}}{{end}}</summary>
-        <form class="menu tags-form" method="post" action="/programs/{{$p.Platform}}/{{$p.Handle}}/tags">
+        <form class="menu tags-form" method="post" action="/programs/{{$p.Platform}}/{{$p.Handle}}/tags" data-busy="{{T "Saving…"}}">
           <label class="small muted" for="tags">{{T "Tags, separated by commas"}}</label>
           <input id="tags" type="text" name="tags" value="{{join $p.Tags ", "}}" placeholder="{{T "focus, api"}}" maxlength="700" autocomplete="off" spellcheck="false">
           <button type="submit" class="small">{{T "Save tags"}}</button>
@@ -35,7 +35,7 @@
     <button type="button" class="button secondary" data-watch="{{$p.Platform}}/{{$p.Handle}}" aria-pressed="false" title="{{T "Keep it on your watchlist, saved in this browser: Programs and Changes can then show only the programs you watch"}}" hidden><svg class="i" aria-hidden="true"><use href="#i-star"/></svg><span class="label">{{T "Watch"}}</span></button>
     {{if or .Identifiers .OutTargets}}
     <details class="tb-menu" data-menu>
-      <summary class="button secondary"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg>{{T "Copy targets"}}<svg class="i chev-d"><use href="#i-chev"/></svg></summary>
+      <summary class="button secondary"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg>{{T "Copy targets"}}<svg class="i chev-d" aria-hidden="true"><use href="#i-chev"/></svg></summary>
       <div class="menu">
         {{if .Wildcards}}<button type="button" data-copy="#copy-wildcards"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span class="label">{{num (len .Wildcards)}} {{plural (len .Wildcards) "wildcard" "wildcards"}}</span></button>{{end}}
         {{if .Domains}}<button type="button" data-copy="#copy-domains"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span class="label">{{num (len .Domains)}} {{plural (len .Domains) "domain" "domains"}}</span></button>{{end}}
@@ -47,7 +47,7 @@
     {{template "program-copylists" .}}
     {{end}}
     <details class="tb-menu" data-menu>
-      <summary class="button secondary"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>{{T "Export scope"}} <span class="muted">Burp / ZAP / Caido</span><svg class="i chev-d"><use href="#i-chev"/></svg></summary>
+      <summary class="button secondary"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>{{T "Export scope"}} <span class="muted">Burp / ZAP / Caido</span><svg class="i chev-d" aria-hidden="true"><use href="#i-chev"/></svg></summary>
       <div class="menu">
         <a href="/api/v1/programs/{{$p.Platform}}/{{$p.Handle}}/scope.burp.json" title="{{T "Settings › Project › Scope, or Project options › Load"}}"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>{{T "Burp scope"}}</a>
         <a href="/api/v1/programs/{{$p.Platform}}/{{$p.Handle}}/scope.zap.context" title="{{T "File › Import Context"}}"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>{{T "ZAP context"}}</a>
@@ -55,7 +55,7 @@
         {{with .CaidoSkipped}}<div class="menu-note" role="note"><b>{{T "Left out of Caido’s file"}}</b>{{range .Shown}}<span title="{{.Why}}">{{if not .InScope}}{{T "out of scope"}}: {{end}}{{.Value}} <i>{{.Why}}</i></span>{{end}}{{with .More}}<span>{{TF "and %d more" .}}</span>{{end}}</div>{{end}}
       </div>
     </details>
-    <form method="post" action="/programs/{{$p.Platform}}/{{$p.Handle}}/ignore">
+    <form method="post" action="/programs/{{$p.Platform}}/{{$p.Handle}}/ignore" data-busy="{{T "Saving…"}}">
       {{if $p.Ignored}}<button type="submit" name="ignored" value="0" class="secondary">{{T "Stop ignoring"}}</button>
       {{else}}<button type="submit" name="ignored" value="1" class="ghost" title="{{T "Leave it out of lists, target exports, HuntScore picks and alerts"}}">{{T "Ignore"}}</button>{{end}}
     </form>

@@ -15,6 +15,8 @@
 .ph-actions .button.scan-cta:hover:not(:disabled) { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 .ph-actions :is(.scan-cta, .scan-done) em { padding: 1px 6px; border-radius: 999px; background: color-mix(in srgb, currentColor 14%, transparent);
   font: 600 calc(11px * var(--fs, 1))/1.4 var(--mono); font-style: normal; font-variant-numeric: tabular-nums; }
+.ph-actions a.button:not(.scan-done, .scan-setup) em { padding: 1px 6px; border-radius: 999px; background: var(--surface-3); color: var(--text-2);
+  font: 600 calc(11px * var(--fs, 1))/1.4 var(--mono); font-style: normal; font-variant-numeric: tabular-nums; }
 .ph-actions button.ghost { border-color: var(--border-2); color: var(--text-2); }
 .ph-actions button.ghost:hover { border-color: var(--muted); background: var(--surface-3); color: var(--text); }
 .ph .decision-back { display: inline-flex; align-items: center; gap: 4px; }
@@ -74,19 +76,34 @@
 }
 
 /* Tabs under the headline. */
-.ptabs { display: flex; gap: 4px; margin: 16px 0 14px; overflow-x: auto; border-bottom: 1px solid var(--border); scrollbar-width: none; }
+@property --ptab-l { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --ptab-r { syntax: "<number>"; inherits: true; initial-value: 0; }
+@keyframes ptab-edge {
+  0%   { --ptab-l: 0; --ptab-r: 1; }
+  4%   { --ptab-l: 1; }
+  96%  { --ptab-r: 1; }
+  100% { --ptab-l: 1; --ptab-r: 0; }
+}
+.ptabs { display: flex; gap: 4px; margin: 16px 0 14px; overflow-x: auto; scroll-padding-inline: 18px; border-bottom: 1px solid var(--border); scrollbar-width: none; }
 .ptabs::-webkit-scrollbar { display: none; }
 .ptabs a { display: inline-flex; flex: none; align-items: center; gap: 7px; margin-bottom: -1px; padding: 9px 14px 10px; border-bottom: 2px solid transparent; border-radius: var(--radius-ctrl) var(--radius-ctrl) 0 0;
   color: var(--text-2); font-size: calc(13.5px * var(--fs, 1)); font-weight: 600; white-space: nowrap;
   transition: background-color .16s ease, border-color .18s ease, color .16s ease; }
 .ptabs a:hover { color: var(--text); background: color-mix(in srgb, var(--surface-2) 70%, transparent); }
+.ptabs a:focus-visible { outline-offset: -2px; }
 .ptabs a.on { border-bottom-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); color: var(--accent); }
 .ptabs .count { min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--surface-3); color: var(--muted); font: 600 calc(11px * var(--fs, 1))/18px var(--mono); font-variant-numeric: tabular-nums; text-align: center; }
 .ptabs a.on .count { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
-/* Phones: horizontally swipeable tab strip with comfortable touch targets. */
+/* Phones: horizontally swipeable tab strip with comfortable touch targets and sticky edge fades. */
 @media (max-width: 700px) {
   .ptabs { gap: 4px; flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
   .ptabs a { min-height: 44px; padding: 10px 12px; }
+  .ptabs::before, .ptabs::after { content: ""; flex: none; position: sticky; pointer-events: none; z-index: 1; }
+  .ptabs::before { order: -1; left: 0; width: 16px; margin-right: -16px; background: linear-gradient(to right, var(--bg), transparent); opacity: var(--ptab-l, 0); }
+  .ptabs::after { order: 99; right: 0; width: 20px; margin-left: auto; background: linear-gradient(to left, var(--bg), transparent); opacity: var(--ptab-r, 0); }
+  @supports (animation-timeline: scroll(self inline)) {
+    .ptabs { animation: ptab-edge linear both; animation-timeline: scroll(self inline); }
+  }
 }
 
 /* ---------- the tabs' layouts ---------- */
@@ -160,7 +177,7 @@
 .before > ul > li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: start; gap: 10px; padding: 10px 16px; border-top: 1px solid var(--border); }
 .before > ul > li > .i { margin-top: 2px; color: var(--accent); }
 .before > ul > li b { display: block; font-weight: 600; overflow-wrap: anywhere; }
-.before > ul > li span { display: block; margin-top: 2px; color: var(--muted); font-size: calc(12.5px * var(--fs, 1)); }
+.before > ul > li span { display: block; margin-top: 2px; color: var(--muted); font-size: calc(12.5px * var(--fs, 1)); overflow-wrap: anywhere; }
 .before > ul > li span.faint { color: var(--faint); font-size: calc(11.5px * var(--fs, 1)); }
 .before > ul > li .icon-btn { margin: -4px -6px 0 0; }
 .before > ul > li.alert > .i, .before > ul > li.alert b { color: var(--bad); }
@@ -200,7 +217,7 @@ nav.seg em, .fchip em { color: var(--muted); font: calc(11px * var(--fs, 1)) var
 .note > summary::-webkit-details-marker { display: none; }
 .note[open] > summary { color: var(--text-2); white-space: normal; overflow-wrap: anywhere; }
 .note .pre { margin-top: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.more-rows { display: flex; gap: 10px; align-items: center; padding: 10px 16px; border-top: 1px solid var(--border); }
+.more-rows { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 10px 16px; border-top: 1px solid var(--border); }
 .copy-list { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--border); }
 .panel-head + .copy-list { border-top: 0; }
 @media (max-width: 800px) {
@@ -250,6 +267,7 @@ nav.seg em, .fchip em { color: var(--muted); font: calc(11px * var(--fs, 1)) var
   .scope-table td.asset .expands { flex: 1 0 100%; }
   .scope-table td.notes { white-space: normal; }
   .scope-table td.notes .note1, .scope-table td.notes .note > summary { white-space: normal; overflow-wrap: anywhere; }
+  .scope-table td:empty { display: none; }
   .scope-bar nav.seg em { display: none; } /* the counts are on the tab and the type chips */
 }
 
@@ -351,22 +369,37 @@ nav.seg em, .fchip em { color: var(--muted); font: calc(11px * var(--fs, 1)) var
 /* POJIA's profile is lines of counts: keep them as they are, but not as wide
    as the page and with the mono face the rest of the numbers use. */
 .pojia-profile { margin: 0; padding: 0; max-width: 640px; overflow-x: auto;
-  color: var(--text); font: calc(12.5px * var(--fs, 1))/1.7 var(--mono); white-space: pre-wrap; }
+  color: var(--text); font: calc(12.5px * var(--fs, 1))/1.7 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* The policy check: one field and a button, then the verdict above them. */
 .policy-check-form { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; }
 .policy-check-form input { flex: 1 1 auto; min-width: 0; }
 .policy-check-form select { flex: 0 0 auto; }
 .policy-check-form button { height: 32px; padding: 0 14px; flex: 0 0 auto; }
+@media (max-width: 900px) {
+  .pdisclosed.cards td.nowrap { white-space: normal; }
+  .pdisclosed.cards td.c-weak { overflow-wrap: anywhere; }
+}
 @media (max-width: 700px) {
   .ph { padding: 14px; gap: 12px; }
   .ph-main { flex-basis: 100%; }
+  .ph .decision-back { min-height: 36px; margin-bottom: 4px; }
   .ph h1 { font-size: calc(19.5px * var(--fs, 1)); }
+  .addtag > summary { min-height: 36px; padding-block: 4px; }
+  .addtag .menu input { min-height: 40px; font-size: max(16px, calc(13px * var(--fs, 1))); }
+  .addtag .menu button { min-height: 38px; }
   .ph-actions { width: 100%; gap: 8px; }
   .ph-actions .tb-menu > summary .muted { display: none; } /* "Burp / ZAP / Caido" stays in the menu */
   .ph-actions .tb-menu .menu :is(a, button) { min-height: 42px; display: flex; align-items: center; padding: 8px 12px; }
-  .ph-actions > :is(a.button, button), .ph-actions > form button, .ph-actions > details > summary.button { min-height: 42px; padding: 0 12px; }
+  .ph-actions > :is(a.button, button), .ph-actions > form button, .ph-actions > details > summary.button { min-height: 44px; height: auto; padding: 6px 12px; white-space: normal; text-align: center; }
+  .ph-actions > form { display: inline-flex; }
   .policy-check-form { flex-direction: column; align-items: stretch; }
+  .policy-check-form input { min-height: 40px; font-size: max(16px, calc(13px * var(--fs, 1))); }
+  .policy-check-form button { min-height: 42px; height: auto; }
+  .search.sm input[type="search"] { height: 40px; font-size: max(16px, calc(13px * var(--fs, 1))); }
+  .toc-list a { min-height: 36px; display: flex; align-items: center; }
+  .pchanges nav.seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .pchanges nav.seg::-webkit-scrollbar { display: none; }
   .ph .metaline { gap: 4px 12px; }
   .ph .metaline > * + *::before { content: none; }
   .fresh-list table, .fresh-list tbody { display: block; }
@@ -377,8 +410,30 @@ nav.seg em, .fchip em { color: var(--muted); font: calc(11px * var(--fs, 1)) var
   .fresh-list td.fl-when { flex: none; width: auto; margin-left: auto; }
   .own-scope-list tr { justify-content: space-between; }
   .own-scope-list td.asset { flex: 1 1 0; min-width: 0; }
+  .latest-disclosed td { padding: 8px 14px; }
   .latest-disclosed .ld-sev, .latest-disclosed .ld-when { display: none; }
+  .latest-disclosed .ld-title a { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+  .latest-disclosed .ld-bounty { width: auto; }
   .ai-rules li:has(> span) { grid-template-columns: minmax(0, 1fr); }
   .ph .ph-actions .tb-menu, .ph .ph-actions .tb-menu[open] { position: static; }
   .ph .ph-actions .tb-menu .menu { left: 0; right: auto; top: auto; margin-top: 6px; max-width: calc(100vw - 28px); }
+  /* Your reports (partials/program-mine.html): responsive cards even outside .aboard. */
+  .pmine dl.kv > div { padding: 10px 14px; }
+  .pmine .atable.mine-times,
+  .pmine .atable.mine-times tbody,
+  .pmine .atable.mine-times tr,
+  .pmine .atable.mine-times td { display: block; min-width: 0; }
+  .pmine .atable.mine-times thead { display: none; }
+  .pmine .atable.mine-times tbody { display: grid; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--border); background: color-mix(in srgb, var(--surface-2) 55%, var(--surface)); }
+  .pmine .atable.mine-times tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-ctrl); background: var(--surface); box-shadow: var(--shadow-xs); }
+  .pmine .atable.mine-times td { padding: 2px 0; border-top: 0; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+  .pmine .atable.mine-times td.mt-label { grid-column: 1 / -1; padding-bottom: 5px; margin-bottom: 2px; border-bottom: 1px solid var(--border); font-weight: 600; }
+  .pmine .atable.mine-times td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 2px; color: var(--muted); font-size: calc(10.5px * var(--fs, 1)); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+  .pmine .fixed.mine-list,
+  .pmine .fixed.mine-list tbody { display: block; }
+  .pmine .fixed.mine-list tr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 10px 14px; border-top: 1px solid var(--border); }
+  .pmine .fixed.mine-list td { display: block; width: auto; min-width: 0; padding: 0; border-top: 0; }
+  .pmine .fixed.mine-list td.ml-title { order: -1; flex: 1 0 100%; overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
+  .pmine .fixed.mine-list td.ml-when { width: auto; padding-right: 0; white-space: normal; }
+  .pmine .fixed.mine-list td.ml-state { width: auto; margin-left: auto; padding-left: 0; text-align: right; white-space: normal; }
 }
