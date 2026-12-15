@@ -32,6 +32,10 @@
     "Your reports": {
       "name": "我的报告",
       "description": "你在各平台上提交的报告：标题、状态、危害等级、时间节点、赏金，以及已同步的时间线事件与回复（不含漏洞详情、PoC 与内部备注）。"
+    },
+    "Tokens": {
+      "name": "API 令牌",
+      "description": "供脚本使用的密钥，在此签发与吊销。令牌与访问密码开启的是同一道门禁：不携带任何身份，也没有权限范围或角色。"
     }
   },
   "ops": {
@@ -133,7 +137,7 @@
     },
     "poll": {
       "summary": "开始轮询",
-      "description": "立即在后台轮询某个平台；结果可在状态接口查看。快速轮询读取项目列表与有变化的项目；全量轮询读取每个项目。"
+      "description": "立即在后台轮询某个平台；结果可在状态接口查看。快速轮询读取项目列表与有变化的项目；全量轮询读取每个项目；reports 仅读取你自己的报告（先读取列表，再重新拉取有变化的详情），与「报告」页面的「全部更新」相同。"
     },
     "openapi": {
       "summary": "OpenAPI 描述",
@@ -150,6 +154,38 @@
     "getMyReport": {
       "summary": "获取单份报告",
       "description": "单份报告的完整详情，包含时间线事件与已同步的回复正文、作者及角色；当在设置中开启漏洞正文同步时，同时返回提交的报告正文（body、poc、impact）。内部备注始终不同步。"
+    },
+    "listMyReports": {
+      "summary": "列出我的报告",
+      "description": "你的报告（来自平台同步或手工添加），支持「我的报告」页面的筛选条件，按最近活动时间倒序。状态已归一化（new、triaged、accepted、resolved、accepted_risk、duplicate、informative、not_applicable、out_of_scope、spam）；platform_state 为平台原始状态。收入按各币种分别统计，不做汇率换算。"
+    },
+    "reportsAnalytics": {
+      "summary": "我的数字",
+      "description": "「报告分析」页面数据：指定时间范围（默认全部时间）内，按结果、月份、严重程度、平台与项目统计你的报告；分诊对你提交严重程度的判定情况；以及从提交到各阶段的耗时（对比平台公开耗时）。报告按提交时间统计，赏金按发放时间统计；尚无已定结果时比率为 null。"
+    },
+    "createToken": {
+      "summary": "签发 API 令牌",
+      "description": "创建一个令牌并返回 API 页面，页面中仅展示一次明文：系统只保存其 SHA-256 摘要，之后无法再查看。请求时请附带 'Authorization: Bearer <token>'。未设置访问密码时无需令牌解锁，此时返回 400。"
+    },
+    "rotateToken": {
+      "summary": "轮换 API 令牌",
+      "description": "原地更换令牌密钥，保留原名称和创建时间。旧密钥立即失效，新密钥像创建时一样在页面正文中仅显示一次。"
+    },
+    "deleteToken": {
+      "summary": "删除已吊销的 API 令牌",
+      "description": "从列表中删除已吊销的令牌记录。生效中的令牌会被拒绝：需先吊销，以免误删仍在使用的脚本密钥。"
+    },
+    "revokeToken": {
+      "summary": "吊销 API 令牌",
+      "description": "吊销令牌：之后携带该令牌的请求会收到 401。记录仍会保留，用于展示吊销时间。"
+    },
+    "revokeTokensBulk": {
+      "summary": "吊销所选令牌",
+      "description": "批量吊销所选的 API 令牌。记录仍会保留以显示其状态。"
+    },
+    "deleteTokensBulk": {
+      "summary": "删除所选已吊销令牌",
+      "description": "批量删除所选的已吊销 API 令牌记录。生效中的令牌会保留，需先吊销。"
     }
   },
   "params": {
@@ -163,7 +199,9 @@
     "creds": "1：提供测试凭据。",
     "disclosed": "1：仅限已公开披露的报告。",
     "download": "1：作为文件下载（纯文本）。",
+    "explain": "传 1 时包含因子名称、归一化值、权重/指数、乘数、已知标记及可选样本数。公开因子的样本数为同类项目数，个人历史为报告数。各因子乘积在舍入误差内还原为封顶后的总分。",
     "format": "纯文本（每行一个）或 JSON。",
+    "from": "起始月份（YYYY-MM），用于替代 range。",
     "handle": "项目在平台上的 handle，与 /api/v1/invites 给出的一致。",
     "host": "主机、IP 或 URL，也可以是主机名的一部分。",
     "id": "报告 ID（正整数）。",
@@ -180,27 +218,37 @@
     "noreq": "1：已知除账户外无其他门槛。",
     "not": "排除名称或 handle 含这些词的项目，用空格或逗号分隔。q 中以 - 开头的词等效。",
     "offset": "跳过多少条，用于下一页。",
+    "one": "1/true/yes：在筛选之后、分页之前，每个项目只选出最匹配的一个目标。",
     "order": "newest：最新在前。",
     "paid": "1：有公开赏金。",
-    "platform": "仅这些平台的项目：一个或多个，逗号分隔，如 hackerone,bugcrowd（hackerone、bugcrowd、intigriti、yeswehack、vulbox、issuehunt、gobugfree、inspectiv；independent 为手工添加的项目）。",
+    "parts": "逗号分隔的返回字段：scope、disclosed、facts、brief、announcements、rules、numbers。默认返回全部；未知字段返回 400。",
+    "paying": "1/true/yes：仅保留会支付赏金的项目下的目标；保留项目级筛选语义。",
+    "platform": "仅这些平台的项目：一个或多个，逗号分隔，如 hackerone,bugcrowd（hackerone、bugcrowd、intigriti、yeswehack、hackenproof、vulbox、issuehunt、gobugfree、inspectiv；independent 为手工添加的项目）。",
     "private": "1：仅私有项目。",
     "program": "仅该项目的变更，格式 platform/handle，与其变更标签页一致。",
     "q": "名称或 handle 包含该词；以 - 开头的词表示排除含它的项目（acme -staging）。",
+    "range": "时间范围。",
     "refresh": "即使本地缓存仍有效，也立即从平台重新读取。",
     "resumed": "暂停后在……之内重新开放。",
     "rev": "1：反转排序。",
+    "scanned": "yes 表示已移交扫描，no 表示尚未移交；无效值返回 400。",
     "scope": "范围内或范围外。",
+    "scope_limit": "配合 parts=scope 使用：每次返回的范围条目数（默认 500）。",
+    "scope_offset": "配合 parts=scope 使用：跳过的条目数；响应中的 scope_total 表示总条目数。",
     "severity": "危害等级；high+ 表示严重或高危，none 为未评级。",
     "since": "仅 updated_at 晚于该时间的项目：RFC 3339 时间，或距今的时长（24h、7d）。项目的 updated_at 会在首次出现、记录到变更、其数字变化或被标记移除时更新。",
     "sort": "排序，与项目页的列一致：默认从大到小（rev=1 反转）；缺失值始终在后，并列按名称 A–Z；金额类（paid90、paidall、avgbounty、bounty）在各币种内排序，最常见币种优先；invited 先列待处理邀请，再按最近邀请或加入时间。",
     "state": "按状态筛选：open（默认）、paused 或 closed、all，或不复存在。",
+    "status": "筛选报告：open（进行中）、you（待你回复）、stale（久无回应：尚未判定且在「设置 › 报告」设定的天数内无平台回应，默认 14 天）、unpaid（有效但尚未发放赏金）、valid（有效）、duplicate（重复）、closed（已关闭）、paid（已付费），或 all（全部，默认）。",
     "tag": "仅带该标签的项目。",
+    "to": "结束月份（YYYY-MM，含当月）；省略时截至当前。",
     "top": "最高赏金至少为该值，按项目币种：上限 10,000,000（页面上的选项为 1000、5000、20000）。",
     "trends": "1：附带每个项目的 90 天线（收到、已付、已解决），每天一个点，与项目页一致。",
     "visibility": "私有（受邀）或公开项目。",
     "watch": "仅这些项目，格式 platform/handle，逗号分隔（最多 200 个）：浏览器中保存的关注列表。",
     "weakness": "仅该弱点（CWE 名称）。",
-    "wild": "1：范围内含通配符。"
+    "wild": "1：范围内含通配符。",
+    "year": "仅保留这些年份提交的报告（逗号分隔）。"
   },
   "bodies": {
     "checkHosts": "每行一个主机、IP 或 URL。"
