@@ -79,7 +79,7 @@
 .acct-field.invalid .acct-input > textarea,
 .acct-field.invalid .src-editor { border-color: var(--bad); }
 .acct-form[aria-busy="true"] { opacity: .8; }
-.signin-why p { margin: 4px 0 6px; }
+.signin-why p { margin: 0; font-weight: 500; flex: 1 1 240px; }
 .signin-why .link { display: inline-flex; padding-block: 5px; }
 .acct-help > input { display: block; width: 100%; margin-top: 6px; }
 
@@ -217,8 +217,15 @@
   border: 1px solid color-mix(in srgb, var(--bad) 28%, transparent); border-left: 3px solid var(--bad);
   border-radius: 7px; background: var(--bad-weak); color: var(--bad);
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
-.acct-workbench .acct-signin .signin-why p { margin: 0; font-weight: 500; }
-.acct-workbench .acct-signin .signin-why .link { padding-block: 2px; font-weight: 600; white-space: nowrap; }
+.acct-workbench .acct-signin .signin-why p { margin: 0; font-weight: 500; flex: 1 1 240px; }
+.acct-workbench .acct-signin .signin-why .link { display: inline-flex; align-items: center; gap: 5px; padding-block: 2px; font-weight: 600; white-space: nowrap; }
+.acct-workbench .acct-signin .signin-why .link .i { width: 13px; height: 13px; flex: none; }
+.otp-live button:focus:not(:focus-visible),
+.acct-workbench .acct-signin button:focus:not(:focus-visible),
+.acct-workbench .acct-signin a.link:focus:not(:focus-visible) { outline: none; }
+.otp-live button:focus-visible,
+.acct-workbench .acct-signin button:focus-visible,
+.acct-workbench .acct-signin a.link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .acct-workbench .acct-form { padding: 16px 18px 18px; gap: 16px; }
 .acct-workbench .acct-sec { gap: 15px; }
 .acct-workbench .acct-sec + .acct-sec,

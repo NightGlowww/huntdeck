@@ -224,7 +224,8 @@ function setWatching(on) {
   }
   if (toggleBtn) {
     toggleBtn.setAttribute('aria-expanded', watching ? 'true' : 'false');
-    toggleBtn.textContent = watching
+    const labelEl = toggleBtn.querySelector('[data-vnc-toggle-label]') || toggleBtn;
+    labelEl.textContent = watching
       ? (toggleBtn.dataset.labelClose || 'Hide screen')
       : (toggleBtn.dataset.labelOpen || 'Watch screen');
   }

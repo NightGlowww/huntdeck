@@ -123,6 +123,11 @@
             labelEl.textContent = idleLabel;
           }, 1500);
         }, { signal });
+        if (codeEl) {
+          codeEl.addEventListener("click", () => {
+            copyBtn.click();
+          }, { signal });
+        }
       }
 
       if (fillBtn) {

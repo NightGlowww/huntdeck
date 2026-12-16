@@ -3838,6 +3838,10 @@
     "TypeSafe": "TypeSafe",
     "Cloudflare": "Cloudflare",
     "Updating…": "更新中…",
-    "Converted to US dollars at each payment's award-day rate.": "按每次付款获赏当日汇率折算为美元。"
+    "Converted to US dollars at each payment's award-day rate.": "按每次付款获赏当日汇率折算为美元。",
+    "%d platform tabs": "%d 个平台标签页",
+    "Click a code to copy, or fill it into the focused browser input.": "点击验证码即可复制，或填入浏览器当前聚焦的输入框。",
+    "Platform tabs": "平台标签页",
+    "Bring a platform's tab forward or trigger an immediate sign-in": "将对应平台的标签页切到前台，或立即触发登录"
   }
 }

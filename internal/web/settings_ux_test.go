@@ -1,12 +1,17 @@
 package web
 
 import (
+	"context"
 	"io/fs"
 	"net/http"
+	"os"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/mdpsec/huntdeck/internal/config"
+	"github.com/mdpsec/huntdeck/internal/platform"
 	"golang.org/x/net/html"
 )
 
@@ -254,6 +259,250 @@ func TestSettingsUX(t *testing.T) {
 			t.Error("settings.html Close browser button missing disabled guard when stopped")
 		}
 	})
+
+	t.Run("signin link deduplication across polling and browser states", func(t *testing.T) {
+		now := time.Now().Add(-2 * time.Minute)
+		e := newTestEnv(t, func(d *Deps) {
+			d.Browser = &fakeClipboardBrowser{tabs: []string{"bugcrowd", "intigriti", "hackerone"}}
+			d.VNC = &VNC{Addr: "127.0.0.1:1", Dir: t.TempDir()}
+			d.SignIn = func(context.Context, string) error { return nil }
+			d.WebSyncs = nil
+			d.Platforms = []PlatformInfo{
+				{
+					Name: "bugcrowd",
+					Credentials: func() []platform.Credential {
+						return []platform.Credential{{Name: "Website login", LastOK: &now}}
+					},
+				},
+				{
+					Name: "intigriti",
+					Credentials: func() []platform.Credential {
+						return []platform.Credential{{
+							Name:     "Website login",
+							LastFail: &now,
+							Failure:  `intigriti: website login: the page didn't move on from login`,
+						}}
+					},
+				},
+				{
+					Name: "hackerone",
+					Credentials: func() []platform.Credential {
+						return []platform.Credential{{
+							Name:     "Website login",
+							LastFail: &now,
+							Failure:  `hackerone: website login: the account asks for a 2FA code`,
+						}}
+					},
+				},
+			}
+		})
+		c := e.client()
+
+		res, body := e.do(c, http.MethodGet, "/settings", nil, nil)
+		if res.StatusCode != http.StatusOK {
+			t.Fatalf("GET /settings: %d", res.StatusCode)
+		}
+		doc, err := html.Parse(strings.NewReader(body))
+		if err != nil {
+			t.Fatalf("parse /settings HTML: %v", err)
+		}
+
+		rowFor := func(containerCls, pfCls string) *html.Node {
+			for _, row := range findClassNodes(doc, containerCls) {
+				if len(findClassNodes(row, pfCls)) > 0 {
+					return row
+				}
+			}
+			t.Fatalf("missing %s for %s", containerCls, pfCls)
+			return nil
+		}
+
+		// 1) Healthy Website login: "Open login browser" once in .signin-acts alongside "Sign in now".
+		bcEntry := firstClassNode(rowFor("sched-row", "pf-bugcrowd"), "signin-entry")
+		if bcEntry == nil {
+			t.Fatal("bugcrowd missing .signin-entry")
+		}
+		bcActs := firstClassNode(bcEntry, "signin-acts")
+		if bcActs == nil {
+			t.Fatal("bugcrowd missing .signin-acts")
+		}
+		if got := strings.Count(htmlNodeText(bcActs), "Open login browser"); got != 1 {
+			t.Errorf("healthy Website login .signin-acts has %d 'Open login browser', want 1", got)
+		}
+		if len(findNodes(bcActs, func(n *html.Node) bool { return n.Data == "form" && hasAttr(n, "data-browser-signin") })) != 1 {
+			t.Errorf("healthy Website login .signin-acts missing Sign in now form")
+		}
+		if !strings.Contains(htmlNodeText(bcActs), "Sign in now") {
+			t.Errorf("healthy Website login .signin-acts missing 'Sign in now'")
+		}
+		if firstClassNode(bcEntry, "signin-why") != nil {
+			t.Errorf("healthy Website login unexpectedly rendered .signin-why")
+		}
+
+		// 2) Failed Website login ("didn't move on"): ActionURL == Watch == "/settings?tab=browser".
+		// "Open login browser" appears ONLY ONCE inside .signin-entry (in .signin-why, NOT .signin-acts).
+		itEntry := firstClassNode(rowFor("sched-row", "pf-intigriti"), "signin-entry")
+		if itEntry == nil {
+			t.Fatal("intigriti missing .signin-entry")
+		}
+		if got := strings.Count(htmlNodeText(itEntry), "Open login browser"); got != 1 {
+			t.Errorf("stalled Website login .signin-entry has %d 'Open login browser', want 1", got)
+		}
+		itActs := firstClassNode(itEntry, "signin-acts")
+		if itActs == nil {
+			t.Fatal("intigriti missing .signin-acts")
+		}
+		if strings.Contains(htmlNodeText(itActs), "Open login browser") {
+			t.Errorf("stalled Website login duplicated 'Open login browser' inside .signin-acts")
+		}
+		if !strings.Contains(htmlNodeText(itActs), "Sign in now") {
+			t.Errorf("stalled Website login missing 'Sign in now' inside .signin-acts")
+		}
+		itWhy := firstClassNode(itEntry, "signin-why")
+		if itWhy == nil {
+			t.Fatal("intigriti missing .signin-why")
+		}
+		itWhyLink := firstTagNode(itWhy, "a")
+		if itWhyLink == nil || attrVal(itWhyLink, "href") != "/settings?tab=browser" || !strings.Contains(htmlNodeText(itWhyLink), "Open login browser") {
+			t.Errorf("intigriti .signin-why link mismatch: node=%v href=%q text=%q", itWhyLink != nil, attrVal(itWhyLink, "href"), htmlNodeText(itWhyLink))
+		}
+
+		// 3) Failed 2FA login ("2fa"): ActionURL ends with #acct-H1_TOTP_SECRET != Watch.
+		h1Entry := firstClassNode(rowFor("sched-row", "pf-hackerone"), "signin-entry")
+		if h1Entry == nil {
+			t.Fatal("hackerone missing .signin-entry")
+		}
+		h1Why := firstClassNode(h1Entry, "signin-why")
+		if h1Why == nil {
+			t.Fatal("hackerone missing .signin-why")
+		}
+		h1WhyLink := firstTagNode(h1Why, "a")
+		if h1WhyLink == nil || !strings.HasSuffix(attrVal(h1WhyLink, "href"), "#acct-H1_TOTP_SECRET") {
+			t.Errorf("hackerone 2FA .signin-why link = %q, want suffix #acct-H1_TOTP_SECRET", attrVal(h1WhyLink, "href"))
+		}
+		h1Acts := firstClassNode(h1Entry, "signin-acts")
+		if h1Acts == nil || strings.Count(htmlNodeText(h1Acts), "Open login browser") != 1 || !strings.Contains(htmlNodeText(h1Acts), "Sign in now") {
+			t.Errorf("hackerone 2FA .signin-acts missing 'Open login browser' or 'Sign in now'")
+		}
+
+		// Verify Browser tab state keeps .signin-why action links intact and omits .signin-acts inside .bwr-platform-status.
+		res, bwrBody := e.do(c, http.MethodGet, "/settings?tab=browser", nil, nil)
+		if res.StatusCode != http.StatusOK {
+			t.Fatalf("GET /settings?tab=browser: %d", res.StatusCode)
+		}
+		bwrDoc, err := html.Parse(strings.NewReader(bwrBody))
+		if err != nil {
+			t.Fatalf("parse /settings?tab=browser HTML: %v", err)
+		}
+		bwrRowFor := func(pfCls string) *html.Node {
+			for _, row := range findClassNodes(bwrDoc, "bwr-platform-row") {
+				if len(findClassNodes(row, pfCls)) > 0 {
+					return row
+				}
+			}
+			t.Fatalf("missing .bwr-platform-row for %s", pfCls)
+			return nil
+		}
+		if st := firstClassNode(bwrRowFor("pf-intigriti"), "bwr-platform-status"); st == nil || firstClassNode(st, "signin-acts") != nil {
+			t.Errorf("browser tab intigriti status unexpectedly rendered .signin-acts")
+		} else if a := firstTagNode(firstClassNode(st, "signin-why"), "a"); a == nil || attrVal(a, "href") != "/settings?tab=browser" {
+			t.Errorf("browser tab intigriti .signin-why a href = %q, want /settings?tab=browser", attrVal(a, "href"))
+		}
+		if st := firstClassNode(bwrRowFor("pf-hackerone"), "bwr-platform-status"); st == nil || firstClassNode(st, "signin-acts") != nil {
+			t.Errorf("browser tab hackerone status unexpectedly rendered .signin-acts")
+		} else if a := firstTagNode(firstClassNode(st, "signin-why"), "a"); a == nil || !strings.HasSuffix(attrVal(a, "href"), "#acct-H1_TOTP_SECRET") {
+			t.Errorf("browser tab hackerone .signin-why a href = %q, want suffix #acct-H1_TOTP_SECRET", attrVal(a, "href"))
+		}
+	})
+
+	t.Run("browser tab authenticator tiles and css specificity", func(t *testing.T) {
+		src := config.Source{
+			LookupEnv: func(string) (string, bool) { return "", false },
+			ReadFile:  func(string) ([]byte, error) { return nil, os.ErrNotExist },
+		}
+		cb := &fakeClipboardBrowser{tabs: []string{"hackerone", "fake"}}
+		e, saved, _ := newConfigurationEnv(t, src, func(d *Deps) {
+			d.Browser = cb
+			d.VNC = &VNC{Addr: "127.0.0.1:1", Dir: t.TempDir()}
+		})
+		const secret = "JBSWY3DPEHPK3PXP"
+		if err := saved.Save(context.Background(), map[string]*string{"H1_TOTP_SECRET": strPtr(secret)}); err != nil {
+			t.Fatal(err)
+		}
+
+		res, body := e.do(e.client(), http.MethodGet, "/settings?tab=browser", nil, nil)
+		if res.StatusCode != http.StatusOK {
+			t.Fatalf("GET /settings?tab=browser: %d", res.StatusCode)
+		}
+		doc, err := html.Parse(strings.NewReader(body))
+		if err != nil {
+			t.Fatalf("parse /settings?tab=browser HTML: %v", err)
+		}
+		bwr := firstClassNode(doc, "bwr")
+		if bwr == nil {
+			t.Fatal("missing #browser.bwr container")
+		}
+		if firstClassNode(bwr, "bwr-controls") == nil {
+			t.Error("browser tab missing .bwr-controls")
+		}
+		otpList := firstClassNode(bwr, "bwr-otp-list")
+		if otpList == nil {
+			t.Fatal("browser tab missing .bwr-otp-list")
+		}
+		tile := firstClassNode(otpList, "otp-live-inline")
+		if tile == nil {
+			t.Fatal("browser tab missing .bwr-otp-list .otp-live-inline")
+		}
+		for _, part := range []string{"otp-card-head", "otp-card-code", "otp-acts"} {
+			if firstClassNode(tile, part) == nil {
+				t.Errorf(".otp-live-inline missing .%s", part)
+			}
+		}
+		if firstClassNode(bwr, "bwr-platforms-sec") == nil {
+			t.Error("browser tab missing .bwr-platforms-sec")
+		}
+
+		browserCSS, err := fs.ReadFile(staticFS, "static/css/24-browser.css")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var hasTileGrid bool
+		for _, r := range parseCSS(string(browserCSS), "24-browser.css") {
+			if r.sel == ".bwr .bwr-otp-list .otp-live-inline" && r.media == "" && r.props["display"] == "grid" {
+				hasTileGrid = true
+			}
+		}
+		if !hasTileGrid {
+			t.Error("24-browser.css missing unconditional .bwr .bwr-otp-list .otp-live-inline { display: grid }")
+		}
+
+		sysCSS, err := fs.ReadFile(staticFS, "static/css/21-system.css")
+		if err != nil {
+			t.Fatal(err)
+		}
+		acctCSS, err := fs.ReadFile(staticFS, "static/css/25-accounts.css")
+		if err != nil {
+			t.Fatal(err)
+		}
+		sysRules := parseCSS(string(sysCSS), "21-system.css")
+		acctRules := parseCSS(string(acctCSS), "25-accounts.css")
+		for _, sr := range sysRules {
+			if sr.media == "" {
+				continue
+			}
+			for _, ar := range acctRules {
+				if ar.media != "" || ar.sel != sr.sel {
+					continue
+				}
+				for prop, want := range sr.props {
+					if got, ok := ar.props[prop]; ok && got != want {
+						t.Errorf("21-system.css responsive rule %q (%s: %s inside %q) overridden unconditionally by 25-accounts.css (%s: %s)",
+							sr.sel, prop, want, sr.media, prop, got)
+					}
+				}
+			}
+		}
+	})
 }
 
 func walkHTML(n *html.Node, fn func(*html.Node)) {
@@ -290,4 +539,62 @@ func nodeTag(n *html.Node) string {
 		return ""
 	}
 	return n.Data
+}
+
+func hasAttr(n *html.Node, key string) bool {
+	if n == nil {
+		return false
+	}
+	for _, a := range n.Attr {
+		if a.Key == key {
+			return true
+		}
+	}
+	return false
+}
+
+func findNodes(root *html.Node, pred func(*html.Node) bool) []*html.Node {
+	if root == nil {
+		return nil
+	}
+	var out []*html.Node
+	walkHTML(root, func(n *html.Node) {
+		if n.Type == html.ElementNode && pred(n) {
+			out = append(out, n)
+		}
+	})
+	return out
+}
+
+func findClassNodes(root *html.Node, cls string) []*html.Node {
+	return findNodes(root, func(n *html.Node) bool { return hasClass(n, cls) })
+}
+
+func firstClassNode(root *html.Node, cls string) *html.Node {
+	nodes := findClassNodes(root, cls)
+	if len(nodes) == 0 {
+		return nil
+	}
+	return nodes[0]
+}
+
+func firstTagNode(root *html.Node, tag string) *html.Node {
+	nodes := findNodes(root, func(n *html.Node) bool { return n.Data == tag })
+	if len(nodes) == 0 {
+		return nil
+	}
+	return nodes[0]
+}
+
+func htmlNodeText(root *html.Node) string {
+	if root == nil {
+		return ""
+	}
+	var b strings.Builder
+	walkHTML(root, func(n *html.Node) {
+		if n.Type == html.TextNode {
+			b.WriteString(n.Data)
+		}
+	})
+	return b.String()
 }

@@ -10,7 +10,7 @@
 {{if eq .Tab "polling"}}
 <div class="stack">
 <section class="panel" id="platforms">
-  <div class="panel-head"><h2>{{T "Platforms"}}<span class="count">{{len .Platforms}}</span></h2><span class="aside">{{if .CanSave}}<a class="link" href="/settings?tab=accounts">{{T "Manage platform connections"}}</a>{{else}}{{T "Connection settings are managed by the owner."}}{{end}}</span></div>
+  <div class="panel-head"><h2>{{T "Platforms"}}<span class="count">{{len .Platforms}}</span></h2><span class="aside">{{if .CanSave}}<a class="button secondary small" href="/settings?tab=accounts"><svg class="i" aria-hidden="true"><use href="#i-plug"/></svg><span>{{T "Manage platform connections"}}</span></a>{{else}}{{T "Connection settings are managed by the owner."}}{{end}}</span></div>
   {{if .Platforms}}
   <form method="post" action="/settings/platform" id="sched" data-busy="{{T "Saving…"}}">{{range .Platforms}}<input type="hidden" name="platform" value="{{.Name}}">{{with .Web}}<input type="hidden" name="web" value="{{.Name}}">{{end}}{{with .Reports}}<input type="hidden" name="reports" value="{{.Name}}">{{end}}{{with .Terms}}<input type="hidden" name="terms" value="{{.Name}}">{{end}}{{end}}</form>
   <div class="sched-head" aria-hidden="true"><span>{{T "Platform"}}</span><span>{{T "Sign-in"}}</span><span>{{T "Schedule"}}</span><span class="num">{{T "Poll now"}}</span></div>
@@ -139,74 +139,20 @@
 {{else if eq .Tab "browser"}}{{with .Browser}}
 <section class="panel bwr" id="browser">
   <div class="panel-head"><h2>{{T "Browser"}}</h2><span class="aside"><span>{{T "one Chrome for every website login, a tab per platform; its profile remembers each login"}}</span></span></div>
-  <div class="bwr-platform-list">
-    {{range .Tabs}}
-    <div class="bwr-item bwr-platform-row">
-      <div class="bwr-platform-info">
-        {{template "pf" .Name}}
-        <div class="bwr-platform-status">{{with .Login}}{{template "signin" .}}{{else}}<span class="chip">{{T "Not configured"}}</span>{{end}}</div>
-      </div>
-      <div class="bwr-platform-acts">
-        <form method="post" action="/settings/browser/show" class="bwr-tab" data-browser>
-          <input type="hidden" name="platform" value="{{.Name}}">
-          <button type="submit" class="secondary small" title="{{T "Bring its tab to the front, opening the browser if it's closed"}}"><svg class="i" aria-hidden="true"><use href="#i-browser"/></svg><span>{{T "Switch tab"}}</span></button>
-        </form>
-        <form method="post" action="/settings/browser/signin" class="bwr-signin-form" data-browser-signin data-platform="{{.Name}}">
-          <input type="hidden" name="platform" value="{{.Name}}">
-          <button type="submit" class="ghost small" title="{{T "Clear any backoff and sign in to this platform right now"}}" data-label-idle="{{T "Sign in now"}}" data-label-busy="{{T "Signing in…"}}"{{if .SigningIn}} disabled{{end}}>{{if .SigningIn}}{{T "Signing in…"}}{{else}}{{T "Sign in now"}}{{end}}</button>
-        </form>
-      </div>
+  <div class="bwr-controls">
+    <div class="bwr-state-wrap">
+      <span class="bwr-zone-label">{{T "Browser status"}}</span>
+      <span class="chip {{if .Running}}ok{{end}}" data-browser-state data-label-running="{{T "Running"}}" data-label-stopped="{{T "Stopped"}}">{{if .Running}}{{T "Running"}}{{else}}{{T "Stopped"}}{{end}}</span>
+      <span class="bwr-state-hint muted small">{{TF "%d platform tabs" (len .Tabs)}}</span>
     </div>
-    {{end}}
-  </div>
-  <div class="bwr-toolbar">
-    <div class="bwr-controls">
-      <div class="bwr-state-wrap">
-        <span class="bwr-zone-label">{{T "Browser status"}}</span>
-        <span class="chip {{if .Running}}ok{{end}}" data-browser-state data-label-running="{{T "Running"}}" data-label-stopped="{{T "Stopped"}}">{{if .Running}}{{T "Running"}}{{else}}{{T "Stopped"}}{{end}}</span>
-      </div>
-      <div class="bwr-actions">
-        {{if .Live}}
-        <button type="button" class="secondary small" data-vnc-toggle aria-expanded="false" aria-controls="vnc-panel" data-label-open="{{T "Watch screen"}}" data-label-close="{{T "Hide screen"}}">{{T "Watch screen"}}</button>
-        {{end}}
-        <form method="post" action="/settings/browser/close" data-browser>
-          <button type="submit" class="ghost danger small" data-browser-close{{if not .Running}} disabled{{end}} title="{{T "Close Chrome. It opens again for the next login, or a platform's tab above"}}">{{T "Close browser"}}</button>
-        </form>
-      </div>
+    <div class="bwr-actions">
+      {{if .Live}}
+      <button type="button" class="secondary small bwr-watch-btn" data-vnc-toggle aria-expanded="false" aria-controls="vnc-panel" data-label-open="{{T "Watch screen"}}" data-label-close="{{T "Hide screen"}}"><svg class="i" aria-hidden="true"><use href="#i-monitor"/></svg><span data-vnc-toggle-label>{{T "Watch screen"}}</span></button>
+      {{end}}
+      <form method="post" action="/settings/browser/close" data-browser>
+        <button type="submit" class="ghost danger small" data-browser-close{{if not .Running}} disabled{{end}} title="{{T "Close Chrome. It opens again for the next login, or a platform's tab above"}}">{{T "Close browser"}}</button>
+      </form>
     </div>
-    {{$hasOTP := false}}{{range .Tabs}}{{if .HasOTP}}{{$hasOTP = true}}{{end}}{{end}}
-    {{if $hasOTP}}
-    <div class="bwr-otp-strip">
-      <span class="bwr-zone-label">{{T "2FA codes"}}</span>
-      <div class="bwr-otp-list">
-        {{range .Tabs}}{{if .HasOTP}}
-        <div class="otp-live otp-live-inline" data-otp-live data-otp-platform="{{.Name}}" data-otp-field="{{.OTPField}}" data-otp-remaining="{{.OTPRemaining}}" data-otp-period="30">
-          {{template "pf" .Name}}
-          <code class="otp-code" data-otp-code>{{.OTPCode}}</code>
-          <span class="otp-timer" data-otp-timer>{{.OTPRemaining}}s</span>
-          <span class="otp-track" aria-hidden="true"><i class="otp-bar" data-otp-bar></i></span>
-          <div class="otp-acts">
-            <button type="button" class="secondary small otp-copy" data-otp-copy data-label-idle="{{T "Copy code"}}" data-label-copied="{{T "Copied"}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span>{{T "Copy code"}}</span></button>
-            <button type="button" class="secondary small otp-fill" data-otp-fill title="{{T "Paste this 6-digit code into the focused field in the login browser"}}">{{T "Fill in browser"}}</button>
-          </div>
-        </div>
-        {{end}}{{end}}
-      </div>
-    </div>
-    {{end}}
-    {{if .Live}}
-    <div class="bwr-clipboard">
-      <span class="bwr-zone-label">{{T "Clipboard"}}</span>
-      <div class="bwr-clip-controls">
-        <input type="text" class="bwr-clip-input" data-vnc-clip-input placeholder="{{T "Text to paste into browser, or copied text from browser"}}" aria-label="{{T "Clipboard"}}" autocomplete="off" spellcheck="false">
-        <div class="bwr-clip-btns">
-          <button type="button" class="secondary small" data-vnc-paste>{{T "Paste to browser"}}</button>
-          <button type="button" class="secondary small" data-vnc-copy>{{T "Copy from browser"}}</button>
-        </div>
-      </div>
-      <span class="bwr-clip-status muted small" data-vnc-clip-status role="status" aria-live="polite"></span>
-    </div>
-    {{end}}
   </div>
   <p class="bwr-info" role="status" aria-live="polite" hidden></p>
   <p class="bwr-err" role="alert" hidden></p>
@@ -226,6 +172,74 @@
       </div>
     </div>
   </div>
+  {{end}}
+  {{$hasOTP := false}}{{range .Tabs}}{{if .HasOTP}}{{$hasOTP = true}}{{end}}{{end}}
+  {{if or $hasOTP .Live}}
+  <div class="bwr-toolbar">
+    {{if $hasOTP}}
+    <div class="bwr-otp-strip">
+      <div class="bwr-zone-head">
+        <span class="bwr-zone-label"><svg class="i" aria-hidden="true"><use href="#i-shield"/></svg><span>{{T "2FA codes"}}</span></span>
+        <span class="bwr-zone-hint muted small">{{T "Click a code to copy, or fill it into the focused browser input."}}</span>
+      </div>
+      <div class="bwr-otp-list">
+        {{range .Tabs}}{{if .HasOTP}}
+        <div class="otp-live otp-live-inline" data-otp-live data-otp-platform="{{.Name}}" data-otp-field="{{.OTPField}}" data-otp-remaining="{{.OTPRemaining}}" data-otp-period="30">
+          <div class="otp-card-head">{{template "pf" .Name}}<span class="otp-timer" data-otp-timer>{{.OTPRemaining}}s</span></div>
+          <div class="otp-card-code"><code class="otp-code" data-otp-code title="{{T "Copy code"}}">{{.OTPCode}}</code><span class="otp-track" aria-hidden="true"><i class="otp-bar" data-otp-bar></i></span></div>
+          <div class="otp-acts">
+            <button type="button" class="secondary small otp-copy" data-otp-copy data-label-idle="{{T "Copy code"}}" data-label-copied="{{T "Copied"}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span>{{T "Copy code"}}</span></button>
+            <button type="button" class="secondary small otp-fill" data-otp-fill title="{{T "Paste this 6-digit code into the focused field in the login browser"}}">{{T "Fill in browser"}}</button>
+          </div>
+        </div>
+        {{end}}{{end}}
+      </div>
+    </div>
+    {{end}}
+    {{if .Live}}
+    <div class="bwr-clipboard">
+      <div class="bwr-zone-head">
+        <span class="bwr-zone-label"><svg class="i" aria-hidden="true"><use href="#i-terminal"/></svg><span>{{T "Clipboard"}}</span></span>
+        <span class="bwr-clip-status muted small" data-vnc-clip-status role="status" aria-live="polite"></span>
+      </div>
+      <div class="bwr-clip-controls">
+        <input type="text" class="bwr-clip-input" data-vnc-clip-input placeholder="{{T "Text to paste into browser, or copied text from browser"}}" aria-label="{{T "Clipboard"}}" autocomplete="off" spellcheck="false">
+        <div class="bwr-clip-btns">
+          <button type="button" class="secondary small" data-vnc-paste>{{T "Paste to browser"}}</button>
+          <button type="button" class="secondary small" data-vnc-copy>{{T "Copy from browser"}}</button>
+        </div>
+      </div>
+    </div>
+    {{end}}
+  </div>
+  {{end}}
+  <div class="bwr-platforms-sec">
+    <div class="bwr-section-head">
+      <span class="bwr-zone-label">{{T "Platform tabs"}}</span>
+      <span class="muted small">{{T "Bring a platform's tab forward or trigger an immediate sign-in"}}</span>
+    </div>
+    <div class="bwr-platform-list">
+      {{range .Tabs}}
+      <div class="bwr-item bwr-platform-row">
+        <div class="bwr-platform-info">
+          {{template "pf" .Name}}
+          <div class="bwr-platform-status">{{with .Login}}{{template "signin" .}}{{else}}<span class="chip">{{T "Not configured"}}</span>{{end}}</div>
+        </div>
+        <div class="bwr-platform-acts">
+          <form method="post" action="/settings/browser/show" class="bwr-tab" data-browser>
+            <input type="hidden" name="platform" value="{{.Name}}">
+            <button type="submit" class="secondary small" title="{{T "Bring its tab to the front, opening the browser if it's closed"}}"><svg class="i" aria-hidden="true"><use href="#i-browser"/></svg><span>{{T "Switch tab"}}</span></button>
+          </form>
+          <form method="post" action="/settings/browser/signin" class="bwr-signin-form" data-browser-signin data-platform="{{.Name}}">
+            <input type="hidden" name="platform" value="{{.Name}}">
+            <button type="submit" class="ghost small" title="{{T "Clear any backoff and sign in to this platform right now"}}" data-label-idle="{{T "Sign in now"}}" data-label-busy="{{T "Signing in…"}}"{{if .SigningIn}} disabled{{end}}>{{if .SigningIn}}{{T "Signing in…"}}{{else}}{{T "Sign in now"}}{{end}}</button>
+          </form>
+        </div>
+      </div>
+      {{end}}
+    </div>
+  </div>
+  {{if .Live}}
   <p class="panel-foot muted small">{{T "Live screen viewing is off by default. Click Watch screen whenever you want to inspect the browser or finish a login, and Hide screen when done."}}</p>
   <script type="module" src="{{static "vncview.js"}}"></script>
   {{else}}
@@ -243,7 +257,7 @@
       {{range huntPresets}}<label class="check" title="{{huntWeights .}}"><input type="radio" name="preset" value="{{.Key}}"{{if eq .Key $.Data.HuntPreset}} checked{{end}}> {{T .Label}}</label>{{end}}</fieldset>
     <button type="submit" class="small">{{T "Save and rescore"}}</button>
   </form>
-  <ul class="panel-body presets muted small">
+  <ul class="presets muted small">
     {{range huntPresets}}<li><b>{{T .Label}}</b>: {{huntWeights .}}</li>{{end}}
   </ul>
   <p class="panel-foot">{{T "Saving rescores every program at once."}} <a class="link" href="/methodology#huntscore">{{T "How HuntScore is scored"}}</a></p>
