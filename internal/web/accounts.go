@@ -53,6 +53,7 @@ type accountGroup struct {
 	State, StateKey   string
 	SavedMethod       string
 	Modes             []accountMode
+	TOTP              []accountField
 	Website, Advanced []accountField
 	WebsiteSet        bool
 	AdvancedOpen      bool

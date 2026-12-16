@@ -117,6 +117,10 @@ func TestCheckAnswersForTheJoinedPicture(t *testing.T) {
 			cfg:  Config{CyberBay: CyberBay{Token: Secret("tok-abc")}},
 		},
 		{
+			name: "CyberBay token with TOTP",
+			cfg:  Config{CyberBay: CyberBay{Token: Secret("tok-abc"), TOTPSecret: Secret("JBSWY3DPEHPK3PXP")}},
+		},
+		{
 			name: "CyberBay complete login",
 			cfg:  Config{CyberBay: CyberBay{Email: "hunter@example.com", Password: Secret("p"), TOTPSecret: Secret("x")}},
 		},

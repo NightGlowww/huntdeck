@@ -5,6 +5,7 @@ import (
 	"errors"
 	"image"
 	"image/color"
+	"image/draw"
 	"image/jpeg"
 	"image/png"
 	"strings"
@@ -156,6 +157,44 @@ func TestParseQRImage(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("full-window screenshot with small modal QR", func(t *testing.T) {
+		bm, err := qrcode.NewQRCodeWriter().Encode(uri, gozxing.BarcodeFormat_QR_CODE, 96, 96, map[gozxing.EncodeHintType]any{
+			gozxing.EncodeHintType_MARGIN: 1,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		canvas := image.NewRGBA(image.Rect(0, 0, 1440, 900))
+		// Grey backdrop like a dimmed modal screen
+		draw.Draw(canvas, canvas.Bounds(), image.NewUniform(color.RGBA{R: 110, G: 114, B: 122, A: 255}), image.Point{}, draw.Src)
+		// White centered modal dialog
+		modal := image.Rect(470, 200, 970, 720)
+		draw.Draw(canvas, modal, image.White, image.Point{}, draw.Src)
+		// Small 96x96 QR inside the lower-center of the modal
+		qx, qy := 672, 530
+		qb := bm.Bounds()
+		for y := qb.Min.Y; y < qb.Max.Y; y++ {
+			for x := qb.Min.X; x < qb.Max.X; x++ {
+				if bm.Get(x, y) {
+					canvas.Set(qx+x-qb.Min.X, qy+y-qb.Min.Y, color.Black)
+				} else {
+					canvas.Set(qx+x-qb.Min.X, qy+y-qb.Min.Y, color.White)
+				}
+			}
+		}
+		var buf bytes.Buffer
+		if err := png.Encode(&buf, canvas); err != nil {
+			t.Fatal(err)
+		}
+		p, err := ParseQRImage(&buf)
+		if err != nil {
+			t.Fatalf("ParseQRImage full-window modal failed: %v", err)
+		}
+		if p.Secret != "JBSWY3DPEHPK3PXP" {
+			t.Fatalf("parsed secret mismatch, got len %d", len(p.Secret))
+		}
+	})
 
 	t.Run("non-QR image returns error", func(t *testing.T) {
 		blank := image.NewRGBA(image.Rect(0, 0, 64, 64))

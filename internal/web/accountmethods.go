@@ -86,6 +86,10 @@ func (g *accountGroup) prepareMethods(draft *accountDraft) {
 			g.AdvancedOpen = g.AdvancedOpen || f.ErrorKey != ""
 			continue
 		}
+		if !optionalWebsite(g.Key) && strings.HasSuffix(f.Name, "_TOTP_SECRET") {
+			g.TOTP = append(g.TOTP, f)
+			continue
+		}
 		if mode == "login" && optionalWebsite(g.Key) {
 			g.Website = append(g.Website, f)
 			g.WebsiteSet = g.WebsiteSet || f.Set || f.Unreadable || f.ErrorKey != ""
@@ -131,7 +135,7 @@ func applyConnectionMethod(r *http.Request, fields []overrides.FieldState, group
 			}
 			continue
 		}
-		if mode == "" || mode == method || (mode == "login" && optionalWebsite(group) && method == "api") {
+		if mode == "" || mode == method || (mode == "login" && optionalWebsite(group) && method == "api") || (!optionalWebsite(group) && method != "public" && strings.HasSuffix(f.Name, "_TOTP_SECRET")) {
 			continue
 		}
 		if f.Set || f.Unreadable {

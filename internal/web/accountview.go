@@ -82,7 +82,7 @@ func (s *server) populateAccountGroupOTPs(ctx context.Context, groups []accountG
 	}
 	hasTOTP := false
 	for i := range groups {
-		if slicesHasConfiguredTOTP(groups[i].Fields) || slicesHasConfiguredTOTP(groups[i].Website) {
+		if slicesHasConfiguredTOTP(groups[i].Fields) || slicesHasConfiguredTOTP(groups[i].TOTP) || slicesHasConfiguredTOTP(groups[i].Website) {
 			hasTOTP = true
 			break
 		}
@@ -109,6 +109,7 @@ func (s *server) populateAccountGroupOTPs(ctx context.Context, groups []accountG
 	}
 	for i := range groups {
 		applyFieldOTPs(groups[i].Fields, byField)
+		applyFieldOTPs(groups[i].TOTP, byField)
 		applyFieldOTPs(groups[i].Website, byField)
 		for j := range groups[i].Modes {
 			applyFieldOTPs(groups[i].Modes[j].Fields, byField)

@@ -45,6 +45,14 @@ type browserData struct {
 	Live    bool // VNC is on: the screen shows on the page
 	Running bool
 	Tabs    []browserTabRow
+	OTPs    []browserOTPRow
+}
+
+type browserOTPRow struct {
+	Name         string
+	OTPField     string
+	OTPCode      string
+	OTPRemaining int
 }
 
 type browserTabRow struct {
@@ -72,9 +80,11 @@ func (s *server) browserTab(rows []platformRow) *browserData {
 	default:
 		return nil
 	}
+	var snaps []overrides.TOTPSnapshot
 	var otpByPlatform map[string]overrides.TOTPSnapshot
 	if !s.ReadOnly && s.Accounts != nil {
-		if snaps, err := s.Accounts.TOTPCodes(context.Background(), time.Now()); err == nil && len(snaps) > 0 {
+		if got, err := s.Accounts.TOTPCodes(context.Background(), time.Now()); err == nil && len(got) > 0 {
+			snaps = got
 			otpByPlatform = make(map[string]overrides.TOTPSnapshot, len(snaps))
 			for _, snap := range snaps {
 				if mf, ok := config.ManagedField(snap.Field); ok {
@@ -83,6 +93,7 @@ func (s *server) browserTab(rows []platformRow) *browserData {
 			}
 		}
 	}
+	seenOTP := make(map[string]bool, len(otpByPlatform))
 	for _, name := range tabs {
 		row := browserTabRow{Name: name, SigningIn: s.isSigningIn(name)}
 		if snap, ok := otpByPlatform[name]; ok {
@@ -90,6 +101,13 @@ func (s *server) browserTab(rows []platformRow) *browserData {
 			row.OTPField = snap.Field
 			row.OTPCode = snap.Formatted
 			row.OTPRemaining = snap.Remaining
+			d.OTPs = append(d.OTPs, browserOTPRow{
+				Name:         name,
+				OTPField:     snap.Field,
+				OTPCode:      snap.Formatted,
+				OTPRemaining: snap.Remaining,
+			})
+			seenOTP[name] = true
 		}
 		if i := slices.IndexFunc(rows, func(r platformRow) bool { return r.Name == name }); i >= 0 {
 			for j := range rows[i].SignIn {
@@ -101,6 +119,19 @@ func (s *server) browserTab(rows []platformRow) *browserData {
 			}
 		}
 		d.Tabs = append(d.Tabs, row)
+	}
+	for _, snap := range snaps {
+		mf, ok := config.ManagedField(snap.Field)
+		if !ok || seenOTP[mf.Group] {
+			continue
+		}
+		d.OTPs = append(d.OTPs, browserOTPRow{
+			Name:         mf.Group,
+			OTPField:     snap.Field,
+			OTPCode:      snap.Formatted,
+			OTPRemaining: snap.Remaining,
+		})
+		seenOTP[mf.Group] = true
 	}
 	return d
 }

@@ -173,7 +173,7 @@
     </div>
   </div>
   {{end}}
-  {{$hasOTP := false}}{{range .Tabs}}{{if .HasOTP}}{{$hasOTP = true}}{{end}}{{end}}
+  {{$hasOTP := gt (len .OTPs) 0}}
   {{if or $hasOTP .Live}}
   <div class="bwr-toolbar">
     {{if $hasOTP}}
@@ -183,7 +183,7 @@
         <span class="bwr-zone-hint muted small">{{T "Click a code to copy, or fill it into the focused browser input."}}</span>
       </div>
       <div class="bwr-otp-list">
-        {{range .Tabs}}{{if .HasOTP}}
+        {{range .OTPs}}
         <div class="otp-live otp-live-inline" data-otp-live data-otp-platform="{{.Name}}" data-otp-field="{{.OTPField}}" data-otp-remaining="{{.OTPRemaining}}" data-otp-period="30">
           <div class="otp-card-head">{{template "pf" .Name}}<span class="otp-timer" data-otp-timer>{{.OTPRemaining}}s</span></div>
           <div class="otp-card-code"><code class="otp-code" data-otp-code title="{{T "Copy code"}}">{{.OTPCode}}</code><span class="otp-track" aria-hidden="true"><i class="otp-bar" data-otp-bar></i></span></div>
@@ -192,7 +192,7 @@
             <button type="button" class="secondary small otp-fill" data-otp-fill title="{{T "Paste this 6-digit code into the focused field in the login browser"}}">{{T "Fill in browser"}}</button>
           </div>
         </div>
-        {{end}}{{end}}
+        {{end}}
       </div>
     </div>
     {{end}}

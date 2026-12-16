@@ -229,7 +229,20 @@ func TestConnectionChangesPreserveOtherCredentialsAndLimits(t *testing.T) {
 	if cfg.GObugfree.Token.Reveal() != "saved-token" || cfg.GObugfree.Password.Reveal() != "saved-password" || cfg.GObugfree.Email != "saved@example.com" || cfg.GObugfree.Rate != 3 {
 		t.Fatal("changing request limits lost another stored login method")
 	}
-	// Only an explicit switch removes the previously selected credentials.
+	// Switching between authenticated connection methods preserves *_TOTP_SECRET.
+	if err := saved.Save(ctx, map[string]*string{"GBF_TOTP_SECRET": value("JBSWY3DPEHPK3PXP")}); err != nil {
+		t.Fatal(err)
+	}
+	form.Set("connection_method", "api")
+	res, _ = e.do(e.client(), http.MethodPost, "/settings/accounts", form, nil)
+	if res.StatusCode != http.StatusSeeOther {
+		t.Fatalf("switch to api: %d", res.StatusCode)
+	}
+	cfg, err = saved.Config(ctx)
+	if err != nil || cfg.GObugfree.TOTPSecret.Reveal() != "JBSWY3DPEHPK3PXP" {
+		t.Fatalf("switching to api cleared GBF_TOTP_SECRET: err=%v set=%v", err, cfg.GObugfree.TOTPSecret != "")
+	}
+	// Only switching to public access removes every authentication method including 2FA.
 	form.Set("connection_method", "public")
 	res, _ = e.do(e.client(), http.MethodPost, "/settings/accounts", form, nil)
 	if res.StatusCode != http.StatusSeeOther {

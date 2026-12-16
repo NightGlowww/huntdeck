@@ -884,7 +884,7 @@ func Check(cfg Config) error {
 	if b := cfg.Bugcrowd; (b.Email == "") != (b.Password == "") {
 		errs = append(errs, errors.New("BC_EMAIL and BC_PASSWORD must be set together"))
 	}
-	if b := cfg.Bugcrowd; b.TOTPSecret != "" && b.Email == "" {
+	if b := cfg.Bugcrowd; b.TOTPSecret != "" && b.Email == "" && b.Session == "" {
 		errs = append(errs, errors.New("BC_TOTP_SECRET needs BC_EMAIL and BC_PASSWORD"))
 	}
 	if i := cfg.Intigriti; (i.Email == "") != (i.Password == "") {
@@ -899,19 +899,19 @@ func Check(cfg Config) error {
 	if y := cfg.YesWeHack; (y.Email == "") != (y.Password == "") {
 		errs = append(errs, errors.New("YWH_EMAIL and YWH_PASSWORD must be set together"))
 	}
-	if y := cfg.YesWeHack; y.TOTPSecret != "" && y.Email == "" {
+	if y := cfg.YesWeHack; y.TOTPSecret != "" && y.Email == "" && y.Token == "" {
 		errs = append(errs, errors.New("YWH_TOTP_SECRET needs YWH_EMAIL and YWH_PASSWORD"))
 	}
 	if v := cfg.VulBox; (v.Account == "") != (v.Password == "") {
 		errs = append(errs, errors.New("VB_ACCOUNT and VB_PASSWORD must be set together"))
 	}
-	if v := cfg.VulBox; v.TOTPSecret != "" && v.Account == "" {
+	if v := cfg.VulBox; v.TOTPSecret != "" && v.Account == "" && v.Session == "" {
 		errs = append(errs, errors.New("VB_TOTP_SECRET needs VB_ACCOUNT and VB_PASSWORD"))
 	}
 	if g := cfg.GObugfree; (g.Email == "") != (g.Password == "") {
 		errs = append(errs, errors.New("GBF_EMAIL and GBF_PASSWORD must be set together"))
 	}
-	if g := cfg.GObugfree; g.TOTPSecret != "" && g.Email == "" {
+	if g := cfg.GObugfree; g.TOTPSecret != "" && g.Email == "" && g.Token == "" {
 		errs = append(errs, errors.New("GBF_TOTP_SECRET needs GBF_EMAIL and GBF_PASSWORD"))
 	}
 	if i := cfg.Inspectiv; (i.Email == "") != (i.Password == "") {
@@ -920,7 +920,7 @@ func Check(cfg Config) error {
 	if c := cfg.CyberBay; (c.Email == "") != (c.Password == "") {
 		errs = append(errs, errors.New("CB_EMAIL and CB_PASSWORD must be set together"))
 	}
-	if c := cfg.CyberBay; c.TOTPSecret != "" && c.Email == "" {
+	if c := cfg.CyberBay; c.TOTPSecret != "" && c.Email == "" && c.Token == "" {
 		errs = append(errs, errors.New("CB_TOTP_SECRET needs CB_EMAIL and CB_PASSWORD"))
 	}
 	return errors.Join(errs...)

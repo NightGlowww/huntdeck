@@ -99,7 +99,7 @@
       if (targetCard && workbench?.contains(targetCard)) selectCard(targetCard.id.slice("acct-".length));
       for (let parent = target.parentElement; parent; parent = parent.parentElement) {
         if (parent.tagName === "DETAILS") parent.open = true;
-        if (parent.hasAttribute("data-connection-panel")) { parent.hidden = false; for (const field of parent.querySelectorAll("input, select, textarea")) field.disabled = false; }
+        if (parent.hasAttribute("data-connection-panel") || parent.hasAttribute("data-totp-panel")) { parent.hidden = false; for (const field of parent.querySelectorAll("input, select, textarea, button")) field.disabled = false; }
       }
       history.replaceState(history.state, "", location.pathname + location.search + destination.hash);
       target.scrollIntoView({ block: "center", behavior: "instant" }); target.focus({ preventScroll: true });
@@ -115,6 +115,12 @@
           const active = panel.dataset.connectionPanel === method?.value;
           panel.hidden = !active;
           for (const field of panel.querySelectorAll("input, select, textarea, button")) field.disabled = !active;
+        }
+        const totpPanel = form.querySelector("[data-totp-panel]");
+        if (totpPanel) {
+          const hideTOTP = method?.value === "public";
+          totpPanel.hidden = hideTOTP;
+          for (const field of totpPanel.querySelectorAll("input, select, textarea, button")) field.disabled = hideTOTP;
         }
       };
       if (method) { updateMethod(); method.addEventListener("change", updateMethod, { signal }); }

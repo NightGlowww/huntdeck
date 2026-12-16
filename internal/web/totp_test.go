@@ -87,7 +87,7 @@ func TestTOTPEndpointAndAccountGroupOTPs(t *testing.T) {
 		t.Errorf("no-accounts GET /settings/totp = %d, want 404", res.StatusCode)
 	}
 
-	// Verify populateAccountGroupOTPs populates Website (HackerOne) and Modes (Bugcrowd).
+	// Verify populateAccountGroupOTPs populates Website (HackerOne) and TOTP (Bugcrowd).
 	s := &server{Accounts: saved}
 	fields, err := saved.Fields(ctx)
 	if err != nil {
@@ -114,18 +114,16 @@ func TestTOTPEndpointAndAccountGroupOTPs(t *testing.T) {
 			gotH1 = f
 		}
 	}
-	for _, m := range groups[1].Modes {
-		for _, f := range m.Fields {
-			if f.Name == "BC_TOTP_SECRET" {
-				gotBC = f
-			}
+	for _, f := range groups[1].TOTP {
+		if f.Name == "BC_TOTP_SECRET" {
+			gotBC = f
 		}
 	}
 	if gotH1.OTPCode == "" || gotH1.OTPPlatform != "hackerone" || gotH1.OTPRemaining < 1 || gotH1.OTPRemaining > 30 {
 		t.Errorf("HackerOne Website OTP not populated: %+v", gotH1)
 	}
 	if gotBC.OTPCode == "" || gotBC.OTPPlatform != "bugcrowd" || gotBC.OTPRemaining < 1 || gotBC.OTPRemaining > 30 {
-		t.Errorf("Bugcrowd Mode OTP not populated: %+v", gotBC)
+		t.Errorf("Bugcrowd TOTP not populated: %+v", gotBC)
 	}
 	if strings.Contains(gotH1.OTPCode, h1Secret) || strings.Contains(gotBC.OTPCode, bcSecret) {
 		t.Fatal("accountField OTPCode exposed secret")

@@ -308,9 +308,9 @@ func buildPlatforms(cfg config.Config, host *weblogin.Host) ([]configured, error
 		o.Jar = jar
 		if cb.Email != "" {
 			o.WebHost, o.LoginState = host, loginState
-			if host != nil {
-				host.Register(cyberbay.Name, cyberbay.WebHome, jar)
-			}
+		}
+		if host != nil && (cb.Email != "" || cb.TOTPSecret != "") {
+			host.Register(cyberbay.Name, cyberbay.WebHome, jar)
 		}
 		c, err := cyberbay.New(o)
 		if err != nil {

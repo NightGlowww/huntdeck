@@ -132,7 +132,83 @@ func ParseQRImage(r io.Reader) (Parsed, error) {
 			return ParseInput(res.GetText())
 		}
 	}
+	// Fallback for full-window screenshots containing a small modal QR code:
+	// crop center and lower-center regions and nearest-neighbor upscale small crops.
+	for _, cropImg := range modalCropCandidates(img) {
+		cw := cropImg.Bounds().Dx()
+		scales := []int{1}
+		if cw > 0 && cw < 400 {
+			scales = []int{2, 3, 1}
+		}
+		for _, scale := range scales {
+			scaled := scaleNearest(cropImg, scale)
+			for _, candidate := range []image.Image{
+				scaled,
+				padWhiteBorder(scaled, qrQuietZonePx),
+				invertWithWhiteBorder(scaled, qrQuietZonePx),
+			} {
+				bmp, err := gozxing.NewBinaryBitmapFromImage(candidate)
+				if err != nil {
+					continue
+				}
+				reader.Reset()
+				res, err := reader.Decode(bmp, hints)
+				if err == nil && res != nil {
+					return ParseInput(res.GetText())
+				}
+			}
+		}
+	}
 	return Parsed{}, errors.New("totp: could not find a valid QR code in image")
+}
+
+func modalCropCandidates(src image.Image) []image.Image {
+	b := src.Bounds()
+	w, h := b.Dx(), b.Dy()
+	if w < 120 || h < 120 {
+		return nil
+	}
+	type box struct{ x0, y0, x1, y1 float64 }
+	boxes := []box{
+		{0.20, 0.20, 0.80, 0.80}, // center 60%
+		{0.30, 0.30, 0.70, 0.70}, // center 40%
+		{0.25, 0.35, 0.75, 0.88}, // lower-center modal region
+	}
+	out := make([]image.Image, 0, len(boxes))
+	for _, bx := range boxes {
+		rx0 := b.Min.X + int(float64(w)*bx.x0)
+		ry0 := b.Min.Y + int(float64(h)*bx.y0)
+		rx1 := b.Min.X + int(float64(w)*bx.x1)
+		ry1 := b.Min.Y + int(float64(h)*bx.y1)
+		rect := image.Rect(rx0, ry0, rx1, ry1).Intersect(b)
+		if rect.Dx() < 40 || rect.Dy() < 40 {
+			continue
+		}
+		crop := image.NewRGBA(image.Rect(0, 0, rect.Dx(), rect.Dy()))
+		draw.Draw(crop, crop.Bounds(), src, rect.Min, draw.Src)
+		out = append(out, crop)
+	}
+	return out
+}
+
+func scaleNearest(src image.Image, factor int) image.Image {
+	if factor <= 1 {
+		return src
+	}
+	b := src.Bounds()
+	w, h := b.Dx(), b.Dy()
+	dst := image.NewRGBA(image.Rect(0, 0, w*factor, h*factor))
+	for y := range h {
+		for x := range w {
+			c := src.At(b.Min.X+x, b.Min.Y+y)
+			for dy := range factor {
+				for dx := range factor {
+					dst.Set(x*factor+dx, y*factor+dy, c)
+				}
+			}
+		}
+	}
+	return dst
 }
 
 func padWhiteBorder(src image.Image, border int) image.Image {

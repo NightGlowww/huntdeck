@@ -368,4 +368,12 @@ func TestBrowserTabPopulatesOTP(t *testing.T) {
 	if bd.Tabs[1].HasOTP {
 		t.Errorf("fake tab unexpectedly has OTP: %+v", bd.Tabs[1])
 	}
+	// Extra configured TOTP platforms not present in Browser.Tabs still appear in bd.OTPs.
+	if err := saved.Save(ctx, map[string]*string{"CB_TOKEN": strPtr("tok-cb"), "CB_TOTP_SECRET": strPtr(secret)}); err != nil {
+		t.Fatal(err)
+	}
+	bd = s.browserTab(nil)
+	if len(bd.OTPs) != 2 || bd.OTPs[0].Name != "hackerone" || bd.OTPs[1].Name != "cyberbay" {
+		t.Fatalf("browserTab OTPs = %+v, want [hackerone, cyberbay]", bd.OTPs)
+	}
 }
