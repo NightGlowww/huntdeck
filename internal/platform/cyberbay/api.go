@@ -272,6 +272,7 @@ func isDigits(s string) bool {
 // Caller must hold c.authMu.
 func (c *Client) directSignInLocked(ctx context.Context) error {
 	cc, loginID := splitLoginID(c.email)
+	// #nosec G117 -- the password is required in the outbound sign-in body, never logged or returned.
 	payload, err := json.Marshal(signInReq{
 		PhoneCountryCode: cc,
 		LoginID:          loginID,

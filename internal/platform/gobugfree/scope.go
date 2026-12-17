@@ -681,10 +681,6 @@ func joinNotes(notes ...string) string {
 	return strings.Join(out, " — ")
 }
 
-func normalizeAssetType(kind, ident string) string {
-	return normalizeAssetTypeWithHint(kind, ident, "", "")
-}
-
 func normalizeAssetTypeWithHint(kind, ident, prefixNote, parenNote string) string {
 	low := strings.ToLower(strings.TrimSpace(kind))
 	switch low {

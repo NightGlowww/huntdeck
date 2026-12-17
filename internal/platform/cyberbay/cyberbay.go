@@ -472,7 +472,8 @@ func looksLikeCookieAssignment(s string) bool {
 	name := s[:eq]
 	for i := 0; i < len(name); i++ {
 		ch := name[i]
-		if !((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '_' || ch == '-') {
+		valid := (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '_' || ch == '-'
+		if !valid {
 			return false
 		}
 	}
