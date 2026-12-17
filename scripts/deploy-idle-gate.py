@@ -171,12 +171,12 @@ if tool=="ssh":
         if os.environ["GATE_URL"] not in command: sys.exit(98)
         print("all checks passed");sys.exit(0)
     if "scripts/bench.sh" in command:
-        if "base="+os.environ["GATE_URL"] not in command: sys.exit(98)
-        print("every route answered, inside its budget");sys.exit(0)
+        event("duplicate-bench");sys.exit(98)
     if "[ -d " in command: sys.exit(1)
     if "scripts/perf-snapshot.sh" in command:
         if "base="+os.environ["GATE_URL"] not in command: sys.exit(98)
-        sys.exit(0)
+        event("snapshot")
+        print("every route answered, inside its budget");sys.exit(0)
     if "sleep 6" in command or "ls -t perf/" in command: sys.exit(0)
     print("unhandled fake remote command",file=sys.stderr);sys.exit(98)
 sys.exit(99)
@@ -236,6 +236,8 @@ def main():
                     valid = (completed.returncode == 0) == idle and calls.count("up") == int(idle) and "build" in calls
                     if idle:
                         valid = valid and "status" in calls and calls.index("build") < calls.index("status") < calls.index("up")
+                        valid = valid and calls.count("snapshot") == 1 and "duplicate-bench" not in calls
+                        valid = valid and "every route answered, inside its budget" in output
                     else:
                         valid = valid and "refusing to recreate HuntDeck:" in output
                     valid = valid and SECRET not in output and TOKEN not in output

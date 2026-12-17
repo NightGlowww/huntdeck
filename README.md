@@ -111,6 +111,9 @@ preferably over HTTPS. Manage allowed hostnames and the optional access
 password in Settings › Application › Access & security. See
 [Security](#security).
 
+The repository's [push checks](docs/deploy.md#what-a-push-checks) select tests
+by changed files and skip deployment for CI-only and test-only pushes.
+
 Updating this fork: `git pull && docker compose up -d --build`. The database
 upgrades in place after a backup. Existing feature configuration is imported
 once; later changes belong in the application rather than `.env`.

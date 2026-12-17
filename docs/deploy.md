@@ -72,6 +72,26 @@ encrypted, not as a second plaintext `.env.bak`.
 The source build for this fork is `docker compose up -d --build`. It uses
 `huntdeck:local`; `docker compose pull` does not install this fork's changes.
 
+### What a push checks
+
+On `main`, `scripts/ci.py` compares the whole push with its previous commit.
+Use `python3 scripts/ci.py --base HEAD~1 --dry-run` from the repository root
+to see the commands and deployment decision for the latest commit.
+
+- Go tests run vet for the affected packages. A migration includes both
+  `internal/db` and `internal/store`. Missing push history triggers a full check.
+- Web test files containing only test functions select those functions. Shared
+  helpers, deleted test files and Web Go code run all Web shards. Template,
+  stylesheet, script and API changes select their corresponding checks.
+- A push limited to tests, fixtures or CI tooling skips deployment. The runner
+  tests changes to the deploy script against fake hosts. Runtime changes in the
+  same push still deploy after checks pass. Version tags and manual deployments
+  retain their explicit release intent.
+
+The `nightly` workflow runs the full audit on code PRs and manual requests.
+It skips PRs limited to illustrations, design notes and other documentation
+outside the tested references.
+
 ### Recreate only after polls finish
 
 Both deploy modes finish building first, then run `scripts/deploy-idle.py`

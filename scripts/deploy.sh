@@ -369,22 +369,18 @@ else
   # The warm-up takes about three seconds after a restart; measuring before it
   # finishes reads the warm-up's own work as the page's cost.
   remote "sleep 6" || true
-  if remote "cd $dir && base=$loopback_url bash scripts/bench.sh --check" >/tmp/hd-bench.$$ 2>&1; then
-    tail -1 /tmp/hd-bench.$$
-  else
-    grep -E "OVER|slower" /tmp/hd-bench.$$ | sed "s/^/  /" || true
-    echo "  (a route is over its budget; this does not fail the deploy. The numbers are
-  taken while the deploy is still running: re-run scripts/bench.sh once it settles
-  before treating one as a regression.)" >&2
-  fi
-  rm -f /tmp/hd-bench.$$
-  # Keep the record too: one file per deploy, the last ten kept, so two
-  # releases can be compared instead of remembered.
+  # perf-snapshot.sh already runs bench.sh --check. Report those same samples
+  # and keep the last ten records for comparison.
   record="perf/$(date +%Y%m%dT%H%M%S).md"
   # The previous record, before this one is written: comparing is the only way a
   # number becomes a signal, and nobody opens perf/ by hand a week later.
   prev=$(remote "cd $dir && ls -t perf/*.md 2>/dev/null | head -1" | tr -d '\r')
-  if remote "cd $dir && mkdir -p perf && base=$loopback_url bash scripts/perf-snapshot.sh -o $record >/dev/null 2>&1 && ls -t perf/*.md | tail -n +11 | xargs -r rm -f"; then
+  if snapshot=$(remote "cd $dir && mkdir -p perf && base=$loopback_url bash scripts/perf-snapshot.sh -o $record >/dev/null 2>&1 && ls -t perf/*.md | tail -n +11 | xargs -r rm -f && cat '$record'"); then
+    if ! grep -E '^every route answered, inside its budget$|^/[^ ]* +[0-9]{3}/.* (OVER|FAIL) |^[0-9]+ route\(s\) (slower than their budget|did not answer)' <<<"$snapshot"; then
+      echo "  benchmark result unavailable; check the performance record" >&2
+    elif [[ "$snapshot" == *"slower than their budget"* ]]; then
+      echo "  (latency alone does not fail a deploy; re-run scripts/bench.sh after the host settles.)" >&2
+    fi
     echo "  record: $dir/$record"
     if [ -n "$prev" ]; then
       # Coverage first: a record that measures fewer routes than the last one is
@@ -393,8 +389,10 @@ else
       # PERF_FEWER_ROUTES_OK=1.
       # Digits only: a stray CR or a banner line over SSH turns [ -lt ] into a
       # status-2 error that aborts the deploy after a successful release.
-      prev_n=$(remote "grep -cE '^/[^ ]+ +200/' '$prev' 2>/dev/null" | tr -dc '0-9' || true)
-      new_n=$(remote "grep -cE '^/[^ ]+ +200/' '$record' 2>/dev/null" | tr -dc '0-9' || true)
+      # Match perf-diff.py: include / and require all three successful hits.
+      sample='^/[^ ]*( +200/[0-9.]+){3} *($|OVER )'
+      prev_n=$(remote "cd $dir && grep -cE '$sample' '$prev' 2>/dev/null" | tr -dc '0-9' || true)
+      new_n=$(grep -cE "$sample" <<<"$snapshot" || true)
       if [ -n "$prev_n" ] && [ -n "$new_n" ] && [ "$new_n" -lt "$prev_n" ]; then
         echo "  this record measures $new_n routes, the previous one $prev_n" >&2
         if [ "${PERF_FEWER_ROUTES_OK:-0}" != "1" ]; then

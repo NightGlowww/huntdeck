@@ -5,6 +5,16 @@ name: nightly
 on:
   pull_request:
     branches: [main]
+    # Keep API, CLI, configuration, MCP and Web reference checks on PRs.
+    paths-ignore:
+      - 'README.md'
+      - 'CHANGELOG.md'
+      - 'LICENSE'
+      - 'analysis/**'
+      - 'docs/design/**'
+      - 'docs/screenshots/**'
+      - 'docs/performance.md'
+      - 'docs/deploy.md'
   workflow_dispatch:
 
 permissions:

@@ -155,6 +155,8 @@ make i18n         # report interface copy the templates still write in English
 make docker       # build the image
 make run          # local server on 127.0.0.1:8080, data in ./data
 scripts/deploy.sh --host <ssh-host> [--mode binary|full] [--dry-run]   # ship a build (docs/deploy.md)
+python3 scripts/ci.py --base HEAD~1 --dry-run   # preview the latest commit's push checks and deployment decision
+python3 -B scripts/ci_test.py                   # verify the push selection rules
 node scripts/ui-audit.mjs --base URL --sizes 390,1280,1400 --out /tmp/ui   # screenshots for a visual check
 HUNTDECK_PERF_DB=/path/to/copy.db go test ./internal/store/ -run TestPerf -v   # time the hot queries on real data
 scripts/bench.sh [--check] [--cold]  # page latencies; --check enforces the budgets, --cold adds a restart's first hits (docs/performance.md)

@@ -32,7 +32,9 @@ below are what it should report.
 
 Two records taken a release apart say what a change cost: `scripts/perf-snapshot.sh`
 writes one file with the pages' numbers, the probes on a database copy and what
-produced them.
+produced them. Deployments use the same three warm requests per route for the
+console summary, saved record and release comparison. With 28 routes, that is
+84 timed requests per deploy, down from 168.
 
 ```sh
 scripts/perf-snapshot.sh -o /tmp/perf.md                 # pages
@@ -48,7 +50,8 @@ neighbour should not block a release); the comparison is the signal to look at.
 
 Coverage is the one thing that does fail a deploy: a record that measures fewer
 routes than the one before it means a page dropped out of the measurement, which
-is a correctness problem and not the host's mood. Dropping a page on purpose
+is a correctness problem and not the host's mood. A route counts when all three
+requests return HTTP 200, including the root page `/`. Dropping a page on purpose
 sets `PERF_FEWER_ROUTES_OK=1`.
 
 ```sh
