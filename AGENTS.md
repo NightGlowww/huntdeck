@@ -109,6 +109,29 @@ once no poll is running.
 
 ## Changing the code
 
+### Linear tracking for NightGlowww/huntdeck
+
+For maintenance of this fork in the owner's workspace, use Linear team
+`Sec-Atlas` (`SEC`), project `HuntDeck` (`P-SEC-22`). The team shares the
+`SEC-*` prefix across projects. Confirm the project before updating an issue.
+
+- Search HuntDeck for the same work first. Reuse a matching issue or create
+  one in this project with the expected outcome and acceptance criteria.
+  Prefix features with `[feat]`, fixes with `[fix]`, performance and maintenance
+  work with `[improvement]`, and releases with `[batch]`. Skip standalone
+  tickets for read-only questions, typos and formatting. Leave historical
+  issues in place.
+- Move active work to `In Progress`. Include the issue key in the commit or
+  PR title and link the change from Linear. Use `In Review` while review or
+  verification is pending. Record blockers on the same issue.
+- Mark work `Done` after verifying its acceptance criteria. Record the change,
+  checks, evidence and remaining gaps. For production work, verify the live
+  version, health and smoke checks. Documentation-only changes need no deploy.
+- For a release, summarize the delivered issues and production checks in a
+  project update. Use a plain `vX.Y.Z` release number and record the commit
+  separately. Keep credentials, private programs and sensitive reports out
+  of Linear and public commit messages.
+
 ### Layout
 
 ```
