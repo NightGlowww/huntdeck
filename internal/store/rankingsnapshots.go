@@ -79,16 +79,17 @@ func (s *Store) RankingEvaluationStatus(ctx context.Context, now time.Time, hori
 	}
 	// Use the score run preserved with each queue. For dates before capture
 	// began, the last chart run must still match every source field below.
+	// Aggregate the chart first so the exclusion runs once per UTC day.
 	const query = `WITH h AS (
  SELECT day,computed_at,model,preset,'' AS source_model,row_count,generation,queue_generation FROM queue_score_sources
  UNION ALL
  SELECT day,computed_at,model,preset,source_model,row_count,generation,NULL FROM ranking_snapshots
  WHERE kind='huntscore' AND day NOT IN (SELECT day FROM queue_score_sources)),
+ chart AS (SELECT day,COUNT(*) AS n,COUNT(*)-COUNT(gate) AS unknown_gate FROM hunt_scores GROUP BY day),
  hs AS (
  SELECT day,COUNT(*) AS n,COUNT(*)-COUNT(gate) AS unknown_gate FROM queue_score_inputs GROUP BY day
  UNION ALL
- SELECT day,COUNT(*),COUNT(*)-COUNT(gate) FROM hunt_scores
- WHERE day NOT IN (SELECT day FROM queue_score_sources) GROUP BY day),
+ SELECT day,n,unknown_gate FROM chart WHERE day NOT IN (SELECT day FROM queue_score_sources)),
  qs AS (SELECT day, COUNT(*) AS n FROM queue_scores GROUP BY day),
  days AS (SELECT day FROM hs UNION SELECT day FROM qs UNION SELECT day FROM ranking_snapshots UNION SELECT day FROM queue_score_sources)
  SELECT d.day, hs.n, qs.n, COALESCE(hs.unknown_gate,0),
