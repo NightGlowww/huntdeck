@@ -61,7 +61,7 @@ jobs:
 
       - name: Deploy idle guard
         if: steps.scope.outputs.gate == 'true'
-        run: python3 scripts/deploy-idle-gate.py
+        run: python3 scripts/deploy-idle-gate.py ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && '--push' || '' }}
 
   deploy:
     needs: [check]

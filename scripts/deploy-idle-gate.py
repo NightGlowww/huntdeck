@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise the real deploy.sh and idle guard, without a host or Docker daemon."""
 
+import argparse
 import http.server
 from contextlib import closing
 import time
@@ -183,7 +184,20 @@ sys.exit(99)
 '''
 
 
+SCENARIOS = (
+    "idle", "active", "shadowed", "status-error", "malformed", "database-error", "container-error",
+    "no-container", "missing-query", "session-error", "read-error", "pending-change", "pending-open",
+    "pending-clear", "legacy-idle", "legacy-empty", "legacy-active", "legacy-shadowed",
+    "migrated-old", "legacy-partial", "legacy-bad-marker", "legacy-broken-db", "legacy-auth-error",
+    "legacy-1.10.7", "legacy-schema81-no-table", "legacy-schema81-no-marker",
+    "legacy-initialized-pre81", "ambiguous-help",
+)
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--push", action="store_true", help="exercise shared guard cases once on a main push")
+    args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="huntdeck-deploy-gate-") as scratch:
         scratch = Path(scratch)
         bindir = scratch / "bin"
@@ -197,7 +211,10 @@ def main():
         thread.start()
         try:
             for mode in ("binary", "full"):
-                for scenario in ("idle", "active", "shadowed", "status-error", "malformed", "database-error", "container-error", "no-container", "missing-query", "session-error", "read-error", "pending-change", "pending-open", "pending-clear", "legacy-idle", "legacy-empty", "legacy-active", "legacy-shadowed", "migrated-old", "legacy-partial", "legacy-bad-marker", "legacy-broken-db", "legacy-auth-error", "legacy-1.10.7", "legacy-schema81-no-table", "legacy-schema81-no-marker", "legacy-initialized-pre81", "ambiguous-help"):
+                # Both modes call recreate_when_idle. Exercise the entire guard
+                # through the production path and check the other caller's wiring.
+                scenarios = ("idle", "shadowed", "status-error") if args.push and mode == "full" else SCENARIOS
+                for scenario in scenarios:
                     work = scratch / (mode + "-" + scenario)
                     (work / "volume").mkdir(parents=True)
                     (work / "remote").mkdir()

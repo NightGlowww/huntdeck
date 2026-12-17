@@ -138,7 +138,11 @@ belongs to the machine invoking it, not to every possible deploy client.
 both modes using a loopback HTTP fixture, SQLite files and fake SSH/Docker tools.
 An idle case must finish the script successfully and call `compose up` once;
 active, hidden-active and failed-observation cases must never call it. The gate
-also rejects credential/cookie output. It runs in CI and through `make gates`.
+also rejects credential/cookie output. Both modes use the same idle guard.
+On a main push that changes the guard or deployment script, `--push` runs all
+28 cases through the production binary path and three through the full build
+path (idle, hidden active poll, failed status request). The default command,
+`make gates` and the full PR audit exercise all 56 cases.
 
 ## Before calling a build a release
 
