@@ -166,6 +166,8 @@ var seedLeftOut = map[string]string{
 	"scan_handoffs":         "what this instance already sent to a scanner",
 	"scan_config":           "this instance is scanner choices",
 	"queue_scores":          "what the queue said here; not shared",
+	"queue_score_sources":   "the exact local score run used by each queue snapshot",
+	"queue_score_inputs":    "private historical scores, eligibility and currencies",
 	"ranking_snapshots":     "provenance of this instance's rankings and preferences; not shared",
 	"api_tokens":            "a secret of the user's; never in a seed",
 	"researcher_stats":      "the user's own researcher stats",

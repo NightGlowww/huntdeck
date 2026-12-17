@@ -251,10 +251,12 @@ of times and preserves the previous complete queue if the source does not settle
 
 `evaluation` distinguishes unavailable metadata from unvalidated evidence. It
 reports current model/preset, raw and paired history days, incompatible/legacy
-days and completed versus still-maturing 90-day windows. A mature window is not a
-validation pass: outcome feeds lack complete negative labels, and available
-amounts are observed-data proxies rather than a cash ledger. The CLI backtest
-reports those coverage limits explicitly.
+days and completed versus still-maturing 90-day windows. `paired_days` counts
+dates with both histories. Only compatible pairs contribute to `immature_days`
+or `mature_cuts`. Each new queue snapshot retains its source scores independently
+of later chart updates. Completing a window makes historical comparison possible.
+The status remains `unvalidated` because outcome feeds cannot establish every
+negative result or provide a complete payout ledger.
 
 ```sh
 huntdeck queue --program bugcrowd/example --one --scanned no --explain

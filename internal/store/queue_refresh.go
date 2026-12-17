@@ -54,7 +54,9 @@ func (s *Store) refreshHuntQueue(ctx context.Context, now time.Time) error {
 		if err != nil {
 			return err
 		}
-		if !coverage.Source.same(currentSource) {
+		// A rebuild can start just before midnight and first read the
+		// following day's scores. Retry with a fresh clock in that case.
+		if !coverage.Source.same(currentSource) || (currentSource != nil && currentSource.Day > now.UTC().Format(time.DateOnly)) {
 			return ErrQueueSourceChanged
 		}
 		if _, err := tx.tx.ExecContext(ctx, "DELETE FROM hunt_queue"); err != nil {

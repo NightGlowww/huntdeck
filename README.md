@@ -34,7 +34,9 @@ copy adds yours.
   statistics, compares bounty amounts within the same platform and currency,
   and explains target-level reward eligibility. The queue evaluates all eligible
   candidates before retaining a program-diverse shortlist; filters and pagination
-  stay consistent across the page, API, CLI and MCP.
+  stay consistent across the page, API, CLI and MCP. Each daily queue snapshot
+  keeps the scores used to build it, even after later polls update the charts.
+  **Ranking overview** shows when the next 90-day observation window ends.
 - **Keep the chosen scope.** Open a recommended target in its exact scope entry,
   review the rules before exporting, and prepare a program/target-scoped scanner
   handoff. Previewing does not start a scan; eligibility is checked again before

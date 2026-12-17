@@ -164,12 +164,16 @@ immediately; Enter searches the complete list. Text exports include all matches,
 independently of the HTML row limit, and copying restores its label/icons on success,
 failure and timeout.
 
-The **Ranking evidence** disclosure stays visible regardless of history length.
-It distinguishes raw snapshots, matched model/preset history, legacy/incompatible
-records and completed versus maturing outcome windows. Counts are not a validation
-verdict. Outcome feeds have incomplete negative labels; descriptive comparisons
-cannot be read as measured personal earnings. Last-build coverage shows every
-candidate evaluated, programs retained, the score floor and capacity truncation.
+**Ranking overview** shows whether history is unavailable, empty, missing
+comparable snapshots, still under observation or ready for comparison. Expand
+it to see how many days have both snapshots, how many 90-day windows have
+completed and when the next one ends in your configured time zone. Only
+same-day snapshots from the same scoring run that match the current models
+and preset qualify. Legacy, unpaired and incompatible days are listed separately.
+Completed windows allow historical comparisons. They cannot establish that
+the ranking increases earnings because outcome feeds have incomplete coverage.
+Last-build coverage shows every candidate evaluated, programs retained, the
+score floor and capacity truncation.
 
 Current eligibility is rechecked on reads: ignored, unavailable, paused or removed
 scope cannot linger in recommendations until the next rebuild. The blocked list

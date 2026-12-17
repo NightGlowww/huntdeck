@@ -60,6 +60,19 @@ func (s *Store) saveHuntScores(ctx context.Context, scores []HuntScore, targets 
 		runs[empty.Day] = &run{meta: empty, ids: map[int64]bool{}}
 	}
 	return s.Write(ctx, func(tx *Tx) error {
+		// Live refreshes replace the current inputs. A poll that started
+		// before midnight must not install yesterday's inputs under today's
+		// already committed source. Check after acquiring the writer.
+		if empty.Day != "" {
+			var superseded bool
+			if err := tx.tx.QueryRowContext(ctx, `SELECT EXISTS(
+ SELECT 1 FROM ranking_snapshots WHERE kind='huntscore' AND day>?)`, empty.Day).Scan(&superseded); err != nil {
+				return fmt.Errorf("check score day: %w", err)
+			}
+			if superseded {
+				return fmt.Errorf("hunt scores: a newer UTC day has already been saved")
+			}
+		}
 		for day := range runs {
 			if _, err := tx.tx.ExecContext(ctx, `DELETE FROM hunt_scores WHERE day = ?`, day); err != nil {
 				return err

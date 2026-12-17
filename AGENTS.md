@@ -207,8 +207,11 @@ itself was green for a day of changes.
   or invalid selections must never fall back to global work. Use fake scanners
   for verification; development checks do not authorize real target scans.
 - `ranking_snapshots` and ranking history are local/private derived data and are
-  excluded from seeds. Never repair unknown legacy provenance by inventing dates
-  or model revisions. Observed report amounts are not a complete payout ledger.
+  excluded from seeds. Each daily queue head and its exact `queue_score_sources`
+  and `queue_score_inputs` commit together. Keep chart refreshes independent of
+  those records, including an empty capture. Never repair unknown legacy
+  provenance by inventing dates or model revisions. Observed report amounts
+  are not a complete payout ledger.
 
 ### Performance
 

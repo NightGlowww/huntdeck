@@ -77,17 +77,32 @@ func (s *Store) RankingEvaluationStatus(ctx context.Context, now time.Time, hori
 	if horizon <= 0 {
 		return out, fmt.Errorf("ranking evaluation: horizon must be positive")
 	}
-	const query = `WITH hs AS (SELECT day, COUNT(*) AS n, SUM(CASE WHEN gate IS NULL THEN 1 ELSE 0 END) AS unknown_gate FROM hunt_scores GROUP BY day),
+	// Use the score run preserved with each queue. For dates before capture
+	// began, the last chart run must still match every source field below.
+	const query = `WITH h AS (
+ SELECT day,computed_at,model,preset,'' AS source_model,row_count,generation,queue_generation FROM queue_score_sources
+ UNION ALL
+ SELECT day,computed_at,model,preset,source_model,row_count,generation,NULL FROM ranking_snapshots
+ WHERE kind='huntscore' AND day NOT IN (SELECT day FROM queue_score_sources)),
+ hs AS (
+ SELECT day,COUNT(*) AS n,COUNT(*)-COUNT(gate) AS unknown_gate FROM queue_score_inputs GROUP BY day
+ UNION ALL
+ SELECT day,COUNT(*),COUNT(*)-COUNT(gate) FROM hunt_scores
+ WHERE day NOT IN (SELECT day FROM queue_score_sources) GROUP BY day),
  qs AS (SELECT day, COUNT(*) AS n FROM queue_scores GROUP BY day),
- days AS (SELECT day FROM hs UNION SELECT day FROM qs UNION SELECT day FROM ranking_snapshots)
+ days AS (SELECT day FROM hs UNION SELECT day FROM qs UNION SELECT day FROM ranking_snapshots UNION SELECT day FROM queue_score_sources)
  SELECT d.day, hs.n, qs.n, COALESCE(hs.unknown_gate,0),
- h.computed_at,h.model,h.preset,h.source_model,h.row_count,h.generation,
+ h.computed_at,h.model,h.preset,h.source_model,h.row_count,h.generation,h.queue_generation,
  q.computed_at,q.model,q.preset,q.source_model,q.row_count,q.generation,q.source_day,q.source_generation,q.source_computed_at
  FROM days d LEFT JOIN hs ON hs.day=d.day LEFT JOIN qs ON qs.day=d.day
- LEFT JOIN ranking_snapshots h ON h.kind='huntscore' AND h.day=d.day
+ LEFT JOIN h ON h.day=d.day
  LEFT JOIN ranking_snapshots q ON q.kind='huntqueue' AND q.day=d.day ORDER BY d.day`
 	rows, err := s.db.R.QueryContext(ctx, query)
 	if err != nil {
+		var version int
+		if e := s.db.R.QueryRowContext(ctx, "SELECT MAX(version) FROM schema_migrations").Scan(&version); e == nil && version < 102 {
+			return out, fmt.Errorf("ranking evaluation needs schema 102 or later (found %d). Upgrade a copy of the database before comparing: %w", version, err)
+		}
 		return out, fmt.Errorf("ranking evaluation: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
@@ -96,9 +111,9 @@ func (s *Store) RankingEvaluationStatus(ctx context.Context, now time.Time, hori
 		var hn, qn sql.NullInt64
 		var unknownGate int
 		var ha, hm, hp, hsource, qa, qm, qp, qsource sql.NullString
-		var hr, qr, hg, qg, sourceGeneration sql.NullInt64
+		var hr, qr, hg, qg, sourceGeneration, capturedFor sql.NullInt64
 		var sourceDay, sourceAt sql.NullString
-		if err := rows.Scan(&day, &hn, &qn, &unknownGate, &ha, &hm, &hp, &hsource, &hr, &hg, &qa, &qm, &qp, &qsource, &qr, &qg, &sourceDay, &sourceGeneration, &sourceAt); err != nil {
+		if err := rows.Scan(&day, &hn, &qn, &unknownGate, &ha, &hm, &hp, &hsource, &hr, &hg, &capturedFor, &qa, &qm, &qp, &qsource, &qr, &qg, &sourceDay, &sourceGeneration, &sourceAt); err != nil {
 			return out, err
 		}
 		date, err := time.Parse(time.DateOnly, day)
@@ -151,6 +166,7 @@ func (s *Store) RankingEvaluationStatus(ctx context.Context, now time.Time, hori
 			cut.State = "unpaired"
 			out.UnpairedDays++
 		case !validTime(cut.HuntScore) || !validTime(cut.HuntQueue) ||
+			(capturedFor.Valid && capturedFor.Int64 != qg.Int64) ||
 			cut.HuntScore.Generation <= 0 || cut.HuntQueue.SourceDay != day ||
 			cut.HuntQueue.SourceGeneration != cut.HuntScore.Generation ||
 			!cut.HuntQueue.SourceComputedAt.Equal(cut.HuntScore.ComputedAt) || hm.String != models.HuntScore || qm.String != models.HuntQueue || hsource.String != "" || qsource.String != hm.String || hp.String != qp.String || (models.Preset != "" && hp.String != models.Preset) || hr.Int64 != hn.Int64 || qr.Int64 != qn.Int64:

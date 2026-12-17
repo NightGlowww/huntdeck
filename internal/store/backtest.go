@@ -61,9 +61,19 @@ type ProgramScoreAt struct {
 	GateKnown bool
 }
 
-// ScoresOn reads every program's score on one day.
+// ScoresOn reads the latest chart scores on one day, including later polls.
 func (s *Store) ScoresOn(ctx context.Context, day string) ([]ProgramScoreAt, error) {
-	rows, err := s.db.R.QueryContext(ctx, "SELECT program_id, score, fresh, gate FROM hunt_scores WHERE day = ? ORDER BY score DESC, program_id", day)
+	return s.programScores(ctx, "SELECT program_id, score, fresh, gate FROM hunt_scores WHERE day = ? ORDER BY score DESC, program_id", day)
+}
+
+// EvaluationScores reads the source scores of a compatible daily queue cut.
+func (s *Store) EvaluationScores(ctx context.Context, day string) ([]ProgramScoreAt, error) {
+	return s.programScores(ctx, `WITH inputs AS (`+evaluationScoresForDay+`)
+ SELECT program_id, score, fresh, gate FROM inputs ORDER BY score DESC, program_id`, day)
+}
+
+func (s *Store) programScores(ctx context.Context, query, day string) ([]ProgramScoreAt, error) {
+	rows, err := s.db.R.QueryContext(ctx, query, day)
 	if err != nil {
 		return nil, err
 	}

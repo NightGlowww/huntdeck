@@ -74,7 +74,10 @@ func snapshotQueueHead(ctx context.Context, tx *Tx, rows []HuntQueueRow, now tim
 		meta.SourceModel, meta.Preset = source.Model, source.Preset
 		meta.SourceDay, meta.SourceGeneration, meta.SourceComputedAt = source.Day, source.Generation, source.ComputedAt
 	}
-	return saveRankingSnapshot(ctx, tx, meta)
+	if err := saveRankingSnapshot(ctx, tx, meta); err != nil {
+		return err
+	}
+	return captureQueueScores(ctx, tx, meta)
 }
 
 // QueueDays lists raw and versioned history, including recorded empty runs.

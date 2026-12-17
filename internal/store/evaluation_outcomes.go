@@ -50,7 +50,8 @@ func (s *Store) EvaluationBounties(ctx context.Context, day string, from, to tim
 	// Candidate selection may match either source's timestamp, but both complete
 	// records are joined BEFORE choosing the canonical event. Otherwise an old
 	// accepted report would acquire a second outcome when it is resolved later.
-	const query = `WITH eligible AS (SELECT program_id,currency FROM hunt_scores WHERE day=?1 AND gate=''),
+	const query = `WITH inputs AS (` + evaluationScoresForDay + `),
+ eligible AS (SELECT program_id,currency FROM inputs WHERE gate=''),
  candidate_reports AS (
  SELECT a.program_id,a.report_id FROM accepted_reports a JOIN eligible e ON e.program_id=a.program_id
  WHERE julianday(a.accepted_at)>=julianday(?2) AND julianday(a.accepted_at)<julianday(?3)
@@ -164,8 +165,9 @@ func parseEvaluationTime(s string) time.Time {
 
 func (s *Store) evaluationCoverage(ctx context.Context, day string, from, to time.Time) (map[int64]*EvaluationProgramCoverage, error) {
 	out := map[int64]*EvaluationProgramCoverage{}
-	rows, err := s.db.R.QueryContext(ctx, `SELECT h.program_id,p.platform,p.accepted_since,p.accepted_synced_at,p.resolutions_synced_at
- FROM hunt_scores h JOIN programs p ON p.id=h.program_id WHERE h.day=? AND h.gate='' ORDER BY h.program_id`, day)
+	rows, err := s.db.R.QueryContext(ctx, `WITH inputs AS (`+evaluationScoresForDay+`)
+ SELECT h.program_id,p.platform,p.accepted_since,p.accepted_synced_at,p.resolutions_synced_at
+ FROM inputs h JOIN programs p ON p.id=h.program_id WHERE h.gate='' ORDER BY h.program_id`, day)
 	if err != nil {
 		return nil, fmt.Errorf("evaluation coverage: %w", err)
 	}

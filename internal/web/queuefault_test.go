@@ -27,8 +27,8 @@ func TestQueueSaysWhenItsCountsCannotBeRead(t *testing.T) {
 	if !strings.Contains(body, "Ranking history could not be read; the available evidence is unknown.") {
 		t.Error("the page does not say the history could not be read")
 	}
-	if strings.Contains(body, "0 completed comparison windows") {
-		t.Error("the page claims 0 snapshots after a failed read")
+	if strings.Contains(body, "90-day observation windows") || strings.Contains(body, "No ranking history yet") {
+		t.Error("the page reports observation windows or an empty history after a failed read")
 	}
 	if !strings.Contains(body, "floor left out could not be read") {
 		t.Error("the page does not say the left-out count could not be read")

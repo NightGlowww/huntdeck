@@ -9,7 +9,65 @@ import (
 
 	"github.com/mdpsec/huntdeck/internal/huntqueue"
 	"github.com/mdpsec/huntdeck/internal/i18n"
+	"github.com/mdpsec/huntdeck/internal/store"
 )
+
+func TestQueueComparisonProgress(t *testing.T) {
+	messages, err := i18n.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	zone := func() *time.Location { return time.FixedZone("CST", 8*60*60) }
+	pages, err := loadTemplates(zone, "test", false, readOnlyLinks{}, "", []string{"zh"}, messages)
+	if err != nil {
+		t.Fatal(err)
+	}
+	next := time.Date(2027, 3, 18, 0, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		status, detail string
+		data           queueData
+	}{
+		{"历史读取失败", "暂时无法读取排名历史", queueData{EvidenceUnavailable: true}},
+		{"暂无排序记录", "已完成 0 个", queueData{}},
+		{"暂无可比记录", "旧格式 12 天 · 缺少一方 1 天 · 不兼容 19 天", queueData{Evidence: store.RankingEvaluation{
+			ScoreDays: 32, QueueDays: 29, PairedDays: 29, LegacyDays: 12, UnpairedDays: 1, IncompatibleDays: 19,
+		}}},
+		{"90 天观察期进行中", "观察中 1 个", queueData{Evidence: store.RankingEvaluation{
+			ScoreDays: 1, QueueDays: 1, PairedDays: 1, ImmatureDays: 1, NextMatureAt: next,
+		}}},
+		{"已有完整观察期", "已完成 2 个 · 观察中 1 个", queueData{Evidence: store.RankingEvaluation{
+			ScoreDays: 3, QueueDays: 3, PairedDays: 3, ImmatureDays: 1, MatureCuts: 2, NextMatureAt: next,
+		}}},
+	} {
+		t.Run(tc.status, func(t *testing.T) {
+			var b strings.Builder
+			if err := pages["zh"]["queue"].ExecuteTemplate(&b, "content", pageData{Data: tc.data}); err != nil {
+				t.Fatal(err)
+			}
+			_, panel, _ := strings.Cut(b.String(), `<details class="ranking-evidence">`)
+			summary, body, _ := strings.Cut(panel, "</summary>")
+			if !strings.Contains(summary, tc.status) || !strings.Contains(body, tc.detail) {
+				t.Errorf("expected %q in summary and %q in details, got %s", tc.status, tc.detail, summary)
+			}
+			if tc.data.EvidenceUnavailable {
+				if strings.Contains(body, "已完成 0 个") {
+					t.Error("a read failure was shown as zero completed windows")
+				}
+				return
+			}
+			if !strings.Contains(body, "尚未证实这种排序能提高收益") {
+				t.Error("snapshot availability must not imply higher returns")
+			}
+			if tc.data.Evidence.NextMatureAt.IsZero() {
+				if strings.Contains(body, "下个观察期结束时间") {
+					t.Error("no compatible window is pending")
+				}
+			} else if !strings.Contains(body, "2027-03-18 08:00 CST") {
+				t.Error("the next window end is missing or in the wrong timezone")
+			}
+		})
+	}
+}
 
 // The queue page renders a built queue: the score's expanding breakdown runs
 // only when a row carries factors, which no template-only test reaches.

@@ -14,7 +14,17 @@
   </details>
 </div>
 <details class="ranking-evidence">
-  <summary><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg><strong>{{T "Ranking overview"}}</strong><span class="chip">{{if .EvidenceUnavailable}}{{T "Evidence unavailable"}}{{else}}{{T "Not validated against outcomes"}}{{end}}</span>{{if .Coverage.Known}}<span class="muted small">{{TF "%s retained of %s evaluated (%d programs)" (num .Coverage.Retained) (num .Coverage.Candidates) .Coverage.RetainedPrograms}}</span>{{else if not .EvidenceUnavailable}}<span class="muted small">{{TF "%d completed comparison windows" .Evidence.MatureCuts}}</span>{{end}}</summary>
+  <summary>
+    <svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg><strong>{{T "Ranking overview"}}</strong>
+    <span class="chip">
+      {{if .EvidenceUnavailable}}{{T "History unavailable"}}
+      {{else if .Evidence.MatureCuts}}{{T "Completed windows available"}}
+      {{else if .Evidence.ImmatureDays}}{{T "90-day observation in progress"}}
+      {{else if or .Evidence.ScoreDays .Evidence.QueueDays}}{{T "No comparable snapshots"}}
+      {{else}}{{T "No ranking history yet"}}{{end}}
+    </span>
+    {{if .Coverage.Known}}<span class="muted small">{{TF "%s retained of %s evaluated (%d programs)" (num .Coverage.Retained) (num .Coverage.Candidates) .Coverage.RetainedPrograms}}</span>{{end}}
+  </summary>
   <div class="evidence-sections">
     <section class="evidence-block">
       <h3>{{T "Shortlist coverage"}}</h3>
@@ -35,11 +45,14 @@
       <p>{{T "Ranking history could not be read; the available evidence is unknown."}}</p>
       {{else}}
       <dl class="evidence-grid">
-        <div><dt>{{T "Completed windows"}}</dt><dd>{{.Evidence.MatureCuts}}</dd></div>
-        <div><dt>{{T "Recorded snapshots"}}</dt><dd>{{TF "Program score %d d · Queue %d d · Paired %d d" .Evidence.ScoreDays .Evidence.QueueDays .Evidence.PairedDays}}</dd></div>
-        <div><dt>{{T "Maturing / excluded"}}</dt><dd>{{TF "%d maturing · %d legacy · %d incompatible" .Evidence.ImmatureDays .Evidence.LegacyDays .Evidence.IncompatibleDays}}</dd></div>
+        <div><dt>{{T "90-day observation windows"}}</dt><dd>{{TF "%d complete · %d in progress" .Evidence.MatureCuts .Evidence.ImmatureDays}}</dd></div>
+        {{if not .Evidence.NextMatureAt.IsZero}}
+        <div><dt>{{T "Next window ends"}}</dt><dd><time datetime="{{iso .Evidence.NextMatureAt}}">{{datetime .Evidence.NextMatureAt}}</time></dd></div>
+        {{end}}
+        <div><dt>{{T "Recorded snapshots"}}</dt><dd>{{TF "Program score %d d · Queue %d d · Both on %d d" .Evidence.ScoreDays .Evidence.QueueDays .Evidence.PairedDays}}</dd></div>
+        <div><dt>{{T "Excluded days"}}</dt><dd>{{TF "Legacy %d d · Unpaired %d d · Incompatible %d d" .Evidence.LegacyDays .Evidence.UnpairedDays .Evidence.IncompatibleDays}}</dd></div>
       </dl>
-      <p class="muted small">{{T "A comparison uses the same completed 90-day outcome windows and model versions. Snapshot counts alone do not demonstrate better returns."}} <a class="link" href="/methodology#huntqueue">{{T "How the evidence is evaluated"}} →</a></p>
+      <p class="muted small">{{T "Same-day snapshots must share the same scoring run and match the current models and preset. Higher returns from this ranking remain unproven."}} <a class="link nowrap" href="/methodology#huntqueue">{{T "Comparison method"}} →</a></p>
       {{end}}
     </section>
   </div>

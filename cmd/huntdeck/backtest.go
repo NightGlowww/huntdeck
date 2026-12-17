@@ -44,7 +44,7 @@ func backtestCmd(args []string, stdout, stderr io.Writer) int {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
-	d, err := db.Open(ctx, filepath.Join(dir, "huntdeck.db"))
+	d, err := db.OpenReadOnly(ctx, filepath.Join(dir, "huntdeck.db"))
 	if err != nil {
 		fmt.Fprintf(stderr, "huntdeck backtest: %v\n", err)
 		return 1
@@ -86,7 +86,7 @@ func runBacktest(ctx context.Context, s *store.Store, top int, horizon time.Dura
 			fmt.Fprintf(out, "%s  excluded: %s\n", cut.Day, cut.State)
 			continue
 		}
-		scores, err := s.ScoresOn(ctx, cut.Day)
+		scores, err := s.EvaluationScores(ctx, cut.Day)
 		if err != nil {
 			return fmt.Errorf("%s HuntScore snapshot: %w", cut.Day, err)
 		}

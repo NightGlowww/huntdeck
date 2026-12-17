@@ -55,6 +55,12 @@ and the ones that can take `--data` say so.
   leak into their own ranking. Legacy, unpaired, incompatible and immature days
   are reported separately, never silently combined.
 
+  The command opens the database read-only. For a backup older than schema
+  102, upgrade a working copy first. From schema 102 onward, each queue build
+  saves its source scores, eligibility and currencies together with the queue
+  for that UTC day. Later polls can update the charts independently. Older
+  dates qualify only when the original score records still match the queue.
+
   Accepted and resolved/bounty-activity feeds are deduplicated by program and
   report before choosing the window. Latest displayed totals are observed-value
   proxies, not a dated payout ledger; bound-only events and unsupported currencies
