@@ -77,6 +77,12 @@ func (f Flow) Run(ctx context.Context, host *Host, tab string, jar http.CookieJa
 	}
 	_ = bp.Activate(ctx)
 	p := Page{bp}
+	p.SuppressWebAuthnUI(ctx)
+	defer func() {
+		rctx, rcancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer rcancel()
+		p.RestoreWebAuthnUI(rctx)
+	}()
 	if err := p.Navigate(ctx, f.Start); err != nil {
 		return fmt.Errorf("%s: %w", f.Who, err)
 	}

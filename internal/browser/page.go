@@ -294,3 +294,22 @@ func (p *Page) URL(ctx context.Context) string {
 	_ = p.Eval(ctx, "location.href", &u)
 	return strings.TrimSpace(u)
 }
+
+// SuppressWebAuthnUI enables CDP's virtual WebAuthn environment with
+// enableUI=false and no authenticators so automated sign-ins decline hardware
+// passkey prompts immediately instead of blocking on a native browser modal.
+func (p *Page) SuppressWebAuthnUI(ctx context.Context) {
+	if p == nil || p.b == nil {
+		return
+	}
+	_, _ = p.b.call(ctx, p.session, "WebAuthn.enable", map[string]any{"enableUI": false})
+}
+
+// RestoreWebAuthnUI disables the CDP virtual WebAuthn environment after a
+// login flow completes.
+func (p *Page) RestoreWebAuthnUI(ctx context.Context) {
+	if p == nil || p.b == nil {
+		return
+	}
+	_, _ = p.b.call(ctx, p.session, "WebAuthn.disable", nil)
+}

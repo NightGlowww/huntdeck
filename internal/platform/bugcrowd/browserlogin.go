@@ -66,6 +66,7 @@ func (c *Client) browserLogin(ctx context.Context) error {
 				if err := c.fillEmail(ctx, p); err != nil {
 					return err
 				}
+				_ = p.Eval(ctx, rejectBugcrowdWebAuthnJS, nil)
 				return c.clickBugcrowdSubmit(ctx, p, `input[name=identifier]`)
 			}},
 			"emailpw": {Sends: "the password", Do: func(ctx context.Context, p weblogin.Page) error {
@@ -76,6 +77,7 @@ func (c *Client) browserLogin(ctx context.Context) error {
 					return err
 				}
 				p.Remember(ctx)
+				_ = p.Eval(ctx, rejectBugcrowdWebAuthnJS, nil)
 				return c.clickBugcrowdSubmit(ctx, p, `input[name="credentials.passcode"]`)
 			}},
 			"password": {Sends: "the password", Do: func(ctx context.Context, p weblogin.Page) error {
@@ -86,6 +88,7 @@ func (c *Client) browserLogin(ctx context.Context) error {
 					return err
 				}
 				p.Remember(ctx)
+				_ = p.Eval(ctx, rejectBugcrowdWebAuthnJS, nil)
 				return c.clickBugcrowdSubmit(ctx, p, `input[name="credentials.passcode"]`)
 			}},
 			// Okta asks for a passkey (security key or biometric) first
@@ -102,6 +105,7 @@ func (c *Client) browserLogin(ctx context.Context) error {
 				return p.Click(ctx, `[data-huntdeck=switch]`)
 			}},
 			"cant-verify": {Sends: "Can't verify?", Repeatable: true, Do: func(ctx context.Context, p weblogin.Page) error {
+				_ = p.Eval(ctx, rejectBugcrowdWebAuthnJS, nil)
 				var ok bool
 				if err := p.Eval(ctx, `(() => {
 					for (const old of document.querySelectorAll('[data-huntdeck="cant-verify"]')) old.removeAttribute('data-huntdeck');
@@ -119,7 +123,30 @@ func (c *Client) browserLogin(ctx context.Context) error {
 				if err := p.Click(ctx, `[data-huntdeck=cant-verify]`); err != nil {
 					return err
 				}
-				return p.Settle(ctx, time.Second)
+				readyExpr := `(() => {
+					if (location.hostname === ` + jsString(c.base.Hostname()) + ` && !location.pathname.startsWith('/user/sign_in')) return 'in';
+					if (document.querySelector('input[name="credentials.passcode"]')) return 'input';
+					if (` + bcPicks + `.length) return 'choose';
+					if (` + bcSwitch + `) return 'switch';
+					return '';
+				})()`
+				if _, err := p.WaitFor(ctx, readyExpr, 500*time.Millisecond); err == nil {
+					return nil
+				}
+				// Fallback JS click in case a transparent WebAuthn overlay intercepted pointer hit-testing.
+				_ = p.Eval(ctx, `(() => { const el = document.querySelector('[data-huntdeck="cant-verify"]'); if (el) el.click(); })()`, nil)
+				if _, err := p.WaitFor(ctx, readyExpr, 4500*time.Millisecond); err == nil {
+					return nil
+				}
+				var stuckOnSecurityKey bool
+				_ = p.Eval(ctx, `(() => {
+					const h = [...document.querySelectorAll('h1, h2, h3, [role=heading], [data-se=o-form-head]')].map(e => e.innerText || '').join(' ');
+					return /security key|biometric|passkey|webauthn/i.test(h) && !document.querySelector('input[name="credentials.passcode"]') && `+bcPicks+`.length === 0 && !`+bcSwitch+`;
+				})()`, &stuckOnSecurityKey)
+				if stuckOnSecurityKey {
+					return &weblogin.Rejection{Who: who, Msg: "Okta requires a Security Key or Biometric Authenticator and offered no authenticator-app option; sign in via Settings > Browser"}
+				}
+				return nil
 			}},
 			"choose": {Sends: "the choice of authenticator", Repeatable: true, Do: func(ctx context.Context, p weblogin.Page) error {
 				// The authenticator app, by its row's name: Google
@@ -189,15 +216,30 @@ func (c *Client) fillEmail(ctx context.Context, p weblogin.Page) error {
 const bcPicks = `[...document.querySelectorAll('.authenticator-row a, .authenticator-row button, [data-se=authenticator-row] a, [data-se=authenticator-row] button, [data-se=authenticator-button], a, button')]
 	.filter(e => e.getClientRects().length > 0 && (e.closest('.authenticator-row, [data-se=authenticator-row], [data-se=authenticator-button]') || /^select$/i.test(e.innerText.trim())))`
 
-// bcSwitch is a script's visible "Verify with something else" link, or
-// null.
+// bcSwitch is a script's visible alternative-authenticator switch link, or
+// null. Excludes "Can't verify?" and "Back to sign in" so switch keeps priority
+// over cant-verify when both appear on the page.
 const bcSwitch = `[...document.querySelectorAll('[data-se=switchAuthenticator], a, button')]
-	.find(e => e.getClientRects().length > 0 && (e.matches('[data-se=switchAuthenticator]') || /verify with something else/i.test(e.innerText)))`
+	.find(e => e.getClientRects().length > 0 && (e.matches('[data-se=switchAuthenticator]') || (/verify with something else|use another method|select another|other options|try another way/i.test(e.innerText) && !/can['\u2019]t verify|back to sign in/i.test(e.innerText))))`
 
 // bcCantVerify is a script's visible "Can't verify?" link or button in newer
 // Okta Identity Engine flows before "Verify with something else" is shown.
 const bcCantVerify = `[...document.querySelectorAll('[data-se=cant-verify], [data-se=cantVerify], a, button')]
 	.find(e => e.getClientRects().length > 0 && !e.hasAttribute('data-huntdeck-cant-verify') && (e.matches('[data-se=cant-verify], [data-se=cantVerify]') || /^can['\u2019]t verify\??$/i.test(e.innerText.trim())))`
+
+const rejectBugcrowdWebAuthnJS = `(() => {
+	try {
+		if (!navigator.credentials || typeof navigator.credentials.get !== 'function' || navigator.credentials.__hdPatched) return;
+		const origGet = navigator.credentials.get.bind(navigator.credentials);
+		navigator.credentials.get = function(opts) {
+			if (opts && opts.publicKey) {
+				return Promise.reject(new DOMException('The operation either timed out or was not allowed.', 'NotAllowedError'));
+			}
+			return origGet(opts);
+		};
+		navigator.credentials.__hdPatched = true;
+	} catch (e) {}
+})()`
 
 // jsString quotes s for a script.
 func jsString(s string) string { return fmt.Sprintf("%q", s) }
