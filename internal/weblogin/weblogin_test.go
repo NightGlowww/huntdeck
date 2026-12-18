@@ -166,3 +166,53 @@ func TestHistoryResetClearsBackoffAndStuck(t *testing.T) {
 		t.Fatalf("after Reset on stuck: stuck=%v waiting=%v, want nil/false", h.Stuck(), h.Waiting())
 	}
 }
+
+func TestHistoryRenewedClearsFailureAndStaysClearOnReload(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "history.json")
+	now := time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC)
+	h := NewHistory(path)
+	h.Now = func() time.Time { return now }
+
+	_ = h.Login(context.Background(), func(context.Context) error { return errors.New("x: temporary failure") })
+	if !h.Waiting() {
+		t.Fatal("Waiting() = false after failure, want true")
+	}
+
+	now = now.Add(5 * time.Minute)
+	h.Renewed()
+	if h.Waiting() {
+		t.Fatal("Waiting() = true after Renewed(), want false")
+	}
+	if ws := h.Report(true); ws.Failure != "" || ws.LastFailure != nil || ws.RetryAfter != nil || ws.LastRenewal == nil {
+		t.Fatalf("Report after Renewed = %+v, want failure cleared and LastRenewal set", ws)
+	}
+	if reloaded := NewHistory(path); reloaded.Waiting() || reloaded.Report(true).Failure != "" {
+		t.Fatalf("reloaded history kept failure: %+v", reloaded.Report(true))
+	}
+
+	// Renewed preserves a sticky Rejection.
+	_ = h.Login(context.Background(), func(context.Context) error { return &Rejection{"x: login", "Invalid password"} })
+	now = now.Add(5 * time.Minute)
+	h.Renewed()
+	if h.Stuck() == nil {
+		t.Fatal("Renewed() cleared sticky Rejection, want preserved")
+	}
+
+	// NewHistory ignores persisted error/last_failure when last_renewal or last_browser_login is newer.
+	for _, tc := range []struct {
+		name string
+		raw  string
+	}{
+		{"newer renewal", `{"last_failure":"2026-12-18T09:00:00Z","error":"old err","last_renewal":"2026-12-18T09:05:00Z"}`},
+		{"newer browser", `{"last_failure":"2026-12-18T09:00:00Z","error":"old err","last_browser_login":"2026-12-18T09:05:00Z"}`},
+	} {
+		p := filepath.Join(t.TempDir(), tc.name+".json")
+		if err := os.WriteFile(p, []byte(tc.raw), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		reloaded := NewHistory(p)
+		if ws := reloaded.Report(true); ws.Failure != "" || ws.LastFailure != nil {
+			t.Errorf("%s: Report = %+v, want stale failure ignored", tc.name, ws)
+		}
+	}
+}

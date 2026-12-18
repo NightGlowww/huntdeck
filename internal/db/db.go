@@ -75,13 +75,17 @@ func Open(ctx context.Context, path string) (*DB, error) {
 	return &DB{W: w, R: r}, nil
 }
 
-// Ping checks that both pools can reach the database.
+// Ping checks that the database is reachable. When the single-connection
+// writer pool is already held (e.g. inside a write transaction), waiting on it
+// would block behind the commit; checking the reader pool proves reachability.
 func (d *DB) Ping(ctx context.Context) error {
-	if err := d.W.PingContext(ctx); err != nil {
-		return fmt.Errorf("writer: %w", err)
-	}
 	if err := d.R.PingContext(ctx); err != nil {
 		return fmt.Errorf("reader: %w", err)
+	}
+	if d.W.Stats().InUse == 0 {
+		if err := d.W.PingContext(ctx); err != nil {
+			return fmt.Errorf("writer: %w", err)
+		}
 	}
 	return nil
 }

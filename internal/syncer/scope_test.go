@@ -82,6 +82,51 @@ func TestEmptyScopeKeepsPreviousScope(t *testing.T) {
 	}
 }
 
+func TestNonOpenProgramEmptyScopeMarksUnavailableWithoutFailing(t *testing.T) {
+	e := newEnv(t)
+	e.seed()
+	e.poll(ModeFull, 0)
+
+	paused := prog("acme", false)
+	paused.State = platform.StatePaused
+	e.fake.SetPrograms(paused, prog("globex", true))
+	e.fake.SetScope("acme")
+
+	run := e.poll(ModeFull, 0)
+	if run.Status != store.RunOK || run.ScopesFailed != 0 {
+		t.Fatalf("paused empty scope must not fail poll: %+v", run)
+	}
+	if got := e.changes(run.ID); !slices.Equal(got, []string{"acme state_changed state open→paused"}) {
+		t.Fatalf("changes = %v, want only state_changed", got)
+	}
+	rows, total, err := e.store.TargetRows(context.Background(), store.TargetFilter{Kind: scope.KindWildcard, IncludePaused: true}, "", 10, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if total != 1 || len(rows) != 1 || rows[0].Value != "*.acme.example" {
+		t.Fatalf("acme scope lost: total=%d rows=%+v", total, rows)
+	}
+	row, err := e.store.Program(context.Background(), "fake", "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(row.Entries) != 2 || row.Entries[0].RemovedAt != nil || row.Entries[1].RemovedAt != nil || row.ScopeUnavailableAt == nil {
+		t.Fatalf("unexpected acme row after paused empty scope: entries=%+v unavailable=%v", row.Entries, row.ScopeUnavailableAt)
+	}
+
+	// Quick poll skips unavailable scope; full poll keeps it clean.
+	hitsBefore := e.fake.ScopeHits("acme")
+	if qrun := e.poll(ModeQuick, 0); qrun.Status != store.RunOK || qrun.ScopesFailed != 0 {
+		t.Fatalf("quick poll: %+v", qrun)
+	}
+	if e.fake.ScopeHits("acme") != hitsBefore {
+		t.Fatalf("quick poll fetched unavailable paused scope: hits=%d want=%d", e.fake.ScopeHits("acme"), hitsBefore)
+	}
+	if frun := e.poll(ModeFull, 0); frun.Status != store.RunOK || frun.ScopesFailed != 0 {
+		t.Fatalf("second full poll: %+v", frun)
+	}
+}
+
 func TestQuickPollSkipsUnavailableScopeUntilFullPoll(t *testing.T) {
 	e := newEnv(t)
 	e.seed()

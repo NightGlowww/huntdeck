@@ -108,3 +108,92 @@ func TestBrowserLoginSwitchesFromPasskey(t *testing.T) {
 		t.Errorf("pages %s, want the passkey page, then the choice, the app's code and in", path)
 	}
 }
+
+// Clicking "Keep me signed in" moves focus onto the checkbox where Enter does
+// not submit; clickBugcrowdSubmit clicks the submit button and finishes login.
+func TestBrowserLoginClicksSubmitAfterKeepMeSignedIn(t *testing.T) {
+	if _, err := browser.Find(""); err != nil {
+		t.Skip("no Chrome:", err)
+	}
+	var mu sync.Mutex
+	var gotKeepSignedIn string
+	var reachedDashboard bool
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = r.ParseForm()
+		host, port, _ := net.SplitHostPort(r.Host)
+		okta := "http://localhost:" + port
+		page := func(body string) {
+			w.Header().Set("Content-Type", "text/html")
+			fmt.Fprintf(w, `<!doctype html><title>Bugcrowd - Sign In</title><body><div class="okta-sign-in">%s</div></body>`, body)
+		}
+		switch {
+		case host == "127.0.0.1" && r.URL.Path == "/user/sign_in":
+			http.Redirect(w, r, okta+"/oauth2/default/v1/authorize", http.StatusFound)
+		case host == "127.0.0.1" && r.URL.Path == "/dashboard":
+			mu.Lock()
+			reachedDashboard = true
+			mu.Unlock()
+			page(`<h1>Dashboard</h1>`)
+		case r.URL.Path == "/oauth2/default/v1/authorize":
+			page(`<form method="post" action="/password">
+				<input name="identifier">
+				<input type="checkbox" name="rememberMe">
+				<input type="submit" value="Next">
+			</form>`)
+		case r.URL.Path == "/password":
+			if r.Method == http.MethodPost && r.Form.Get("identifier") != testEmail {
+				http.Error(w, "missing email", http.StatusBadRequest)
+				return
+			}
+			page(`<form id="pw-form" method="post" action="/done">
+				<input type="password" name="credentials.passcode">
+				<label><input type="checkbox" id="keep-signed-in" name="keepSignedIn"> Keep me signed in</label>
+				<button type="submit" id="pw-submit">Verify</button>
+			</form>
+			<script>
+				document.getElementById('keep-signed-in').addEventListener('click', function() { this.focus(); });
+				document.getElementById('pw-form').addEventListener('keydown', function(e) {
+					if (e.key === 'Enter' && e.target.type === 'checkbox') e.preventDefault();
+				});
+			</script>`)
+		case r.URL.Path == "/done":
+			if r.Form.Get("credentials.passcode") != testPassword {
+				http.Error(w, "bad password", http.StatusBadRequest)
+				return
+			}
+			mu.Lock()
+			gotKeepSignedIn = r.Form.Get("keepSignedIn")
+			mu.Unlock()
+			http.SetCookie(w, &http.Cookie{Name: "_bugcrowd_session", Value: "s1", Path: "/"})
+			http.Redirect(w, r, "http://127.0.0.1:"+port+"/dashboard", http.StatusFound)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	_, port, _ := net.SplitHostPort(strings.TrimPrefix(srv.URL, "http://"))
+	host := weblogin.NewHost(weblogin.Chrome{Headless: true})
+	defer func() { _ = host.Close() }()
+	jar, _ := cookiejar.New(nil)
+	c, err := New(Options{Email: testEmail, Password: testPassword, TOTPSecret: testSecret, Browser: host, Jar: jar,
+		LoginState: filepath.Join(t.TempDir(), "login.json"), BaseURL: "http://127.0.0.1:" + port,
+		IdentityURL: "http://127.0.0.1:" + port, OktaURL: "http://localhost:" + port})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	if err := c.browserLogin(ctx); err != nil {
+		t.Fatalf("browserLogin failed: %v", err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if !reachedDashboard {
+		t.Fatal("did not reach /dashboard")
+	}
+	if gotKeepSignedIn != "on" {
+		t.Errorf("keepSignedIn = %q, want %q", gotKeepSignedIn, "on")
+	}
+}

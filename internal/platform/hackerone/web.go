@@ -245,13 +245,15 @@ func (c *Client) browserLogin(ctx context.Context) error {
 			if (document.title.includes('Just a moment')) return 'check';
 			if (!location.pathname.startsWith('/users/')) return 'in';
 			const shown = ` + hackerOneShownJS + `;
-			const err = [...document.querySelectorAll('form .error, form [role=alert], [role=alert], .flash-messages, .flash-alert, .alert-danger, .flash-error, .daisy-helper-text--error, .spec-error-message, [data-testid*="error-message"]')]
+			const qAll = ` + hackerOneQueryAllDeepJS + `;
+			const err = qAll(document, 'form .error, form [role=alert], [role=alert], .flash-messages, .flash-alert, .alert-danger, .flash-error, .daisy-helper-text--error, .spec-error-message, [data-testid*="error-message"]')
 				.filter(shown)
 				.map(e => e.innerText.trim()).filter(Boolean)[0];
 			const totp = ` + findHackerOneTOTPInputsJS + `();
 			if (totp.els.length > 0) return err ? 'error:' + err : '2fa';
 			if (` + findHackerOne2FASwitchJS + `()) return err ? 'error:' + err : '2fa-method';
-			if (shown(document.querySelector('#sign_in_password'))) return err ? 'error:' + err : 'login';
+			if (qAll(document, '#sign_in_password').some(shown)) return err ? 'error:' + err : 'login';
+			if (` + isHackerOneSecurityKeyPromptJS + `()) return err ? 'error:' + err : '2fa-security-key';
 			return '';
 		})()`,
 		Pass:     []string{"check"},
@@ -285,19 +287,33 @@ func (c *Client) browserLogin(ctx context.Context) error {
 					return err
 				}
 				for range 2 {
-					var marked bool
+					var picked struct {
+						Marked bool `json:"marked"`
+						InDoc  bool `json:"inDoc"`
+					}
 					_ = p.Eval(ctx, `(() => {
-						for (const old of document.querySelectorAll('[data-huntdeck-h1-2fa-switch]')) old.removeAttribute('data-huntdeck-h1-2fa-switch');
+						const qAll = `+hackerOneQueryAllDeepJS+`;
+						for (const old of qAll(document, '[data-huntdeck-h1-2fa-switch]')) old.removeAttribute('data-huntdeck-h1-2fa-switch');
 						const btn = `+findHackerOne2FASwitchJS+`();
-						if (!btn) return false;
+						if (!btn) return { marked: false, inDoc: false };
 						btn.setAttribute('data-huntdeck-h1-2fa-switch', '1');
 						btn.setAttribute('data-huntdeck-h1-2fa-clicked', '1');
-						return true;
-					})()`, &marked)
-					if !marked {
+						return { marked: true, inDoc: btn.getRootNode() === document };
+					})()`, &picked)
+					if !picked.Marked {
 						break
 					}
-					if err := p.Click(ctx, `[data-huntdeck-h1-2fa-switch="1"]`); err != nil {
+					if picked.InDoc {
+						if err := p.Click(ctx, `[data-huntdeck-h1-2fa-switch="1"]`); err != nil {
+							return err
+						}
+					} else if err := p.Eval(ctx, `(() => {
+						const btn = `+hackerOneQueryAllDeepJS+`(document, '[data-huntdeck-h1-2fa-switch="1"]')[0];
+						if (!btn) return false;
+						btn.scrollIntoView({ block: 'center' });
+						btn.click();
+						return true;
+					})()`, nil); err != nil {
 						return err
 					}
 					if err := p.Settle(ctx, 800*time.Millisecond); err != nil {
@@ -311,6 +327,19 @@ func (c *Client) browserLogin(ctx context.Context) error {
 				}
 				return nil
 			}},
+			"2fa-security-key": {Repeatable: true, Do: func(ctx context.Context, p weblogin.Page) error {
+				if err := p.Settle(ctx, 1500*time.Millisecond); err != nil {
+					return err
+				}
+				var ready bool
+				if err := p.Eval(ctx, findHackerOneTOTPInputsJS+`().els.length > 0 || !!`+findHackerOne2FASwitchJS+`()`, &ready); err != nil {
+					return err
+				}
+				if ready {
+					return nil
+				}
+				return rejected("account asks for a security key (WebAuthn); sign in via Settings > Browser or enable an authenticator app (H1_TOTP_SECRET)")
+			}},
 			"2fa": {Sends: "the 2FA code", Do: func(ctx context.Context, p weblogin.Page) error {
 				if err := p.Settle(ctx, 500*time.Millisecond); err != nil {
 					return err
@@ -318,12 +347,14 @@ func (c *Client) browserLogin(ctx context.Context) error {
 				var target struct {
 					Mode  string `json:"mode"`
 					Count int    `json:"count"`
+					InDoc bool   `json:"inDoc"`
 				}
 				if err := p.Eval(ctx, `(() => {
-					for (const old of document.querySelectorAll('[data-huntdeck-h1-totp]')) old.removeAttribute('data-huntdeck-h1-totp');
+					const qAll = `+hackerOneQueryAllDeepJS+`;
+					for (const old of qAll(document, '[data-huntdeck-h1-totp]')) old.removeAttribute('data-huntdeck-h1-totp');
 					const res = `+findHackerOneTOTPInputsJS+`();
 					res.els.forEach((el, i) => el.setAttribute('data-huntdeck-h1-totp', String(i)));
-					return { mode: res.mode, count: res.els.length };
+					return { mode: res.mode, count: res.els.length, inDoc: res.els.every(e => e.getRootNode() === document) };
 				})()`, &target); err != nil {
 					return err
 				}
@@ -335,17 +366,51 @@ func (c *Client) browserLogin(ctx context.Context) error {
 					return err
 				}
 				p.Remember(ctx)
+				fillShadow := func(sel, val string) error {
+					var ok bool
+					sq, _ := json.Marshal(sel)
+					vq, _ := json.Marshal(val)
+					err := p.Eval(ctx, `(() => {
+						const el = `+hackerOneQueryAllDeepJS+`(document, `+string(sq)+`)[0];
+						if (!el) return false;
+						el.focus();
+						const proto = el.tagName === 'TEXTAREA' ? window.HTMLTextAreaElement && window.HTMLTextAreaElement.prototype : window.HTMLInputElement && window.HTMLInputElement.prototype;
+						const desc = proto && Object.getOwnPropertyDescriptor(proto, 'value');
+						if (desc && typeof desc.set === 'function') desc.set.call(el, `+string(vq)+`);
+						else el.value = `+string(vq)+`;
+						el.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+						el.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+						return el.value === `+string(vq)+`;
+					})()`, &ok)
+					if err != nil {
+						return err
+					}
+					if !ok {
+						return fmt.Errorf("shadow input %s did not hold value", sel)
+					}
+					return nil
+				}
 				if target.Mode == "split" {
 					for i := 0; i < target.Count && i < len(code); i++ {
 						sel := fmt.Sprintf(`[data-huntdeck-h1-totp=%q]`, strconv.Itoa(i))
-						if err := p.Fill(ctx, sel, code[i:i+1]); err != nil {
+						if target.InDoc {
+							err = p.Fill(ctx, sel, code[i:i+1])
+						} else {
+							err = fillShadow(sel, code[i:i+1])
+						}
+						if err != nil {
 							return err
 						}
 					}
 					_ = p.Settle(ctx, 500*time.Millisecond)
 					return clickHackerOneSubmit(ctx, p, `[data-huntdeck-h1-totp="0"]`)
 				}
-				if err := p.Fill(ctx, `[data-huntdeck-h1-totp="0"]`, code); err != nil {
+				if target.InDoc {
+					err = p.Fill(ctx, `[data-huntdeck-h1-totp="0"]`, code)
+				} else {
+					err = fillShadow(`[data-huntdeck-h1-totp="0"]`, code)
+				}
+				if err != nil {
 					return err
 				}
 				_ = p.Settle(ctx, 300*time.Millisecond)
@@ -358,20 +423,34 @@ func (c *Client) browserLogin(ctx context.Context) error {
 
 const hackerOneShownJS = `((e) => !!e && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden' && (e.offsetParent !== null || e.getClientRects().length > 0) && !e.classList.contains('sr-only') && e.getAttribute('aria-hidden') !== 'true')`
 
-const isHackerOne2FAPageJS = `(() => /two[- ]factor|2fa|authenticator|verification code/i.test((document.title || '') + ' ' + [...document.querySelectorAll('h1, h2, h3, [role="heading"]')].filter(` + hackerOneShownJS + `).map(e => e.innerText || '').join(' ')))`
+const hackerOneQueryAllDeepJS = `((root, sel) => {
+	const out = [];
+	const walk = r => {
+		if (!r || !r.querySelectorAll) return;
+		out.push(...r.querySelectorAll(sel));
+		for (const el of r.querySelectorAll('*')) {
+			if (el.shadowRoot) walk(el.shadowRoot);
+		}
+	};
+	walk(root);
+	return out;
+})`
+
+const isHackerOne2FAPageJS = `(() => /two[- ]factor|2fa|authenticator|verification code/i.test((document.title || '') + ' ' + ` + hackerOneQueryAllDeepJS + `(document, 'h1, h2, h3, [role="heading"]').filter(` + hackerOneShownJS + `).map(e => e.innerText || '').join(' ')))`
 
 const findHackerOneTOTPInputsJS = `(() => {
 	const shown = ` + hackerOneShownJS + `;
+	const qAll = ` + hackerOneQueryAllDeepJS + `;
 	const okInput = e => shown(e) && !e.disabled && !e.readOnly && !['hidden', 'checkbox', 'radio', 'submit', 'button', 'email', 'password', 'file'].includes((e.type || '').toLowerCase());
-	const explicit = [...document.querySelectorAll('#sign_in_totp_code, #user_totp_code, #totp_code, #user_otp_attempt, #otp_attempt, #otp_code, #verification_code, input[name*="totp" i], input[name*="otp" i], input[id*="totp" i], input[id*="otp" i], input[autocomplete="one-time-code"], input[data-testid*="totp" i], input[data-testid*="otp" i], input[data-testid*="2fa" i]')].filter(okInput);
+	const explicit = qAll(document, '#sign_in_totp_code, #user_totp_code, #totp_code, #user_otp_attempt, #otp_attempt, #otp_code, #verification_code, input[name*="totp" i], input[name*="otp" i], input[id*="totp" i], input[id*="otp" i], input[autocomplete="one-time-code"], input[data-testid*="totp" i], input[data-testid*="otp" i], input[data-testid*="2fa" i]').filter(okInput);
 	if (explicit.length > 0) {
 		const singles = explicit.filter(e => e.maxLength === 1);
 		if (singles.length >= 4) return { mode: 'split', els: singles.slice(0, 6) };
 		const single = explicit.find(e => e.maxLength !== 1);
 		if (single) return { mode: 'single', els: [single] };
 	}
-	if (` + isHackerOne2FAPageJS + `() && !shown(document.querySelector('#sign_in_password'))) {
-		const boxes = [...document.querySelectorAll('input')].filter(e => okInput(e) && ['', 'text', 'tel', 'number'].includes((e.type || '').toLowerCase()) && !/email|user(name)?|password|search/i.test([e.name, e.id, e.autocomplete, e.placeholder, e.getAttribute('aria-label')].filter(Boolean).join(' ')));
+	if (` + isHackerOne2FAPageJS + `() && !qAll(document, '#sign_in_password').some(shown)) {
+		const boxes = qAll(document, 'input').filter(e => okInput(e) && ['', 'text', 'tel', 'number'].includes((e.type || '').toLowerCase()) && !/email|user(name)?|password|search/i.test([e.name, e.id, e.autocomplete, e.placeholder, e.getAttribute('aria-label')].filter(Boolean).join(' ')));
 		const split = boxes.filter(e => e.maxLength === 1);
 		if (split.length >= 4) return { mode: 'split', els: split.slice(0, 6) };
 		if (boxes.length > 0) {
@@ -385,24 +464,43 @@ const findHackerOneTOTPInputsJS = `(() => {
 
 const findHackerOne2FASwitchJS = `(() => {
 	const shown = ` + hackerOneShownJS + `;
+	const qAll = ` + hackerOneQueryAllDeepJS + `;
 	if (!` + isHackerOne2FAPageJS + `() || ` + findHackerOneTOTPInputsJS + `().els.length > 0) return null;
-	const candidates = [...document.querySelectorAll('button, a, [role=button], [role=tab]')].filter(e => shown(e) && !e.disabled && e.getAttribute('aria-disabled') !== 'true' && e.getAttribute('data-huntdeck-h1-2fa-clicked') !== '1');
+	const candidates = qAll(document, 'button, a[href], a, [role=button], [role=tab]').filter(e => shown(e) && !e.disabled && e.getAttribute('aria-disabled') !== 'true' && e.getAttribute('data-huntdeck-h1-2fa-clicked') !== '1');
 	const label = e => [e.innerText, e.getAttribute('aria-label'), e.title, e.getAttribute('data-testid')].filter(Boolean).join(' ');
-	const p1 = candidates.find(e => /authenticator|totp|one[- ]time|6[- ]digit|verification code/i.test(label(e)) && !/backup|recovery|sms|help|learn more|setup|enroll|remove|disable/i.test(label(e)));
+	const p1 = candidates.find(e => /use authenticator|authenticator app|totp|one[- ]time|6[- ]digit|verification code/i.test(label(e)) && !/backup|recovery|sms|help|learn more|setup|enroll|remove|disable/i.test(label(e)));
 	if (p1) return p1;
-	return candidates.find(e => /try another|another way|another method|other way|different method|more options|choose another/i.test(label(e)) && !/backup|recovery|help|learn more|cancel|back to|sign out|log out/i.test(label(e))) || null;
+	return candidates.find(e => /try another|another way|another method|other way|different method|more options|choose another|other options|switch method/i.test(label(e)) && !/backup|recovery|help|learn more|cancel|back to|sign out|log out/i.test(label(e))) || null;
+})`
+
+const isHackerOneSecurityKeyPromptJS = `(() => {
+	const shown = ` + hackerOneShownJS + `;
+	const qAll = ` + hackerOneQueryAllDeepJS + `;
+	if (!` + isHackerOne2FAPageJS + `()) return false;
+	if (qAll(document, '#sign_in_password').some(shown)) return false;
+	if (` + findHackerOneTOTPInputsJS + `().els.length > 0) return false;
+	if (` + findHackerOne2FASwitchJS + `()) return false;
+	const text = qAll(document, 'h1, h2, h3, h4, [role="heading"], button, a[href], a, [role=button], input[type=button], input[type=submit], p, span, div, label')
+		.filter(shown)
+		.map(e => [e.innerText, e.value, e.getAttribute('aria-label'), e.title].filter(Boolean).join(' '))
+		.join(' ');
+	return /use security key|security key|passkey|hardware key|webauthn/i.test(text);
 })`
 
 const findHackerOneSubmitJS = `((fieldSel) => {
-	const field = document.querySelector(fieldSel);
-	const scope = (field && field.closest('form')) || document;
+	const qAll = ` + hackerOneQueryAllDeepJS + `;
+	const field = qAll(document, fieldSel)[0];
+	const scope = (field && field.closest('form')) || (field && field.getRootNode()) || document;
 	const shown = ` + hackerOneShownJS + `;
 	const ok = e => shown(e) && !e.disabled && e.getAttribute('aria-disabled') !== 'true';
-	const explicit = [...scope.querySelectorAll('button[type=submit], input[type=submit], input[name=commit], button[name=commit], [data-testid="sign-in-button"]')].find(ok);
-	if (explicit) return explicit;
-	const implicit = [...scope.querySelectorAll('button')].find(e => ok(e) && e.type === 'submit' && !/oauth|google|github|gitlab|apple|saml|sso|show|hide|toggle|password|visibility/i.test((e.getAttribute('aria-label') || '') + ' ' + (e.title || '') + ' ' + (e.innerText || '')));
-	if (implicit) return implicit;
-	return [...scope.querySelectorAll('button')].find(e => ok(e) && /^(sign in|log in|verify|continue|submit|confirm|next)$/i.test((e.innerText || '').trim())) || null;
+	const pick = root => {
+		const explicit = qAll(root, 'button[type=submit], input[type=submit], input[name=commit], button[name=commit], [data-testid="sign-in-button"]').find(ok);
+		if (explicit) return explicit;
+		const implicit = qAll(root, 'button').find(e => ok(e) && e.type === 'submit' && !/oauth|google|github|gitlab|apple|saml|sso|show|hide|toggle|password|visibility/i.test((e.getAttribute('aria-label') || '') + ' ' + (e.title || '') + ' ' + (e.innerText || '')));
+		if (implicit) return implicit;
+		return qAll(root, 'button').find(e => ok(e) && /^(sign in|log in|verify|continue|submit|confirm|next)$/i.test((e.innerText || '').trim())) || null;
+	};
+	return pick(scope) || (scope !== document ? pick(document) : null);
 })`
 
 // clickHackerOneSubmit submits HackerOne's form by clicking its enabled submit
@@ -421,16 +519,29 @@ func clickHackerOneSubmit(ctx context.Context, p weblogin.Page, fieldSel string)
 	if leftSignIn {
 		return nil
 	}
-	var marked bool
+	var submit struct {
+		Marked bool `json:"marked"`
+		InDoc  bool `json:"inDoc"`
+	}
 	_ = p.Eval(ctx, `(() => {
-		for (const old of document.querySelectorAll('[data-huntdeck-h1-submit]')) old.removeAttribute('data-huntdeck-h1-submit');
+		const qAll = `+hackerOneQueryAllDeepJS+`;
+		for (const old of qAll(document, '[data-huntdeck-h1-submit]')) old.removeAttribute('data-huntdeck-h1-submit');
 		const btn = `+findHackerOneSubmitJS+`(`+string(q)+`);
-		if (!btn) return false;
+		if (!btn) return { marked: false, inDoc: false };
 		btn.setAttribute('data-huntdeck-h1-submit', '1');
-		return true;
-	})()`, &marked)
-	if marked {
-		return p.Click(ctx, `[data-huntdeck-h1-submit="1"]`)
+		return { marked: true, inDoc: btn.getRootNode() === document };
+	})()`, &submit)
+	if submit.Marked {
+		if submit.InDoc {
+			return p.Click(ctx, `[data-huntdeck-h1-submit="1"]`)
+		}
+		return p.Eval(ctx, `(() => {
+			const btn = `+hackerOneQueryAllDeepJS+`(document, '[data-huntdeck-h1-submit="1"]')[0];
+			if (!btn) return false;
+			btn.scrollIntoView({ block: 'center' });
+			btn.click();
+			return true;
+		})()`, nil)
 	}
 	_ = p.Eval(ctx, `!location.pathname.startsWith('/users/')`, &leftSignIn)
 	if leftSignIn {

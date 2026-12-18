@@ -130,6 +130,7 @@ type Client struct {
 	stateMu           sync.RWMutex
 	accessToken       string
 	tokenExpiresAt    time.Time
+	tokenExpired      bool
 	sessionVerifiedAt time.Time
 	directStuck       error
 	accountUserID     string
@@ -302,7 +303,7 @@ func (c *Client) Credentials() []platform.Credential {
 
 // KeepAlive implements platform.KeepAliver.
 func (c *Client) KeepAlive(ctx context.Context) error {
-	if !c.authenticated() {
+	if !c.authenticated() || c.isTokenOnlyExpired() {
 		return nil
 	}
 	c.clearSessionVerified()
@@ -426,6 +427,9 @@ func (c *Client) signInLocked(ctx context.Context) error {
 		return c.browserSignInLocked(ctx)
 	}
 
+	if c.email == "" {
+		c.setTokenExpired(true)
+	}
 	c.cred.Refused("CyberBay session expired or invalid: set a fresh CB_TOKEN", true)
 	return ErrSessionExpired
 }
@@ -525,6 +529,7 @@ func (c *Client) seedCookies(cookies []*http.Cookie) {
 				c.jar.SetCookies(&url.URL{Scheme: u.Scheme, Host: u.Host, Path: "/"}, clones)
 			}
 		}
+		c.setTokenExpired(false)
 	}
 	if tokenVal != "" {
 		c.setToken(tokenVal)
@@ -568,8 +573,26 @@ func (c *Client) setToken(tok string) {
 	c.sessionVerifiedAt = time.Time{}
 	if c.accessToken == "" {
 		c.tokenExpiresAt = time.Time{}
+	} else {
+		c.tokenExpired = false
 	}
 	c.stateMu.Unlock()
+}
+
+func (c *Client) setTokenExpired(expired bool) {
+	c.stateMu.Lock()
+	c.tokenExpired = expired
+	c.stateMu.Unlock()
+}
+
+func (c *Client) isTokenOnlyExpired() bool {
+	if c.email != "" || c.canBrowserLogin() {
+		return false
+	}
+	c.stateMu.RLock()
+	expired := c.tokenExpired
+	c.stateMu.RUnlock()
+	return expired
 }
 
 func (c *Client) currentToken() string {
@@ -641,6 +664,7 @@ func (c *Client) hasAnyJarCookie() bool {
 func (c *Client) markSessionVerified() {
 	c.stateMu.Lock()
 	c.sessionVerifiedAt = c.now()
+	c.tokenExpired = false
 	c.stateMu.Unlock()
 }
 

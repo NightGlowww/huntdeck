@@ -227,6 +227,100 @@ func TestFetchScopeDetailAutoJoinFlows(t *testing.T) {
 			t.Fatal("MUST NOT call /join when AutoJoin=false")
 		}
 	})
+
+	t.Run("422051 on join signs agreement and retries join", func(t *testing.T) {
+		var signed atomic.Bool
+		var joined atomic.Bool
+		var joinAttempts atomic.Int32
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case "/web/account/basic-info":
+				_, _ = w.Write(readFixture(t, "basic_info_ok.json"))
+			case "/hacker/project/detail":
+				if joined.Load() {
+					_, _ = w.Write(readFixture(t, "detail_joined.json"))
+				} else {
+					_, _ = w.Write(readFixture(t, "detail_hidden.json"))
+				}
+			case "/hacker/project/join":
+				joinAttempts.Add(1)
+				if !signed.Load() {
+					_, _ = w.Write([]byte(`{"code":422051,"data":{},"msg":"请先完成当前版本项目协议签署：unsigned"}`))
+					return
+				}
+				joined.Store(true)
+				_, _ = w.Write([]byte(`{"code":200,"data":{"result":true},"msg":"success"}`))
+			case "/hacker/project/mine/sign-agreement":
+				signed.Store(true)
+				_, _ = w.Write([]byte(`{"code":200,"data":{},"msg":"success"}`))
+			case "/hacker/project/detail/assets":
+				_, _ = w.Write(readFixture(t, "detail_assets.json"))
+			}
+		}))
+		defer srv.Close()
+
+		c := newTestClient(t, Options{BaseURL: srv.URL, Session: "sample-token", AutoJoin: true})
+		entries, _, err := c.FetchScopeDetail(context.Background(), platform.Program{Handle: "10001"})
+		if err != nil {
+			t.Fatalf("FetchScopeDetail: %v", err)
+		}
+		if !signed.Load() || !joined.Load() || joinAttempts.Load() != 2 {
+			t.Fatalf("signed=%v joined=%v joinAttempts=%d, want true/true/2", signed.Load(), joined.Load(), joinAttempts.Load())
+		}
+		if len(entries) == 0 {
+			t.Fatal("expected unlocked scope entries after agreement+join retry")
+		}
+	})
+
+	t.Run("422051 on sign-agreement or persistent on join returns ErrScopeUnavailable", func(t *testing.T) {
+		for _, tc := range []struct {
+			name             string
+			detailJSON       string
+			signAgreementErr bool
+		}{
+			{
+				name:             "422051 on sign-agreement after join 422051",
+				detailJSON:       string(readFixture(t, "detail_hidden.json")),
+				signAgreementErr: true,
+			},
+			{
+				name:             "422051 persists on retry join",
+				detailJSON:       string(readFixture(t, "detail_hidden.json")),
+				signAgreementErr: false,
+			},
+			{
+				name:             "422051 on pre-join sign-agreement when need_sign_agreement is true",
+				detailJSON:       `{"code":200,"data":{"id":4031,"is_joined":0,"need_sign_agreement":true,"hideProjectInfo":true,"hall_status":1},"msg":"success"}`,
+				signAgreementErr: true,
+			},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					switch r.URL.Path {
+					case "/web/account/basic-info":
+						_, _ = w.Write(readFixture(t, "basic_info_ok.json"))
+					case "/hacker/project/detail":
+						_, _ = w.Write([]byte(tc.detailJSON))
+					case "/hacker/project/mine/sign-agreement":
+						if tc.signAgreementErr {
+							_, _ = w.Write([]byte(`{"code":422051,"data":{},"msg":"请先完成当前版本项目协议签署：unsigned"}`))
+							return
+						}
+						_, _ = w.Write([]byte(`{"code":200,"data":{},"msg":"success"}`))
+					case "/hacker/project/join":
+						_, _ = w.Write([]byte(`{"code":422051,"data":{},"msg":"请先完成当前版本项目协议签署：unsigned"}`))
+					}
+				}))
+				defer srv.Close()
+
+				c := newTestClient(t, Options{BaseURL: srv.URL, Session: "sample-token", AutoJoin: true})
+				_, _, err := c.FetchScopeDetail(context.Background(), platform.Program{Handle: "4031"})
+				if !errors.Is(err, platform.ErrScopeUnavailable) {
+					t.Fatalf("expected ErrScopeUnavailable, got %v", err)
+				}
+			})
+		}
+	})
 }
 
 func TestInvitesListAndAccept(t *testing.T) {

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 )
 
 var discard = slog.New(slog.DiscardHandler)
@@ -199,5 +200,36 @@ func TestOpenMakesTheDatabasePrivate(t *testing.T) {
 		if fi, err := os.Stat(f); err != nil || fi.Mode().Perm() != 0o600 {
 			t.Errorf("%s: %v, %v; want 0600", filepath.Base(f), fi.Mode().Perm(), err)
 		}
+	}
+}
+
+func TestPingDoesNotBlockOnActiveWriteTransaction(t *testing.T) {
+	d, _ := openTemp(t)
+	ctx := context.Background()
+
+	// Hold the single writer connection inside an immediate write transaction.
+	tx, err := d.W.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatalf("BeginTx: %v", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, "CREATE TABLE ping_lock_test (x INTEGER)"); err != nil {
+		t.Fatalf("tx exec: %v", err)
+	}
+	if got := d.W.Stats().InUse; got != 1 {
+		t.Fatalf("W.Stats().InUse = %d, want 1", got)
+	}
+
+	pingCtx, cancel := context.WithTimeout(ctx, 250*time.Millisecond)
+	defer cancel()
+	if err := d.Ping(pingCtx); err != nil {
+		t.Fatalf("Ping while writer tx is active = %v, want nil", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		t.Fatalf("Commit: %v", err)
+	}
+	if err := d.Ping(ctx); err != nil {
+		t.Fatalf("Ping after commit = %v, want nil", err)
 	}
 }

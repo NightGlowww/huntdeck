@@ -142,7 +142,11 @@ func (s *server) warmStats(ctx context.Context) {
 		s.warnWarm(ctx, err)
 	}
 	s.warmLists(ctx)
-	if _, err := s.statsInputs(ctx, ""); err != nil { // the default view, All
+	if in, err := s.statsInputs(ctx, ""); err != nil { // the default view, All
+		s.warnWarm(ctx, err)
+	} else if _, err := store.Memo(ctx, s.Store, "stats-page::"+in.Start.Format(time.DateOnly), func(context.Context) (statsData, error) {
+		return buildStats(in.Overviews, s.platformNames(), in.Items, in.Days, in.Start), nil
+	}); err != nil {
 		s.warnWarm(ctx, err)
 	}
 	if _, err := s.programSeries(ctx, ""); err != nil {
@@ -151,11 +155,16 @@ func (s *server) warmStats(ctx context.Context) {
 	if _, err := s.statsTotals(ctx, url.Values{}); err != nil {
 		s.warnWarm(ctx, err)
 	}
-	// The Targets page is warmed beside the rest, not before it: its counts are
-	// the heaviest part and nobody is waiting for them at the door.
+	// The Targets and Paid pages are warmed beside the rest, not before it:
+	// their counts are the heaviest part and nobody is waiting for them at the door.
 	go func() {
 		s.warmTargets(ctx)
 		s.warmTargetFacets(ctx)
+		f := paidFilterFrom(url.Values{}, s.now(ctx))
+		f.Limit = paidPerPage
+		if _, _, _, err := s.paidPage(ctx, url.Values{}, f, 1); err != nil {
+			s.warnWarm(ctx, err)
+		}
 	}()
 }
 

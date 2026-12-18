@@ -168,9 +168,23 @@ func (d paidData) SourceName(r store.PaidRow) string { n, _ := paidSource(r.Prog
 // SourceURL is paidSource's link for r's program.
 func (d paidData) SourceURL(r store.PaidRow) string { _, l := paidSource(r.Program); return l }
 
+const paidPerPage = 100
+
+type paidRows struct {
+	rows  []store.PaidRow
+	total int
+}
+
 // paidPage reads a page of paid reports and the rail's counts.
-func (s *server) paidPage(ctx context.Context, q url.Values, f store.PaidFilter) ([]store.PaidRow, int, store.PaidFacets, error) {
-	rows, total, err := s.Store.Paid(ctx, f)
+func (s *server) paidPage(ctx context.Context, q url.Values, f store.PaidFilter, page int) ([]store.PaidRow, int, store.PaidFacets, error) {
+	if page < 1 {
+		page = 1
+	}
+	key := "paid-rows:" + facetKey(q, "platform", "q", "visibility", "min", "disclosed", "since", "sort") + "&page=" + strconv.Itoa(page)
+	p, err := store.Memo(ctx, s.Store, key, func(ctx context.Context) (paidRows, error) {
+		rows, total, err := s.Store.Paid(ctx, f)
+		return paidRows{rows: rows, total: total}, err
+	})
 	if err != nil {
 		return nil, 0, store.PaidFacets{}, err
 	}
@@ -182,21 +196,21 @@ func (s *server) paidPage(ctx context.Context, q url.Values, f store.PaidFilter)
 	facets, err := store.Memo(ctx, s.Store, "paid-facets:"+facetKey(q, paidFacetParams...), func(ctx context.Context) (store.PaidFacets, error) {
 		return s.Store.PaidFacetsFor(ctx, f, cutoffs, paidMinimums)
 	})
-	return rows, total, facets, err
+	return p.rows, p.total, facets, err
 }
 
 func (s *server) paid(w http.ResponseWriter, r *http.Request) {
-	const perPage = 100
 	q := r.URL.Query()
+	page := pageFrom(r)
 	f := paidFilterFrom(q, s.now(r.Context()))
-	f.Limit, f.Offset = perPage, (pageFrom(r)-1)*perPage
-	rows, total, facets, err := s.paidPage(r.Context(), q, f)
+	f.Limit, f.Offset = paidPerPage, (page-1)*paidPerPage
+	rows, total, facets, err := s.paidPage(r.Context(), q, f, page)
 	if err != nil {
 		s.serverError(w, r, err)
 		return
 	}
 	s.render(w, r, http.StatusOK, "paid", pageData{Title: "Paid reports", Nav: "paid", Data: paidData{
-		Filter: f, Rows: rows, Pager: newPager(r, perPage, total), Facets: facets, Platforms: s.platformNames(), query: q,
+		Filter: f, Rows: rows, Pager: newPager(r, paidPerPage, total), Facets: facets, Platforms: s.platformNames(), query: q,
 	}})
 }
 

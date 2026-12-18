@@ -194,6 +194,9 @@ func (s *Syncer) syncOneScope(ctx context.Context, p platform.Platform, runID, p
 		baseline := row.ScopeSyncedAt == nil || len(stored) == 0
 		if len(keyed) == 0 && !force {
 			if n := liveEntries(stored); n > 0 {
+				if prog.State != "" && prog.State != platform.StateOpen {
+					return fmt.Errorf("%s program returned no scope entries; keeping the previous %d: %w", prog.State, n, platform.ErrScopeUnavailable)
+				}
 				return fmt.Errorf("platform returned no scope entries; keeping the previous %d (a real emptied scope needs --force-removals)", n)
 			}
 		}

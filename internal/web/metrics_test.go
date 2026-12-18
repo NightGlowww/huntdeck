@@ -2,6 +2,9 @@ package web
 
 import (
 	"bytes"
+	"context"
+	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -73,5 +76,64 @@ func TestStatusRecorderHijackerAndFlusher(t *testing.T) {
 	}
 	if strings.Contains(logs.String(), "slow or failing request") {
 		t.Errorf("unexpected slow/failing log for 101 hijack: %s", logs.String())
+	}
+}
+
+func TestClientCanceledReturns499WithoutWarnOrError(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		call func(s *server, w http.ResponseWriter, r *http.Request, err error)
+	}{
+		{"html", func(s *server, w http.ResponseWriter, r *http.Request, err error) { s.serverError(w, r, err) }},
+		{"api", func(s *server, w http.ResponseWriter, r *http.Request, err error) { s.apiServerError(w, r, err) }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var logs bytes.Buffer
+			log := slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelWarn}))
+			m := newMetrics()
+			s := &server{Deps: Deps{Log: log}}
+			h := m.middleware(log, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				tc.call(s, w, r, fmt.Errorf("query: %w", context.Canceled))
+			}))
+			ctx, cancel := context.WithCancel(context.Background())
+			cancel()
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodGet, "/paid", nil).WithContext(ctx)
+			req.Pattern = "GET /paid"
+			h.ServeHTTP(rec, req)
+
+			if rec.Code != 499 {
+				t.Fatalf("status = %d, want 499", rec.Code)
+			}
+			if rec.Body.Len() != 0 {
+				t.Fatalf("body = %q, want empty", rec.Body.String())
+			}
+			if logs.Len() != 0 {
+				t.Fatalf("unexpected warn/error logs: %s", logs.String())
+			}
+		})
+	}
+}
+
+func TestNonCanceledErrorStillLogs500(t *testing.T) {
+	var logs bytes.Buffer
+	log := slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelWarn}))
+	m := newMetrics()
+	s := &server{Deps: Deps{Log: log}}
+	h := m.middleware(log, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s.apiServerError(w, r, errors.New("database locked"))
+	}))
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/paid", nil).WithContext(ctx)
+	req.Pattern = "GET /api/v1/paid"
+	h.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want 500", rec.Code)
+	}
+	if !strings.Contains(logs.String(), "level=ERROR") || !strings.Contains(logs.String(), "level=WARN") {
+		t.Fatalf("expected ERROR and WARN logs, got: %s", logs.String())
 	}
 }

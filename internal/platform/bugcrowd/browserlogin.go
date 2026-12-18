@@ -2,6 +2,7 @@ package bugcrowd
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -64,7 +65,7 @@ func (c *Client) browserLogin(ctx context.Context) error {
 				if err := c.fillEmail(ctx, p); err != nil {
 					return err
 				}
-				return p.Press(ctx)
+				return c.clickBugcrowdSubmit(ctx, p, `input[name=identifier]`)
 			}},
 			"emailpw": {Sends: "the password", Do: func(ctx context.Context, p weblogin.Page) error {
 				if err := c.fillEmail(ctx, p); err != nil {
@@ -74,7 +75,7 @@ func (c *Client) browserLogin(ctx context.Context) error {
 					return err
 				}
 				p.Remember(ctx)
-				return p.Press(ctx)
+				return c.clickBugcrowdSubmit(ctx, p, `input[name="credentials.passcode"]`)
 			}},
 			"password": {Sends: "the password", Do: func(ctx context.Context, p weblogin.Page) error {
 				if err := p.Settle(ctx, time.Second); err != nil {
@@ -84,7 +85,7 @@ func (c *Client) browserLogin(ctx context.Context) error {
 					return err
 				}
 				p.Remember(ctx)
-				return p.Press(ctx)
+				return c.clickBugcrowdSubmit(ctx, p, `input[name="credentials.passcode"]`)
 			}},
 			// Okta asks for a passkey (security key or biometric) first
 			// where the account has one: Chrome can't give it, so another
@@ -141,7 +142,7 @@ func (c *Client) browserLogin(ctx context.Context) error {
 					return err
 				}
 				p.Remember(ctx)
-				return p.Press(ctx)
+				return c.clickBugcrowdSubmit(ctx, p, `input[name="credentials.passcode"]`)
 			}},
 		},
 	}
@@ -174,6 +175,51 @@ const bcSwitch = `[...document.querySelectorAll('[data-se=switchAuthenticator], 
 
 // jsString quotes s for a script.
 func jsString(s string) string { return fmt.Sprintf("%q", s) }
+
+const findBugcrowdSubmitJS = `((fieldSel) => {
+	const field = document.querySelector(fieldSel);
+	const scope = (field && field.closest('form')) || document;
+	const shown = e => !!e && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden' && (e.offsetParent !== null || e.getClientRects().length > 0);
+	const ok = e => shown(e) && !e.disabled && e.getAttribute('aria-disabled') !== 'true';
+	return [...scope.querySelectorAll('input[type=submit], button[type=submit], [data-type="save"]')].find(ok) || null;
+})`
+
+// clickBugcrowdSubmit submits Okta's form by clicking its enabled submit
+// control (the Remember-me tick before it can move focus off the input, leaving
+// Enter ignored). It returns nil if already on Bugcrowd outside /user/sign_in,
+// or falls back to refocusing fieldSel and pressing Enter when no enabled
+// submit control is found.
+func (c *Client) clickBugcrowdSubmit(ctx context.Context, p weblogin.Page, fieldSel string) error {
+	doneExpr := `(location.hostname === ` + jsString(c.base.Hostname()) + ` && !location.pathname.startsWith('/user/sign_in'))`
+	var leftSignIn bool
+	_ = p.Eval(ctx, doneExpr, &leftSignIn)
+	if leftSignIn {
+		return nil
+	}
+	q, _ := json.Marshal(fieldSel)
+	_, _ = p.WaitFor(ctx, `(`+doneExpr+` || `+findBugcrowdSubmitJS+`(`+string(q)+`)) ? 'ready' : ''`, 4*time.Second)
+	_ = p.Eval(ctx, doneExpr, &leftSignIn)
+	if leftSignIn {
+		return nil
+	}
+	var marked bool
+	_ = p.Eval(ctx, `(() => {
+		for (const old of document.querySelectorAll('[data-huntdeck-bc-submit]')) old.removeAttribute('data-huntdeck-bc-submit');
+		const btn = `+findBugcrowdSubmitJS+`(`+string(q)+`);
+		if (!btn) return false;
+		btn.setAttribute('data-huntdeck-bc-submit', '1');
+		return true;
+	})()`, &marked)
+	if marked {
+		return p.Click(ctx, `[data-huntdeck-bc-submit="1"]`)
+	}
+	_ = p.Eval(ctx, doneExpr, &leftSignIn)
+	if leftSignIn {
+		return nil
+	}
+	_ = p.Focus(ctx, fieldSel)
+	return p.Press(ctx)
+}
 
 // browserSignIn runs the browser login, unless a refusal sticks or the
 // last one failed too recently (weblogin.History), and records how it went.

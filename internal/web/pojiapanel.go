@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/mdpsec/huntdeck/internal/pojia"
@@ -14,10 +15,17 @@ import (
 // program waits for POJIA — ten seconds at most. A failed fetch never writes
 // "not indexed" (that is POJIA's own wording alone) and never breaks the page.
 const (
-	pojiaFresh    = 7 * 24 * time.Hour
-	pojiaNotFound = 24 * time.Hour // a vendor may be indexed any day
-	pojiaFetch    = 10 * time.Second
+	pojiaFresh        = 7 * 24 * time.Hour
+	pojiaNotFound     = 24 * time.Hour // a vendor may be indexed any day
+	pojiaFetch        = 10 * time.Second
+	pojiaFailCooldown = 2 * time.Minute
 )
+
+type pojiaRefresher struct {
+	mu            sync.Mutex
+	inflight      map[int64]bool
+	cooldownUntil map[int64]time.Time
+}
 
 func (s *server) pojiaPanel(ctx context.Context, r *http.Request, p *store.ProgramDetail, d *programData) {
 	d.PojiaEnabled = true
@@ -62,6 +70,21 @@ func (s *server) pojiaFetchInline(ctx context.Context, p *store.ProgramDetail, d
 
 // pojiaRefresh updates the cache without holding a page open.
 func (s *server) pojiaRefresh(ctx context.Context, p *store.ProgramDetail, done chan<- struct{}) {
+	s.pojia.mu.Lock()
+	now := time.Now()
+	if s.pojia.inflight[p.ID] || (done == nil && now.Before(s.pojia.cooldownUntil[p.ID])) {
+		s.pojia.mu.Unlock()
+		if done != nil {
+			close(done)
+		}
+		return
+	}
+	if s.pojia.inflight == nil {
+		s.pojia.inflight = map[int64]bool{}
+	}
+	s.pojia.inflight[p.ID] = true
+	s.pojia.mu.Unlock()
+
 	client := &pojia.Client{BaseURL: s.PojiaURL, Key: s.PojiaKey.Reveal()}
 	// The request is over by design: this refresh outlives it and must not be
 	// cancelled with it, so a fresh context is the point, not an oversight.
@@ -69,13 +92,29 @@ func (s *server) pojiaRefresh(ctx context.Context, p *store.ProgramDetail, done 
 		if done != nil {
 			defer close(done)
 		}
+		defer func() {
+			s.pojia.mu.Lock()
+			delete(s.pojia.inflight, p.ID)
+			s.pojia.mu.Unlock()
+		}()
 		ctx, cancel := context.WithTimeout(context.Background(), pojiaFetch)
 		defer cancel()
 		profile, found, err := client.ProgramProfile(ctx, p.Handle)
 		if err != nil {
 			s.Log.WarnContext(ctx, "pojia: background refresh failed", "program", p.Handle, "error", err)
+			if done == nil {
+				s.pojia.mu.Lock()
+				if s.pojia.cooldownUntil == nil {
+					s.pojia.cooldownUntil = map[int64]time.Time{}
+				}
+				s.pojia.cooldownUntil[p.ID] = time.Now().Add(pojiaFailCooldown)
+				s.pojia.mu.Unlock()
+			}
 			return
 		}
+		s.pojia.mu.Lock()
+		delete(s.pojia.cooldownUntil, p.ID)
+		s.pojia.mu.Unlock()
 		saved := store.PojiaProfile{ProgramID: p.ID, Handle: p.Handle, Profile: profile,
 			Found: found, FetchedAt: time.Now()}
 		if err := s.Store.SavePojiaProfile(ctx, saved); err != nil {

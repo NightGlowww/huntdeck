@@ -993,3 +993,79 @@ func TestListProgramsMalformedHitReturnsError(t *testing.T) {
 		t.Fatalf("len(Programs) = %d, want 0", len(listing.Programs))
 	}
 }
+
+func TestKeepAliveSkipsHTTPWhenTokenOnlyExpired(t *testing.T) {
+	var accountHits atomic.Int32
+	var refreshHits atomic.Int32
+	var tokenValid atomic.Bool
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/userservice/account/info":
+			accountHits.Add(1)
+			if tokenValid.Load() && r.Header.Get("Authorization") == "tok-fresh" {
+				_, _ = w.Write(mustReadFixture(t, "account_info.json"))
+				return
+			}
+			w.WriteHeader(http.StatusUnauthorized)
+			_, _ = w.Write([]byte(`{"message":"AUTH_UNAUTHORIZED"}`))
+		case "/userservice/refresh":
+			refreshHits.Add(1)
+			w.WriteHeader(http.StatusUnauthorized)
+			_, _ = w.Write([]byte(`{"message":"AUTH_UNAUTHORIZED"}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	c, err := New(Options{
+		BaseURL: srv.URL,
+		WebURL:  srv.URL,
+		Token:   "tok-expired",
+		Rate:    1000,
+	})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+
+	// First KeepAlive hits /userservice/account/info and records tokenExpired.
+	if err := c.KeepAlive(context.Background()); !errors.Is(err, ErrSessionExpired) {
+		t.Fatalf("first KeepAlive err = %v, want ErrSessionExpired", err)
+	}
+	if accountHits.Load() != 1 {
+		t.Fatalf("accountHits after first KeepAlive = %d, want 1", accountHits.Load())
+	}
+
+	// Subsequent KeepAlive calls must idle cleanly with zero HTTP requests.
+	accountHits.Store(0)
+	refreshHits.Store(0)
+	for range 3 {
+		if err := c.KeepAlive(context.Background()); err != nil {
+			t.Fatalf("idle KeepAlive err = %v, want nil", err)
+		}
+	}
+	if accountHits.Load() != 0 || refreshHits.Load() != 0 {
+		t.Fatalf("idle KeepAlive hammered API: accountHits=%d refreshHits=%d", accountHits.Load(), refreshHits.Load())
+	}
+
+	// ListPrograms and ensureSession must still return ErrSessionExpired on poll.
+	if _, err := c.ListPrograms(context.Background()); !errors.Is(err, ErrSessionExpired) {
+		t.Fatalf("ListPrograms err = %v, want ErrSessionExpired", err)
+	}
+	if err := c.ensureSession(context.Background()); !errors.Is(err, ErrSessionExpired) {
+		t.Fatalf("ensureSession err = %v, want ErrSessionExpired", err)
+	}
+
+	// Seeding a fresh token clears tokenExpired so KeepAlive resumes validating.
+	tokenValid.Store(true)
+	c.seedToken("tok-fresh")
+	accountHits.Store(0)
+	if err := c.KeepAlive(context.Background()); err != nil {
+		t.Fatalf("KeepAlive after fresh token err = %v, want nil", err)
+	}
+	if accountHits.Load() != 1 {
+		t.Fatalf("accountHits after fresh token = %d, want 1", accountHits.Load())
+	}
+}

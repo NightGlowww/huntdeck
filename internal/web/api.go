@@ -29,6 +29,10 @@ func writeJSONError(w http.ResponseWriter, status int, msg string) {
 }
 
 func (s *server) apiServerError(w http.ResponseWriter, r *http.Request, err error) {
+	if isClientCanceled(r, err) {
+		w.WriteHeader(499)
+		return
+	}
 	s.Log.Error("API request failed", "path", r.URL.Path, "err", err)
 	writeJSONError(w, http.StatusInternalServerError, "internal error; see server log")
 }

@@ -157,10 +157,7 @@ func (f Flow) next(ctx context.Context, p Page, after string) (string, error) {
 		at, err := p.WaitFor(stepCtx, f.Step, wait)
 		if err != nil {
 			if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
-				if lastAt != "" {
-					return "", fmt.Errorf("%s: the page didn't move on from %s (still at %q after %s%s)", f.Who, cmp.Or(after, "the start"), lastAt, wait, stuckHint(ctx, p))
-				}
-				return "", fmt.Errorf("%s: the page didn't move on from %s (unrecognized page after %s%s)", f.Who, cmp.Or(after, "the start"), wait, stuckHint(ctx, p))
+				return "", f.stepTimeoutErr(ctx, p, after, wait, lastAt)
 			}
 			return "", fmt.Errorf("%s: the page didn't move on from %s: %w", f.Who, cmp.Or(after, "the start"), err)
 		}
@@ -170,14 +167,24 @@ func (f Flow) next(ctx context.Context, p Page, after string) (string, error) {
 		lastAt = at
 		if err := f.pause(stepCtx, 700*time.Millisecond); err != nil {
 			if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
-				if lastAt != "" {
-					return "", fmt.Errorf("%s: the page didn't move on from %s (still at %q after %s%s)", f.Who, cmp.Or(after, "the start"), lastAt, wait, stuckHint(ctx, p))
-				}
-				return "", fmt.Errorf("%s: the page didn't move on from %s (unrecognized page after %s%s)", f.Who, cmp.Or(after, "the start"), wait, stuckHint(ctx, p))
+				return "", f.stepTimeoutErr(ctx, p, after, wait, lastAt)
 			}
 			return "", err
 		}
 	}
+}
+
+func (f Flow) stepTimeoutErr(ctx context.Context, p Page, after string, wait time.Duration, lastAt string) error {
+	probeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
+	var cur string
+	if p.Eval(probeCtx, "(() => { try { return String(("+f.Step+") || '') } catch (e) { return '' } })()", &cur) == nil {
+		lastAt = cur
+	}
+	cancel()
+	if lastAt != "" {
+		return fmt.Errorf("%s: the page didn't move on from %s (still at %q after %s%s)", f.Who, cmp.Or(after, "the start"), lastAt, wait, stuckHint(ctx, p))
+	}
+	return fmt.Errorf("%s: the page didn't move on from %s (unrecognized page after %s%s)", f.Who, cmp.Or(after, "the start"), wait, stuckHint(ctx, p))
 }
 
 // stuckHint reads strictly structural, credential-free clues from a page that
@@ -208,10 +215,10 @@ func stuckHint(ctx context.Context, p Page) string {
 			if (tid) d += '[tid=' + clip(tid) + ']';
 			return d;
 		});
-		const buttons = [...document.querySelectorAll('button, input[type=submit], a[role=button], [role=tab]')].filter(shown).slice(0, 6).map(e => {
+		const buttons = [...document.querySelectorAll('button, input[type=submit], a[href], a[role=button], [role=tab]')].filter(shown).map(e => {
 			const txt = clip(e.innerText || e.value || e.getAttribute('data-testid') || '');
 			return txt && !txt.includes('@') ? txt : '';
-		}).filter(Boolean);
+		}).filter(Boolean).slice(0, 6);
 		return {
 			captcha: vis('iframe[src*="challenges.cloudflare.com"], iframe[src*="turnstile"], iframe[src*="recaptcha"], iframe[src*="hcaptcha"], iframe[src*="arkoselabs"], .cf-turnstile, .g-recaptcha, .h-captcha'),
 			disabled: vis('button[type=submit]:disabled, input[type=submit]:disabled, input[name=commit]:disabled'),
@@ -259,12 +266,24 @@ func (f Flow) keepCookies(ctx context.Context, host *Host, jar http.CookieJar) e
 		host := strings.TrimPrefix(ck.Domain, ".")
 		for _, site := range f.Sites {
 			if host == site.Hostname() {
-				ck.Domain = ""
-				jar.SetCookies(site, []*http.Cookie{ck})
+				c := *ck
+				c.Domain = ""
+				c.Value = sanitizeCookieValue(c.Value)
+				jar.SetCookies(site, []*http.Cookie{&c})
 			}
 		}
 	}
 	return nil
+}
+
+func sanitizeCookieValue(v string) string {
+	if len(v) >= 2 && v[0] == '"' && v[len(v)-1] == '"' {
+		v = v[1 : len(v)-1]
+	}
+	if strings.ContainsRune(v, '"') {
+		v = strings.ReplaceAll(v, `"`, "")
+	}
+	return v
 }
 
 func (f Flow) pause(ctx context.Context, d time.Duration) error {
@@ -292,22 +311,30 @@ func sent(what string) string { return cmp.Or(what, "the start") }
 // Page is a login page, with what a person does on one.
 type Page struct{ *browser.Page }
 
+// setFieldInputValueJS sets an input/textarea value via its native prototype
+// setter and dispatches bubbling input/change events so reactive forms observe it.
+const setFieldInputValueJS = `((sel, val) => {
+	const el = document.querySelector(sel);
+	if (!el) return false;
+	const proto = el.tagName === 'TEXTAREA' ? window.HTMLTextAreaElement && window.HTMLTextAreaElement.prototype : window.HTMLInputElement && window.HTMLInputElement.prototype;
+	const desc = proto && Object.getOwnPropertyDescriptor(proto, 'value');
+	if (desc && typeof desc.set === 'function') {
+		desc.set.call(el, val);
+	} else {
+		el.value = val;
+	}
+	el.dispatchEvent(new Event('input', { bubbles: true }));
+	el.dispatchEvent(new Event('change', { bubbles: true }));
+	return el.value === val;
+})`
+
 // clearFieldInputValueJS resets any pre-filled value (e.g. a saved email from a
 // persistent browser profile) via the native setter so reactive forms observe it.
 const clearFieldInputValueJS = `((sel) => {
 	const el = document.querySelector(sel);
 	if (!el) return false;
 	if ((el.value || '') === '') return true;
-	const proto = el.tagName === 'TEXTAREA' ? window.HTMLTextAreaElement && window.HTMLTextAreaElement.prototype : window.HTMLInputElement && window.HTMLInputElement.prototype;
-	const desc = proto && Object.getOwnPropertyDescriptor(proto, 'value');
-	if (desc && typeof desc.set === 'function') {
-		desc.set.call(el, '');
-	} else {
-		el.value = '';
-	}
-	el.dispatchEvent(new Event('input', { bubbles: true }));
-	el.dispatchEvent(new Event('change', { bubbles: true }));
-	return el.value === '';
+	return (` + setFieldInputValueJS + `)(sel, '');
 })`
 
 // Fill clicks a field and types text into it key by key, then checks the
@@ -358,6 +385,12 @@ func (p Page) Fill(ctx context.Context, selector, text string) error {
 	}
 	if err := p.Eval(ctx, holds, &same); err != nil {
 		return err
+	}
+	if !same {
+		_ = p.Eval(ctx, setFieldInputValueJS+"("+string(q)+","+string(want)+")", nil)
+		if err := p.Eval(ctx, holds, &same); err != nil {
+			return err
+		}
 	}
 	if !same {
 		var got, typed int

@@ -106,7 +106,7 @@ func (m *metrics) middleware(log *slog.Logger, next http.Handler) http.Handler {
 			pattern = "unmatched"
 		}
 		m.record(pattern, rec.status, took)
-		if rec.status != http.StatusSwitchingProtocols && (rec.status >= 500 || took > 500*time.Millisecond) {
+		if rec.status != http.StatusSwitchingProtocols && (rec.status >= 500 || (rec.status != 499 && took > 500*time.Millisecond)) {
 			log.Warn("slow or failing request", "method", r.Method, "route", pattern,
 				"status", rec.status, "took", took.Round(time.Millisecond), "bytes", rec.bytes)
 		}

@@ -397,3 +397,38 @@ func TestPerfFanOut(t *testing.T) {
 		return err
 	})
 }
+
+// The Paid page's two reads.
+func TestPerfPaid(t *testing.T) {
+	path := os.Getenv("HUNTDECK_PERF_DB")
+	if path == "" {
+		t.Skip("set HUNTDECK_PERF_DB")
+	}
+	ctx := context.Background()
+	d, err := db.Open(ctx, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = d.Close() }()
+	s := New(d, time.Now)
+	now := time.Now()
+	cutoffs := []time.Time{
+		now.Add(-7 * 24 * time.Hour),
+		now.Add(-30 * 24 * time.Hour),
+		now.Add(-90 * 24 * time.Hour),
+		now.Add(-365 * 24 * time.Hour),
+	}
+	minimums := []float64{1000, 5000, 10000, 50000}
+	for i := 0; i < 2; i++ {
+		t0 := time.Now()
+		if _, _, err := s.Paid(ctx, PaidFilter{Limit: 100}); err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("Paid(100)          %6.1f ms", float64(time.Since(t0).Microseconds())/1000)
+		t0 = time.Now()
+		if _, err := s.PaidFacetsFor(ctx, PaidFilter{}, cutoffs, minimums); err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("PaidFacetsFor      %6.1f ms", float64(time.Since(t0).Microseconds())/1000)
+	}
+}

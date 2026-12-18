@@ -26,6 +26,7 @@ import (
 	"github.com/mdpsec/huntdeck/internal/scopesentry"
 
 	"github.com/mdpsec/huntdeck/internal/db"
+	"github.com/mdpsec/huntdeck/internal/platform/bugcrowd"
 	"github.com/mdpsec/huntdeck/internal/store"
 )
 
@@ -129,7 +130,7 @@ func doctorCmd(args []string, stdout, stderr io.Writer) int {
 
 	// Platform logins kept between restarts.
 	if entries, err := os.ReadDir(filepath.Join(dir, "sessions")); err == nil {
-		ok("sessions for %d platform(s)", len(entries))
+		ok("sessions for %d platform(s)", countSessionPlatforms(entries))
 	} else {
 		ok("no platform sessions yet")
 	}
@@ -204,6 +205,29 @@ func doctorCmd(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stdout, "no problems found")
 	}
 	return 0
+}
+
+// countSessionPlatforms counts distinct platform names in sessions/, collapsing
+// <platform>.json, <platform>-account, <platform>-login.json, and <platform>-token
+// into one platform entry.
+func countSessionPlatforms(entries []os.DirEntry) int {
+	seen := make(map[string]struct{}, len(entries))
+	for _, e := range entries {
+		name := e.Name()
+		if strings.HasPrefix(name, ".") {
+			continue
+		}
+		for _, suffix := range []string{"-login.json", "-account", "-token", ".json"} {
+			if base, ok := strings.CutSuffix(name, suffix); ok {
+				name = base
+				break
+			}
+		}
+		if name != "" {
+			seen[name] = struct{}{}
+		}
+	}
+	return len(seen)
 }
 
 // doctorDatabase reports the schema version against this binary's migrations.
@@ -345,6 +369,7 @@ func doctorFreshness(ctx context.Context, path string, ok, warn, bad func(string
 
 	if checked, err := s.PlatformsChecked(ctx); err == nil && len(checked) > 0 {
 		newest, oldest := time.Time{}, time.Time{}
+		oldestPlatform := ""
 		for _, c := range checked {
 			if c.At.IsZero() {
 				continue
@@ -354,14 +379,15 @@ func doctorFreshness(ctx context.Context, path string, ok, warn, bad func(string
 			}
 			if oldest.IsZero() || c.At.Before(oldest) {
 				oldest = c.At
+				oldestPlatform = c.Platform
 			}
 		}
 		if !oldest.IsZero() {
 			switch age := time.Since(oldest); {
 			case age > 24*time.Hour:
-				warn("the oldest platform was read %s ago: are polls running?", humanDuration(age))
+				warn("the oldest platform was read %s ago (%s): are polls running?", humanDuration(age), oldestPlatform)
 			case age > 6*time.Hour:
-				warn("the oldest platform was read %s ago", humanDuration(age))
+				warn("the oldest platform was read %s ago (%s)", humanDuration(age), oldestPlatform)
 			default:
 				ok("every platform read within %s", humanDuration(time.Since(newest)))
 			}
@@ -627,15 +653,22 @@ func checkWebLogins(ctx context.Context, s *store.Store, dir string, ok, warn fu
 		var st struct {
 			LastFailure time.Time `json:"last_failure"`
 			Error       string    `json:"error"`
+			LastBrowser time.Time `json:"last_browser_login"`
+			LastRenewal time.Time `json:"last_renewal"`
 		}
 		_ = json.Unmarshal(raw, &st)
-		if st.Error == "" {
+		if st.Error == "" || st.LastBrowser.After(st.LastFailure) || st.LastRenewal.After(st.LastFailure) {
 			ok("web login %s: no failure recorded%s", l.platform, syncNote)
 			continue
 		}
 		size := int64(0)
 		if info, serr := os.Stat(filepath.Join(sess, l.platform+".json")); serr == nil {
 			size = info.Size()
+		}
+		if size < 100 {
+			if info, serr := os.Stat(filepath.Join(sess, l.platform+"-token")); serr == nil && info.Size() > size {
+				size = info.Size()
+			}
 		}
 		when := "earlier"
 		if !st.LastFailure.IsZero() {
@@ -758,17 +791,24 @@ func checkBugcrowdCaps(ctx context.Context, s *store.Store, dir string, ok, warn
 	if err != nil || cfg.Bugcrowd.Email == "" {
 		return // not set up: nothing to read, and nothing to say
 	}
-	handle, err := s.OpenHandle(ctx, "bugcrowd")
-	if err != nil || handle == "" {
+	handles, err := s.OpenHandles(ctx, "bugcrowd", 5)
+	if err != nil || len(handles) == 0 {
 		return
 	}
 	// A page on bugcrowd.com, so it gets its own budget: a doctor that hangs on
 	// somebody else site is worse than one that says it could not read it.
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
-	caps, err := bugcrowdCaps(ctx, cfg, slog.New(slog.DiscardHandler), handle)
-	if err != nil {
-		warn("bugcrowd submissions: %v", err)
+	var caps bugcrowd.SubmissionCaps
+	var lastErr error
+	for _, h := range handles {
+		caps, lastErr = bugcrowdCaps(ctx, cfg, slog.New(slog.DiscardHandler), h)
+		if lastErr == nil || ctx.Err() != nil {
+			break
+		}
+	}
+	if lastErr != nil {
+		warn("bugcrowd submissions: %v", lastErr)
 		return
 	}
 	line := fmt.Sprintf("bugcrowd submissions: %d of %d left this week, acceptance %.0f%% (the cap lifts above %.0f%%)",

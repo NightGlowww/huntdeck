@@ -71,14 +71,24 @@ func Open(path string, hosts ...string) (*Jar, error) {
 		return j, nil
 	}
 	now := j.now()
+	changed := false
 	for _, s := range f.Cookies {
 		if !j.hosts[s.Host] || (!s.Expires.IsZero() && !s.Expires.After(now)) {
 			continue
+		}
+		if clean := sanitizeCookieValue(s.Value); clean != s.Value {
+			s.Value = clean
+			changed = true
 		}
 		j.saved[s.key()] = s
 		//nolint:gosec // restores a cookie as the site set it
 		c := &http.Cookie{Name: s.Name, Value: s.Value, Domain: s.Domain, Path: s.Path, Expires: s.Expires, Secure: s.Secure, HttpOnly: s.HTTPOnly}
 		j.inner.SetCookies(&url.URL{Scheme: "https", Host: s.Host, Path: "/"}, []*http.Cookie{c})
+	}
+	if changed {
+		j.mu.Lock()
+		_ = j.save()
+		j.mu.Unlock()
 	}
 	return j, nil
 }
@@ -118,7 +128,20 @@ func (j *Jar) Cookies(u *url.URL) []*http.Cookie { return j.inner.Cookies(u) }
 // A failed save leaves the cookies in memory: the session still works until
 // a restart.
 func (j *Jar) SetCookies(u *url.URL, cookies []*http.Cookie) {
-	j.inner.SetCookies(u, cookies)
+	sanitized := make([]*http.Cookie, 0, len(cookies))
+	for _, c := range cookies {
+		if c == nil {
+			continue
+		}
+		if clean := sanitizeCookieValue(c.Value); clean != c.Value {
+			copyCookie := *c
+			copyCookie.Value = clean
+			sanitized = append(sanitized, &copyCookie)
+		} else {
+			sanitized = append(sanitized, c)
+		}
+	}
+	j.inner.SetCookies(u, sanitized)
 	host := strings.ToLower(u.Hostname())
 	if !j.hosts[host] {
 		return
@@ -127,7 +150,7 @@ func (j *Jar) SetCookies(u *url.URL, cookies []*http.Cookie) {
 	defer j.mu.Unlock()
 	now := j.now()
 	changed := false
-	for _, c := range cookies {
+	for _, c := range sanitized {
 		s := stored{Host: host, Domain: strings.TrimPrefix(strings.ToLower(c.Domain), "."), Path: c.Path,
 			Name: c.Name, Value: c.Value, Secure: c.Secure, HTTPOnly: c.HttpOnly}
 		if s.Path == "" || !strings.HasPrefix(s.Path, "/") {
@@ -239,10 +262,23 @@ func (j *Jar) Rollback(raw []byte) error {
 	}
 	j.inner = inner
 	for _, s := range f.Cookies {
+		s.Value = sanitizeCookieValue(s.Value)
 		j.saved[s.key()] = s
 		//nolint:gosec // puts back the cookie as the site set it
 		c := &http.Cookie{Name: s.Name, Value: s.Value, Domain: s.Domain, Path: s.Path, Expires: s.Expires, Secure: s.Secure, HttpOnly: s.HTTPOnly}
 		j.inner.SetCookies(&url.URL{Scheme: "https", Host: s.Host, Path: "/"}, []*http.Cookie{c})
 	}
 	return j.save()
+}
+
+// sanitizeCookieValue strips balanced surrounding double quotes and removes any
+// remaining '"' bytes so net/http does not emit invalid-byte warnings.
+func sanitizeCookieValue(v string) string {
+	if len(v) >= 2 && v[0] == '"' && v[len(v)-1] == '"' {
+		v = v[1 : len(v)-1]
+	}
+	if strings.ContainsRune(v, '"') {
+		v = strings.ReplaceAll(v, `"`, "")
+	}
+	return v
 }

@@ -238,6 +238,18 @@ func (c *Client) maybeAutoJoin(ctx context.Context, projectID int64, detail proj
 		}
 	}
 
+	// Sign participation/confidentiality agreement before joining when already flagged.
+	if detail.NeedSignAgreement.Bool() && (!detail.IsJoined.Bool() || detail.HideProjectInfo.Bool()) {
+		if err := c.signAgreementForJoin(ctx, projectID); err != nil {
+			return detail, info, err
+		}
+		changed = true
+		var err error
+		if detail, err = c.fetchProjectDetail(ctx, projectID); err != nil {
+			return detail, info, err
+		}
+	}
+
 	// 2. Join eligible unjoined project.
 	if !detail.IsJoined.Bool() || detail.HideProjectInfo.Bool() {
 		if !detail.TaskIsSRC.Bool() {
@@ -253,10 +265,18 @@ func (c *Client) maybeAutoJoin(ctx context.Context, projectID int64, detail proj
 			}
 		}
 		if err := c.postProjectJoin(ctx, projectID); err != nil {
-			if isSoftJoinRejection(err) {
-				return detail, info, fmt.Errorf("vulbox: project %d auto-join skipped (%w): %w", projectID, err, platform.ErrScopeUnavailable)
+			if isAPICode(err, 422051) {
+				if serr := c.signAgreementForJoin(ctx, projectID); serr != nil {
+					return detail, info, serr
+				}
+				err = c.postProjectJoin(ctx, projectID)
 			}
-			return detail, info, fmt.Errorf("vulbox: project %d auto-join: %w", projectID, err)
+			if err != nil {
+				if isSoftJoinRejection(err) {
+					return detail, info, fmt.Errorf("vulbox: project %d auto-join skipped (%w): %w", projectID, err, platform.ErrScopeUnavailable)
+				}
+				return detail, info, fmt.Errorf("vulbox: project %d auto-join: %w", projectID, err)
+			}
 		}
 		changed = true
 		var err error
@@ -267,11 +287,8 @@ func (c *Client) maybeAutoJoin(ctx context.Context, projectID int64, detail proj
 
 	// 3. Sign participation/confidentiality agreement if required.
 	if detail.NeedSignAgreement.Bool() {
-		if err := c.postSignAgreement(ctx, projectID); err != nil {
-			if isSoftJoinRejection(err) {
-				return detail, info, fmt.Errorf("vulbox: project %d sign agreement skipped (%w): %w", projectID, err, platform.ErrScopeUnavailable)
-			}
-			return detail, info, fmt.Errorf("vulbox: project %d sign agreement: %w", projectID, err)
+		if err := c.signAgreementForJoin(ctx, projectID); err != nil {
+			return detail, info, err
 		}
 		changed = true
 		var err error
@@ -304,6 +321,16 @@ func (c *Client) postProjectJoin(ctx context.Context, projectID int64) error {
 	return c.postJSON(ctx, "/hacker/project/join", body, nil, nil)
 }
 
+func (c *Client) signAgreementForJoin(ctx context.Context, projectID int64) error {
+	if err := c.postSignAgreement(ctx, projectID); err != nil {
+		if isSoftJoinRejection(err) {
+			return fmt.Errorf("vulbox: project %d sign agreement skipped (%w): %w", projectID, err, platform.ErrScopeUnavailable)
+		}
+		return fmt.Errorf("vulbox: project %d sign agreement: %w", projectID, err)
+	}
+	return nil
+}
+
 func (c *Client) postSignAgreement(ctx context.Context, projectID int64) error {
 	body := struct {
 		ProjectID int64 `json:"project_id"`
@@ -312,7 +339,7 @@ func (c *Client) postSignAgreement(ctx context.Context, projectID int64) error {
 }
 
 func isSoftJoinRejection(err error) bool {
-	return isAPICode(err, 400, 403, 551, 400001)
+	return isAPICode(err, 400, 403, 551, 400001, 422051)
 }
 
 func parseProjectID(handle, platformID string) (int64, error) {

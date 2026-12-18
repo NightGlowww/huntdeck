@@ -254,6 +254,8 @@ type server struct {
 	// scanCache briefly caches ScopeSentry metadata so /scan renders stay fast
 	// and never blank out selects on transient rate limits.
 	scanCache *scanMetaCache
+	// pojia coalesces background POJIA profile refreshes and cools down after errors.
+	pojia pojiaRefresher
 }
 
 func (s *server) currentAuth() *auth {
@@ -735,7 +737,9 @@ func (s *server) render(w http.ResponseWriter, r *http.Request, status int, page
 		pd.SearchTitle = "" // other installs keep the short title
 	}
 	if at, err := s.Store.LastUpdate(r.Context()); err != nil {
-		s.Log.Error("last update", "err", err)
+		if !isClientCanceled(r, err) {
+			s.Log.Error("last update", "err", err)
+		}
 	} else if at != nil {
 		pd.Updated = *at
 	}
@@ -790,7 +794,15 @@ func (s *server) renderError(w http.ResponseWriter, r *http.Request, status int,
 	s.render(w, r, status, "error", pageData{Title: http.StatusText(status), Data: msg})
 }
 
+func isClientCanceled(r *http.Request, err error) bool {
+	return r != nil && errors.Is(r.Context().Err(), context.Canceled) && (err == nil || errors.Is(err, context.Canceled))
+}
+
 func (s *server) serverError(w http.ResponseWriter, r *http.Request, err error) {
+	if isClientCanceled(r, err) {
+		w.WriteHeader(499)
+		return
+	}
 	s.Log.Error("request failed", "path", r.URL.Path, "err", err)
 	s.renderError(w, r, http.StatusInternalServerError, "Something went wrong. The details are in the server log.")
 }

@@ -528,3 +528,123 @@ func TestFlowNextStepWaitReportsStuckHint(t *testing.T) {
 		}
 	}
 }
+
+func TestFlowNextTimeoutReprobesUnrecognizedPageAndLinks(t *testing.T) {
+	if _, err := browser.Find(""); err != nil {
+		t.Skip("no Chrome:", err)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<!doctype html><title>Mystery</title><body>
+			<div id="login"><input id="p" type="password"></div>
+			<a href="/help">Need help with this extraordinarily long link text</a>
+			<a href="/contact">support@example.com</a>
+		</body>`)
+	}))
+	defer srv.Close()
+
+	ctx := context.Background()
+	host := NewHost(Chrome{Headless: true})
+	defer func() { _ = host.Close() }()
+
+	f := Flow{
+		Who:      "test: login",
+		Start:    srv.URL,
+		Step:     "document.getElementById('p') ? 'login' : ''",
+		StepWait: 1200 * time.Millisecond,
+		Timeout:  10 * time.Second,
+		Pause: func(ctx context.Context, d time.Duration) error {
+			tm := time.NewTimer(min(d, 100*time.Millisecond))
+			defer tm.Stop()
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-tm.C:
+				return nil
+			}
+		},
+		Acts: map[string]Act{
+			// Remove #p asynchronously right after returning so next() sees "login"
+			// first (setting lastAt="login"), then transitions to "" before StepWait expires.
+			"login": {Do: func(ctx context.Context, p Page) error {
+				return p.Eval(ctx, `setTimeout(() => { const el = document.getElementById('p'); if (el) el.remove(); }, 50)`, nil)
+			}},
+		},
+	}
+	err := f.Run(ctx, host, "reprobe", nil)
+	if err == nil {
+		t.Fatal("expected StepWait timeout error, got nil")
+	}
+	msg := err.Error()
+	if !strings.Contains(msg, "unrecognized page after") {
+		t.Errorf("err = %q, want unrecognized page after reprobe", msg)
+	}
+	if strings.Contains(msg, `still at "login"`) {
+		t.Errorf("err = %q, should not falsely claim still at login", msg)
+	}
+	if !strings.Contains(msg, "buttons=[Need help with this extraordina]") {
+		t.Errorf("err = %q, want clipped a[href] link without @ in buttons", msg)
+	}
+	if strings.Contains(msg, "support@example.com") {
+		t.Errorf("err = %q, leaked email in buttons", msg)
+	}
+}
+
+func TestPageFillNativeSetterFallback(t *testing.T) {
+	if _, err := browser.Find(""); err != nil {
+		t.Skip("no Chrome:", err)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<!doctype html><body>
+			<input id="blocked" type="text">
+			<input id="capped" type="text" maxlength="3">
+			<div id="events"></div>
+			<script>
+				const b = document.getElementById('blocked');
+				b.addEventListener('keydown', e => e.preventDefault());
+				b.addEventListener('input', () => { document.getElementById('events').dataset.input = b.value; });
+				b.addEventListener('change', () => { document.getElementById('events').dataset.change = b.value; });
+			</script>
+		</body>`)
+	}))
+	defer srv.Close()
+
+	ctx := context.Background()
+	host := NewHost(Chrome{Headless: true})
+	defer func() { _ = host.Close() }()
+	bp, _, err := host.Tab(ctx, "fill-fallback")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := bp.Navigate(ctx, srv.URL); err != nil {
+		t.Fatal(err)
+	}
+	p := Page{bp}
+	if err := p.Fill(ctx, "#blocked", "hunter2"); err != nil {
+		t.Fatalf("Fill with keydown prevented failed: %v", err)
+	}
+	var got struct {
+		Val    string `json:"val"`
+		Input  string `json:"input"`
+		Change string `json:"change"`
+	}
+	if err := p.Eval(ctx, `({
+		val: document.getElementById('blocked').value,
+		input: document.getElementById('events').dataset.input || '',
+		change: document.getElementById('events').dataset.change || ''
+	})`, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Val != "hunter2" || got.Input != "hunter2" || got.Change != "hunter2" {
+		t.Errorf("got %+v, want hunter2 across value, input event, and change event", got)
+	}
+
+	// Verify a field that still cannot hold the value fails after fallback.
+	if err := p.Eval(ctx, `document.getElementById('capped').addEventListener('input', function() { this.value = this.value.slice(0, 3); })`, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.Fill(ctx, "#capped", "abcdef"); err == nil || !strings.Contains(err.Error(), "doesn't hold what was typed") {
+		t.Errorf("Fill on capped field = %v, want doesn't hold what was typed", err)
+	}
+}

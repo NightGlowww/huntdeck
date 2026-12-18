@@ -607,4 +607,126 @@ func TestHackerOneBrowserLoginClicksSubmitAfterRememberMe(t *testing.T) {
 			}
 		})
 	})
+
+	run2FACase(t, "handles shadow DOM 2FA switch link and TOTP input", func(reachedHome *bool, mu *sync.Mutex) http.Handler {
+		var authed atomic.Bool
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_ = r.ParseForm()
+			switch {
+			case r.Method == http.MethodPost && r.URL.Path == "/users/sign_in" && r.Form.Has("code"):
+				if !validTOTP(r.Form.Get("code")) {
+					http.Error(w, "bad code", http.StatusBadRequest)
+					return
+				}
+				http.Redirect(w, r, csrfPage, http.StatusSeeOther)
+			case r.Method == http.MethodPost && r.URL.Path == "/users/sign_in":
+				authed.Store(true)
+				http.Redirect(w, r, "/users/sign_in", http.StatusSeeOther)
+			case r.Method == http.MethodGet && r.URL.Path == "/users/sign_in" && authed.Load():
+				w.Header().Set("Content-Type", "text/html")
+				_, _ = w.Write([]byte(`<!doctype html><html><head><title>Two-factor authentication | HackerOne</title></head><body>
+					<h1-auth-card></h1-auth-card>
+					<script>
+						class H1AuthCard extends HTMLElement {
+							constructor() {
+								super();
+								const root = this.attachShadow({ mode: 'open' });
+								root.innerHTML = ` + "`" + `
+									<div id="webauthn">
+										<h2>Use security key</h2>
+										<a href="#other" id="other-link">Other options</a>
+									</div>
+									<form id="totp-form" method="post" action="/users/sign_in" style="display:none">
+										<input id="shadow-otp" name="code" type="text" autocomplete="one-time-code">
+										<button type="submit">Verify</button>
+									</form>
+								` + "`" + `;
+								root.getElementById('other-link').addEventListener('click', (e) => {
+									e.preventDefault();
+									root.getElementById('webauthn').style.display = 'none';
+									root.getElementById('totp-form').style.display = 'block';
+								});
+							}
+						}
+						customElements.define('h1-auth-card', H1AuthCard);
+					</script>
+				</body></html>`))
+			case r.Method == http.MethodGet && r.URL.Path == "/users/sign_in":
+				w.Header().Set("Content-Type", "text/html")
+				_, _ = w.Write([]byte(`<!doctype html><html><body>
+					<form method="post" action="/users/sign_in">
+						<input id="sign_in_email" name="email" type="email">
+						<input id="sign_in_password" name="password" type="password">
+						<button type="submit">Sign in</button>
+					</form>
+				</body></html>`))
+			case r.URL.Path == csrfPage:
+				mu.Lock()
+				*reachedHome = true
+				mu.Unlock()
+				_, _ = w.Write([]byte(`<html><head><meta name="csrf-token" content="tok-1"></head><body>Signed in</body></html>`))
+			default:
+				http.NotFound(w, r)
+			}
+		})
+	})
+
+	t.Run("rejects security key only 2FA prompt immediately", func(t *testing.T) {
+		var authed atomic.Bool
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_ = r.ParseForm()
+			switch {
+			case r.Method == http.MethodPost && r.URL.Path == "/users/sign_in":
+				authed.Store(true)
+				http.Redirect(w, r, "/users/sign_in", http.StatusSeeOther)
+			case r.Method == http.MethodGet && r.URL.Path == "/users/sign_in" && authed.Load():
+				w.Header().Set("Content-Type", "text/html")
+				_, _ = w.Write([]byte(`<!doctype html><html><head><title>Two-factor authentication | HackerOne</title></head><body>
+					<h1-webauthn></h1-webauthn>
+					<script>
+						class H1WebAuthn extends HTMLElement {
+							constructor() {
+								super();
+								const root = this.attachShadow({ mode: 'open' });
+								root.innerHTML = '<h2>Two-factor authentication</h2><button type="button">Use security key</button>';
+							}
+						}
+						customElements.define('h1-webauthn', H1WebAuthn);
+					</script>
+				</body></html>`))
+			case r.Method == http.MethodGet && r.URL.Path == "/users/sign_in":
+				w.Header().Set("Content-Type", "text/html")
+				_, _ = w.Write([]byte(`<!doctype html><html><body>
+					<form method="post" action="/users/sign_in">
+						<input id="sign_in_email" name="email" type="email">
+						<input id="sign_in_password" name="password" type="password">
+						<button type="submit">Sign in</button>
+					</form>
+				</body></html>`))
+			default:
+				http.NotFound(w, r)
+			}
+		}))
+		defer srv.Close()
+
+		jar, _ := cookiejar.New(nil)
+		opts := httpclient.Options{RatePerSecond: 1000, Burst: 100, MaxAttempts: 1, Sleep: func(context.Context, time.Duration) error { return nil }, Jar: jar}
+		host := weblogin.NewHost(weblogin.Chrome{Headless: true})
+		defer func() { _ = host.Close() }()
+		c, err := New(Options{
+			Username: "user", Token: "token", BaseURL: srv.URL, GraphQLURL: srv.URL + "/graphql",
+			ScopesPerMinute: 1e6, StatsPerSecond: 1e6,
+			HTTP: httpclient.New(opts), WebHTTP: httpclient.New(opts), Jar: jar, WebURL: srv.URL,
+			Email: "hunter@example.com", Password: "hunter2", TOTPSecret: secret, Browser: host,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		err = c.browserLogin(ctx)
+		if err == nil || !weblogin.IsRejection(err) || !strings.Contains(err.Error(), "security key (WebAuthn)") {
+			t.Fatalf("err = %v, want Rejection mentioning security key (WebAuthn)", err)
+		}
+	})
 }

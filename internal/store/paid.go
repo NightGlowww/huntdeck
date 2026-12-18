@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -176,7 +177,7 @@ func (r PaidRow) SevKey() string {
 // on or before their resolution (by its upper bound), then the rest.
 func (s *Store) Paid(ctx context.Context, f PaidFilter) ([]PaidRow, int, error) {
 	where, args := f.where()
-	from := ` FROM paid x JOIN programs p ON p.id = x.program_id` + where
+	from := ` FROM paid x CROSS JOIN programs p ON p.id = x.program_id` + where
 
 	var total int
 	if err := s.db.R.QueryRowContext(ctx, paidUnion+` SELECT COUNT(*)`+from, args...).Scan(&total); err != nil { //nolint:gosec // constant fragments; values are bound parameters
@@ -228,6 +229,16 @@ type PaidFacets struct {
 	Sum        map[string]float64 // what the listed reports paid, by currency, where shown
 }
 
+func uniqueDesc(vals []float64) []float64 {
+	if len(vals) == 0 {
+		return nil
+	}
+	out := slices.Clone(vals)
+	slices.Sort(out)
+	slices.Reverse(out)
+	return slices.Compact(out)
+}
+
 // PaidFacetsFor counts, for f, the reports each other platform, visibility,
 // "paid since" cutoff, minimum bounty and "disclosed only" would list, and
 // what the reports f lists paid in all.
@@ -236,34 +247,49 @@ func (s *Store) PaidFacetsFor(ctx context.Context, f PaidFilter, cutoffs []time.
 		AtLeast: make([]int, len(minimums)), Sum: map[string]float64{}}
 	rest := PaidFilter{Query: f.Query}
 	where, args := rest.where()
-	since := "CASE"
+	since := "0"
 	var bargs []any
-	for i, c := range cutoffs {
-		since += fmt.Sprintf(" WHEN x.paid_at >= ? THEN %d", i)
-		bargs = append(bargs, ts(c))
-	}
-	since += fmt.Sprintf(" ELSE %d END", len(cutoffs))
-	if len(cutoffs) == 0 {
-		since = "0"
+	if len(cutoffs) > 0 {
+		since = "CASE"
+		for i, c := range cutoffs {
+			since += fmt.Sprintf(" WHEN x.paid_at >= ? THEN %d", i)
+			bargs = append(bargs, ts(c))
+		}
+		since += fmt.Sprintf(" ELSE %d END", len(cutoffs))
 	}
 	inSince := "1"
 	if !f.Since.IsZero() {
 		inSince = "x.paid_at >= ?"
 		bargs = append(bargs, ts(f.Since))
 	}
+	okMinExpr := "1"
+	if f.MinBounty > 0 {
+		okMinExpr = "COALESCE(x.bounty >= ?, 0)"
+		bargs = append(bargs, f.MinBounty)
+	}
+	desc := uniqueDesc(minimums)
+	tierExpr := "0"
+	if len(desc) > 0 {
+		tierExpr = "CASE"
+		for i, m := range desc {
+			tierExpr += fmt.Sprintf(" WHEN x.bounty >= ? THEN %d", i)
+			bargs = append(bargs, m)
+		}
+		tierExpr += fmt.Sprintf(" ELSE %d END", len(desc))
+	}
 	//nolint:gosec // constant fragments; values are bound parameters
 	rows, err := s.db.R.QueryContext(ctx, paidUnion+` SELECT p.platform, p.private, p.currency, `+since+`, `+inSince+`, x.url <> '',
-		x.bounty, COUNT(*), SUM(x.bounty)
-		FROM paid x JOIN programs p ON p.id = x.program_id`+where+` GROUP BY 1, 2, 3, 4, 5, 6, 7`, append(bargs, args...)...)
+		`+okMinExpr+`, x.bounty IS NULL, `+tierExpr+`, COUNT(*), SUM(x.bounty)
+		FROM paid x CROSS JOIN programs p ON p.id = x.program_id`+where+` GROUP BY 1, 2, 3, 4, 5, 6, 7, 8, 9`, append(bargs, args...)...)
 	if err != nil {
 		return out, fmt.Errorf("paid facets: %w", err)
 	}
 	for rows.Next() {
 		var platform, currency string
-		var private, inS, disclosed bool
-		var bucket, n int
-		var bounty, sum sql.NullFloat64
-		if err := rows.Scan(&platform, &private, &currency, &bucket, &inS, &disclosed, &bounty, &n, &sum); err != nil {
+		var private, inS, disclosed, okMin, hidden bool
+		var bucket, tier, n int
+		var sum sql.NullFloat64
+		if err := rows.Scan(&platform, &private, &currency, &bucket, &inS, &disclosed, &okMin, &hidden, &tier, &n, &sum); err != nil {
 			_ = rows.Close()
 			return out, err
 		}
@@ -273,7 +299,6 @@ func (s *Store) PaidFacetsFor(ctx context.Context, f PaidFilter, cutoffs []time.
 		}
 		okPlatform := f.Platform == "" || platform == f.Platform
 		okVis := f.Visibility == "" || vis == f.Visibility
-		okMin := f.MinBounty <= 0 || bounty.Valid && bounty.Float64 >= f.MinBounty
 		okDisc := disclosed || !f.DisclosedOnly
 		if okVis && inS && okMin && okDisc {
 			out.Platforms[platform] += n
@@ -286,9 +311,10 @@ func (s *Store) PaidFacetsFor(ctx context.Context, f PaidFilter, cutoffs []time.
 				out.Since[i] += n
 			}
 		}
-		if okPlatform && okVis && inS && okDisc {
+		if okPlatform && okVis && inS && okDisc && tier < len(desc) {
+			thresh := desc[tier]
 			for i, m := range minimums {
-				if bounty.Valid && bounty.Float64 >= m {
+				if m <= thresh {
 					out.AtLeast[i] += n
 				}
 			}
@@ -297,8 +323,10 @@ func (s *Store) PaidFacetsFor(ctx context.Context, f PaidFilter, cutoffs []time.
 			out.Disclosed += n
 		}
 		if okPlatform && okVis && inS && okMin && okDisc {
-			out.Sum[currency] += sum.Float64
-			if !bounty.Valid {
+			if sum.Valid {
+				out.Sum[currency] += sum.Float64
+			}
+			if hidden {
 				out.Hidden += n
 			}
 		}

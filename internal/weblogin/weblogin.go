@@ -175,7 +175,7 @@ func NewHistory(path string) *History {
 		return h
 	}
 	h.lastBrowser, h.lastRenewal = st.LastBrowser, st.LastRenewal
-	if !st.LastFailure.IsZero() && st.Error != "" {
+	if !st.LastFailure.IsZero() && st.Error != "" && !st.LastRenewal.After(st.LastFailure) && !st.LastBrowser.After(st.LastFailure) {
 		h.failure, h.lastFailure = errors.New(st.Error), st.LastFailure
 	}
 	return h
@@ -236,7 +236,14 @@ func (h *History) Login(ctx context.Context, login func(context.Context) error) 
 }
 
 // Renewed records a session renewed without the browser.
-func (h *History) Renewed() { h.record(func() { h.lastRenewal = h.Now() }) }
+func (h *History) Renewed() {
+	h.record(func() {
+		h.lastRenewal = h.Now()
+		h.failure = nil
+		h.lastFailure = time.Time{}
+		h.failures = 0
+	})
+}
 
 // Report is the login for Settings; signedIn says whether a session is
 // held now.
