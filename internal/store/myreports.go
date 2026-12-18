@@ -75,12 +75,13 @@ func (s *Store) ReportMarkers(ctx context.Context, platformName string) (map[str
 
 // storedReport is what SaveReports compares a fetched report with.
 type storedReport struct {
-	id              int64
-	state, severity string
-	waitingOn       string
-	edits           map[string]bool
-	paymentsRead    bool
-	detailed        bool // its details were read before
+	id                int64
+	state, severity   string
+	submittedSeverity string
+	waitingOn         string
+	edits             map[string]bool
+	paymentsRead      bool
+	detailed          bool // its details were read before
 }
 
 // SaveReports stores a batch of the platform's reports in one
@@ -281,8 +282,10 @@ func reportChanges(id int64, platformName string, programID *int64, r platform.R
 		c.Kind, c.From, c.To = ReportChangeState, old.state, r.State
 		out = append(out, c)
 	}
-	// A severity first seen with the details is the report's past too.
-	if old.severity != r.Severity && r.Severity != "" && !old.edits["severity"] && (old.detailed || !r.Detailed) {
+	// A severity first seen with the details is the report's past too, as is
+	// backfilling an empty stored severity from the already-recorded submitted severity.
+	backfilledFromSubmitted := old.severity == "" && old.submittedSeverity != "" && r.Severity == old.submittedSeverity && !r.SeverityChanged
+	if old.severity != r.Severity && r.Severity != "" && !old.edits["severity"] && (old.detailed || !r.Detailed) && !backfilledFromSubmitted {
 		c := base
 		c.Kind, c.From, c.To = ReportChangeSeverity, old.severity, r.Severity
 		out = append(out, c)
@@ -309,9 +312,9 @@ func reportChanges(id int64, platformName string, programID *int64, r platform.R
 func (t *Tx) storedReport(ctx context.Context, platformName, key string) (*storedReport, error) {
 	var o storedReport
 	var edits string
-	err := t.tx.QueryRowContext(ctx, `SELECT id, state, severity, waiting_on, edits, payments_at IS NOT NULL, detail_at IS NOT NULL
+	err := t.tx.QueryRowContext(ctx, `SELECT id, state, severity, submitted_severity, waiting_on, edits, payments_at IS NOT NULL, detail_at IS NOT NULL
 		FROM my_reports WHERE platform = ? AND report_key = ?`, platformName, key).
-		Scan(&o.id, &o.state, &o.severity, &o.waitingOn, &edits, &o.paymentsRead, &o.detailed)
+		Scan(&o.id, &o.state, &o.severity, &o.submittedSeverity, &o.waitingOn, &edits, &o.paymentsRead, &o.detailed)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}

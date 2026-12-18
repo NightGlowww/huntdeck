@@ -821,3 +821,106 @@ func TestReportDetailSyncedEmptyStates(t *testing.T) {
 		}
 	}
 }
+
+func TestReportUntriagedSubmittedSeverity(t *testing.T) {
+	e := newTestEnv(t)
+	ctx := context.Background()
+	now := e.store.Now()
+	if _, err := e.store.SaveReports(ctx, "fake", []platform.Report{
+		{
+			Key: "untriaged-new", ProgramHandle: "acme", Title: "Untriaged new report",
+			State: platform.ReportNew, Severity: "", SubmittedSeverity: platform.SeverityMedium, SeverityChanged: false,
+			SubmittedAt: now.Add(-3 * time.Hour),
+		},
+		{
+			Key: "triage-cleared", ProgramHandle: "acme", Title: "Triage cleared report",
+			State: platform.ReportNew, Severity: "", SeverityLabel: "Undecided", SubmittedSeverity: platform.SeverityHigh, SeverityChanged: true,
+			SubmittedAt: now.Add(-2 * time.Hour),
+		},
+		{
+			Key: "closed-na", ProgramHandle: "acme", Title: "Closed NA report",
+			State: platform.ReportNotApplicable, Severity: "", SubmittedSeverity: platform.SeverityHigh, SeverityChanged: false,
+			SubmittedAt: now.Add(-1 * time.Hour),
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	rs, err := e.store.MyReports(ctx, store.ReportFilter{Platform: "fake"})
+	if err != nil || len(rs) != 3 {
+		t.Fatalf("MyReports: %+v %v", rs, err)
+	}
+	byKey := map[string]store.MyReport{}
+	for _, r := range rs {
+		byKey[r.Key] = r
+	}
+
+	c := e.client()
+
+	// Check /reports?status=all and /reports/{id} for each report.
+	res, allBody := e.do(c, "GET", "/reports?status=all", nil, nil)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("/reports?status=all status = %d", res.StatusCode)
+	}
+	if !strings.Contains(allBody, `<span class="sev medium" title="Submitted as medium">medium</span>`) {
+		t.Errorf("/reports?status=all missing submitted medium badge for untriaged report")
+	}
+	if strings.Contains(allBody, "sev medium was") {
+		t.Errorf("/reports?status=all unexpectedly rendered sev medium was")
+	}
+	if !strings.Contains(allBody, `class="sev high was"`) || !strings.Contains(allBody, "changed to") {
+		t.Errorf("/reports?status=all missing triage-cleared high->unrated transition")
+	}
+
+	// (a) Undecided new report with SubmittedSeverity=medium.
+	untriagedID := strconv.FormatInt(byKey["untriaged-new"].ID, 10)
+	res, bodyA := e.do(c, "GET", "/reports/"+untriagedID, nil, nil)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("untriaged detail status = %d", res.StatusCode)
+	}
+	if !strings.Contains(bodyA, `<span class="sev medium" title="Submitted as medium">medium</span>`) {
+		t.Errorf("untriaged detail missing medium badge: %s", bodyA)
+	}
+	if strings.Contains(bodyA, "sev medium was") || strings.Contains(bodyA, "changed to") {
+		t.Errorf("untriaged detail unexpectedly showed transition")
+	}
+
+	// (b) Triage-cleared new report with SubmittedSeverity=high, SeverityChanged=true.
+	clearedID := strconv.FormatInt(byKey["triage-cleared"].ID, 10)
+	res, bodyB := e.do(c, "GET", "/reports/"+clearedID, nil, nil)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("triage-cleared detail status = %d", res.StatusCode)
+	}
+	for _, want := range []string{`class="sev high was"`, "changed to", `<span class="zero" title="Undecided">—</span>`} {
+		if !strings.Contains(bodyB, want) {
+			t.Errorf("triage-cleared detail missing %q", want)
+		}
+	}
+
+	// (c) Closed unrated not_applicable report with SubmittedSeverity=high, SeverityChanged=false.
+	closedID := strconv.FormatInt(byKey["closed-na"].ID, 10)
+	res, bodyC := e.do(c, "GET", "/reports/"+closedID, nil, nil)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("closed-na detail status = %d", res.StatusCode)
+	}
+	if !strings.Contains(bodyC, `<span class="zero" title="Not rated · Submitted as high">—</span>`) {
+		t.Errorf("closed-na detail missing zero badge with Submitted as high title")
+	}
+	if strings.Contains(bodyC, "sev high was") || strings.Contains(bodyC, "changed to") {
+		t.Errorf("closed-na detail unexpectedly showed transition")
+	}
+
+	// Filter checks: /reports?severity=medium matches (a) only; /reports?severity=unrated matches (b) (and (c) under status=all), not (a).
+	_, medBody := e.do(c, "GET", "/reports?severity=medium", nil, nil)
+	if !strings.Contains(medBody, "Untriaged new report") || strings.Contains(medBody, "Triage cleared report") || strings.Contains(medBody, "Closed NA report") {
+		t.Errorf("/reports?severity=medium matched wrong reports")
+	}
+	_, unratedOpenBody := e.do(c, "GET", "/reports?severity=unrated", nil, nil)
+	if strings.Contains(unratedOpenBody, "Untriaged new report") || !strings.Contains(unratedOpenBody, "Triage cleared report") {
+		t.Errorf("/reports?severity=unrated matched wrong reports")
+	}
+	_, unratedBody := e.do(c, "GET", "/reports?status=all&severity=unrated", nil, nil)
+	if strings.Contains(unratedBody, "Untriaged new report") || !strings.Contains(unratedBody, "Triage cleared report") || !strings.Contains(unratedBody, "Closed NA report") {
+		t.Errorf("/reports?status=all&severity=unrated matched wrong reports")
+	}
+}

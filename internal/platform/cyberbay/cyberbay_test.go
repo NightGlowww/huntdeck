@@ -1069,3 +1069,38 @@ func TestKeepAliveSkipsHTTPWhenTokenOnlyExpired(t *testing.T) {
 		t.Fatalf("accountHits after fresh token = %d, want 1", accountHits.Load())
 	}
 }
+
+func TestUntriagedReportSubmittedSeverityFallback(t *testing.T) {
+	c, err := New(Options{Token: "tok", Rate: 1000})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+
+	rNew := c.convertReport(reportItemJSON{
+		ReportID:          "rep-new",
+		Title:             "Untriaged report",
+		Status:            "NEW",
+		Severity:          "",
+		SubmittedSeverity: "MEDIUM",
+		SubmittedAt8601:   "2026-10-15T10:00:00Z",
+		UpdatedAt8601:     "2026-10-15T10:00:00Z",
+	}, nil, true)
+	if rNew.State != platform.ReportNew || rNew.Severity != platform.SeverityMedium ||
+		rNew.SubmittedSeverity != platform.SeverityMedium || rNew.SeverityChanged {
+		t.Errorf("untriaged new report = %+v, want State=new Severity=medium SubmittedSeverity=medium SeverityChanged=false", rNew)
+	}
+
+	rNA := c.convertReport(reportItemJSON{
+		ReportID:          "rep-na",
+		Title:             "Closed N/A report",
+		Status:            "NOT_APPLICABLE",
+		Severity:          "",
+		SubmittedSeverity: "MEDIUM",
+		SubmittedAt8601:   "2026-10-14T10:00:00Z",
+		UpdatedAt8601:     "2026-10-14T12:00:00Z",
+	}, nil, true)
+	if rNA.State != platform.ReportNotApplicable || rNA.Severity != "" ||
+		rNA.SubmittedSeverity != platform.SeverityMedium || rNA.SeverityChanged {
+		t.Errorf("closed not_applicable report = %+v, want State=not_applicable Severity=\"\" SubmittedSeverity=medium SeverityChanged=false", rNA)
+	}
+}

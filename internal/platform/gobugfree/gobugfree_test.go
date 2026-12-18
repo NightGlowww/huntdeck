@@ -2244,3 +2244,83 @@ func TestConvertScopeEntries_NamedGroupsAndMobile(t *testing.T) {
 		t.Errorf("github source code = %+v ok=%v, want AssetSourceCode", e, ok)
 	}
 }
+
+func TestUntriagedReportSubmittedSeverityFallback(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/payouts":
+			_, _ = w.Write([]byte(`[]`))
+		case "/reports":
+			_, _ = w.Write([]byte(`{"items":[
+				{
+					"id": "rep-new",
+					"title": "Untriaged XSS",
+					"orgSlug": "acme",
+					"engagementSlug": "web",
+					"status": "new",
+					"severity": "",
+					"severitySubmitted": "MEDIUM",
+					"submittedAt": "2026-10-15T10:00:00Z",
+					"updatedAt": "2026-10-15T10:00:00Z"
+				},
+				{
+					"id": "rep-na",
+					"title": "Rejected issue",
+					"orgSlug": "acme",
+					"engagementSlug": "web",
+					"status": "rejected",
+					"severity": "",
+					"severitySubmitted": "MEDIUM",
+					"submittedAt": "2026-10-14T10:00:00Z",
+					"updatedAt": "2026-10-14T12:00:00Z"
+				}
+			]}`))
+		case "/reports/rep-new":
+			_, _ = w.Write([]byte(`{
+				"structuredContent": {
+					"submitted": {"severity": "MEDIUM"},
+					"decided": null
+				}
+			}`))
+		case "/reports/rep-na":
+			_, _ = w.Write([]byte(`{
+				"structuredContent": {
+					"submitted": {"severity": "MEDIUM"},
+					"decided": null
+				}
+			}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	c := newTestClient(t, Options{BaseURL: srv.URL, Token: "tok"})
+	var got []platform.Report
+	complete, err := c.FetchReports(context.Background(), nil, 10, func(_ context.Context, batch []platform.Report) error {
+		got = append(got, batch...)
+		return nil
+	})
+	if err != nil || !complete {
+		t.Fatalf("FetchReports: complete=%v err=%v", complete, err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("got %d reports, want 2", len(got))
+	}
+	byKey := map[string]platform.Report{}
+	for _, r := range got {
+		byKey[r.Key] = r
+	}
+
+	rNew := byKey["rep-new"]
+	if rNew.State != platform.ReportNew || rNew.Severity != platform.SeverityMedium ||
+		rNew.SubmittedSeverity != platform.SeverityMedium || rNew.SeverityChanged {
+		t.Errorf("untriaged new report = %+v, want State=new Severity=medium SubmittedSeverity=medium SeverityChanged=false", rNew)
+	}
+
+	rNA := byKey["rep-na"]
+	if rNA.State != platform.ReportNotApplicable || rNA.Severity != "" ||
+		rNA.SubmittedSeverity != platform.SeverityMedium || rNA.SeverityChanged {
+		t.Errorf("closed rejected report = %+v, want State=not_applicable Severity=\"\" SubmittedSeverity=medium SeverityChanged=false", rNA)
+	}
+}

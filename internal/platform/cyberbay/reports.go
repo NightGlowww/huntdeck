@@ -392,8 +392,12 @@ func (c *Client) convertReport(item reportItemJSON, txs []platform.ReportPayment
 	}
 
 	state, waitingOn := mapReportState(item.Status)
-	sev := mapReportSeverity(item.Severity)
+	decidedSev := mapReportSeverity(item.Severity)
 	subSev := mapReportSeverity(firstNonEmpty(item.SubmittedSeverity, item.InitialSeverity, item.ReporterSeverity))
+	sev := decidedSev
+	if sev == "" && subSev != "" && isOpenOrValidReportState(state) {
+		sev = subSev
+	}
 	submittedAt := parseTime(firstNonEmpty(item.SubmittedAt8601, item.CreatedAt8601, item.SubmittedAt, item.CreatedAt))
 	updatedAt := parseTime(firstNonEmpty(item.UpdatedAt8601, item.UpdatedAt))
 	triagedAt := parseTime(item.TriagedAt8601)
@@ -484,7 +488,7 @@ func (c *Client) convertReport(item reportItemJSON, txs []platform.ReportPayment
 		RawState:          strings.TrimSpace(item.Status),
 		Severity:          sev,
 		SubmittedSeverity: subSev,
-		SeverityChanged:   subSev != "" && sev != "" && subSev != sev,
+		SeverityChanged:   subSev != "" && decidedSev != "" && subSev != decidedSev,
 		CVSS:              cvss,
 		TriagedAt:         triagedAt,
 		FirstBountyAt:     firstBountyAt,
@@ -871,6 +875,16 @@ func mapReportState(status string) (state, waitingOn string) {
 			return platform.ReportTriaged, "you"
 		}
 		return platform.ReportNew, ""
+	}
+}
+
+func isOpenOrValidReportState(state string) bool {
+	switch state {
+	case platform.ReportNew, platform.ReportTriaged, platform.ReportAccepted,
+		platform.ReportResolved, platform.ReportAcceptedRisk:
+		return true
+	default:
+		return false
 	}
 }
 

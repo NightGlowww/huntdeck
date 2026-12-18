@@ -344,8 +344,12 @@ func (c *Client) convertReport(item reportItemJSON, payments []platform.ReportPa
 		strings.EqualFold(strings.TrimSpace(item.Status), "info_requested") {
 		waitingOn = "you"
 	}
-	sev := mapReportSeverity(item.Severity)
+	decidedSev := mapReportSeverity(item.Severity)
 	subSev := mapReportSeverity(item.SeveritySubmitted)
+	sev := decidedSev
+	if sev == "" && subSev != "" && isOpenOrValidReportState(state) {
+		sev = subSev
+	}
 
 	submittedAt := parseTime(item.SubmittedAt)
 	updatedAt := parseTime(item.UpdatedAt)
@@ -396,7 +400,7 @@ func (c *Client) convertReport(item reportItemJSON, payments []platform.ReportPa
 		RawState:          strings.TrimSpace(item.Status),
 		Severity:          sev,
 		SubmittedSeverity: subSev,
-		SeverityChanged:   subSev != "" && sev != "" && subSev != sev,
+		SeverityChanged:   subSev != "" && decidedSev != "" && subSev != decidedSev,
 		CVSS:              cvss,
 		FirstBountyAt:     firstBountyAt,
 		ClosedAt:          closedAt,
@@ -686,17 +690,22 @@ func (c *Client) applyReportDetail(r *platform.Report, item reportItemJSON, deta
 				r.SubmittedSeverity = sub
 			}
 		}
+		var decided string
 		if sc.Decided != nil {
-			if dec := mapReportSeverity(sc.Decided.Severity); dec != "" {
-				r.Severity = dec
+			decided = mapReportSeverity(sc.Decided.Severity)
+			if decided != "" {
+				r.Severity = decided
 			}
 			if sc.Decided.CVSSScore != nil && *sc.Decided.CVSSScore > 0 {
 				v := *sc.Decided.CVSSScore
 				r.CVSS = &v
 			}
 		}
-		if r.SubmittedSeverity != "" && r.Severity != "" {
-			r.SeverityChanged = r.SubmittedSeverity != r.Severity
+		if r.Severity == "" && r.SubmittedSeverity != "" && isOpenOrValidReportState(r.State) {
+			r.Severity = r.SubmittedSeverity
+		}
+		if r.SubmittedSeverity != "" && decided != "" {
+			r.SeverityChanged = r.SubmittedSeverity != decided
 		}
 	}
 	if r.CVSS == nil && detail.CVSSScore != nil && *detail.CVSSScore > 0 {
@@ -1029,6 +1038,16 @@ func mapReportState(status string) (state, waitingOn string) {
 		return platform.ReportNotApplicable, ""
 	default:
 		return platform.ReportNew, ""
+	}
+}
+
+func isOpenOrValidReportState(state string) bool {
+	switch state {
+	case platform.ReportNew, platform.ReportTriaged, platform.ReportAccepted,
+		platform.ReportResolved, platform.ReportAcceptedRisk:
+		return true
+	default:
+		return false
 	}
 }
 

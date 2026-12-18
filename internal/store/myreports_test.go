@@ -637,3 +637,81 @@ func TestMyReportDetailAt(t *testing.T) {
 		t.Fatal("expected DetailAt non-nil after Detailed=true sync")
 	}
 }
+
+func TestSaveReportsBackfillSeverityFromSubmittedSuppressesChange(t *testing.T) {
+	ctx := context.Background()
+	st := newTestStore(t, nil)
+
+	// Existing detailed report with empty severity and submitted_severity = medium.
+	initial := platform.Report{
+		Key:               "r-backfill",
+		ProgramName:       "Acme",
+		Title:             "IDOR",
+		State:             platform.ReportNew,
+		Severity:          "",
+		SubmittedSeverity: platform.SeverityMedium,
+		SeverityChanged:   false,
+		SubmittedAt:       reportAt(1),
+		Marker:            "m1",
+		Detailed:          true,
+	}
+	if _, err := st.SaveReports(ctx, "gobugfree", []platform.Report{initial}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetReportsSynced(ctx, "gobugfree"); err != nil {
+		t.Fatal(err)
+	}
+
+	// Backfilling Severity = "medium" without triage change updates severity silently.
+	backfilled := initial
+	backfilled.Severity = platform.SeverityMedium
+	backfilled.Marker = "m2"
+	ch, err := st.SaveReports(ctx, "gobugfree", []platform.Report{backfilled})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ch) != 0 {
+		t.Fatalf("backfill emitted changes %+v, want none", ch)
+	}
+	if ns, err := st.ReportNotices(ctx); err != nil || len(ns) != 0 {
+		t.Fatalf("backfill emitted notices %+v (%v), want none", ns, err)
+	}
+	rs, err := st.MyReports(ctx, ReportFilter{Platform: "gobugfree"})
+	if err != nil || len(rs) != 1 {
+		t.Fatalf("MyReports: %+v %v", rs, err)
+	}
+	if rs[0].Severity != platform.SeverityMedium || rs[0].SubmittedSeverity != platform.SeverityMedium || rs[0].SeverityChanged {
+		t.Fatalf("after backfill: %+v", rs[0])
+	}
+
+	// Triage changing severity to high (SeverityChanged = true) still emits ReportChangeSeverity.
+	triaged := backfilled
+	triaged.Severity = platform.SeverityHigh
+	triaged.SeverityChanged = true
+	triaged.Marker = "m3"
+	ch, err = st.SaveReports(ctx, "gobugfree", []platform.Report{triaged})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ch) != 1 || ch[0].Kind != ReportChangeSeverity || ch[0].From != platform.SeverityMedium || ch[0].To != platform.SeverityHigh {
+		t.Fatalf("triage change = %+v, want severity medium->high", ch)
+	}
+
+	// Also verify direct jump from empty stored severity to high with SeverityChanged=true emits ReportChangeSeverity.
+	initial2 := initial
+	initial2.Key = "r-triage-direct"
+	if _, err := st.SaveReports(ctx, "gobugfree", []platform.Report{initial2}); err != nil {
+		t.Fatal(err)
+	}
+	triagedDirect := initial2
+	triagedDirect.Severity = platform.SeverityHigh
+	triagedDirect.SeverityChanged = true
+	triagedDirect.Marker = "m2"
+	ch, err = st.SaveReports(ctx, "gobugfree", []platform.Report{triagedDirect})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ch) != 1 || ch[0].Kind != ReportChangeSeverity || ch[0].From != "" || ch[0].To != platform.SeverityHigh {
+		t.Fatalf("direct triage change = %+v, want severity \"\"->high", ch)
+	}
+}

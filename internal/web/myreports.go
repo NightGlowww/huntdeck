@@ -116,7 +116,7 @@ func listParam(q url.Values, key string) []string {
 // match reports whether rep passes every filter but skip's (a rail
 // group counts its choices without its own filter).
 func (f reportQuery) match(rep store.MyReport, skip string) bool {
-	sev := rep.Severity
+	sev := effectiveSeverity(rep)
 	if sev == "" {
 		sev = "unrated"
 	}
@@ -158,6 +158,7 @@ type reportRow struct {
 	NeedsYou   bool
 	Stale      bool
 	Quiet      bool
+	Decided    bool
 	Agreement  string
 }
 
@@ -356,7 +357,10 @@ func (s *server) myReports(w http.ResponseWriter, r *http.Request) {
 	var sevOpts []railOption
 	for _, sv := range sevList {
 		key := sv.Key
-		n := count("severity", func(rep store.MyReport) bool { return rep.Severity == key || (key == "unrated" && rep.Severity == "") })
+		n := count("severity", func(rep store.MyReport) bool {
+			sev := effectiveSeverity(rep)
+			return sev == key || (key == "unrated" && sev == "")
+		})
 		if n > 0 || slices.Contains(f.sevs, key) {
 			sevOpts = append(sevOpts, multiOption(lq, sv.Label, "", "severity", key, f.sevs, sevKeys, n))
 		}
@@ -404,10 +408,23 @@ func (s *server) myReports(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, http.StatusOK, "reports", pageData{Title: "Reports", Nav: "reports", Data: v})
 }
 
+// effectiveSeverity returns the severity shown and filtered on: the current
+// rating, or the submitted rating while the report is undecided and triage has
+// not cleared it.
+func effectiveSeverity(rep store.MyReport) string {
+	if rep.Severity != "" {
+		return rep.Severity
+	}
+	if !rep.SeverityChanged && !reports.Decided(rep.State) {
+		return rep.SubmittedSeverity
+	}
+	return ""
+}
+
 func (s *server) reportRow(rep store.MyReport, now time.Time, quiet time.Duration) reportRow {
 	row := reportRow{MyReport: rep, StateLabel: reports.Label(rep.State), StateClass: reports.Class(rep.State),
 		Earned: reports.ReportEarned(rep), NeedsYou: reports.NeedsYou(rep, now), Stale: reports.Stale(rep, now, quiet),
-		Quiet: reports.Quiet(rep, now), Agreement: reports.AgreementOf(rep)}
+		Quiet: reports.Quiet(rep, now), Decided: reports.Decided(rep.State), Agreement: reports.AgreementOf(rep)}
 	if rep.ProgramID != nil {
 		row.Program = store.ProgramRef{ID: *rep.ProgramID, Platform: rep.Platform, Handle: rep.ProgramHandle, Name: rep.ProgramName,
 			Private: rep.ProgramPrivate}
@@ -439,7 +456,7 @@ func sortReports(rs []store.MyReport, key string, reverse bool) {
 		"activity":  func(a, b store.MyReport) int { return last(b).Compare(last(a)) },
 		"bounty":    func(a, b store.MyReport) int { return cmp.Compare(earned(b), earned(a)) },
 		"severity": func(a, b store.MyReport) int {
-			return cmp.Compare(reports.SeverityRank(b.Severity), reports.SeverityRank(a.Severity))
+			return cmp.Compare(reports.SeverityRank(effectiveSeverity(b)), reports.SeverityRank(effectiveSeverity(a)))
 		},
 		"program": func(a, b store.MyReport) int {
 			return strings.Compare(strings.ToLower(a.ProgramName), strings.ToLower(b.ProgramName))
