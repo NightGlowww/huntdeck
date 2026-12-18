@@ -48,7 +48,18 @@ func (c *Client) SubmissionCaps(ctx context.Context, handle string) (SubmissionC
 	if res.StatusCode != http.StatusOK {
 		return caps, fmt.Errorf("bugcrowd: submission page: HTTP %d", res.StatusCode)
 	}
-	return ParseSubmissionCaps(string(res.Body))
+	body := string(res.Body)
+	caps, err = ParseSubmissionCaps(body)
+	if err != nil {
+		if (c.okta != nil && strings.Contains(body, c.okta.Hostname())) ||
+			strings.Contains(body, "okta-sign-in") ||
+			strings.Contains(body, "/oauth2/default/") ||
+			strings.Contains(body, "<title>Bugcrowd - Sign In</title>") {
+			return caps, fmt.Errorf("bugcrowd: session is not signed in")
+		}
+		return caps, err
+	}
+	return caps, nil
 }
 
 // ParseSubmissionCaps finds the caps object in a submission page. It is separate

@@ -45,11 +45,12 @@ func (c *Client) browserLogin(ctx context.Context) error {
 				if (vis('input[name="credentials.passcode"]')) return 'code';
 				if (` + bcPicks + `.length) return 'choose';
 				if (` + bcSwitch + `) return 'switch';
+				if (` + bcCantVerify + `) return 'cant-verify';
 				return '';
 			})();
 			// The passkey page's own failure ("The operation either timed
 			// out or was not allowed") is why it's switched away from.
-			return step && err && step !== 'switch' ? 'error:' + err : step;
+			return step && err && step !== 'switch' && step !== 'cant-verify' ? 'error:' + err : step;
 		})()`,
 		StepWait: 90 * time.Second,
 		Timeout:  4 * time.Minute,
@@ -99,6 +100,26 @@ func (c *Client) browserLogin(ctx context.Context) error {
 					return errors.New("the passkey page has no other method to pick")
 				}
 				return p.Click(ctx, `[data-huntdeck=switch]`)
+			}},
+			"cant-verify": {Sends: "Can't verify?", Repeatable: true, Do: func(ctx context.Context, p weblogin.Page) error {
+				var ok bool
+				if err := p.Eval(ctx, `(() => {
+					for (const old of document.querySelectorAll('[data-huntdeck="cant-verify"]')) old.removeAttribute('data-huntdeck');
+					const l = `+bcCantVerify+`;
+					if (!l) return false;
+					l.setAttribute('data-huntdeck-cant-verify', '1');
+					l.setAttribute('data-huntdeck', 'cant-verify');
+					return true;
+				})()`, &ok); err != nil {
+					return err
+				}
+				if !ok {
+					return errors.New("the verification page has no Can't verify link")
+				}
+				if err := p.Click(ctx, `[data-huntdeck=cant-verify]`); err != nil {
+					return err
+				}
+				return p.Settle(ctx, time.Second)
 			}},
 			"choose": {Sends: "the choice of authenticator", Repeatable: true, Do: func(ctx context.Context, p weblogin.Page) error {
 				// The authenticator app, by its row's name: Google
@@ -165,13 +186,18 @@ func (c *Client) fillEmail(ctx context.Context, p weblogin.Page) error {
 
 // bcPicks is a script's list of the visible buttons on Okta's "Verify
 // it's you with a security method" page: each method's Select.
-const bcPicks = `[...document.querySelectorAll('.authenticator-row a, .authenticator-row button, [data-se=authenticator-button], a, button')]
-	.filter(e => e.getClientRects().length > 0 && (e.closest('.authenticator-row, [data-se=authenticator-button]') || /^select$/i.test(e.innerText.trim())))`
+const bcPicks = `[...document.querySelectorAll('.authenticator-row a, .authenticator-row button, [data-se=authenticator-row] a, [data-se=authenticator-row] button, [data-se=authenticator-button], a, button')]
+	.filter(e => e.getClientRects().length > 0 && (e.closest('.authenticator-row, [data-se=authenticator-row], [data-se=authenticator-button]') || /^select$/i.test(e.innerText.trim())))`
 
 // bcSwitch is a script's visible "Verify with something else" link, or
 // null.
 const bcSwitch = `[...document.querySelectorAll('[data-se=switchAuthenticator], a, button')]
 	.find(e => e.getClientRects().length > 0 && (e.matches('[data-se=switchAuthenticator]') || /verify with something else/i.test(e.innerText)))`
+
+// bcCantVerify is a script's visible "Can't verify?" link or button in newer
+// Okta Identity Engine flows before "Verify with something else" is shown.
+const bcCantVerify = `[...document.querySelectorAll('[data-se=cant-verify], [data-se=cantVerify], a, button')]
+	.find(e => e.getClientRects().length > 0 && !e.hasAttribute('data-huntdeck-cant-verify') && (e.matches('[data-se=cant-verify], [data-se=cantVerify]') || /^can['\u2019]t verify\??$/i.test(e.innerText.trim())))`
 
 // jsString quotes s for a script.
 func jsString(s string) string { return fmt.Sprintf("%q", s) }

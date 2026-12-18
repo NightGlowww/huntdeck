@@ -198,6 +198,7 @@ func stuckHint(ctx context.Context, p Page) string {
 		Disabled bool     `json:"disabled"`
 		Path     string   `json:"path"`
 		Title    string   `json:"title"`
+		Heading  string   `json:"heading"`
 		Inputs   []string `json:"inputs"`
 		Buttons  []string `json:"buttons"`
 	}
@@ -205,6 +206,10 @@ func stuckHint(ctx context.Context, p Page) string {
 		const shown = e => !!e && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden' && (e.getClientRects().length > 0 || e.offsetParent !== null);
 		const vis = s => [...document.querySelectorAll(s)].some(shown);
 		const clip = s => String(s || '').trim().replace(/\s+/g, ' ').slice(0, 32);
+		const heading = [...document.querySelectorAll('h1, h2, h3, [role=heading], [data-se=o-form-head]')].filter(shown).map(e => {
+			const txt = String(e.innerText || '').trim().replace(/\s+/g, ' ').slice(0, 48);
+			return txt && !txt.includes('@') ? txt : '';
+		}).find(Boolean) || '';
 		const inputs = [...document.querySelectorAll('input')].filter(shown).slice(0, 6).map(e => {
 			let d = clip(e.type || 'text') || 'text';
 			if (e.id) d += '#' + clip(e.id);
@@ -224,6 +229,7 @@ func stuckHint(ctx context.Context, p Page) string {
 			disabled: vis('button[type=submit]:disabled, input[type=submit]:disabled, input[name=commit]:disabled'),
 			path: location.pathname || '',
 			title: (document.title || '').trim().slice(0, 60),
+			heading,
 			inputs,
 			buttons
 		};
@@ -242,6 +248,9 @@ func stuckHint(ctx context.Context, p Page) string {
 	}
 	if res.Title != "" {
 		notes = append(notes, fmt.Sprintf("title %q", res.Title))
+	}
+	if res.Heading != "" {
+		notes = append(notes, fmt.Sprintf("heading %q", res.Heading))
 	}
 	if len(res.Inputs) > 0 {
 		notes = append(notes, "inputs=["+strings.Join(res.Inputs, " ")+"]")

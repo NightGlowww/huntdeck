@@ -197,3 +197,98 @@ func TestBrowserLoginClicksSubmitAfterKeepMeSignedIn(t *testing.T) {
 		t.Errorf("keepSignedIn = %q, want %q", gotKeepSignedIn, "on")
 	}
 }
+
+// Okta Identity Engine flows that render only "Can't verify?" + "Back to sign in"
+// after password click "Can't verify?" to reveal the authenticator chooser.
+func TestBrowserLoginClicksCantVerifyToChooseTOTP(t *testing.T) {
+	if _, err := browser.Find(""); err != nil {
+		t.Skip("no Chrome:", err)
+	}
+	var mu sync.Mutex
+	var seen []string
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = r.ParseForm()
+		host, port, _ := net.SplitHostPort(r.Host)
+		if r.URL.Path != "/favicon.ico" {
+			mu.Lock()
+			seen = append(seen, host+r.URL.Path)
+			mu.Unlock()
+		}
+		okta := "http://localhost:" + port
+		page := func(body string) {
+			w.Header().Set("Content-Type", "text/html")
+			fmt.Fprintf(w, `<!doctype html><title>Bugcrowd - Sign In</title><body><div class="okta-sign-in">%s</div></body>`, body)
+		}
+		switch {
+		case host == "127.0.0.1" && r.URL.Path == "/user/sign_in":
+			http.Redirect(w, r, okta+"/oauth2/default/v1/authorize", http.StatusFound)
+		case host == "127.0.0.1":
+			page(`<h1>Dashboard</h1>`)
+		case r.URL.Path == "/oauth2/default/v1/authorize":
+			page(`<form method="post" action="/password"><input name="identifier"><button type="submit">Next</button></form>`)
+		case r.URL.Path == "/password":
+			page(`<form method="post" action="/oie-challenge"><input type="password" name="credentials.passcode"><button type="submit">Verify</button></form>`)
+		case r.URL.Path == "/oie-challenge":
+			page(`<h2>Verify with Okta FastPass</h2>
+				<button type="button">Can't verify?</button>
+				<a href="/signin">Back to sign in</a>`)
+		case r.URL.Path == "/choose":
+			page(`<div data-se="authenticator-row"><span>Google Authenticator</span><a href="/code">Select</a></div>`)
+		case r.URL.Path == "/code":
+			page(`<form method="post" action="/done"><input name="credentials.passcode"><button type="submit">Verify</button></form>`)
+		case r.URL.Path == "/done":
+			now := time.Now()
+			cur, _ := totp.Code(testSecret, now)
+			prev, _ := totp.Code(testSecret, now.Add(-totp.Period))
+			if code := r.Form.Get("credentials.passcode"); code != cur && code != prev {
+				page(`<div class="o-form-error-container"><div role="alert">Invalid code</div></div><form><input name="credentials.passcode"></form>`)
+				return
+			}
+			http.SetCookie(w, &http.Cookie{Name: "_bugcrowd_session", Value: "s1", Path: "/"})
+			http.Redirect(w, r, "http://127.0.0.1:"+port+"/dashboard", http.StatusFound)
+		}
+	}))
+	// Patch /oie-challenge so clicking "Can't verify?" reveals the chooser inline.
+	origHandler := srv.Config.Handler
+	srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasPrefix(r.Host, "127.0.0.1") && r.URL.Path == "/oie-challenge" {
+			mu.Lock()
+			seen = append(seen, "localhost"+r.URL.Path)
+			mu.Unlock()
+			w.Header().Set("Content-Type", "text/html")
+			fmt.Fprint(w, `<!doctype html><title>Bugcrowd - Sign In</title><body><div class="okta-sign-in">
+				<h2>Verify with Okta FastPass</h2>
+				<div id="more" style="display:none"><a href="/choose">Verify with something else</a></div>
+				<button type="button" onclick="document.getElementById('more').style.display='block'">Can't verify?</button>
+				<a href="/oauth2/default/v1/authorize">Back to sign in</a>
+			</div></body>`)
+			return
+		}
+		origHandler.ServeHTTP(w, r)
+	})
+	defer srv.Close()
+
+	_, port, _ := net.SplitHostPort(strings.TrimPrefix(srv.URL, "http://"))
+	host := weblogin.NewHost(weblogin.Chrome{Headless: true})
+	defer func() { _ = host.Close() }()
+	jar, _ := cookiejar.New(nil)
+	c, err := New(Options{Email: testEmail, Password: testPassword, TOTPSecret: testSecret, Browser: host, Jar: jar,
+		LoginState: filepath.Join(t.TempDir(), "login.json"), BaseURL: "http://127.0.0.1:" + port,
+		IdentityURL: "http://127.0.0.1:" + port, OktaURL: "http://localhost:" + port})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.browserLogin(context.Background()); err != nil {
+		mu.Lock()
+		got := strings.Join(seen, " ")
+		mu.Unlock()
+		t.Fatalf("%v (pages %s)", err, got)
+	}
+	mu.Lock()
+	path := strings.Join(seen, " ")
+	mu.Unlock()
+	if !strings.Contains(path, "localhost/oie-challenge localhost/choose localhost/code localhost/done") {
+		t.Errorf("pages = %s, want oie-challenge -> choose -> code -> done", path)
+	}
+}

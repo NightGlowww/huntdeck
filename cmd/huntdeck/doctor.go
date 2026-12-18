@@ -797,7 +797,7 @@ func checkBugcrowdCaps(ctx context.Context, s *store.Store, dir string, ok, warn
 	}
 	// A page on bugcrowd.com, so it gets its own budget: a doctor that hangs on
 	// somebody else site is worse than one that says it could not read it.
-	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	var caps bugcrowd.SubmissionCaps
 	var lastErr error
