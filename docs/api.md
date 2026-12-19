@@ -192,7 +192,7 @@ curl -s "http://127.0.0.1:8080/api/v1/targets?kind=wildcards&since=24h&comment=1
 
 ## Program answers
 
-`GET /api/v1/programs/{platform}/{handle}` returns `rules`: what a tester must do, quoted from the policy where it states it. When a model has read that policy (`huntdeck ai-extract`, or the button in Settings), the same answer carries `ai_rules` with `ai_model` and `ai_read_at`: a paraphrase to check against the quotes, never a replacement for them.
+`GET /api/v1/programs/{platform}/{handle}` (and `/api/v2/programs/{platform}/{handle}`) returns `rules`: what a tester must do, quoted from the policy where it states it. Both also include `testability`, the deterministic pre-flight assessment (`policy_known`, `auth_testing_banned`, `ai_agents_banned`, `policy_no_automation`, `temporary_bounty_pause`, `self_signup_mentioned`, `phone_or_otp_required`, `manual_coupon_or_request`, `paid_plan_required`, `sandbox_or_api_docs`, `account_access`, `two_account_ready`, `verdict`, `ready`, `effective_in_scope`, and `new_roots_90d`). When a model has read that policy (`huntdeck ai-extract`, or the button in Settings), the same answer carries `ai_rules` with `ai_model` and `ai_read_at`: a paraphrase to check against the quotes, never a replacement for them.
 
 #
 
@@ -217,6 +217,7 @@ eligibility is checked again when reading rows and counts.
 
 ```sh
 curl -s "http://127.0.0.1:8080/api/v1/queue?limit=5&one=1"
+curl -s "http://127.0.0.1:8080/api/v1/queue?ready=1&one=1"
 curl -s "http://127.0.0.1:8080/api/v1/queue?program=bugcrowd/example&scanned=no&explain=1"
 curl -s "http://127.0.0.1:8080/api/v1/queue?limit=50&offset=50"
 ```
@@ -228,12 +229,13 @@ curl -s "http://127.0.0.1:8080/api/v1/queue?limit=50&offset=50"
 | `platform`, `kind`, `added` | one platform, one asset kind, or a window such as `7d`; invalid windows return 400 |
 | `paying` | only targets on programs that pay bounties (the existing program-level filter) |
 | `bounty` | only currently bounty-eligible targets on paying programs |
+| `ready` | only Go-ready targets without account, phone/OTP, coupon or automation blockers |
 | `one` | each program's best matching target, selected before pagination |
 | `scanned` | `yes` for already handed over, `no` for not handed over; other values return 400 |
 | `explain=1` | factor `value`, `weight`, `effect`, `known` and optional `samples`; public-factor samples count comparison programs, personal samples count reports |
 
-`paying`, `bounty` and `one` accept `1`, `true` or `yes`. Rows include `name`, `platform`,
-`handle`, `kind`, `value`, bounded `score` and explanations. `computed_at` dates the
+`paying`, `bounty`, `ready` and `one` accept `1`, `true` or `yes`. Rows include `name`, `platform`,
+`handle`, `kind`, `value`, `ready`, bounded `score` and explanations. `computed_at` dates the
 saved score; `total`, `limit`, `offset` and `has_more` describe the filtered list.
 All factor effects multiply back to `score / 100` (within rounding); personal
 history is a separate multiplier, not an extra percentage of the six weights.

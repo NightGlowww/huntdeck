@@ -150,6 +150,7 @@ The number is relative priority, not an hourly-return forecast. Program value
 | Platform / selected program | one platform or an exact `platform/handle` |
 | Paying programs | preserve the program-level bounty filter |
 | Bounty-eligible targets | require current target-level reward eligibility |
+| Ready to test | keep only Go-ready targets without unmet account, phone/OTP, coupon, paid-plan, regional-shard or automation/AI blockers |
 | Added in 7 days | recent recorded target access/addition |
 | One per program | each program's best matching target, before pagination |
 | Already / not handed over | current scanner handoff state |
@@ -159,7 +160,7 @@ Click a target to open its exact current scope entry, retaining a return link to
 the filtered queue. **Prepare handoff** opens a project/target-scoped preview;
 opening it creates no tasks, and submission cannot silently become a global batch.
 Program pages put a compact **Before you test** summary before copy/export, with
-recorded restrictions and explicit unknowns. On Scope, typing updates copy/download
+recorded restrictions, deterministic testability findings (`auth_testing_banned`, AI-agent bans, temporary bounty pauses, phone/OTP, manual coupon/credential requests, self-signup and sandbox/API availability) and explicit unknowns. On `/queue`, v5 renders compact status pills for each blocker and positive signal (`AI banned`, `Paused cap`, `Phone / OTP`, `Coupon / req`, `Paid plan`, `2+ creds held`, `Self-signup + API`, `Self-signup`, `New root`, `Regional shard`, `Under wildcard`, `Mature giant`, `High dup rate`, `Fits your profile`), and disables automated handoff when policy forbids automation or AI agents. On Scope, typing updates copy/download
 immediately; Enter searches the complete list. Text exports include all matches,
 independently of the HTML row limit, and copying restores its label/icons on success,
 failure and timeout.
@@ -197,7 +198,7 @@ Public statistics older than 7 days and report-history estimates older than 14 d
 from dynamic scoring. Missing/future timestamps and invalid values are not current evidence.
 Static published reward tables remain separate; confidence describes input quality, not success probability. A part the platform gives nothing for scores a neutral 45
 and lowers the confidence shown; programs without bounties are scaled down.
-Ignored, paused, closed, pending-invite and unavailable-scope programs keep explainable gates and are not picked. A program's
+Ignored, paused, closed, pending-invite, unavailable-scope and `auth_testing_banned` (non-source/non-smart-contract) programs keep explainable gates and are not picked. A program's
 requirements (Signal, ID check, residence) are shown but don't change its
 score or picks. Settings chooses how the parts are weighted:
 Balanced, New surface, Big payouts or Low competition. Your own reports aren't

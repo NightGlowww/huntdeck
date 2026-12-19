@@ -138,7 +138,7 @@ func TestQueueV2SavedAndFreshExplainKeepTheirEvidence(t *testing.T) {
 	}
 	found := false
 	for _, line := range strings.Split(fresh.String(), "\n") {
-		if strings.Contains(line, "readiness") && strings.Contains(line, "value 0.42") {
+		if strings.Contains(line, "readiness") && strings.Contains(line, "value 0.34") {
 			found = true
 		}
 	}
@@ -284,5 +284,146 @@ func TestQueueV2PayingAndBountyAreDifferentFilters(t *testing.T) {
 				t.Fatal("program-level paying filter hid the unpaid target warning")
 			}
 		}
+	}
+}
+
+func TestQueueReadyFiltersBlockersAndNeverFallsBack(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	d, err := db.Open(ctx, filepath.Join(dir, "huntdeck.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	migrations, err := db.Migrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Migrate(ctx, migrations, dir, slog.New(slog.DiscardHandler)); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	s := store.New(d, func() time.Time { return now })
+	var scores []store.HuntScore
+	var targets []store.TargetScore
+	if err := s.Write(ctx, func(tx *store.Tx) error {
+		specs := []struct {
+			handle string
+			policy string
+			hosts  []string
+		}{
+			{
+				handle: "saas",
+				policy: "Sign up for a free account to test our staging environment.",
+				hosts:  []string{"app.saas.example.com", "gw.us-east-1.saas.example.com"},
+			},
+			{
+				handle: "aiban",
+				policy: "Sign up for a free account. This program prohibits AI agents.",
+				hosts:  []string{"app.aiban.example.com"},
+			},
+			{
+				handle: "coupon",
+				policy: "Email security@example.com for a coupon to obtain a trial account.",
+				hosts:  []string{"app.coupon.example.com"},
+			},
+			{
+				handle: "otp",
+				policy: "SMS OTP is required to sign up for a free account.",
+				hosts:  []string{"app.otp.example.com"},
+			},
+		}
+		for _, sp := range specs {
+			id, err := tx.UpsertProgram(ctx, "hackerone", platform.Program{
+				Handle:       sp.handle,
+				Name:         sp.handle,
+				State:        "open",
+				OffersBounty: true,
+				Policy:       sp.policy,
+			})
+			if err != nil {
+				return err
+			}
+			for _, host := range sp.hosts {
+				entry, err := tx.InsertEntry(ctx, id, host, host, platform.ScopeEntry{
+					InScope:        true,
+					AssetType:      "domain",
+					Identifier:     host,
+					BountyEligible: true,
+				}, true)
+				if err != nil {
+					return err
+				}
+				if err := tx.ReplaceTargets(ctx, entry, scope.Targets("domain", host)); err != nil {
+					return err
+				}
+				targets = append(targets, store.TargetScore{ProgramID: id, Kind: "domain", Value: host, Bounty: true, Score: 70, AddedAt: now})
+			}
+			scores = append(scores, store.HuntScore{ProgramID: id, Detail: store.HuntDetail{
+				Score: 70,
+				At:    now,
+				Parts: []store.HuntPart{
+					{Key: "fresh", Weight: .35},
+					{Key: "competition", Score: 70, Weight: .3, Known: true},
+					{Key: "payout", Score: 70, Weight: .25, Known: true},
+					{Key: "response", Score: 70, Weight: .1, Known: true},
+				},
+			}})
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SaveHuntScores(ctx, scores, targets); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RefreshHuntQueue(ctx, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, fresh := range []bool{false, true} {
+		mode := "saved"
+		if fresh {
+			mode = "fresh"
+		}
+		t.Run(mode, func(t *testing.T) {
+			run := func(extra ...string) string {
+				t.Helper()
+				var out, stderr bytes.Buffer
+				args := []string{"--data", dir}
+				if fresh {
+					args = append(args, "--fresh")
+				}
+				args = append(args, extra...)
+				if code := queueCmd(args, &out, &stderr); code != 0 {
+					t.Fatalf("code=%d stderr=%s", code, stderr.String())
+				}
+				return out.String()
+			}
+
+			readyOut := run("--ready")
+			if !strings.Contains(readyOut, "app.saas.example.com") {
+				t.Fatalf("--ready dropped ready target: %s", readyOut)
+			}
+			for _, blocked := range []string{
+				"gw.us-east-1.saas.example.com",
+				"app.aiban.example.com",
+				"app.coupon.example.com",
+				"app.otp.example.com",
+			} {
+				if strings.Contains(readyOut, blocked) {
+					t.Errorf("--ready leaked blocked target %s:\n%s", blocked, readyOut)
+				}
+			}
+
+			for _, handle := range []string{"aiban", "coupon", "otp"} {
+				emptyOut := run("--program", "hackerone/"+handle, "--ready")
+				if !strings.Contains(emptyOut, "no targets match these filters") || strings.Contains(emptyOut, ".example.com") {
+					t.Fatalf("--ready on %s fell back to unfiltered rows: %s", handle, emptyOut)
+				}
+			}
+		})
 	}
 }

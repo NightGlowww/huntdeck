@@ -10,6 +10,10 @@ start) stay compatible within a major version.
 
 ### Added
 
+- **Testability Pre-Flight Engine (`internal/testability`) & `ready` Queue Filter (`0104_hunt_queue_ready.sql`)**:
+  - Added deterministic Go/No-Go policy assessment (`AccountAccess`, `TwoAccountReady`, `Verdict`, `Ready`), `EffectiveInScope` surface deduplication, regional-shard/rich-business-surface classifiers, and hunter auth/API profile classification.
+  - Added the `ready` filter across the CLI (`huntdeck queue --ready`), REST API (`/api/v1/queue?ready=1` and `ready` row field), MCP (`huntdeck_queue` `ready` argument), and Web UI (**Ready to test** chip), filtering out blocked, friction-heavy, and regional-shard targets without ever falling back to unfiltered rows when empty.
+  - Exposed `testability` (including `effective_in_scope` and `new_roots_90d`) on `/api/v1/programs/{platform}/{handle}` and `/api/v2/programs/{platform}/{handle}`.
 - **USD Earnings & Award-Day FX Conversion (`internal/fx`, `HUNTDECK_EXCHANGE_RATES`)**:
   - Convert report payments in non-USD currencies to US dollars using the European Central Bank's daily reference rates (`amount_usd` in `/api/v1/reports` and `/api/v1/reports/{id}`), showing original amounts beside USD on report pages and Analytics (disable with `HUNTDECK_EXCHANGE_RATES=false` or in Settings).
 - **Manual Payments on Synced Reports (`by_hand`)**:
@@ -31,6 +35,10 @@ start) stay compatible within a major version.
 
 ### Changed
 
+- **HuntScore & HuntQueue v5 (`huntscore-v5`, `huntqueue-v5`)**:
+  - Rebalanced HuntQueue weights to prioritize testability (`Readiness 22%`, `Duplicates 20%`, `Quality 18%`, `Money 14%`, `Freshness 11%`, `Surface 9%`, `Speed 6%`), added the `auth_testing_banned` gate (exempting `source` and `smart_contract`), added `huntqueue.IsReady`, discounted regional shards and wildcard-covered duplicates, boosted rich business surfaces and new roots, and added hunter archetype fit.
+  - Hardened HuntScore against stale inflated `StatsTopBounty` ceilings (`topMetric`), repetitive regional shard surface inflation (`EffectiveInScope`), low-acceptance-yield traps, mature public fortresses, paused/`<= $100` USD caps, and `$100k/$250` headline skew; shifted payout weights to `top 0.15 / paid90 0.45 / avg 0.40`; updated `queueReward` to prefer observed `AvgBounty` in USD when `maxCap >= 3`.
+  - Updated `huntdeck serve` to check `LatestScoreRun` and immediately refresh both HuntScore and HuntQueue when the stored model revision lags `huntscore.ModelVersion`.
 - **Analytics Severity Agreement (`severity_agreement`)**:
   - Count `informative` closures as lowered to None (`downgraded`) regardless of their displayed severity.
   - Group `not_applicable`, `out_of_scope`, and `spam` closures separately as **Not comparable (NA/OOS)** (`severity_agreement.not_rated`, empty `severity_agreement` per report) so shares total 100% across all decided reports, and show conditional "changed, from what not known" and "unrated" rows only when present.

@@ -515,7 +515,7 @@ func serveOnce(parent context.Context, stderr io.Writer) (code int, again bool) 
 			// The day column is UTC (huntscore writes time.DateOnly on UTC), so the
 			// comparison has to be too: at 02:00 in Shanghai it is still yesterday
 			// in UTC, and a local-date check would ask for a row that exists.
-			if day, err := a.store.LatestScoreDay(ctx); err == nil && scoreDayDue(day, now) {
+			if day, model, err := a.store.LatestScoreRun(ctx); err == nil && (scoreDayDue(day, now) || (day != "" && model != huntscore.ModelVersion)) {
 				switch err := huntscore.Refresh(ctx, a.store, now); {
 				case err != nil && ctx.Err() == nil:
 					log.Warn("daily score refresh failed", "err", err)

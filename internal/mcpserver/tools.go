@@ -295,8 +295,8 @@ var tools = []tool{
 	},
 	{
 		Name: "huntdeck_queue",
-		Description: "HuntQueue: relative target priorities from recorded eligibility, payout evidence and practical constraints, " +
-			"with explanations, filtered pagination and evaluation status. Not an hourly earnings estimate or proof that requirements are met. " +
+		Description: "HuntQueue (v5): relative target priorities with testability-first readiness, eligibility, payout evidence and practical constraints, " +
+			"with explanations, filtered pagination, ready filtering and evaluation status. Not an hourly earnings estimate or proof that requirements are met. " +
 			"Built every half hour; current eligibility is checked on reads.",
 		Schema: object(map[string]any{
 			"limit":    prop("integer", "How many rows (default 20, at most 100)"),
@@ -309,13 +309,14 @@ var tools = []tool{
 			"paying":   prop("boolean", "Only targets on programs that pay bounties"),
 			"bounty":   prop("boolean", "Only currently bounty-eligible targets on paying programs"),
 			"one":      prop("boolean", "One row per program, its best target only"),
+			"ready":    prop("boolean", "Only Go-ready targets without account, phone/OTP, coupon or automation blockers"),
 			"explain":  prop("boolean", "With true, each row carries its factor breakdown: what each input did to its score"),
 		}),
 		Call: func(ctx context.Context, s *Server, args map[string]any) (string, error) {
 			// The same filters the page's chips set: a tool that ignores them
 			// answers a different question than the one asked.
 			q := query(args, "limit", "offset", "program", "platform", "kind", "added", "scanned")
-			for _, key := range []string{"paying", "bounty", "one"} {
+			for _, key := range []string{"paying", "bounty", "one", "ready"} {
 				if b, ok := args[key].(bool); ok && b {
 					q.Set(key, "1")
 				}

@@ -37,3 +37,37 @@ func TestQueueToolPassesTheChips(t *testing.T) {
 		}
 	}
 }
+
+func TestQueueToolReadyParam(t *testing.T) {
+	srv := instance(t, "pw")
+	s := New(srv.URL, "pw", "test", false)
+	call := func(args map[string]any) string {
+		t.Helper()
+		out, err := s.callTool(context.Background(), "huntdeck_queue", args)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var d struct {
+			Rows []struct {
+				Value string `json:"value"`
+			} `json:"rows"`
+		}
+		if err := json.Unmarshal([]byte(out), &d); err != nil {
+			t.Fatal(err)
+		}
+		if len(d.Rows) == 0 {
+			t.Fatalf("no rows: %.200s", out)
+		}
+		return d.Rows[0].Value
+	}
+
+	if sent := call(map[string]any{"ready": true}); !strings.Contains(sent, "ready=1") {
+		t.Errorf("ready=true did not send ready=1: %q", sent)
+	}
+	if sent := call(map[string]any{"ready": false}); strings.Contains(sent, "ready=") {
+		t.Errorf("ready=false unexpectedly sent ready query param: %q", sent)
+	}
+	if sent := call(map[string]any{}); strings.Contains(sent, "ready=") {
+		t.Errorf("omitted ready unexpectedly sent ready query param: %q", sent)
+	}
+}
