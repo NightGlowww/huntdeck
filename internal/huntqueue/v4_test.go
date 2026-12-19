@@ -22,8 +22,8 @@ func factorByName(factors []Factor, name string) (Factor, bool) {
 }
 
 func TestV4WeightsAndModelVersion(t *testing.T) {
-	if ModelVersion != "huntqueue-v4" {
-		t.Fatalf("ModelVersion = %q, want huntqueue-v4", ModelVersion)
+	if ModelVersion != "huntqueue-v5" {
+		t.Fatalf("ModelVersion = %q, want huntqueue-v5", ModelVersion)
 	}
 	sum := wQuality + wMoney + wDup + wSpeed + wFresh + wReadiness + wSurface
 	if math.Abs(sum-1.0) > 1e-12 {
@@ -67,7 +67,7 @@ func TestV4MoneyBlendingAndIllusions(t *testing.T) {
 	_, fLow := Explain(lowTyp)
 	mHigh, _ := factorByName(fHigh, "money")
 	mLow, _ := factorByName(fLow, "money")
-	wantLow := 0.50*money(10000) + 0.50*money(200)
+	wantLow := 0.35*money(10000) + 0.65*money(200)
 	if math.Abs(mLow.Value-wantLow) > 1e-12 || mHigh.Value <= mLow.Value {
 		t.Fatalf("typical blend failed: high=%.4f low=%.4f wantLow=%.4f", mHigh.Value, mLow.Value, wantLow)
 	}
