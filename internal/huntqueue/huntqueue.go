@@ -21,17 +21,17 @@ import (
 // Weights of the geometric mean. They read as "how much a factor costs when it
 // is ten times worse": w=0.15 means 0.1^0.15 ≈ 0.71, a 29% cut.
 const (
-	wQuality   = 0.24
-	wMoney     = 0.22
-	wDup       = 0.16
-	wSpeed     = 0.12
-	wFresh     = 0.10
-	wReadiness = 0.09
-	wSurface   = 0.07
+	wReadiness = 0.22
+	wDup       = 0.20
+	wQuality   = 0.18
+	wMoney     = 0.14
+	wFresh     = 0.11
+	wSurface   = 0.09
+	wSpeed     = 0.06
 )
 
 // ModelVersion identifies the evidence and normalization contract of this ranking.
-const ModelVersion = "huntqueue-v4"
+const ModelVersion = "huntqueue-v5"
 
 // PayoutCapUSD is where the money factor saturates: $10,000 scores 1.0.
 const PayoutCapUSD = 10000
@@ -47,6 +47,7 @@ const (
 	GateIgnored      Gate = "ignored"
 	GateNoScope      Gate = "scope_unavailable"
 	GateRemoved      Gate = "removed"
+	GateAuthBanned   Gate = "auth_testing_banned"
 )
 
 // Inputs is one target on one program, as the store already has it.
@@ -106,6 +107,26 @@ type Inputs struct {
 	// Personal record on this program.
 	ValidReports   int
 	SubmittedTotal int
+
+	// v5 policy, account friction, surface, saturation, and archetype inputs.
+	AccountPolicyKnown    bool
+	AuthTestingBanned     bool
+	AIAgentsBanned        bool
+	TemporaryBountyPause  bool
+	HeldCredAccounts      int
+	SelfSignup            bool
+	PhoneOrOTPRequired    bool
+	ManualCouponOrRequest bool
+	PaidPlanRequired      bool
+	SandboxOrAPIDocs      bool
+	NewRoot               bool
+	CoveredByWildcard     bool
+	RegionalShard         bool
+	RichBusinessSurface   bool
+	EffectiveInScope      int
+	Fortress              bool
+	LowAcceptanceYield    bool
+	HunterPrefersAuthAPI  bool
 }
 
 // Reason is one line of why a target scored as it did: a message key and its
@@ -142,15 +163,42 @@ func Score(in Inputs) Result {
 }
 
 func gateOf(in Inputs) Gate {
-	// Gate when there is nothing in scope, or when personal platform gates
-	// (exhausted report quota or unmet mandatory ID verification) block submission.
+	// Gate when there is nothing in scope, when personal platform gates
+	// (exhausted report quota or unmet mandatory ID verification) block submission,
+	// or when auth testing is banned on non-source/smart-contract targets.
 	if in.InScope <= 0 {
 		return GateNoScope
 	}
 	if in.ReportQuotaExhausted || in.IDVerifiedUnmet {
 		return GateRequirements
 	}
+	kind := strings.ToLower(strings.TrimSpace(in.Kind))
+	if in.AuthTestingBanned && kind != "source" && kind != "smart_contract" {
+		return GateAuthBanned
+	}
 	return GateNone
+}
+
+// IsReady reports whether the target can be tested immediately without unmet
+// gates, hard policy bans, or unheld account friction.
+func IsReady(in Inputs) bool {
+	if gateOf(in) != GateNone ||
+		in.NoAutomation ||
+		in.AIAgentsBanned ||
+		in.TemporaryBountyPause ||
+		in.NeedsCreds ||
+		(in.PhoneOrOTPRequired && in.HeldCredAccounts <= 0) ||
+		(in.ManualCouponOrRequest && in.HeldCredAccounts <= 0) ||
+		(in.PaidPlanRequired && in.HeldCredAccounts <= 0) ||
+		in.RegionalShard ||
+		hasUnmetSpecificAccessReqs(in) {
+		return false
+	}
+	if in.AccountPolicyKnown {
+		kind := strings.ToLower(strings.TrimSpace(in.Kind))
+		return in.HeldCredAccounts > 0 || in.SelfSignup || in.SandboxOrAPIDocs || kind == "cidr" || kind == "ip"
+	}
+	return in.AccessKnown && !in.NeedsAccessReview
 }
 
 // money saturates at PayoutCapUSD and is 0.5 at $100.
@@ -183,7 +231,11 @@ func duplicates(in Inputs) float64 {
 	if !in.DisclosuresKnown && in.Disclosed365 <= 0 {
 		return 0.5
 	}
-	assets := math.Max(10, float64(in.InScope))
+	effAssets := in.InScope
+	if in.EffectiveInScope > 0 {
+		effAssets = in.EffectiveInScope
+	}
+	assets := math.Max(10, float64(effAssets))
 	rate := 100 * float64(in.Disclosed365) / assets
 	value := clamp01(1 / (1 + rate/2))
 	if !in.DisclosuresKnown {
@@ -201,7 +253,11 @@ func freshness(in Inputs) float64 {
 	if days < 0 {
 		days = 0
 	}
-	return clamp01(math.Pow(0.5, days/21))
+	base := math.Pow(0.5, days/21)
+	if in.NewRoot {
+		return clamp01(math.Min(1.0, base*1.20))
+	}
+	return clamp01(base)
 }
 
 // surface scores target kinds by attack-surface breadth.
@@ -259,8 +315,9 @@ func hasUnmetSpecificAccessReqs(in Inputs) bool {
 		(in.ReqMinSignal > 0 && !math.IsInf(in.ReqMinSignal, 0) && !in.SignalMet)
 }
 
-// readiness applies multiplicative blockers floored at 0.15, keeping confirmed
-// requirements and unmet standing distinct from uncertain access metadata.
+// readiness applies multiplicative blockers floored at 0.15 (or 0.06 when a
+// hard v5 policy/friction blocker applies), keeping confirmed requirements,
+// account policy, and unmet standing distinct from uncertain access metadata.
 func readiness(in Inputs) float64 {
 	r := 1.0
 	unmetReq := false
@@ -288,13 +345,24 @@ func readiness(in Inputs) float64 {
 		}
 		unmetReq = true
 	}
-	appliedReview := false
-	if !unmetReq && !in.IDVerifiedMet && !in.SignalMet && in.NeedsAccessReview {
-		r *= 0.70
-		appliedReview = true
-	}
-	if !unmetReq && !appliedReview && !in.AccessKnown {
-		r *= 0.85
+	if in.AccountPolicyKnown {
+		switch {
+		case in.HeldCredAccounts >= 2 || (in.SelfSignup && in.SandboxOrAPIDocs && !in.PhoneOrOTPRequired && !in.ManualCouponOrRequest && !in.PaidPlanRequired):
+			// ×1.00
+		case (in.SelfSignup && !in.PhoneOrOTPRequired && !in.ManualCouponOrRequest && !in.PaidPlanRequired) || in.HeldCredAccounts == 1:
+			r *= 0.92
+		case !in.PhoneOrOTPRequired && !in.ManualCouponOrRequest && !in.PaidPlanRequired && !in.NeedsCreds:
+			r *= 0.68
+		}
+	} else {
+		appliedReview := false
+		if !unmetReq && !in.IDVerifiedMet && !in.SignalMet && in.NeedsAccessReview {
+			r *= 0.70
+			appliedReview = true
+		}
+		if !unmetReq && !appliedReview && !in.AccessKnown {
+			r *= 0.85
+		}
 	}
 	if in.NeedsCreds {
 		r *= 0.70
@@ -308,17 +376,58 @@ func readiness(in Inputs) float64 {
 	if in.StandardsExclusions > 0 {
 		r *= 0.75
 	}
-	return math.Max(0.15, r)
+	if in.AIAgentsBanned {
+		r *= 0.25
+	}
+	if in.TemporaryBountyPause {
+		r *= 0.25
+	}
+	if in.PhoneOrOTPRequired && in.HeldCredAccounts <= 0 {
+		r *= 0.38
+	}
+	if in.ManualCouponOrRequest && in.HeldCredAccounts <= 0 {
+		if in.NeedsCreds {
+			r *= 0.45 / 0.70
+		} else {
+			r *= 0.45
+		}
+	}
+	if in.PaidPlanRequired && in.HeldCredAccounts <= 0 {
+		r *= 0.35
+	}
+	floor := 0.15
+	if in.AIAgentsBanned || in.TemporaryBountyPause || in.PhoneOrOTPRequired || in.PaidPlanRequired {
+		floor = 0.06
+	}
+	return math.Max(floor, r)
+}
+
+func matchesHunterAuthAPIProfile(in Inputs) bool {
+	return in.HunterPrefersAuthAPI &&
+		!in.NoAutomation && !in.AIAgentsBanned && !in.RegionalShard && !in.HighOnlyTiers &&
+		(in.HeldCredAccounts >= 2 ||
+			(in.SelfSignup && !in.PhoneOrOTPRequired && !in.ManualCouponOrRequest) ||
+			in.SandboxOrAPIDocs ||
+			in.RichBusinessSurface)
 }
 
 // personal is a multiplier that is constant until the hunter has a record
 // here: with no history every program gets the same p, so the ordering is the
-// global one.
+// global one. When HunterPrefersAuthAPI is set, targets fitting or clashing
+// with the auth/access-control/API profile shift p accordingly.
 func personal(in Inputs) float64 {
 	n := max(0, in.SubmittedTotal)
 	valid := max(0, min(in.ValidReports, n))
 	rate := (float64(valid) + priorWeight*personalPrior) / (float64(n) + priorWeight)
-	return 0.50 + 0.50*(rate/(rate+personalPrior))
+	p := 0.50 + 0.50*(rate/(rate+personalPrior))
+	if in.HunterPrefersAuthAPI {
+		if matchesHunterAuthAPIProfile(in) {
+			p = math.Min(0.95, p*1.06)
+		} else if in.PhoneOrOTPRequired || in.ManualCouponOrRequest || in.PaidPlanRequired || in.RegionalShard || (in.HighOnlyTiers && !in.SandboxOrAPIDocs) {
+			p = math.Max(0.45, p*0.90)
+		}
+	}
+	return p
 }
 
 func reasons(in Inputs) []Reason {
@@ -347,6 +456,21 @@ func reasons(in Inputs) []Reason {
 	if in.NeedsCreds {
 		out = append(out, Reason{Key: "credentials have to be requested"})
 	}
+	if in.AIAgentsBanned {
+		out = append(out, Reason{Key: "AI agents prohibited by program policy"})
+	}
+	if in.TemporaryBountyPause {
+		out = append(out, Reason{Key: "bounties temporarily paused or capped at token amounts"})
+	}
+	if in.PhoneOrOTPRequired && in.HeldCredAccounts <= 0 {
+		out = append(out, Reason{Key: "phone number, SMS OTP or messenger login required"})
+	}
+	if in.ManualCouponOrRequest && in.HeldCredAccounts <= 0 {
+		out = append(out, Reason{Key: "coupon or manual credential request required"})
+	}
+	if in.PaidPlanRequired && in.HeldCredAccounts <= 0 {
+		out = append(out, Reason{Key: "paid subscription required to test"})
+	}
 	hasUnmetReq := hasUnmetSpecificAccessReqs(in)
 	if in.ReqIDVerified && !in.IDVerifiedMet {
 		out = append(out, Reason{Key: "identity verification required"})
@@ -368,7 +492,23 @@ func reasons(in Inputs) []Reason {
 			out = append(out, Reason{Key: "minimum signal %s required", Args: []string{sig}})
 		}
 	}
-	if !in.NoAutomation && !in.NeedsCreds && !hasUnmetReq {
+	hasV5AccountPositive := false
+	if in.HeldCredAccounts >= 2 {
+		out = append(out, Reason{Key: "2+ test accounts held"})
+		hasV5AccountPositive = true
+	}
+	if in.SelfSignup && in.SandboxOrAPIDocs && !in.PhoneOrOTPRequired && !in.ManualCouponOrRequest {
+		out = append(out, Reason{Key: "self-service signup and sandbox/API available"})
+		hasV5AccountPositive = true
+	} else if in.SelfSignup && !in.PhoneOrOTPRequired && !in.ManualCouponOrRequest {
+		out = append(out, Reason{Key: "self-service account registration"})
+		hasV5AccountPositive = true
+	}
+	hasV5AccessBlock := in.AIAgentsBanned || in.TemporaryBountyPause ||
+		(in.PhoneOrOTPRequired && in.HeldCredAccounts <= 0) ||
+		(in.ManualCouponOrRequest && in.HeldCredAccounts <= 0) ||
+		(in.PaidPlanRequired && in.HeldCredAccounts <= 0)
+	if !in.NoAutomation && !in.NeedsCreds && !hasUnmetReq && !hasV5AccessBlock && !hasV5AccountPositive {
 		switch {
 		case in.NeedsAccessReview && !in.IDVerifiedMet && !in.SignalMet:
 			out = append(out, Reason{Key: "check the program's access requirements before testing"})
@@ -428,11 +568,26 @@ func reasons(in Inputs) []Reason {
 			out = append(out, Reason{Key: "%s hunters over %s assets", Args: []string{fmt.Sprint(in.HuntersCount), fmt.Sprint(in.InScope)}})
 		}
 	}
+	if in.Fortress {
+		out = append(out, Reason{Key: "mature heavily hunted program"})
+	}
+	if in.LowAcceptanceYield {
+		out = append(out, Reason{Key: "low report acceptance rate: high duplicate risk"})
+	}
 	if !in.AddedAt.IsZero() && !in.Now.IsZero() && in.AddedAt.After(in.Now) {
 		out = append(out, Reason{Key: "target date is in the future: freshness is unknown"})
 	} else if !in.AddedAt.IsZero() && !in.Now.IsZero() {
 		days := int(in.Now.Sub(in.AddedAt).Hours() / 24)
 		out = append(out, Reason{Key: "target added %s days ago", Args: []string{fmt.Sprint(max(days, 0))}})
+	}
+	if in.NewRoot {
+		out = append(out, Reason{Key: "new root domain: edge or acquired surface"})
+	}
+	kind := strings.ToLower(strings.TrimSpace(in.Kind))
+	if in.RegionalShard {
+		out = append(out, Reason{Key: "regional gateway shard"})
+	} else if in.CoveredByWildcard && (kind == "domain" || kind == "url") {
+		out = append(out, Reason{Key: "covered by program wildcard"})
 	}
 	if !in.DisclosuresKnown && !in.DupKnown {
 		out = append(out, Reason{Key: "disclosure coverage is incomplete: absence is not low competition"})
@@ -440,6 +595,9 @@ func reasons(in Inputs) []Reason {
 	if in.SubmittedTotal > 0 {
 		valid := max(0, min(in.ValidReports, in.SubmittedTotal))
 		out = append(out, Reason{Key: "your history here: %s valid of %s reports", Args: []string{fmt.Sprint(valid), fmt.Sprint(in.SubmittedTotal)}})
+	}
+	if matchesHunterAuthAPIProfile(in) {
+		out = append(out, Reason{Key: "matches your valid report profile: auth, access control & API"})
 	}
 	return out
 }
@@ -517,7 +675,11 @@ func Explain(in Inputs) (float64, []Factor) {
 func evaluate(in Inputs) (float64, []Factor) {
 	m := money(in.PayoutUSD)
 	if in.TypicalPayoutUSD > 0 && !math.IsNaN(in.TypicalPayoutUSD) && !math.IsInf(in.TypicalPayoutUSD, 0) {
-		m = 0.50*m + 0.50*money(in.TypicalPayoutUSD)
+		if in.PayoutUSD >= 15*in.TypicalPayoutUSD {
+			m = 0.35*m + 0.65*money(in.TypicalPayoutUSD)
+		} else {
+			m = 0.50*m + 0.50*money(in.TypicalPayoutUSD)
+		}
 	}
 	if in.PayoutBasis == "program" {
 		m = 0.35
@@ -532,20 +694,43 @@ func evaluate(in Inputs) (float64, []Factor) {
 		if in.ZeroRecentPayout {
 			m *= 0.65
 		}
+		if in.TemporaryBountyPause {
+			m *= 0.25
+		}
+	}
+	dup := duplicates(in)
+	if in.Fortress {
+		dup *= 0.72
+	}
+	if in.LowAcceptanceYield {
+		dup *= 0.75
 	}
 	quality := in.ProgramValue
 	if !in.ProgramKnown && quality == 0 {
 		quality = 45
 	}
 	surf, surfKnown := surface(in.Kind)
+	kind := strings.ToLower(strings.TrimSpace(in.Kind))
+	if in.RegionalShard {
+		surf *= 0.45
+	} else if in.CoveredByWildcard && (kind == "domain" || kind == "url") {
+		surf *= 0.65
+	} else if in.RichBusinessSurface && kind != "wildcard" {
+		surf = math.Min(0.92, surf*1.15)
+	}
+	readinessKnown := in.AccessKnown || in.AccountPolicyKnown || in.NoAutomation || in.NeedsCreds ||
+		in.AIAgentsBanned || in.TemporaryBountyPause || in.PhoneOrOTPRequired ||
+		in.ManualCouponOrRequest || in.PaidPlanRequired || in.SelfSignup ||
+		in.SandboxOrAPIDocs || in.HeldCredAccounts > 0 ||
+		hasSpecificAccessReqs(in) || in.StandardsExclusions > 0
 	factors := []Factor{
 		{Name: "quality", Value: clamp01(quality / 100), Weight: wQuality, Known: in.ProgramKnown},
 		{Name: "money", Value: m, Weight: wMoney, Known: in.PayoutKnown || (in.PayoutUSD > 0 && in.PayoutBasis == "") || (in.BountyKnown && !in.BountyEligible)},
 		{Name: "speed", Value: speed(in), Weight: wSpeed, Known: in.SpeedKnown || in.SpeedRankKnown || in.MedianDays > 0, Samples: in.SpeedSamples},
-		{Name: "duplicates", Value: duplicates(in), Weight: wDup, Known: in.DupKnown || in.DisclosuresKnown || in.DupRankKnown, Samples: in.DupSamples},
+		{Name: "duplicates", Value: dup, Weight: wDup, Known: in.DupKnown || in.DisclosuresKnown || in.DupRankKnown, Samples: in.DupSamples},
 		{Name: "freshness", Value: freshness(in), Weight: wFresh, Known: !in.AddedAt.IsZero() && !in.Now.IsZero() && !in.AddedAt.After(in.Now)},
 		{Name: "surface", Value: surf, Weight: wSurface, Known: surfKnown},
-		{Name: "readiness", Value: readiness(in), Weight: wReadiness, Known: in.AccessKnown || in.NoAutomation || in.NeedsCreds || hasSpecificAccessReqs(in) || in.StandardsExclusions > 0},
+		{Name: "readiness", Value: readiness(in), Weight: wReadiness, Known: readinessKnown},
 		{Name: "personal", Value: personal(in), Weight: 1, Known: in.PersonalKnown || in.SubmittedTotal > 0, Samples: max(0, in.SubmittedTotal)},
 	}
 	score := 100.0
