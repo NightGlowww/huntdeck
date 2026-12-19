@@ -96,7 +96,7 @@ var (
 	)
 
 	rePhoneOrOTP = regexp.MustCompile(
-		`(?i)\b(?:use your own [^.\n]{0,40}phone numbers?|phone number (?:is )?required|sms (?:otp|verification) (?:is )?required|telegram mini app|sign(?:ing)? up with your telegram account|whatsapp account)\b`,
+		`(?i)\b(?:use your own [^.\n]{0,40}phone numbers?|phone number (?:is )?required|sms (?:otp(?: verification)?|verification) (?:is )?required|telegram mini app|sign(?:ing)? up with your telegram account|whatsapp account)\b`,
 	)
 
 	reManualCoupon = regexp.MustCompile(

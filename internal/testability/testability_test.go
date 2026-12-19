@@ -307,6 +307,19 @@ func TestAssessDetectionRulesAndNegativeTraps(t *testing.T) {
 			},
 		},
 		{
+			name: "sms otp verification is required",
+			in: ProgramInput{
+				PolicyText: "SMS OTP verification is required to sign up on example.com.",
+			},
+			want: Assessment{
+				PolicyKnown:        true,
+				PhoneOrOTPRequired: true,
+				AccountAccess:      AccountPhoneOrOTP,
+				TwoAccountReady:    TwoAccountBlocked,
+				Verdict:            VerdictLowPriority,
+			},
+		},
+		{
 			name: "telegram mini app required",
 			in: ProgramInput{
 				PolicyText: "Testing requires our Telegram mini app; signing up with your Telegram account is needed.",
