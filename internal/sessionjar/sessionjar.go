@@ -134,6 +134,7 @@ func (j *Jar) SetCookies(u *url.URL, cookies []*http.Cookie) {
 			continue
 		}
 		if clean := sanitizeCookieValue(c.Value); clean != c.Value {
+			//nolint:gosec // retain the platform's cookie attributes while sanitizing only its value
 			copyCookie := *c
 			copyCookie.Value = clean
 			sanitized = append(sanitized, &copyCookie)

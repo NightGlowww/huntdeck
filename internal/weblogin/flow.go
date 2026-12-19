@@ -281,6 +281,7 @@ func (f Flow) keepCookies(ctx context.Context, host *Host, jar http.CookieJar) e
 		host := strings.TrimPrefix(ck.Domain, ".")
 		for _, site := range f.Sites {
 			if host == site.Hostname() {
+				//nolint:gosec // Chrome supplied the cookie; this preserves host-only login state
 				c := *ck
 				c.Domain = ""
 				c.Value = sanitizeCookieValue(c.Value)

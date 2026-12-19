@@ -115,15 +115,6 @@ func isSandboxOrAPIEntry(assetType, identifier, instruction string) bool {
 	return false
 }
 
-func isWebOrAPIEntry(assetType string) bool {
-	switch strings.ToLower(strings.TrimSpace(assetType)) {
-	case "wildcard", "domain", "url", "api", "android", "ios":
-		return true
-	default:
-		return false
-	}
-}
-
 func isCoveredByWildcard(assetType, apex string, addedAt time.Time, wildcardApexes map[string]time.Time) bool {
 	if len(wildcardApexes) == 0 || apex == "" {
 		return false

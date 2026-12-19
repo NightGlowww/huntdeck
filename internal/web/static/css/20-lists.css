@@ -26,6 +26,16 @@ table.fixed.flist td.asset { white-space: nowrap; }
 /* Hunt queue header & visual score meters */
 .queue-lead { margin: 0 2px 14px; }
 .queue-lead .lead { margin: 0 0 6px; }
+.queue-hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin: 0 0 12px; padding: 22px 24px 20px; border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border)); border-radius: var(--radius-lg, var(--radius)); background: radial-gradient(circle at 92% 20%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 38%), linear-gradient(135deg, var(--surface-2), var(--surface)); box-shadow: var(--shadow-card); overflow: hidden; }
+.queue-hero-copy { min-width: 0; }
+.queue-hero-eyebrow { display: inline-flex; align-items: center; gap: 7px; margin-bottom: 7px; color: var(--accent); font: 700 calc(11px * var(--fs, 1))/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+.queue-hero-eyebrow::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 4px var(--good-weak); }
+.queue-hero .m-heading { margin: 0 0 5px; font-size: clamp(21px, 2.1vw, 31px); letter-spacing: -.025em; }
+.queue-hero .lead { color: var(--text-2); font-size: calc(14px * var(--fs, 1)); line-height: 1.45; }
+.queue-hero-meta { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 7px; flex: none; color: var(--muted); font-size: calc(12px * var(--fs, 1)); }
+.queue-hero-badge, .queue-hero-count, .queue-hero-updated { display: inline-flex; align-items: center; min-height: 28px; padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px; background: color-mix(in srgb, var(--surface) 72%, transparent); white-space: nowrap; }
+.queue-hero-badge { border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); background: var(--accent-weak); color: var(--accent); font-weight: 650; }
+.queue-hero-count { color: var(--text); font-weight: 650; font-variant-numeric: tabular-nums; }
 .lead-more { color: var(--muted); font-size: calc(12.5px * var(--fs, 1)); }
 .lead-more > summary { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; color: var(--accent); font-weight: 550; list-style: none; }
 .lead-more > summary::-webkit-details-marker { display: none; }

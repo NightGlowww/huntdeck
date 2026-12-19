@@ -76,7 +76,7 @@ func TestQueuePageRendersBuiltRows(t *testing.T) {
 	if err := e.store.RefreshHuntQueue(context.Background(), time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	res, body := e.do(e.client(), http.MethodGet, "/queue", nil, nil)
+	res, body := e.do(e.client(), http.MethodGet, "/queue", nil, http.Header{"Accept-Language": {"zh-CN"}})
 	if res.StatusCode != http.StatusOK {
 		t.Fatalf("queue page: %d %.200s", res.StatusCode, body)
 	}
@@ -84,6 +84,32 @@ func TestQueuePageRendersBuiltRows(t *testing.T) {
 		if !strings.Contains(body, "Biggest loss") {
 			t.Error("a row with factors has no loss line")
 		}
+	}
+}
+
+func TestQueueDefaultsToProgramDiverseShortlist(t *testing.T) {
+	e := newTestEnv(t)
+	if err := e.store.RefreshHuntQueue(context.Background(), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	res, body := e.do(e.client(), http.MethodGet, "/queue", nil, http.Header{"Accept-Language": {"zh-CN"}})
+	if res.StatusCode != http.StatusOK || !strings.Contains(body, "精选模式") || !strings.Contains(body, "one=0") {
+		t.Fatalf("default queue is not a diverse shortlist: status=%d banner=%v all-link=%v", res.StatusCode, strings.Contains(body, "精选模式"), strings.Contains(body, "one=0"))
+	}
+	if strings.Contains(body, "class=\"chip clear\"") {
+		t.Error("the implicit diversity mode should not look like a user filter")
+	}
+	_, full := e.do(e.client(), http.MethodGet, "/queue?one=0", nil, http.Header{"Accept-Language": {"zh-CN"}})
+	if strings.Contains(full, "精选模式") {
+		t.Error("explicit full-target mode still shows the shortlist banner")
+	}
+	_, english := e.do(e.client(), http.MethodGet, "/queue", nil, nil)
+	if !strings.Contains(english, "Curated mode") || strings.Contains(english, "精选模式") {
+		t.Error("the English queue leaked Chinese-only mode copy")
+	}
+	_, second := e.do(e.client(), http.MethodGet, "/queue?page=2", nil, http.Header{"Accept-Language": {"zh-CN"}})
+	if !strings.Contains(second, "精选模式") || !strings.Contains(second, "one=1") {
+		t.Error("pagination dropped the implicit diverse mode")
 	}
 }
 

@@ -118,8 +118,7 @@ func TestBrowserLoginClicksSubmitAfterKeepMeSignedIn(t *testing.T) {
 	var mu sync.Mutex
 	var gotKeepSignedIn string
 	var reachedDashboard bool
-	var srv *httptest.Server
-	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_ = r.ParseForm()
 		host, port, _ := net.SplitHostPort(r.Host)
 		okta := "http://localhost:" + port
@@ -206,8 +205,7 @@ func TestBrowserLoginClicksCantVerifyToChooseTOTP(t *testing.T) {
 	}
 	var mu sync.Mutex
 	var seen []string
-	var srv *httptest.Server
-	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_ = r.ParseForm()
 		host, port, _ := net.SplitHostPort(r.Host)
 		if r.URL.Path != "/favicon.ico" {

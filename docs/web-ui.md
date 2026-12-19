@@ -176,6 +176,10 @@ the ranking increases earnings because outcome feeds have incomplete coverage.
 Last-build coverage shows every candidate evaluated, programs retained, the
 score floor and capacity truncation.
 
+The queue opens in a program-diverse shortlist, one highest-priority target per
+program, so a large program cannot fill the first screen. Use **查看全部目标**
+or `?one=0` when reviewing the complete retained target stream.
+
 Current eligibility is rechecked on reads: ignored, unavailable, paused or removed
 scope cannot linger in recommendations until the next rebuild. The blocked list
 explains known blockers among saved rows; it does not certify every personal

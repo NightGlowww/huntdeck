@@ -1,7 +1,18 @@
 {{define "content"}}{{with .Data}}
 <h1 class="m-heading">{{T "Hunt queue"}}</h1>
 <div class="queue-lead">
-  <p class="lead">{{T "Prioritized targets based on program quality, bounty, response speed, competition, freshness and attack surface."}}</p>
+  <div class="queue-hero">
+    <div class="queue-hero-copy">
+      <span class="queue-hero-eyebrow">{{T "Today's hunt list"}}</span>
+      <h1 class="m-heading">{{T "Hunt queue"}}</h1>
+      <p class="lead">{{T "Start with the targets most worth your attention today."}}</p>
+    </div>
+    <div class="queue-hero-meta">
+      {{if .DefaultDiverse}}<span class="queue-hero-badge">{{T "Curated shortlist"}}</span>{{end}}
+      <span class="queue-hero-count">{{TF "%d targets" .Total}}</span>
+      <span class="queue-hero-updated">{{T "Updated"}} <span data-ago data-at="{{iso .ComputedAt}}">{{ago .ComputedAt}}</span></span>
+    </div>
+  </div>
   <details class="lead-more score-guide">
     <summary>{{T "What do these scores mean?"}}<svg class="i chev-d" aria-hidden="true"><use href="#i-chev"/></svg></summary>
     <dl class="score-meaning">
@@ -13,6 +24,12 @@
     <a class="link icon-link" href="/methodology#huntqueue">{{T "Scoring formula"}}<svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
   </details>
 </div>
+{{if .DefaultDiverse}}
+<div class="queue-mode-banner" role="status">
+  <div class="queue-mode-copy"><span class="queue-mode-icon"><svg class="i" aria-hidden="true"><use href="#i-compass"/></svg></span><div><strong>{{T "Curated mode"}}</strong><span>{{T "Show one top target per program to keep the first screen diverse."}}</span></div></div>
+  <a class="link queue-mode-all" href="/queue?one=0">{{T "View all targets"}}<svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
+</div>
+{{end}}
 <details class="ranking-evidence">
   <summary>
     <svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg><strong>{{T "Ranking overview"}}</strong>

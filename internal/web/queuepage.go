@@ -56,6 +56,9 @@ type queueData struct {
 	GatedBy  []store.QueueGate
 	// Chips are the filter toggles, each keeping the others.
 	Chips []queueChip
+	// DefaultDiverse means the first queue view shows one representative target
+	// per program. The complete target stream remains one click away.
+	DefaultDiverse bool
 	// ScanYes and ScanNo are how many rows the two scanned chips would show,
 	// under the filters already chosen: a chip says how much it is worth.
 	ScanYes int
@@ -91,6 +94,16 @@ type queueRowView struct {
 func (s *server) queuePage(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	q := r.URL.Query()
+	// The queue is a decision surface. Start with a program-diverse shortlist so
+	// one large program cannot occupy the first screen. An explicit one=0 keeps
+	// the complete target stream available for users who need it.
+	defaultDiverse := queuePageNeedsDefaultDiversity(q)
+	if defaultDiverse {
+		q = q.Clone()
+		q.Set("one", "1")
+		r = r.Clone(ctx)
+		r.URL.RawQuery = q.Encode()
+	}
 	// A window that does not parse is not a filter: say so rather than showing
 	// the whole queue as if the filter had been applied.
 	addedWindow, ignored := q.Get("added"), ""
@@ -116,7 +129,7 @@ func (s *server) queuePage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	facets, computed := view.Facets, view.ComputedAt
-	d := queueData{ComputedAt: computed, Stale: time.Since(computed) > 2*time.Hour, Filter: filter, Platforms: s.platformNames(), ScanYes: facets.ScannedYes, ScanNo: facets.ScannedNo}
+	d := queueData{ComputedAt: computed, Stale: time.Since(computed) > 2*time.Hour, Filter: filter, Platforms: s.platformNames(), ScanYes: facets.ScannedYes, ScanNo: facets.ScannedNo, DefaultDiverse: defaultDiverse}
 	clearProgram, _ := url.ParseQuery(q.Encode())
 	clearProgram.Del("program")
 	clearProgram.Del("page")
@@ -126,7 +139,7 @@ func (s *server) queuePage(w http.ResponseWriter, r *http.Request) {
 	} else {
 		s.Log.WarnContext(ctx, "queue: cannot read candidate coverage", "error", view.CoverageError)
 	}
-	d.Chips = queueChips(q, filter, s.platformNames(), d.ScanYes, d.ScanNo)
+	d.Chips = queueChips(q, filter, s.platformNames(), d.ScanYes, d.ScanNo, defaultDiverse)
 	d.IgnoredWindow = ignored
 	if evidence, err := s.rankingEvidence(ctx, s.now(ctx)); err == nil {
 		d.Evidence = evidence
@@ -136,7 +149,7 @@ func (s *server) queuePage(w http.ResponseWriter, r *http.Request) {
 	}
 	d.Pager = newPager(r, perPage, facets.Total)
 	d.Total = facets.Total
-	d.NoFilter = filter.Platform == "" && filter.Program == "" && filter.Kind == "" && !filter.Paying && !filter.BountyOnly && !filter.Ready && filter.Added == "" && !filter.OnePerProgram && filter.Scanned == ""
+	d.NoFilter = filter.Platform == "" && filter.Program == "" && filter.Kind == "" && !filter.Paying && !filter.BountyOnly && !filter.Ready && filter.Added == "" && (!filter.OnePerProgram || defaultDiverse) && filter.Scanned == ""
 	d.GatedTotal = facets.GatedTotal
 	for gate, n := range facets.GateCounts {
 		d.GatedBy = append(d.GatedBy, store.QueueGate{Gate: gate, Count: n})
@@ -181,6 +194,18 @@ func (s *server) queuePage(w http.ResponseWriter, r *http.Request) {
 		d.BelowFloorUnknown = true
 	}
 	s.render(w, r, http.StatusOK, "queue", pageData{Title: "Hunt queue", Nav: "queue", Data: d})
+}
+
+func queuePageNeedsDefaultDiversity(q url.Values) bool {
+	if q.Has("one") {
+		return false
+	}
+	for _, key := range []string{"platform", "program", "kind", "paying", "bounty", "ready", "added", "scanned"} {
+		if q.Get(key) != "" {
+			return false
+		}
+	}
+	return true
 }
 
 // queueViews renders queue rows for a page: reasons translated, the "nothing to
@@ -357,7 +382,7 @@ type queueChip struct {
 	HasCount bool
 }
 
-func queueChips(q url.Values, f store.QueueFilter, platforms []string, scanYes, scanNo int) []queueChip {
+func queueChips(q url.Values, f store.QueueFilter, platforms []string, scanYes, scanNo int, implicitOne bool) []queueChip {
 	with := func(key, value string) string {
 		v := url.Values{}
 		for k, vals := range q {
@@ -366,7 +391,9 @@ func queueChips(q url.Values, f store.QueueFilter, platforms []string, scanYes, 
 			}
 			v[k] = vals
 		}
-		if value != "" && value != "0" {
+		// Keep an explicit one=0 so the page-level default does not immediately
+		// turn itself back on after the user clicks the active chip.
+		if value != "" && (value != "0" || key == "one") {
 			v.Set(key, value)
 		}
 		if enc := v.Encode(); enc != "" {
@@ -402,7 +429,7 @@ func queueChips(q url.Values, f store.QueueFilter, platforms []string, scanYes, 
 	}
 	// One way back out: several chips can be on at once, and turning each off to
 	// clear the page is the kind of small chore that makes filters feel heavy.
-	if f.Platform != "" || f.Program != "" || f.Kind != "" || f.Scanned != "" || f.Paying || f.BountyOnly || f.Ready || f.Added != "" || f.OnePerProgram {
+	if f.Platform != "" || f.Program != "" || f.Kind != "" || f.Scanned != "" || f.Paying || f.BountyOnly || f.Ready || f.Added != "" || (f.OnePerProgram && !implicitOne) {
 		chips = append(chips, queueChip{Label: "Clear filters", Href: "/queue", Clear: true})
 	}
 	return chips
