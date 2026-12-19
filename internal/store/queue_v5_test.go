@@ -179,3 +179,136 @@ func TestLatestScoreRun(t *testing.T) {
 		t.Fatalf("LatestScoreRun = (%q, %q, %v), want (2026-11-20, huntscore-v5, nil)", day, model, err)
 	}
 }
+
+func TestHiddenHacktivityDoesNotTriggerFalseLowYield(t *testing.T) {
+	q := newQueueTest(t)
+	now := q.s.Now()
+	nowTS := ts(now)
+	q.seed(t, []queueSeed{
+		{"acme", "domain", "app.example.com", 80, "", now},
+	})
+	pid := q.ids["acme"]
+
+	if _, err := q.s.db.W.ExecContext(q.ctx,
+		`INSERT INTO program_public_stats (program_id, captured_at, reports_90d) VALUES (?, ?, 340)`,
+		pid, nowTS); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := q.s.db.W.ExecContext(q.ctx,
+		`UPDATE programs SET stats_at=?, resolutions_synced_at=? WHERE id=?`,
+		nowTS, nowTS, pid); err != nil {
+		t.Fatal(err)
+	}
+
+	// No rows in resolved_reports means Hacktivity resolutions may be hidden.
+	sd, err := q.s.ScoreData(q.ctx, now.AddDate(0, 0, -90))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sp *ScoreProgram
+	for i := range sd.Programs {
+		if sd.Programs[i].ID == pid {
+			sp = &sd.Programs[i]
+			break
+		}
+	}
+	if sp == nil {
+		t.Fatalf("program %d missing from ScoreData", pid)
+	}
+	if sp.Resolved90d != nil {
+		t.Fatalf("Resolved90d = %d, want nil when resolved_reports is empty", *sp.Resolved90d)
+	}
+	qps, _, _, err := q.s.queuePrograms(q.ctx, now, q.s.db.R)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if qps[pid] == nil || qps[pid].LowAcceptanceYield {
+		t.Fatalf("LowAcceptanceYield = %v, want false when resolved_reports is empty", qps[pid].LowAcceptanceYield)
+	}
+
+	// Once an older resolved_reports row exists, Hacktivity is known to be shared.
+	oldTS := ts(now.AddDate(0, 0, -200))
+	recentTS := ts(now.AddDate(0, 0, -10))
+	if _, err := q.s.db.W.ExecContext(q.ctx,
+		`INSERT INTO resolved_reports (program_id, report_id, resolved_at, action, first_seen_at, updated_at)
+		 VALUES (?, 'r-old', ?, 'resolved', ?, ?)`,
+		pid, oldTS, oldTS, oldTS); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := q.s.db.W.ExecContext(q.ctx,
+		`INSERT INTO disclosed_reports (program_id, report_id, title, disclosed_at, url, first_seen_at, updated_at)
+		 VALUES (?, 'd-1', 'Disclosed sample', ?, 'https://example.com/reports/d-1', ?, ?)`,
+		pid, recentTS, recentTS, recentTS); err != nil {
+		t.Fatal(err)
+	}
+
+	sd, err = q.s.ScoreData(q.ctx, now.AddDate(0, 0, -90))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sp = nil
+	for i := range sd.Programs {
+		if sd.Programs[i].ID == pid {
+			sp = &sd.Programs[i]
+			break
+		}
+	}
+	if sp == nil || sp.Resolved90d == nil || *sp.Resolved90d != 1 {
+		t.Fatalf("Resolved90d = %+v, want 1 (0 resolved_90d + 1 disclosed_90d)", sp)
+	}
+	qps, _, _, err = q.s.queuePrograms(q.ctx, now, q.s.db.R)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if qps[pid] == nil || !qps[pid].LowAcceptanceYield {
+		t.Fatalf("LowAcceptanceYield = %v, want true when 1/340 < 12%%", qps[pid].LowAcceptanceYield)
+	}
+}
+
+func TestScanCandidatesRespectPolicyBans(t *testing.T) {
+	now := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
+	s := newTestStore(t, func() time.Time { return now })
+	ctx := t.Context()
+
+	type progSpec struct {
+		handle string
+		policy string
+		target string
+	}
+	specs := []progSpec{
+		{handle: "rate-limit", policy: "Do not run automated scanners above 5 req/s.", target: "allowed.example.com"},
+		{handle: "ban-ai", policy: "We prohibit any AI agents from testing example.net.", target: "noai.example.net"},
+		{handle: "ban-auto", policy: "Please do not run automated scanners against example.org.", target: "noauto.example.org"},
+		{handle: "ban-auth", policy: "Authenticated testing is not allowed.", target: "noauth.example.com"},
+	}
+	if err := s.Write(ctx, func(tx *Tx) error {
+		for _, sp := range specs {
+			pid, err := tx.UpsertProgram(ctx, "hackerone", platform.Program{
+				Handle: sp.handle, Name: sp.handle, State: "open", OffersBounty: true, Policy: sp.policy,
+			})
+			if err != nil {
+				return err
+			}
+			eid, err := tx.InsertEntry(ctx, pid, sp.target, "h1", platform.ScopeEntry{
+				Identifier: sp.target, AssetType: scope.AssetDomain, InScope: true,
+			}, false)
+			if err != nil {
+				return err
+			}
+			if err := tx.ReplaceTargets(ctx, eid, scope.Targets(scope.AssetDomain, sp.target)); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := s.ScanCandidates(ctx, []string{scope.AssetDomain}, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].Target != "allowed.example.com" {
+		t.Fatalf("ScanCandidates = %+v, want only allowed.example.com", got)
+	}
+}

@@ -84,6 +84,8 @@ var (
 		`(?i)\b(?:do not (?:use|run) (?:any )?automated (?:scanners?|scanning|tools?)|automated (?:scanners?|scanning|tools?) (?:are |is )?(?:strictly )?(?:prohibited|forbidden|not allowed|not permitted|banned))\b`,
 	)
 
+	reAutomationRateLimitTail = regexp.MustCompile(`(?i)^[\s,]*(?:above|over|exceeding|faster than|beyond|at (?:more|greater|higher) than|more than|higher than)\b`)
+
 	reTemporaryPause = regexp.MustCompile(
 		`(?i)\b(?:temporarily paused (?:our|the|this) (?:program|bount(?:y|ies))|temporary (?:program|bounty) pause)\b`,
 	)
@@ -122,7 +124,7 @@ func Assess(in ProgramInput) Assessment {
 
 	a.AuthTestingBanned = reAuthTestingBanned.MatchString(text)
 	a.AIAgentsBanned = reAIAgentsBanned.MatchString(text)
-	a.PolicyNoAutomation = in.NoAutomationFlag || rePolicyNoAutomation.MatchString(text)
+	a.PolicyNoAutomation = in.NoAutomationFlag || matchesPolicyNoAutomation(text)
 	a.TemporaryBountyPause = reTemporaryPause.MatchString(text) ||
 		(in.OffersBounty && in.TableKnown && in.TopTableUSD > 0 && in.TopTableUSD <= 100)
 
@@ -138,6 +140,15 @@ func Assess(in ProgramInput) Assessment {
 	a.Ready = a.Verdict == VerdictGo || (a.Verdict == VerdictVerifyFirst && a.SandboxOrAPIDocs)
 
 	return a
+}
+
+func matchesPolicyNoAutomation(text string) bool {
+	for _, m := range rePolicyNoAutomation.FindAllStringIndex(text, -1) {
+		if !reAutomationRateLimitTail.MatchString(text[m[1]:]) {
+			return true
+		}
+	}
+	return false
 }
 
 func classifyAccountAccess(in ProgramInput, a Assessment) string {

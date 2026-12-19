@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/mdpsec/huntdeck/internal/testability"
 )
 
 // ScanConfig is what the handoff needs from the operator beyond the endpoint:
@@ -143,11 +145,11 @@ func (s *Store) scanCandidates(ctx context.Context, kinds []string, limit int, o
 	if oldestFirst {
 		order = "e.id"
 	}
-	args = append(args, limit)
 	//nolint:gosec // only constant clauses and placeholder counts vary; every value is bound
 	rows, err := s.db.R.QueryContext(ctx, prefix+`
 SELECT e.identifier, p.platform, p.handle, p.name, lower(e.asset_type),
-	       COALESCE((SELECT t.host FROM scope_targets t WHERE t.scope_entry_id = e.id ORDER BY t.id LIMIT 1), '')
+	       COALESCE((SELECT t.host FROM scope_targets t WHERE t.scope_entry_id = e.id ORDER BY t.id LIMIT 1), ''),
+	       p.policy, p.profile
   FROM scope_entries e
   JOIN programs p ON p.id = e.program_id
   LEFT JOIN scan_handoffs h ON h.target = e.identifier
@@ -155,8 +157,7 @@ SELECT e.identifier, p.platform, p.handle, p.name, lower(e.asset_type),
    AND p.state = 'open' AND p.removed_at IS NULL AND p.ignored = 0
    AND COALESCE(p.invite_pending, 0) = 0 AND p.scope_unavailable_at IS NULL
    AND COALESCE(p.test_no_automation, 0) = 0`+conditions+`
- ORDER BY `+order+`
- LIMIT ?`, args...)
+ ORDER BY `+order, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -164,10 +165,18 @@ SELECT e.identifier, p.platform, p.handle, p.name, lower(e.asset_type),
 	var out []ScanCandidate
 	for rows.Next() {
 		var c ScanCandidate
-		if err := rows.Scan(&c.Target, &c.Platform, &c.Handle, &c.Name, &c.Kind, &c.Host); err != nil {
+		var policy, profile string
+		if err := rows.Scan(&c.Target, &c.Platform, &c.Handle, &c.Name, &c.Kind, &c.Host, &policy, &profile); err != nil {
 			return nil, err
 		}
+		assess := testability.Assess(testability.ProgramInput{PolicyText: programPolicyText(policy, profile)})
+		if assess.AuthTestingBanned || assess.AIAgentsBanned || assess.PolicyNoAutomation {
+			continue
+		}
 		out = append(out, c)
+		if len(out) >= limit {
+			break
+		}
 	}
 	return out, rows.Err()
 }

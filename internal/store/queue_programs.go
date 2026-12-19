@@ -80,10 +80,15 @@ func (s *Store) queuePrograms(ctx context.Context, now time.Time, reader queueRe
   GROUP BY program_id),
  res_bounties AS (
   SELECT program_id,
-   COUNT(*) AS resolved_90d,
-   COALESCE(SUM(CASE WHEN bounty > 0 THEN bounty ELSE 0 END), 0) AS shown_bounty
+   COUNT(*) AS total_n,
+   SUM(CASE WHEN resolved_at >= ?1 AND resolved_at <= ?2 THEN 1 ELSE 0 END) AS resolved_90d,
+   COALESCE(SUM(CASE WHEN resolved_at >= ?1 AND resolved_at <= ?2 AND bounty > 0 THEN bounty ELSE 0 END), 0) AS shown_bounty
   FROM resolved_reports
-  WHERE resolved_at >= ?1 AND resolved_at <= ?2
+  GROUP BY program_id),
+ disc_90 AS (
+  SELECT program_id, COUNT(*) AS n
+  FROM disclosed_reports
+  WHERE disclosed_at >= ?1 AND disclosed_at <= ?2
   GROUP BY program_id)
  SELECT p.id,p.platform,p.handle,p.name,p.private,p.offers_bounty,p.currency,p.bounty_max,p.rewards,p.hunt_detail,
  hs.score,hs.fresh_weighted,hs.fresh,sp.days,COALESCE(sp.n,0),COALESCE(d.n,0),p.disclosures_synced_at,
@@ -91,8 +96,8 @@ func (s *Store) queuePrograms(ctx context.Context, now time.Time, reader queueRe
  (COALESCE(p.req_min_signal,0)>0 OR p.req_id_verified OR p.req_cleared OR p.req_application OR p.req_eea),
  COALESCE(p.req_min_signal,0),p.req_id_verified,p.req_cleared,p.req_application,p.req_eea,
  us.reports,us.valid_reports,
- p.started_at,p.accepted_since,p.accepted_synced_at,p.resolutions_synced_at IS NOT NULL,
- COALESCE(pa.paid_n,0),COALESCE(rb.resolved_90d,0),COALESCE(pa.shown_bounty,0)+COALESCE(rb.shown_bounty,0),
+ p.started_at,p.accepted_since,p.accepted_synced_at,(p.resolutions_synced_at IS NOT NULL AND COALESCE(rb.total_n,0)>0),
+ COALESCE(pa.paid_n,0),COALESCE(rb.resolved_90d,0)+COALESCE(d90.n,0),COALESCE(pa.shown_bounty,0)+COALESCE(rb.shown_bounty,0),
  CASE WHEN json_valid(p.profile) THEN COALESCE(json_array_length(p.profile,'$.standards_exclusions'),0) ELSE 0 END,
  p.policy,p.profile,
  ps.captured_at,COALESCE(ps.currency,''),ps.bounties_paid,ps.bounties_paid_90d,ps.avg_bounty_low,ps.avg_bounty_high,
@@ -105,6 +110,7 @@ func (s *Store) queuePrograms(ctx context.Context, now time.Time, reader queueRe
  LEFT JOIN speeds sp ON sp.program_id=p.id LEFT JOIN disclosed d ON d.program_id=p.id
  LEFT JOIN scopes sc ON sc.program_id=p.id LEFT JOIN flips f ON f.program_id=p.id
  LEFT JOIN paid_acc pa ON pa.program_id=p.id LEFT JOIN res_bounties rb ON rb.program_id=p.id
+ LEFT JOIN disc_90 d90 ON d90.program_id=p.id
  LEFT JOIN program_user_stats us ON us.program_id=p.id AND us.captured_at=(SELECT MAX(captured_at) FROM program_user_stats WHERE program_id=p.id AND captured_at<=?2)
  LEFT JOIN program_public_stats ps ON ps.program_id=p.id AND ps.captured_at=p.stats_at
  WHERE ` + queueProgramLiveSQL + ` AND EXISTS(SELECT 1 FROM target_scores ts WHERE ts.program_id=p.id AND ` + queueTargetLiveSQL + `)
@@ -296,6 +302,7 @@ func (s *Store) queuePrograms(ctx context.Context, now time.Time, reader queueRe
 			HardReqUnmet:         hardReqUnmet,
 		})
 		p.AccountPolicyKnown = assess.PolicyKnown
+		p.NoAutomation = p.NoAutomation || assess.PolicyNoAutomation
 		p.AuthTestingBanned = assess.AuthTestingBanned
 		p.AIAgentsBanned = assess.AIAgentsBanned
 		p.TemporaryBountyPause = assess.TemporaryBountyPause

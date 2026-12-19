@@ -202,7 +202,10 @@ func (s *Store) ScoreData(ctx context.Context, since time.Time) (ScoreData, erro
 			CASE WHEN p.accepted_since IS NOT NULL AND p.accepted_since <= ? THEN (SELECT COUNT(*) FROM accepted_reports a WHERE a.before_window = 0 AND a.program_id = p.id AND a.accepted_at >= ?) END,
 			`+paidAcceptedExpr+`,
 			CASE WHEN p.accepted_since IS NOT NULL AND p.accepted_since <= ? THEN (SELECT SUM(a.bounty) FROM accepted_reports a WHERE a.before_window = 0 AND a.program_id = p.id AND a.accepted_at >= ? AND a.bounty > 0) END,
-			CASE WHEN p.resolutions_synced_at IS NOT NULL THEN (SELECT COUNT(*) FROM resolved_reports r WHERE r.program_id = p.id AND r.resolved_at >= ?) END,
+			CASE WHEN p.resolutions_synced_at IS NOT NULL AND EXISTS (SELECT 1 FROM resolved_reports r0 WHERE r0.program_id = p.id) THEN
+				(SELECT COUNT(*) FROM resolved_reports r WHERE r.program_id = p.id AND r.resolved_at >= ?)
+				+ (SELECT COUNT(*) FROM disclosed_reports d WHERE d.program_id = p.id AND d.disclosed_at >= ?)
+			END,
 			ps.bounties_paid, ps.bounties_paid_90d, ps.avg_bounty_low, ps.avg_bounty_high, p.bounty_max, ps.top_bounty_high, ps.response_efficiency, ps.first_response_hours, ps.triage_hours, ps.bounty_hours, ps.validation_hours,
 			ps.rewarded_90d, ps.counted_days,
 			ps.hunters, ps.hackers_thanked, ps.hunters_90d, ps.rewarded_reports, ps.resolved_reports, ps.accepted_reports, ps.total_reports, ps.known_issues, ps.known_issues_unique,
@@ -212,7 +215,7 @@ func (s *Store) ScoreData(ctx context.Context, since time.Time) (ScoreData, erro
 		FROM programs p
 		LEFT JOIN program_public_stats ps ON ps.program_id = p.id AND ps.captured_at = p.stats_at
 		WHERE p.removed_at IS NULL
-		ORDER BY p.id`, sinceTS, sinceTS, sinceTS, sinceTS, sinceTS, sinceTS, sinceTS)
+		ORDER BY p.id`, sinceTS, sinceTS, sinceTS, sinceTS, sinceTS, sinceTS, sinceTS, sinceTS)
 	if err != nil {
 		return d, err
 	}

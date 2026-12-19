@@ -175,6 +175,45 @@ func TestAssessDetectionRulesAndNegativeTraps(t *testing.T) {
 			},
 		},
 		{
+			name: "policy no automation rate limit above does not false positive",
+			in: ProgramInput{
+				PolicyText: "Do not run automated scanners above 5 req/s.",
+			},
+			want: Assessment{
+				PolicyKnown:        true,
+				PolicyNoAutomation: false,
+				AccountAccess:      AccountUnknown,
+				TwoAccountReady:    TwoAccountUnverified,
+				Verdict:            VerdictVerifyFirst,
+			},
+		},
+		{
+			name: "policy no automation rate limit exceeding does not false positive",
+			in: ProgramInput{
+				PolicyText: "Do not use automated tools exceeding 10 req/s.",
+			},
+			want: Assessment{
+				PolicyKnown:        true,
+				PolicyNoAutomation: false,
+				AccountAccess:      AccountUnknown,
+				TwoAccountReady:    TwoAccountUnverified,
+				Verdict:            VerdictVerifyFirst,
+			},
+		},
+		{
+			name: "policy no automation rate limit plus explicit ban still blocks",
+			in: ProgramInput{
+				PolicyText: "Do not run automated scanners above 5 req/s. Automated scanning is prohibited.",
+			},
+			want: Assessment{
+				PolicyKnown:        true,
+				PolicyNoAutomation: true,
+				AccountAccess:      AccountUnknown,
+				TwoAccountReady:    TwoAccountUnverified,
+				Verdict:            VerdictNoGo,
+			},
+		},
+		{
 			name: "negative trap scanner output and rate limit do not false positive",
 			in: ProgramInput{
 				PolicyText: "Scanner output and scanner-generated reports without a PoC are not accepted. Automated scanning tools must be limited to 5 req/s.",

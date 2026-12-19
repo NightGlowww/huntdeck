@@ -364,7 +364,7 @@ func TestAPIPage(t *testing.T) {
 		}
 	}
 	for _, want := range []string{`curl -s &#34;` + e.srv.URL + `/api/v1/programs?bounty=1&amp;sort=huntscore&amp;limit=5&#34;`,
-		`value="/api/v1/programs/fake/evil"`, `<span class="mth post">POST</span><code>/api/v1/poll/{platform}</code>`} {
+		`value="/api/v1/programs/fake/acme"`, `<span class="mth post">POST</span><code>/api/v1/poll/{platform}</code>`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("/api: missing %q", want)
 		}
