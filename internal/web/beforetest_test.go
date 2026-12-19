@@ -2,7 +2,59 @@ package web
 
 import (
 	"testing"
+
+	"github.com/mdpsec/huntdeck/internal/store"
+	"github.com/mdpsec/huntdeck/internal/testability"
 )
+
+func TestBeforeYouTestSurfacesTestability(t *testing.T) {
+	p := &store.ProgramDetail{
+		Testability: testability.Assessment{
+			AuthTestingBanned:     true,
+			AIAgentsBanned:        true,
+			TemporaryBountyPause:  true,
+			PhoneOrOTPRequired:    true,
+			ManualCouponOrRequest: true,
+			SandboxOrAPIDocs:      true,
+		},
+	}
+	rules := beforeYouTest(p)
+	wantAlerts := map[string]bool{
+		"Authenticated testing not allowed":     true,
+		"AI agents prohibited":                  true,
+		"Bounties paused or token cap":          true,
+		"Phone number or OTP required":          true,
+		"Coupon or credential request required": true,
+	}
+	foundSandbox := false
+	for _, r := range rules {
+		if r.Alert {
+			delete(wantAlerts, r.Title)
+		}
+		if r.Kind == "creds" && r.Title == "Sandbox or API docs available" {
+			foundSandbox = true
+		}
+	}
+	if len(wantAlerts) != 0 {
+		t.Errorf("missing alert testability rules: %v", wantAlerts)
+	}
+	if !foundSandbox {
+		t.Errorf("missing sandbox/API docs creds rule")
+	}
+
+	pSelf := &store.ProgramDetail{
+		Testability: testability.Assessment{SelfSignupMentioned: true},
+	}
+	foundSelf := false
+	for _, r := range beforeYouTest(pSelf) {
+		if r.Kind == "creds" && r.Title == "Self-service signup available" {
+			foundSelf = true
+		}
+	}
+	if !foundSelf {
+		t.Errorf("missing self-service signup creds rule")
+	}
+}
 
 func TestPolicyRules(t *testing.T) {
 	tests := []struct {

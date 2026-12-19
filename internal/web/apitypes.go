@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/mdpsec/huntdeck/internal/store"
+	"github.com/mdpsec/huntdeck/internal/testability"
 )
 
 // Bodies of the JSON API's responses that the handlers build here (the
@@ -196,15 +197,16 @@ type apiProgramJSON struct {
 	Rules []apiTestRule `json:"rules,omitempty"`
 	// AIRules are what a model read out of the same policy, when one ran: a
 	// paraphrase to check against Rules, which quote the policy itself.
-	AIRules         []store.AIRule    `json:"ai_rules,omitempty"`
-	AIModel         string            `json:"ai_model,omitempty"`
-	AIAt            *time.Time        `json:"ai_read_at,omitempty"`
-	Requirements    *apiRequirements  `json:"requirements"`
-	TestCredentials []string          `json:"test_credentials"` // scope the platform hands out test credentials for
-	Testing         *apiTestingRules  `json:"testing_rules"`
-	Facts           apiProgramFacts   `json:"facts"`
-	Brief           apiProgramBrief   `json:"brief"`
-	Announcements   []apiAnnouncement `json:"announcements"`
+	AIRules         []store.AIRule      `json:"ai_rules,omitempty"`
+	AIModel         string              `json:"ai_model,omitempty"`
+	AIAt            *time.Time          `json:"ai_read_at,omitempty"`
+	Requirements    *apiRequirements    `json:"requirements"`
+	TestCredentials []string            `json:"test_credentials"` // scope the platform hands out test credentials for
+	Testing         *apiTestingRules    `json:"testing_rules"`
+	Testability     *apiTestabilityJSON `json:"testability,omitempty"`
+	Facts           apiProgramFacts     `json:"facts"`
+	Brief           apiProgramBrief     `json:"brief"`
+	Announcements   []apiAnnouncement   `json:"announcements"`
 	apiProgramFreshness
 }
 
@@ -434,8 +436,17 @@ type apiQueueRow struct {
 	// Factors is the score breakdown, returned when the request asks for it.
 	Factors []apiQueueFactor `json:"factors,omitempty"`
 	Score   float64          `json:"score"`
+	Ready   bool             `json:"ready"`
 	Reasons []string         `json:"reasons"`
 	Gate    string           `json:"gate,omitempty"`
+}
+
+// apiTestabilityJSON is a program's deterministic pre-flight testability
+// assessment together with deduplicated attack-surface metrics.
+type apiTestabilityJSON struct {
+	testability.Assessment
+	EffectiveInScope int `json:"effective_in_scope"`
+	NewRoots90d      int `json:"new_roots_90d"`
 }
 
 // apiTestRule is one thing to know before testing a program.

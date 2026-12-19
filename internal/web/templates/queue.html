@@ -138,7 +138,7 @@
       <tr>
         <td class="c-prog"><div class="pn">{{template "ptag" .Platform}}<a class="link" href="/programs/{{.Platform}}/{{.Handle}}">{{.Handle}}</a></div></td>
         <td class="c-target"><code class="mono small">{{.Kind}} {{.Value}}</code></td>
-        <td class="c-wide small muted" data-label="{{T "Why"}}">{{if or (eq .Gate "invite_pending") (eq .Gate "requirements_unmet") (eq .Gate "paused_or_closed") (eq .Gate "ignored") (eq .Gate "scope_unavailable") (eq .Gate "removed")}}{{T (printf "gate %s" .Gate)}}{{else}}{{T .Gate}}{{end}}</td>
+        <td class="c-wide small muted" data-label="{{T "Why"}}">{{if or (eq .Gate "invite_pending") (eq .Gate "requirements_unmet") (eq .Gate "paused_or_closed") (eq .Gate "ignored") (eq .Gate "scope_unavailable") (eq .Gate "removed") (eq .Gate "auth_testing_banned")}}{{T (printf "gate %s" .Gate)}}{{else}}{{T .Gate}}{{end}}</td>
       </tr>
     {{end}}
     </tbody>

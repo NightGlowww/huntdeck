@@ -329,6 +329,7 @@ func (s *server) apiProgramDetail(w http.ResponseWriter, r *http.Request, v2 boo
 		Stats: statsJSON(latest), PublicStats: publicStatsJSON(p.PublicStats, true), Scope: []apiScopeEntry{},
 		Hunt: p.Hunt, Ignored: p.Ignored, Tags: nonNil(p.Tags),
 		Requirements: reqsJSON(p.Requirements), TestCredentials: nonNil(p.CredentialAssets), Testing: testingJSON(p.Testing),
+		Testability: &apiTestabilityJSON{Assessment: p.Testability, EffectiveInScope: p.EffectiveInScope, NewRoots90d: p.NewRoots90d},
 	}
 	if want("rules") {
 		for _, r := range beforeYouTest(p) {

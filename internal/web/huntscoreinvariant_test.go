@@ -33,6 +33,8 @@ func TestHuntScorePartsAreAWeightedMean(t *testing.T) {
 		t.Skip("the fixture score has no parts")
 	}
 	sum, weights := 0.0, 0.0
+	var compScore float64
+	var compKnown bool
 	for _, p := range parts {
 		m, ok := p.(map[string]any)
 		if !ok {
@@ -40,13 +42,24 @@ func TestHuntScorePartsAreAWeightedMean(t *testing.T) {
 		}
 		v, _ := m["score"].(float64)
 		w, _ := m["weight"].(float64)
+		if m["key"] == "competition" {
+			compScore = v
+			compKnown, _ = m["known"].(bool)
+		}
 		sum += v * w
 		weights += w
 	}
 	if math.Abs(weights-1) > 0.01 {
 		t.Fatalf("the weights add to %.3f, not 1", weights)
 	}
-	if math.Abs(sum-score) > 0.15 {
-		t.Errorf("the parts weigh to %.2f but the score says %.1f", sum, score)
+	want := sum
+	if compKnown && compScore < 25 {
+		want *= 0.70 + 0.30*(compScore/25.0)
+	}
+	if offersBounty, ok := payload["offers_bounty"].(bool); ok && !offersBounty {
+		want *= 0.75
+	}
+	if math.Abs(want-score) > 0.15 {
+		t.Errorf("the parts weigh to %.2f (adjusted %.2f) but the score says %.1f", sum, want, score)
 	}
 }

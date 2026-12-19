@@ -35,7 +35,7 @@ func (s *server) apiQueue(w http.ResponseWriter, r *http.Request) {
 	for _, row := range rows {
 		item := apiQueueRow{
 			Platform: row.Platform, Handle: row.Handle, Name: row.Name, Kind: row.Kind, Value: row.Value,
-			Apex: row.Apex, Score: row.Score, Reasons: huntqueue.English(row.Reasons),
+			Apex: row.Apex, Score: row.Score, Ready: row.Ready, Reasons: huntqueue.English(row.Reasons),
 		}
 		if explain {
 			for _, f := range row.Factors {
@@ -51,7 +51,7 @@ func (s *server) apiQueue(w http.ResponseWriter, r *http.Request) {
 		for _, row := range view.Gated {
 			out.Gated = append(out.Gated, apiQueueRow{
 				Platform: row.Platform, Handle: row.Handle, Name: row.Name, Kind: row.Kind, Value: row.Value,
-				Apex: row.Apex, Score: row.Score, Reasons: huntqueue.English(row.Reasons), Gate: row.Gate,
+				Apex: row.Apex, Score: row.Score, Ready: row.Ready, Reasons: huntqueue.English(row.Reasons), Gate: row.Gate,
 			})
 		}
 	}

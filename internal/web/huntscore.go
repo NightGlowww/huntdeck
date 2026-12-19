@@ -30,12 +30,13 @@ var huntHints = map[string]string{
 
 // huntGates explain why a scored program isn't picked.
 var huntGates = map[string]string{
-	"ignored":           "Ignored by you",
-	"paused":            "Paused: not accepting reports",
-	"closed":            "Closed: not accepting reports",
-	"invite_pending":    "Invitation not yet accepted",
-	"scope_unavailable": "Scope availability needs review",
-	"state_unknown":     "Program availability not confirmed",
+	"ignored":             "Ignored by you",
+	"paused":              "Paused: not accepting reports",
+	"closed":              "Closed: not accepting reports",
+	"invite_pending":      "Invitation not yet accepted",
+	"scope_unavailable":   "Scope availability needs review",
+	"state_unknown":       "Program availability not confirmed",
+	"auth_testing_banned": "Authenticated testing not allowed",
 }
 
 var huntMetricLabels = map[string]string{
