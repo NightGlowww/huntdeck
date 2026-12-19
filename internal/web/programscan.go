@@ -130,7 +130,7 @@ func (s *server) programScanView(ctx context.Context, r *http.Request, d *progra
 	if !eligible {
 		return &programScanView{Show: false}, flash
 	}
-	if p.Testing != nil && p.Testing.NoAutomation {
+	if (p.Testing != nil && p.Testing.NoAutomation) || p.Testability.AuthTestingBanned || p.Testability.AIAgentsBanned || p.Testability.PolicyNoAutomation {
 		return &programScanView{Show: true, ManualOnly: true, Program: progKey, PreviewURL: previewURL}, flash
 	}
 	v := &programScanView{Show: true, Program: progKey, PreviewURL: previewURL, BackURL: backURL}
@@ -206,7 +206,7 @@ func (s *server) programScanNow(w http.ResponseWriter, r *http.Request) {
 	if b := returnTo.BackURL; b == dest || strings.HasPrefix(b, dest+"?") {
 		dest = b
 	}
-	if p.Testing != nil && p.Testing.NoAutomation {
+	if (p.Testing != nil && p.Testing.NoAutomation) || p.Testability.AuthTestingBanned || p.Testability.AIAgentsBanned || p.Testability.PolicyNoAutomation {
 		programScanRedirect(w, r, dest, "scan_error", "this program's rules forbid automated testing")
 		return
 	}

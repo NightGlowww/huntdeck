@@ -273,6 +273,57 @@ func TestQueueTagsV4Pills(t *testing.T) {
 	}
 }
 
+// TestQueueTagsV5Pills pins the compact pill and full tooltip of each
+// huntqueue-v5 reason in both EN and ZH.
+func TestQueueTagsV5Pills(t *testing.T) {
+	bundle, err := i18n.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	trFor := func(lang string) func(string, ...string) string {
+		return func(msg string, args ...string) string {
+			out := bundle.T(lang, msg)
+			for _, a := range args {
+				out = strings.Replace(out, "%s", a, 1)
+			}
+			return out
+		}
+	}
+	tests := []struct {
+		key              string
+		class            string
+		enText, zhText   string
+		enTitle, zhTitle string
+	}{
+		{"AI agents prohibited by program policy", "tag-warn", "AI banned", "禁智能体", "AI agents prohibited by program policy", "项目规则禁止使用 AI 智能体"},
+		{"bounties temporarily paused or capped at token amounts", "tag-warn", "Paused cap", "暂停/低封顶", "bounties temporarily paused or capped at token amounts", "赏金临时暂停或仅为象征性金额"},
+		{"phone number, SMS OTP or messenger login required", "tag-warn", "Phone / OTP", "需手机/验证", "phone number, SMS OTP or messenger login required", "需要手机号、短信验证码或即时通讯登录"},
+		{"coupon or manual credential request required", "tag-warn", "Coupon / req", "需领券/申请", "coupon or manual credential request required", "需要申请优惠券或人工获取测试凭据"},
+		{"paid subscription required to test", "tag-warn", "Paid plan", "需付费套餐", "paid subscription required to test", "需要付费订阅才能测试"},
+		{"2+ test accounts held", "tag-fresh", "2+ creds held", "持 2+ 账号", "2+ test accounts held", "已持有 2 个及以上测试账号"},
+		{"self-service signup and sandbox/API available", "tag-fresh", "Self-signup + API", "自助+接口", "self-service signup and sandbox/API available", "支持自助注册且提供沙盒或接口"},
+		{"self-service account registration", "tag-fresh", "Self-signup", "支持自助注册", "self-service account registration", "支持自助注册账号"},
+		{"new root domain: edge or acquired surface", "tag-fresh", "New root", "新根域", "new root domain: edge or acquired surface", "新根域：边缘或新收购资产面"},
+		{"regional gateway shard", "tag-warn", "Regional shard", "地区分片", "regional gateway shard", "地区网关分片"},
+		{"covered by program wildcard", "tag-note", "Under wildcard", "通配符覆盖", "covered by program wildcard", "已被项目通配符覆盖"},
+		{"mature heavily hunted program", "tag-crowd", "Mature giant", "成熟大项目", "mature heavily hunted program", "成熟且重度拥挤的项目"},
+		{"low report acceptance rate: high duplicate risk", "tag-warn", "High dup rate", "高重复风险", "low report acceptance rate: high duplicate risk", "报告接受率偏低：重复风险较高"},
+		{"matches your valid report profile: auth, access control & API", "tag-fresh", "Fits your profile", "契合画像", "matches your valid report profile: auth, access control & API", "契合你的有效报告画像：认证、越权与接口"},
+	}
+	for _, tt := range tests {
+		reasons := []huntqueue.Reason{{Key: tt.key}}
+		for lang, w := range map[string][3]string{"en": {tt.class, tt.enText, tt.enTitle}, "zh": {tt.class, tt.zhText, tt.zhTitle}} {
+			tags := queueTags(reasons, trFor(lang))
+			if len(tags) != 1 {
+				t.Fatalf("%s %q: %d tags, want 1", lang, tt.key, len(tags))
+			}
+			if tags[0].Class != w[0] || tags[0].Text != w[1] || tags[0].Title != w[2] {
+				t.Errorf("%s %q = %+v, want class=%q text=%q title=%q", lang, tt.key, tags[0], w[0], w[1], w[2])
+			}
+		}
+	}
+}
+
 func TestQueueAndDashboardRenderTagsAndEvidence(t *testing.T) {
 	e := newTestEnv(t, func(*Deps) {})
 	if err := e.store.RefreshHuntQueue(context.Background(), time.Now()); err != nil {

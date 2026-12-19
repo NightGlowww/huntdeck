@@ -3652,6 +3652,14 @@
               "type": "string"
             },
             "description": "1/true/yes: only currently bounty-eligible targets on paying programs."
+          },
+          {
+            "name": "ready",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "1/true/yes: only targets whose program passed testability pre-flight readiness checks."
           }
         ],
         "responses": {
@@ -3688,6 +3696,9 @@
                           "score": {
                             "type": "number"
                           },
+                          "ready": {
+                            "type": "boolean"
+                          },
                           "reasons": {
                             "type": "array",
                             "items": {
@@ -3716,6 +3727,9 @@
                           },
                           "score": {
                             "type": "number"
+                          },
+                          "ready": {
+                            "type": "boolean"
                           },
                           "gate": {
                             "type": "string"

@@ -44,6 +44,10 @@ func TestQueueAPIAppliesTheChips(t *testing.T) {
 	if len(one.Rows) > len(all.Rows) {
 		t.Errorf("one=1 returned more rows (%d) than unfiltered (%d)", len(one.Rows), len(all.Rows))
 	}
+	// ready=1 is parsed without error and accepted alongside other filters.
+	if code, _ := get("ready=1&one=true"); code != http.StatusOK {
+		t.Errorf("ready=1&one=true: %d, want 200", code)
+	}
 	// A window that does not parse is a 400, not a silently ignored filter.
 	if code, _ := get("added=abc"); code != http.StatusBadRequest {
 		t.Errorf("added=abc: %d, want 400", code)

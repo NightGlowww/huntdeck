@@ -72,6 +72,30 @@ func beforeYouTest(p *store.ProgramDetail) []testRule {
 			out = append(out, r)
 		}
 	}
+	// Surface deterministic testability findings from policy and metadata.
+	// Avoid duplicating the explicit Testing.NoAutomation alert above.
+	tb := p.Testability
+	if tb.AuthTestingBanned {
+		out = append(out, testRule{Kind: "warn", Title: "Authenticated testing not allowed", Detail: "Policy prohibits authenticated or account-based testing.", Alert: true, FromPolicy: true})
+	}
+	if tb.AIAgentsBanned {
+		out = append(out, testRule{Kind: "auto", Title: "AI agents prohibited", Detail: "Policy forbids AI-driven testing or autonomous agents.", Alert: true, FromPolicy: true})
+	}
+	if tb.TemporaryBountyPause {
+		out = append(out, testRule{Kind: "warn", Title: "Bounties paused or token cap", Detail: "Program appears paused or capped at token bounty amounts.", Alert: true, FromPolicy: true})
+	}
+	if tb.PhoneOrOTPRequired {
+		out = append(out, testRule{Kind: "warn", Title: "Phone number or OTP required", Detail: "Test account signup requires phone verification, SMS OTP, or a messenger login.", Alert: true, FromPolicy: true})
+	}
+	if tb.ManualCouponOrRequest && len(p.CredentialAssets) == 0 && (std == nil || std.Profile.CredentialPool == nil) {
+		out = append(out, testRule{Kind: "warn", Title: "Coupon or credential request required", Detail: "Access requires requesting a coupon, trial, or test credentials.", Alert: true, FromPolicy: true})
+	}
+	if tb.SelfSignupMentioned && !tb.AuthTestingBanned && !tb.PhoneOrOTPRequired && !tb.ManualCouponOrRequest {
+		out = append(out, testRule{Kind: "creds", Title: "Self-service signup available", Detail: "Policy indicates researchers can register their own test accounts.", FromPolicy: true})
+	}
+	if tb.SandboxOrAPIDocs {
+		out = append(out, testRule{Kind: "creds", Title: "Sandbox or API docs available", Detail: "Program exposes a sandbox, staging environment, or API documentation.", FromPolicy: true})
+	}
 	switch {
 	case len(p.CredentialAssets) > 0:
 		out = append(out, testRule{Kind: "creds", Title: fmt.Sprintf("Test credentials for %d %s", len(p.CredentialAssets), plural(len(p.CredentialAssets), "asset", "assets")),

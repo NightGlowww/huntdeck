@@ -136,7 +136,7 @@ func (s *server) queuePage(w http.ResponseWriter, r *http.Request) {
 	}
 	d.Pager = newPager(r, perPage, facets.Total)
 	d.Total = facets.Total
-	d.NoFilter = filter.Platform == "" && filter.Program == "" && filter.Kind == "" && !filter.Paying && !filter.BountyOnly && filter.Added == "" && !filter.OnePerProgram && filter.Scanned == ""
+	d.NoFilter = filter.Platform == "" && filter.Program == "" && filter.Kind == "" && !filter.Paying && !filter.BountyOnly && !filter.Ready && filter.Added == "" && !filter.OnePerProgram && filter.Scanned == ""
 	d.GatedTotal = facets.GatedTotal
 	for gate, n := range facets.GateCounts {
 		d.GatedBy = append(d.GatedBy, store.QueueGate{Gate: gate, Count: n})
@@ -195,7 +195,9 @@ func (s *server) queueViews(r *http.Request, rows []store.HuntQueueRow) []queueR
 	}
 	out := make([]queueRowView, 0, len(rows))
 	for _, row := range rows {
-		manualOnly := slices.ContainsFunc(row.Reasons, func(reason huntqueue.Reason) bool { return reason.Key == "automation banned: hand testing only" })
+		manualOnly := slices.ContainsFunc(row.Reasons, func(reason huntqueue.Reason) bool {
+			return reason.Key == "automation banned: hand testing only" || reason.Key == "AI agents prohibited by program policy"
+		})
 		kept := make([]huntqueue.Reason, 0, len(row.Reasons))
 		for _, reason := range row.Reasons {
 			if reason.Key != "nothing to arrange: start now" {
@@ -286,6 +288,34 @@ func queueTags(reasons []huntqueue.Reason, t func(string, ...string) string) []q
 
 		case "automation banned: hand testing only":
 			tags = append(tags, queueTag{Class: "tag-warn", Text: t("Manual only"), Title: t(r.Key, r.Args...)})
+		case "AI agents prohibited by program policy":
+			tags = append(tags, queueTag{Class: "tag-warn", Text: t("AI banned"), Title: t(r.Key, r.Args...)})
+		case "bounties temporarily paused or capped at token amounts":
+			tags = append(tags, queueTag{Class: "tag-warn", Text: t("Paused cap"), Title: t(r.Key, r.Args...)})
+		case "phone number, SMS OTP or messenger login required":
+			tags = append(tags, queueTag{Class: "tag-warn", Text: t("Phone / OTP"), Title: t(r.Key, r.Args...)})
+		case "coupon or manual credential request required":
+			tags = append(tags, queueTag{Class: "tag-warn", Text: t("Coupon / req"), Title: t(r.Key, r.Args...)})
+		case "paid subscription required to test":
+			tags = append(tags, queueTag{Class: "tag-warn", Text: t("Paid plan"), Title: t(r.Key, r.Args...)})
+		case "2+ test accounts held":
+			tags = append(tags, queueTag{Class: "tag-fresh", Text: t("2+ creds held"), Title: t(r.Key, r.Args...)})
+		case "self-service signup and sandbox/API available":
+			tags = append(tags, queueTag{Class: "tag-fresh", Text: t("Self-signup + API"), Title: t(r.Key, r.Args...)})
+		case "self-service account registration":
+			tags = append(tags, queueTag{Class: "tag-fresh", Text: t("Self-signup"), Title: t(r.Key, r.Args...)})
+		case "new root domain: edge or acquired surface":
+			tags = append(tags, queueTag{Class: "tag-fresh", Text: t("New root"), Title: t(r.Key, r.Args...)})
+		case "regional gateway shard":
+			tags = append(tags, queueTag{Class: "tag-warn", Text: t("Regional shard"), Title: t(r.Key, r.Args...)})
+		case "covered by program wildcard":
+			tags = append(tags, queueTag{Class: "tag-note", Text: t("Under wildcard"), Title: t(r.Key, r.Args...)})
+		case "mature heavily hunted program":
+			tags = append(tags, queueTag{Class: "tag-crowd", Text: t("Mature giant"), Title: t(r.Key, r.Args...)})
+		case "low report acceptance rate: high duplicate risk":
+			tags = append(tags, queueTag{Class: "tag-warn", Text: t("High dup rate"), Title: t(r.Key, r.Args...)})
+		case "matches your valid report profile: auth, access control & API":
+			tags = append(tags, queueTag{Class: "tag-fresh", Text: t("Fits your profile"), Title: t(r.Key, r.Args...)})
 		case "credentials have to be requested":
 			tags = append(tags, queueTag{Class: "tag-warn", Text: t("Needs creds"), Title: t(r.Key, r.Args...)})
 		case "identity verification required":
@@ -355,6 +385,7 @@ func queueChips(q url.Values, f store.QueueFilter, platforms []string, scanYes, 
 		chips = append(chips, queueChip{Label: "All platforms", Href: with("platform", ""), On: f.Platform == ""})
 	}
 	chips = append(chips, []queueChip{
+		{Label: "Ready to test", Href: toggle("ready", boolParam(f.Ready), "1", ""), On: f.Ready},
 		{Label: "Paying programs", Href: toggle("paying", boolParam(f.Paying), "1", ""), On: f.Paying},
 		{Label: "Bounty-eligible targets", Href: toggle("bounty", boolParam(f.BountyOnly), "1", ""), On: f.BountyOnly},
 		{Label: "Added in 7 days", Href: toggle("added", f.Added, "7d", ""), On: f.Added == "7d"},
@@ -371,7 +402,7 @@ func queueChips(q url.Values, f store.QueueFilter, platforms []string, scanYes, 
 	}
 	// One way back out: several chips can be on at once, and turning each off to
 	// clear the page is the kind of small chore that makes filters feel heavy.
-	if f.Platform != "" || f.Program != "" || f.Kind != "" || f.Scanned != "" || f.Paying || f.BountyOnly || f.Added != "" || f.OnePerProgram {
+	if f.Platform != "" || f.Program != "" || f.Kind != "" || f.Scanned != "" || f.Paying || f.BountyOnly || f.Ready || f.Added != "" || f.OnePerProgram {
 		chips = append(chips, queueChip{Label: "Clear filters", Href: "/queue", Clear: true})
 	}
 	return chips
@@ -411,6 +442,7 @@ func biggestLoss(factors []huntqueue.Factor) queueLoss {
 // which is what happened to the two scanned chips.
 var queueChipLabels = map[string]bool{
 	"All platforms":           true,
+	"Ready to test":           true,
 	"Paying programs":         true,
 	"Bounty-eligible targets": true,
 	"Added in 7 days":         true,
