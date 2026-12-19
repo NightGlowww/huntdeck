@@ -175,7 +175,9 @@ func queueReward(p *queueProgram, target string, entries []queueScopeEvidence) (
 		if !ok {
 			return 0, 0, false, true, highOnly, "unknown_currency"
 		}
-		if typicalNative > 0 {
+		if avg := avgTypical(); avg > 0 && maxCap >= 3 {
+			typicalUSD = min(value, avg)
+		} else if typicalNative > 0 {
 			if tv, ok := USDValue(typicalNative, p.Currency); ok {
 				typicalUSD = tv
 			}

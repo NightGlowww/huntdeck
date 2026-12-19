@@ -6,6 +6,7 @@ import (
 	"slices"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/mdpsec/huntdeck/internal/humanize"
@@ -77,9 +78,21 @@ func saturationCount(p store.ScoreProgram) (int, bool) {
 // scopeSurface measures attack surface size: wildcards count most, non-web
 // assets remain visible, and big scopes count sub-linearly (hunters cluster).
 func scopeSurface(p store.ScoreProgram) float64 {
-	web := max(0, p.Wildcards) + max(0, p.Domains) + max(0, p.URLs) + max(0, p.IPs) + max(0, p.CIDRs)
-	other := max(0, p.InScope-web)
-	return 1 + 4*float64(max(0, p.Wildcards)) + float64(max(0, p.Domains)) + 0.5*float64(max(0, p.URLs)) + float64(max(0, p.IPs)) + 2*float64(max(0, p.CIDRs)) + float64(other)
+	wild := max(0, p.Wildcards)
+	domains := max(0, p.Domains)
+	urls := max(0, p.URLs)
+	ips := max(0, p.IPs)
+	cidrs := max(0, p.CIDRs)
+	total := max(0, p.InScope)
+	if p.EffectiveInScope > 0 && p.EffectiveInScope < p.InScope {
+		effDomains := max(0, p.EffectiveInScope-wild)
+		domains = effDomains
+		urls = min(urls, effDomains)
+		total = p.EffectiveInScope
+	}
+	web := wild + domains + urls + ips + cidrs
+	other := max(0, total-web)
+	return 1 + 4*float64(wild) + float64(domains) + 0.5*float64(urls) + float64(ips) + 2*float64(cidrs) + float64(other)
 }
 
 func isMature(p store.ScoreProgram, now time.Time) bool {
@@ -181,6 +194,15 @@ func competition(p store.ScoreProgram, r ranks, now time.Time) store.HuntPart {
 		part.Reasons = append(part.Reasons, platformLabel(p.Platform)+" doesn't share report volume")
 	}
 
+	lowYield := (p.TotalReports != nil && *p.TotalReports >= 15 && p.AcceptedTotal != nil && float64(*p.AcceptedTotal)/float64(*p.TotalReports) < 0.12) ||
+		(p.Reports90d != nil && *p.Reports90d >= 50 && p.Resolved90d != nil && float64(*p.Resolved90d)/float64(*p.Reports90d) < 0.12)
+	if lowYield {
+		effCrowd = math.Max(effCrowd, 0.78)
+		part.Known = true
+		part.Score = 100 * (1 - effCrowd)
+		part.Reasons = append(part.Reasons, "Low acceptance yield suggests heavy duplicate or rejection rate")
+	}
+
 	if p.Private && (!p.ScopeUnavailable || p.InScope > 0) {
 		if part.Known {
 			part.Score += 30
@@ -204,6 +226,12 @@ func competition(p store.ScoreProgram, r ranks, now time.Time) store.HuntPart {
 			part.Score -= 10
 			part.Reasons = append(part.Reasons, "Running since "+p.StartedAt.Format("2006")+": well picked over")
 		}
+	}
+	sat, _ := saturationCount(p)
+	hc, _ := hunterCount(p)
+	if p.Fortress || (!p.Private && (sat >= 400 || hc >= 300 || (p.PaidTotal != nil && *p.PaidTotal >= 500000))) {
+		part.Score -= 12
+		part.Reasons = append(part.Reasons, "Mature, heavily hunted program")
 	}
 	part.Score = math.Max(0, math.Min(100, part.Score))
 	return part
@@ -253,8 +281,8 @@ func payout(p store.ScoreProgram, r ranks, now time.Time) store.HuntPart {
 		return part
 	}
 	var sum, weight float64
-	var hasPaid90, hasAvg bool
-	var paid90Val float64
+	var hasTop, hasPaid90, hasAvg bool
+	var topVal, paid90Val, avgVal float64
 	add := func(metric string, w float64, reason func(v float64, currency string) string) {
 		pct, ok := r.pct(metric, p)
 		if !ok {
@@ -262,6 +290,10 @@ func payout(p store.ScoreProgram, r ranks, now time.Time) store.HuntPart {
 		}
 		v, _ := metricValue(metric, p)
 		part.Comparisons = append(part.Comparisons, r.comparison(metric, p))
+		if metric == "top" {
+			hasTop = true
+			topVal = v
+		}
 		if metric == "paid90" {
 			hasPaid90 = true
 			paid90Val = v
@@ -273,24 +305,25 @@ func payout(p store.ScoreProgram, r ranks, now time.Time) store.HuntPart {
 		}
 		if metric == "avg" {
 			hasAvg = true
+			avgVal = v
 		}
 		sum += w * pct
 		weight += w
 		part.Reasons = append(part.Reasons, fmt.Sprintf("%s (top %d%% on %s)", reason(v, metricCurrency(metric, p)), max(1, int(math.Round((1-pct)*100))), platformLabel(p.Platform)))
 	}
-	add("top", 0.25, func(v float64, currency string) string {
+	add("top", 0.15, func(v float64, currency string) string {
 		if v > topAmount(p.Rewards) {
 			return "Top bounty " + humanize.Money(v, currency) // from its stats or listing, past its table
 		}
 		return "Bounties up to " + humanize.Money(v, currency)
 	})
-	add("paid90", 0.40, func(v float64, currency string) string {
+	add("paid90", 0.45, func(v float64, currency string) string {
 		if p.Paid90dEstimated {
 			return "≈" + humanize.Money(v, currency) + " estimated paid in the last 90 days"
 		}
 		return humanize.Money(v, currency) + " paid in the last 90 days"
 	})
-	add("avg", 0.35, func(v float64, currency string) string { return "Average bounty " + humanize.Money(v, currency) })
+	add("avg", 0.40, func(v float64, currency string) string { return "Average bounty " + humanize.Money(v, currency) })
 	if weight == 0 {
 		part.Score = unknownScore
 		part.Reasons = []string{"Pays bounties; " + platformLabel(p.Platform) + " doesn't publish the amounts"}
@@ -315,6 +348,13 @@ func payout(p store.ScoreProgram, r ranks, now time.Time) store.HuntPart {
 	if isHighOnlyTiers(p.Rewards) {
 		part.Score *= 0.85
 		part.Reasons = append(part.Reasons, "Only high and critical severities pay bounties")
+	}
+	if p.TemporaryBountyPause || (hasTop && topVal > 0 && topVal <= 100 && strings.EqualFold(metricCurrency("top", p), "USD")) {
+		part.Score *= 0.25
+		part.Reasons = append(part.Reasons, "Bounty table capped at token amounts or temporarily paused")
+	} else if hasTop && hasAvg && avgVal > 0 && avgVal <= 300 && topVal >= 40*avgVal {
+		part.Score *= 0.78
+		part.Reasons = append(part.Reasons, "High headline bounty, but low average payout")
 	}
 	return part
 }

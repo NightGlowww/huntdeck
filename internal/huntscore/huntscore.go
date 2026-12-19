@@ -214,6 +214,8 @@ func Compute(d store.ScoreData, now time.Time, preset Preset) []store.HuntScore 
 			det.Gate = "scope_unavailable"
 		case p.ScopeSynced && p.InScope == 0:
 			det.Gate = "scope_unavailable"
+		case p.AuthTestingBanned && p.WebOrAPIScope:
+			det.Gate = "auth_testing_banned"
 		}
 		out = append(out, store.HuntScore{ProgramID: p.ID, Detail: det})
 	}

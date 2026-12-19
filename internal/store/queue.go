@@ -27,6 +27,7 @@ type HuntQueueRow struct {
 	// Factors is the score's breakdown, computed with it: what each input did
 	// to the number, so a reader can ask "why 68" without the inputs.
 	Factors    []huntqueue.Factor
+	Ready      bool
 	ComputedAt time.Time
 }
 
@@ -37,6 +38,7 @@ type QueueFilter struct {
 	Kind          string
 	Paying        bool // API v1 contract: targets on programs that pay bounties
 	BountyOnly    bool // currently bounty-eligible targets on paying programs
+	Ready         bool // only targets ready to test immediately (huntqueue.IsReady)
 	OnePerProgram bool
 	Scanned       string
 	Added         string
@@ -68,6 +70,9 @@ func (f QueueFilter) whereAt(now time.Time) (string, []any) {
 	if f.BountyOnly {
 		clauses = append(clauses, "p.offers_bounty = 1 AND "+queueTargetPaidSQL)
 	}
+	if f.Ready {
+		clauses = append(clauses, "q.ready = 1")
+	}
 	switch f.Scanned {
 	case "yes":
 		clauses = append(clauses, "EXISTS (SELECT 1 FROM scan_handoffs h WHERE (h.target = q.value OR h.target = q.apex) AND h.state <> 'skipped')")
@@ -94,9 +99,9 @@ func AddedDays(v string) (int, bool) {
 }
 
 const queueColumnsSQL = `q.program_id, p.platform, p.handle, p.name, q.kind, q.value, q.apex,
- q.score, ` + queueGateSQL + ` AS gate, q.reasons, q.factors, q.computed_at`
+ q.score, ` + queueGateSQL + ` AS gate, q.reasons, q.factors, q.ready, q.computed_at`
 const queueRankedColumnsSQL = `q.program_id, p.platform, p.handle, p.name, q.kind, q.value, q.apex,
- q.score, q.gate, q.reasons, q.factors, q.computed_at`
+ q.score, q.gate, q.reasons, q.factors, q.ready, q.computed_at`
 const queueRankedFromSQL = ` FROM hunt_queue q INDEXED BY hunt_queue_best JOIN programs p ON p.id=q.program_id
  JOIN target_scores ts ON ts.program_id=q.program_id AND ts.kind=q.kind AND ts.value=q.value`
 const queueRankedWhereSQL = ` WHERE q.gate='' AND ` + queueProgramLiveSQL + ` AND ` + queueTargetLiveSQL
@@ -219,6 +224,20 @@ func (s *Store) LatestScoreDay(ctx context.Context) (string, error) {
 	err := s.db.R.QueryRowContext(ctx, "SELECT COALESCE(MAX(day), '') FROM hunt_scores").Scan(&day)
 	return day, err
 }
+
+// LatestScoreRun returns the latest day from hunt_scores and its model revision
+// from ranking_snapshots (kind='huntscore'), or ("", "", nil) when empty.
+func (s *Store) LatestScoreRun(ctx context.Context) (day, model string, err error) {
+	err = s.db.R.QueryRowContext(ctx, `
+		WITH latest AS (SELECT MAX(day) AS day FROM hunt_scores)
+		SELECT COALESCE(l.day, ''), COALESCE(r.model, '')
+		FROM latest l
+		LEFT JOIN ranking_snapshots r ON r.kind = 'huntscore' AND r.day = l.day`).Scan(&day, &model)
+	if err != nil {
+		return "", "", err
+	}
+	return day, model, nil
+}
 func (s *Store) HuntQueueBuiltAt(ctx context.Context) (time.Time, error) {
 	tx, err := s.db.R.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
@@ -259,7 +278,7 @@ func readQueueRowsFrom(ctx context.Context, reader queueReader, query string, ar
 	for rows.Next() {
 		var r HuntQueueRow
 		var reasons, factors, at string
-		if err := rows.Scan(&r.ProgramID, &r.Platform, &r.Handle, &r.Name, &r.Kind, &r.Value, &r.Apex, &r.Score, &r.Gate, &reasons, &factors, &at); err != nil {
+		if err := rows.Scan(&r.ProgramID, &r.Platform, &r.Handle, &r.Name, &r.Kind, &r.Value, &r.Apex, &r.Score, &r.Gate, &reasons, &factors, &r.Ready, &at); err != nil {
 			return nil, err
 		}
 		if distinct {

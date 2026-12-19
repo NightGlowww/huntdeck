@@ -34,6 +34,27 @@ type QueueInput struct {
 	DupRank, SpeedRank                                     float64
 	DupRankKnown, SpeedRankKnown                           bool
 	DupSamples, SpeedSamples, ValidReports, SubmittedTotal int
+
+	// v5 policy, account friction, surface, saturation, and archetype inputs.
+	AccountPolicyKnown    bool
+	AuthTestingBanned     bool
+	AIAgentsBanned        bool
+	TemporaryBountyPause  bool
+	HeldCredAccounts      int
+	SelfSignup            bool
+	PhoneOrOTPRequired    bool
+	ManualCouponOrRequest bool
+	PaidPlanRequired      bool
+	SandboxOrAPIDocs      bool
+	NewRoot               bool
+	CoveredByWildcard     bool
+	RegionalShard         bool
+	RichBusinessSurface   bool
+	EffectiveInScope      int
+	Fortress              bool
+	LowAcceptanceYield    bool
+	HunterPrefersAuthAPI  bool
+	Ready                 bool
 }
 
 func (in QueueInput) ScoringInputs(now time.Time) huntqueue.Inputs {
@@ -55,5 +76,11 @@ func (in QueueInput) ScoringInputs(now time.Time) huntqueue.Inputs {
 		ReportQuotaExhausted: in.ReportQuotaExhausted, StandardsExclusions: in.StandardsExclusions,
 		DupRank: in.DupRank, SpeedRank: in.SpeedRank, DupRankKnown: in.DupRankKnown, SpeedRankKnown: in.SpeedRankKnown,
 		DupSamples: in.DupSamples, SpeedSamples: in.SpeedSamples, ValidReports: in.ValidReports, SubmittedTotal: in.SubmittedTotal,
+		AccountPolicyKnown: in.AccountPolicyKnown, AuthTestingBanned: in.AuthTestingBanned, AIAgentsBanned: in.AIAgentsBanned,
+		TemporaryBountyPause: in.TemporaryBountyPause, HeldCredAccounts: in.HeldCredAccounts, SelfSignup: in.SelfSignup,
+		PhoneOrOTPRequired: in.PhoneOrOTPRequired, ManualCouponOrRequest: in.ManualCouponOrRequest, PaidPlanRequired: in.PaidPlanRequired,
+		SandboxOrAPIDocs: in.SandboxOrAPIDocs, NewRoot: in.NewRoot, CoveredByWildcard: in.CoveredByWildcard,
+		RegionalShard: in.RegionalShard, RichBusinessSurface: in.RichBusinessSurface, EffectiveInScope: in.EffectiveInScope,
+		Fortress: in.Fortress, LowAcceptanceYield: in.LowAcceptanceYield, HunterPrefersAuthAPI: in.HunterPrefersAuthAPI,
 	}
 }

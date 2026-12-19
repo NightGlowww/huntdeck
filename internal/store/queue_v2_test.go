@@ -484,7 +484,7 @@ func TestQueueV3SurfaceOrderingAndTieBreaking(t *testing.T) {
 	q := newQueueTest(t)
 	now := q.s.Now()
 	q.seed(t, []queueSeed{
-		{"acme", "url", "https://app.example.com", 70, "", now},
+		{"acme", "url", "https://www.example.com", 70, "", now},
 		{"acme", "ip", "192.0.2.10", 70, "", now},
 		{"acme", "domain", "api.example.com", 70, "", now},
 		{"acme", "cidr", "192.0.2.0/24", 70, "", now},

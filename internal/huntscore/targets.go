@@ -68,6 +68,14 @@ func targetScore(p store.ScoreProgram, e store.ScoreEntry, t store.ScoreTarget, 
 		asset *= 1.3
 		reasons = append(reasons, "Root domain new to the program")
 	}
+	if e.RegionalShard {
+		asset *= 0.45
+	} else if !e.NewRoot && e.CoveredByWildcard {
+		asset *= 0.65
+	}
+	if e.RichBusinessSurface {
+		asset *= 1.15
+	}
 	unique := 1.0
 	switch t.Shared {
 	case 0:

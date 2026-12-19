@@ -10,7 +10,7 @@ import (
 
 // ModelVersion identifies the deterministic scoring semantics, independently of
 // the application release or the selected weighting preset.
-const ModelVersion = "huntscore-v4"
+const ModelVersion = "huntscore-v5"
 
 // Public statistics normally refresh daily (syncer.statsMaxAge is 20 hours).
 // Seven days allows temporary platform outages, but never treats an entirely
@@ -49,7 +49,7 @@ func prepareEvidence(p store.ScoreProgram, now time.Time) store.ScoreProgram {
 	if evidenceStatus(p.StatsAt, now, StatsMaxAge) != evidenceCurrent {
 		p.Reports90d, p.Reports7d, p.ReportsMonth = nil, nil, nil
 		p.Rewarded90d, p.RewardedDays = nil, nil
-		p.Paid90d, p.AvgBounty, p.AvgBountyLow, p.StatsTopBounty = nil, nil, nil, nil
+		p.Paid90d, p.PaidTotal, p.AvgBounty, p.AvgBountyLow, p.StatsTopBounty = nil, nil, nil, nil, nil
 		p.Efficiency, p.FirstResponseHours, p.TriageHours, p.BountyHours, p.ValidationHours = nil, nil, nil, nil, nil
 		p.Hunters, p.HackersThanked, p.Hunters90d = nil, nil, nil
 		p.RewardedReports, p.ResolvedReports, p.AcceptedTotal, p.TotalReports = nil, nil, nil, nil
@@ -128,8 +128,11 @@ func finiteValue(v *float64, positive bool) (float64, bool) {
 // advertised maximum takes precedence rather than comparing raw currencies.
 func topMetric(p store.ScoreProgram) (float64, string, bool) {
 	cur := currencyKey(p.Currency)
-	top := topAmount(p.Rewards)
+	tableMax := topAmount(p.Rewards)
+	top := tableMax
+	var listedTop float64
 	if v, ok := finiteValue(p.TopBounty, true); ok {
+		listedTop = v
 		top = math.Max(top, v)
 	}
 	if cur == "" {
@@ -137,10 +140,13 @@ func topMetric(p store.ScoreProgram) (float64, string, bool) {
 	}
 	statCur := currencyKey(p.StatsCurrency)
 	if v, ok := finiteValue(p.StatsTopBounty, true); ok && statCur != "" {
-		if top == 0 {
-			top, cur = v, statCur
-		} else if cur == statCur {
-			top = math.Max(top, v)
+		staleInflated := tableMax > 0 && (tableMax <= 100 || p.TemporaryBountyPause || (listedTop <= tableMax && v > 10*tableMax))
+		if !staleInflated {
+			if top == 0 {
+				top, cur = v, statCur
+			} else if cur == statCur {
+				top = math.Max(top, v)
+			}
 		}
 	}
 	return top, cur, top > 0 && cur != ""
@@ -174,7 +180,7 @@ func hasDynamicStatistics(p store.ScoreProgram) bool {
 		p.Hunters != nil || p.HackersThanked != nil || p.Hunters90d != nil ||
 		p.RewardedReports != nil || p.ResolvedReports != nil || p.AcceptedTotal != nil || p.TotalReports != nil ||
 		p.KnownIssues != nil || p.KnownIssuesUnique != nil ||
-		p.Paid90d != nil || p.AvgBounty != nil || p.AvgBountyLow != nil || p.StatsTopBounty != nil ||
+		p.Paid90d != nil || p.PaidTotal != nil || p.AvgBounty != nil || p.AvgBountyLow != nil || p.StatsTopBounty != nil ||
 		p.Efficiency != nil || p.FirstResponseHours != nil || p.TriageHours != nil || p.BountyHours != nil || p.ValidationHours != nil
 }
 

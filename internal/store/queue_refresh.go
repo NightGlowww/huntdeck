@@ -42,7 +42,7 @@ func (s *Store) refreshHuntQueue(ctx context.Context, now time.Time) error {
 	for _, row := range selected {
 		in, res := row.Input, row.Result
 		rows = append(rows, HuntQueueRow{ProgramID: in.ProgramID, Platform: in.Platform, Handle: in.Handle, Name: in.Name,
-			Kind: in.Kind, Value: in.Value, Apex: in.Apex, Score: res.Score, Gate: string(res.Gate), Reasons: res.Reasons,
+			Kind: in.Kind, Value: in.Value, Apex: in.Apex, Score: res.Score, Gate: string(res.Gate), Ready: in.Ready, Reasons: res.Reasons,
 			Factors: res.Factors, ComputedAt: now.UTC()})
 	}
 	metadata, err := json.Marshal(coverage)
@@ -62,7 +62,7 @@ func (s *Store) refreshHuntQueue(ctx context.Context, now time.Time) error {
 		if _, err := tx.tx.ExecContext(ctx, "DELETE FROM hunt_queue"); err != nil {
 			return err
 		}
-		stmt, err := tx.tx.PrepareContext(ctx, `INSERT INTO hunt_queue(program_id,kind,value,apex,score,gate,reasons,factors,computed_at) VALUES(?,?,?,?,?,?,?,?,?)`)
+		stmt, err := tx.tx.PrepareContext(ctx, `INSERT INTO hunt_queue(program_id,kind,value,apex,score,gate,reasons,factors,computed_at,ready) VALUES(?,?,?,?,?,?,?,?,?,?)`)
 		if err != nil {
 			return err
 		}
@@ -79,7 +79,7 @@ func (s *Store) refreshHuntQueue(ctx context.Context, now time.Time) error {
 			if err != nil {
 				return err
 			}
-			if _, err := stmt.ExecContext(ctx, r.ProgramID, r.Kind, r.Value, r.Apex, r.Score, r.Gate, string(reasons), string(factors), ts(now)); err != nil {
+			if _, err := stmt.ExecContext(ctx, r.ProgramID, r.Kind, r.Value, r.Apex, r.Score, r.Gate, string(reasons), string(factors), ts(now), r.Ready); err != nil {
 				return err
 			}
 		}

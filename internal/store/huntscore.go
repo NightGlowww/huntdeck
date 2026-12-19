@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/mdpsec/huntdeck/internal/platform"
+	"github.com/mdpsec/huntdeck/internal/testability"
 )
 
 // HuntDetail is a program's HuntScore and how it was reached (see
@@ -79,6 +80,9 @@ type ScoreProgram struct {
 	ResumedAt  *time.Time // last went from paused or closed to open
 
 	InScope, Wildcards, Domains, URLs, IPs, CIDRs int
+	DistinctApexes, WildcardApexes                int
+	EffectiveInScope                              int
+	EarliestScopeAt                               time.Time
 	Rewards                                       []platform.RewardRow // nil when unknown
 
 	// Currency labels the listing and reward table. StatsCurrency labels the snapshot amounts.
@@ -111,13 +115,20 @@ type ScoreProgram struct {
 	Hunters90d         *int
 	RewardedReports    *int
 	ResolvedReports    *int
+	Resolved90d        *int
 	AcceptedTotal      *int
 	TotalReports       *int
+	PaidTotal          *float64
 	KnownIssues        *int
 	KnownIssuesUnique  *int
 	PayableAccepted90d *int
 	ShownBounties90d   *float64
 	Paid90dEstimated   bool
+
+	AuthTestingBanned    bool
+	TemporaryBountyPause bool
+	Fortress             bool
+	WebOrAPIScope        bool
 }
 
 // ScoreEntry is an in-scope entry added recently.
@@ -133,8 +144,12 @@ type ScoreEntry struct {
 	NewRoots    []string // exact novel apexes, used to deduplicate explanations
 	// Joined says the entry was in scope when the user got access to its
 	// private program, and AddedAt is when they did.
-	Joined  bool
-	Targets []ScoreTarget
+	Joined              bool
+	Apex                string
+	CoveredByWildcard   bool
+	RegionalShard       bool
+	RichBusinessSurface bool
+	Targets             []ScoreTarget
 }
 
 // ScoreTarget is one target of a recently added entry. An Android or iOS
@@ -167,6 +182,14 @@ type ScoreData struct {
 func (s *Store) ScoreData(ctx context.Context, since time.Time) (ScoreData, error) {
 	var d ScoreData
 	sinceTS := ts(since)
+	surfaceAggs, wildcardApexes, err := readScopeSurfaceAggs(ctx, s.db.R)
+	if err != nil {
+		return d, err
+	}
+	credAggs, err := readCredStateAggs(ctx, s.db.R)
+	if err != nil {
+		return d, err
+	}
 	//nolint:gosec // constant fragments; values are bound parameters
 	rows, err := s.db.R.QueryContext(ctx, `
 		SELECT p.id, p.platform, p.private, p.state, p.offers_bounty, p.ignored, COALESCE(p.invite_pending, 0), p.scope_unavailable_at IS NOT NULL, p.started_at, p.joined_at, p.invited_at,
@@ -179,15 +202,17 @@ func (s *Store) ScoreData(ctx context.Context, since time.Time) (ScoreData, erro
 			CASE WHEN p.accepted_since IS NOT NULL AND p.accepted_since <= ? THEN (SELECT COUNT(*) FROM accepted_reports a WHERE a.before_window = 0 AND a.program_id = p.id AND a.accepted_at >= ?) END,
 			`+paidAcceptedExpr+`,
 			CASE WHEN p.accepted_since IS NOT NULL AND p.accepted_since <= ? THEN (SELECT SUM(a.bounty) FROM accepted_reports a WHERE a.before_window = 0 AND a.program_id = p.id AND a.accepted_at >= ? AND a.bounty > 0) END,
-			ps.bounties_paid_90d, ps.avg_bounty_low, ps.avg_bounty_high, p.bounty_max, ps.top_bounty_high, ps.response_efficiency, ps.first_response_hours, ps.triage_hours, ps.bounty_hours, ps.validation_hours,
+			CASE WHEN p.resolutions_synced_at IS NOT NULL THEN (SELECT COUNT(*) FROM resolved_reports r WHERE r.program_id = p.id AND r.resolved_at >= ?) END,
+			ps.bounties_paid, ps.bounties_paid_90d, ps.avg_bounty_low, ps.avg_bounty_high, p.bounty_max, ps.top_bounty_high, ps.response_efficiency, ps.first_response_hours, ps.triage_hours, ps.bounty_hours, ps.validation_hours,
 			ps.rewarded_90d, ps.counted_days,
 			ps.hunters, ps.hackers_thanked, ps.hunters_90d, ps.rewarded_reports, ps.resolved_reports, ps.accepted_reports, ps.total_reports, ps.known_issues, ps.known_issues_unique,
 			p.first_seen_at, p.scope_history_at, p.scope_synced_at IS NOT NULL,
-			EXISTS (SELECT 1 FROM scope_entries e WHERE e.program_id = p.id AND e.platform_created_at IS NOT NULL)
+			EXISTS (SELECT 1 FROM scope_entries e WHERE e.program_id = p.id AND e.platform_created_at IS NOT NULL),
+			p.policy, p.profile, p.test_no_automation, p.req_cleared, p.req_application, p.req_eea
 		FROM programs p
 		LEFT JOIN program_public_stats ps ON ps.program_id = p.id AND ps.captured_at = p.stats_at
 		WHERE p.removed_at IS NULL
-		ORDER BY p.id`, sinceTS, sinceTS, sinceTS, sinceTS, sinceTS, sinceTS)
+		ORDER BY p.id`, sinceTS, sinceTS, sinceTS, sinceTS, sinceTS, sinceTS, sinceTS)
 	if err != nil {
 		return d, err
 	}
@@ -195,16 +220,19 @@ func (s *Store) ScoreData(ctx context.Context, since time.Time) (ScoreData, erro
 	for rows.Next() {
 		var p ScoreProgram
 		var started, joined, invited, added, resumed, rewards, statsAt, sourceAt, acceptedAt, firstSeen, scopeHistory sql.NullString
-		var r90, r7, rm, acc, payAcc, counted sql.NullInt64
+		var r90, r7, rm, acc, payAcc, res90, counted sql.NullInt64
 		var hunters, thanked, hunters90, rewardedRep, resolvedRep, accTotal, totalRep, knownIss, knownIssUniq sql.NullInt64
-		var shownBounties, paid, avgLow, avg, top, statsTop, frh, triage, bountyH, val, rewarded90 sql.NullFloat64
+		var shownBounties, paidTotal, paid, avgLow, avg, top, statsTop, frh, triage, bountyH, val, rewarded90 sql.NullFloat64
 		var eff sql.NullInt64
+		var policy, profileJSON string
+		var noAuto, reqCleared, reqApp, reqEEA bool
 		if err := rows.Scan(&p.ID, &p.Platform, &p.Private, &p.State, &p.OffersBounty, &p.Ignored, &p.InvitePending, &p.ScopeUnavailable, &started, &joined, &invited,
 			&added, &resumed, &p.InScope, &p.Wildcards, &p.Domains, &p.URLs, &p.IPs, &p.CIDRs, &rewards,
-			&p.Currency, &p.StatsCurrency, &statsAt, &sourceAt, &acceptedAt, &r90, &r7, &rm, &acc, &payAcc, &shownBounties,
-			&paid, &avgLow, &avg, &top, &statsTop, &eff, &frh, &triage, &bountyH, &val, &rewarded90, &counted,
+			&p.Currency, &p.StatsCurrency, &statsAt, &sourceAt, &acceptedAt, &r90, &r7, &rm, &acc, &payAcc, &shownBounties, &res90,
+			&paidTotal, &paid, &avgLow, &avg, &top, &statsTop, &eff, &frh, &triage, &bountyH, &val, &rewarded90, &counted,
 			&hunters, &thanked, &hunters90, &rewardedRep, &resolvedRep, &accTotal, &totalRep, &knownIss, &knownIssUniq,
-			&firstSeen, &scopeHistory, &p.ScopeSynced, &p.HasPlatformDates); err != nil {
+			&firstSeen, &scopeHistory, &p.ScopeSynced, &p.HasPlatformDates,
+			&policy, &profileJSON, &noAuto, &reqCleared, &reqApp, &reqEEA); err != nil {
 			return d, err
 		}
 		p.StartedAt, p.JoinedAt, p.InvitedAt, p.ResumedAt = parseTSPtr(started), parseTSPtr(joined), parseTSPtr(invited), parseTSPtr(resumed)
@@ -225,23 +253,58 @@ func (s *Store) ScoreData(ctx context.Context, since time.Time) (ScoreData, erro
 		p.StatsTopBounty = floatPtr(statsTop)
 		p.Reports90d, p.Reports7d, p.ReportsMonth, p.Accepted90d = intPtr(r90), intPtr(r7), intPtr(rm), intPtr(acc)
 		p.PayableAccepted90d, p.ShownBounties90d = intPtr(payAcc), floatPtr(shownBounties)
+		p.Resolved90d = intPtr(res90)
 		if rewarded90.Valid {
 			p.Rewarded90d, p.RewardedDays = floatPtr(rewarded90), intPtr(counted)
 		}
-		p.Paid90d, p.AvgBountyLow, p.AvgBounty, p.TopBounty = floatPtr(paid), floatPtr(avgLow), floatPtr(avg), floatPtr(top)
+		p.PaidTotal, p.Paid90d, p.AvgBountyLow, p.AvgBounty, p.TopBounty = floatPtr(paidTotal), floatPtr(paid), floatPtr(avgLow), floatPtr(avg), floatPtr(top)
 		p.Efficiency, p.FirstResponseHours, p.TriageHours, p.BountyHours, p.ValidationHours = intPtr(eff), floatPtr(frh), floatPtr(triage), floatPtr(bountyH), floatPtr(val)
 		p.Hunters, p.HackersThanked, p.Hunters90d = intPtr(hunters), intPtr(thanked), intPtr(hunters90)
 		p.RewardedReports, p.ResolvedReports, p.AcceptedTotal, p.TotalReports = intPtr(rewardedRep), intPtr(resolvedRep), intPtr(accTotal), intPtr(totalRep)
 		p.KnownIssues, p.KnownIssuesUnique = intPtr(knownIss), intPtr(knownIssUniq)
+
+		surf := surfaceAggs[p.ID]
+		p.DistinctApexes = surf.distinctApexes
+		p.WildcardApexes = surf.wildcardApexes
+		p.EarliestScopeAt = surf.earliestScopeAt
+		p.WebOrAPIScope = surf.webOrAPIEntries > 0
+		p.EffectiveInScope = testability.EffectiveInScope(p.InScope, surf.distinctApexes, surf.wildcardApexes, surf.webEntries, surf.nonWebEntries)
+
+		now := s.Now()
+		statsFresh := p.StatsAt != nil && !p.StatsAt.IsZero() && !p.StatsAt.After(now) && now.Sub(*p.StatsAt) <= 7*24*time.Hour
+		if statsFresh {
+			sat := saturationCountPtrs(p.RewardedReports, p.ResolvedReports, p.AcceptedTotal, p.TotalReports, p.KnownIssuesUnique)
+			hc := maxIntPtr(p.Hunters, p.HackersThanked, p.Hunters90d)
+			p.Fortress = isFortress(p.Private, sat, hc, p.PaidTotal)
+		}
+
+		cred := credAggs[p.ID]
+		offeredCreds := cred.offered || profileOffersCreds(profileJSON)
+		topTableUSD, tableKnown := rewardTableTopUSD(p.Rewards, p.Currency)
+		assess := testability.Assess(testability.ProgramInput{
+			Platform:             p.Platform,
+			OffersBounty:         p.OffersBounty,
+			TopTableUSD:          topTableUSD,
+			TableKnown:           tableKnown,
+			PolicyText:           programPolicyText(policy, profileJSON),
+			NoAutomationFlag:     noAuto,
+			HeldCredAccounts:     cred.heldAccounts,
+			OfferedCreds:         offeredCreds,
+			HasSandboxOrAPIScope: surf.hasSandboxOrAPIScope,
+			Fortress:             p.Fortress,
+			HardReqUnmet:         reqCleared || reqApp || reqEEA,
+		})
+		p.AuthTestingBanned = assess.AuthTestingBanned
+		p.TemporaryBountyPause = assess.TemporaryBountyPause
 		d.Programs = append(d.Programs, p)
 	}
 	if err := rows.Err(); err != nil {
 		return d, err
 	}
-	if d.Recent, err = s.recentEntries(ctx, since); err != nil {
+	if d.Recent, err = s.recentEntries(ctx, since, wildcardApexes); err != nil {
 		return d, err
 	}
-	if d.Joined, err = s.joinedEntries(ctx, since); err != nil {
+	if d.Joined, err = s.joinedEntries(ctx, since, wildcardApexes); err != nil {
 		return d, err
 	}
 	d.Rewards, err = s.rewardsChanges(ctx, since)

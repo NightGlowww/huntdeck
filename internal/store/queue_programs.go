@@ -7,9 +7,11 @@ import (
 	"fmt"
 	"math"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/mdpsec/huntdeck/internal/platform"
+	"github.com/mdpsec/huntdeck/internal/testability"
 )
 
 type queueReader interface {
@@ -33,14 +35,30 @@ type queueProgram struct {
 
 // Read expensive aggregates once per program, not once per candidate target.
 // All time windows use the caller's cutoff, including same-day acceptance.
-func (s *Store) queuePrograms(ctx context.Context, now time.Time, reader queueReader) (map[int64]*queueProgram, error) {
+func (s *Store) queuePrograms(ctx context.Context, now time.Time, reader queueReader) (map[int64]*queueProgram, map[int64]map[string]time.Time, map[queueTargetKey]bool, error) {
 	researcherStats, err := readQueueResearcherStats(ctx, reader)
 	if err != nil {
-		return nil, err
+		return nil, nil, nil, err
 	}
 	myReports, err := readQueueMyReports(ctx, reader)
 	if err != nil {
-		return nil, err
+		return nil, nil, nil, err
+	}
+	hunterProfile, err := readQueueHunterProfile(ctx, reader)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	surfaceAggs, wildcardApexes, err := readScopeSurfaceAggs(ctx, reader)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	credAggs, err := readCredStateAggs(ctx, reader)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	newRootTargets, err := readQueueNewRootTargets(ctx, now.AddDate(0, 0, -90), reader)
+	if err != nil {
+		return nil, nil, nil, err
 	}
 
 	const query = `WITH accept_days AS (
@@ -61,29 +79,27 @@ func (s *Store) queuePrograms(ctx context.Context, now time.Time, reader queueRe
   WHERE before_window = 0 AND accepted_at >= ?1 AND accepted_at <= ?2
   GROUP BY program_id),
  res_bounties AS (
-  SELECT program_id, COALESCE(SUM(CASE WHEN bounty > 0 THEN bounty ELSE 0 END), 0) AS shown_bounty
+  SELECT program_id,
+   COUNT(*) AS resolved_90d,
+   COALESCE(SUM(CASE WHEN bounty > 0 THEN bounty ELSE 0 END), 0) AS shown_bounty
   FROM resolved_reports
   WHERE resolved_at >= ?1 AND resolved_at <= ?2
   GROUP BY program_id)
- SELECT p.id,p.platform,p.handle,p.name,p.offers_bounty,p.currency,p.bounty_max,p.rewards,p.hunt_detail,
+ SELECT p.id,p.platform,p.handle,p.name,p.private,p.offers_bounty,p.currency,p.bounty_max,p.rewards,p.hunt_detail,
  hs.score,hs.fresh_weighted,hs.fresh,sp.days,COALESCE(sp.n,0),COALESCE(d.n,0),p.disclosures_synced_at,
  COALESCE(sc.n,0),COALESCE(f.n,0),p.test_no_automation,(p.req_known AND p.testing_known),
  (COALESCE(p.req_min_signal,0)>0 OR p.req_id_verified OR p.req_cleared OR p.req_application OR p.req_eea),
  COALESCE(p.req_min_signal,0),p.req_id_verified,p.req_cleared,p.req_application,p.req_eea,
  us.reports,us.valid_reports,
- p.started_at,p.accepted_since,p.accepted_synced_at,
- COALESCE(pa.paid_n,0),COALESCE(pa.shown_bounty,0)+COALESCE(rb.shown_bounty,0),
+ p.started_at,p.accepted_since,p.accepted_synced_at,p.resolutions_synced_at IS NOT NULL,
+ COALESCE(pa.paid_n,0),COALESCE(rb.resolved_90d,0),COALESCE(pa.shown_bounty,0)+COALESCE(rb.shown_bounty,0),
  CASE WHEN json_valid(p.profile) THEN COALESCE(json_array_length(p.profile,'$.standards_exclusions'),0) ELSE 0 END,
- ((CASE WHEN json_valid(p.profile) THEN
-    COALESCE(json_array_length(p.profile,'$.credential_scopes'),0)>0
-    OR COALESCE(json_type(p.profile,'$.credential_pool'),'')='object'
-   ELSE 0 END)
-  OR EXISTS(SELECT 1 FROM test_credentials tc WHERE tc.program_id=p.id AND tc.offered=1 AND tc.gone_at IS NULL))
- AND NOT EXISTS(SELECT 1 FROM test_credentials tc WHERE tc.program_id=p.id AND tc.held=1 AND tc.revoked=0 AND tc.gone_at IS NULL),
- ps.captured_at,COALESCE(ps.currency,''),ps.bounties_paid_90d,ps.avg_bounty_low,ps.avg_bounty_high,
+ p.policy,p.profile,
+ ps.captured_at,COALESCE(ps.currency,''),ps.bounties_paid,ps.bounties_paid_90d,ps.avg_bounty_low,ps.avg_bounty_high,
  ps.triage_hours,ps.validation_hours,ps.first_response_hours,
  ps.reports_90d,ps.reports_7d,ps.reports_month,
- COALESCE(ps.hunters,ps.hackers_thanked,ps.hunters_90d),ps.known_issues_unique
+ ps.hunters,ps.hackers_thanked,ps.hunters_90d,
+ ps.rewarded_reports,ps.resolved_reports,ps.accepted_reports,ps.total_reports,ps.known_issues_unique
  FROM programs p
  LEFT JOIN hunt_scores hs ON hs.program_id=p.id AND hs.day=(SELECT MAX(day) FROM hunt_scores WHERE program_id=p.id AND day<=?5)
  LEFT JOIN speeds sp ON sp.program_id=p.id LEFT JOIN disclosed d ON d.program_id=p.id
@@ -95,32 +111,39 @@ func (s *Store) queuePrograms(ctx context.Context, now time.Time, reader queueRe
  ORDER BY p.id`
 	rows, err := reader.QueryContext(ctx, query, ts(now.AddDate(0, 0, -90)), ts(now), ts(now.AddDate(0, 0, -365)), ts(now.AddDate(0, 0, -30)), now.UTC().Format(time.DateOnly))
 	if err != nil {
-		return nil, err
+		return nil, nil, nil, err
 	}
 	defer func() { _ = rows.Close() }()
 	out := map[int64]*queueProgram{}
 	for rows.Next() {
 		p := new(queueProgram)
-		var rewards, detail, disclosedAt sql.NullString
+		var rewards, detail, disclosedAt, policy, profileJSON sql.NullString
 		var startedAtStr, acceptedSinceStr, acceptedSyncedStr, statsCapturedAt, statsCurrency sql.NullString
 		var score, freshWeighted, fresh, speed sql.NullFloat64
-		var paid90d, avgLow, avgHigh, triageHours, validationHours, firstRespHours sql.NullFloat64
-		var total, valid, r90, r7, rMonth, hunters, knownUnique sql.NullInt64
-		var speedCount, paidAccepted90d int
+		var paidTotal, paid90d, avgLow, avgHigh, triageHours, validationHours, firstRespHours sql.NullFloat64
+		var total, valid, r90, r7, rMonth, hunters, thanked, hunters90, rewardedRep, resolvedRep, accTotal, totalRep, knownUnique sql.NullInt64
+		var speedCount, paidAccepted90d, resolved90d int
+		var private, resolutionsSynced bool
 		var shownBounties90d float64
-		if err := rows.Scan(&p.ProgramID, &p.Platform, &p.Handle, &p.Name, &p.OffersBounty, &p.Currency, &p.Ceiling, &rewards, &detail,
+		if err := rows.Scan(&p.ProgramID, &p.Platform, &p.Handle, &p.Name, &private, &p.OffersBounty, &p.Currency, &p.Ceiling, &rewards, &detail,
 			&score, &freshWeighted, &fresh, &speed, &speedCount, &p.Disclosed365, &disclosedAt, &p.InScope, &p.Flips, &p.NoAutomation, &p.AccessKnown, &p.NeedsAccessReview,
 			&p.ReqMinSignal, &p.ReqIDVerified, &p.ReqCleared, &p.ReqApplication, &p.ReqEEA, &total, &valid,
-			&startedAtStr, &acceptedSinceStr, &acceptedSyncedStr, &paidAccepted90d, &shownBounties90d,
-			&p.StandardsExclusions, &p.NeedsCreds,
-			&statsCapturedAt, &statsCurrency, &paid90d, &avgLow, &avgHigh,
+			&startedAtStr, &acceptedSinceStr, &acceptedSyncedStr, &resolutionsSynced, &paidAccepted90d, &resolved90d, &shownBounties90d,
+			&p.StandardsExclusions, &policy, &profileJSON,
+			&statsCapturedAt, &statsCurrency, &paidTotal, &paid90d, &avgLow, &avgHigh,
 			&triageHours, &validationHours, &firstRespHours,
-			&r90, &r7, &rMonth, &hunters, &knownUnique); err != nil {
-			return nil, err
+			&r90, &r7, &rMonth, &hunters, &thanked, &hunters90,
+			&rewardedRep, &resolvedRep, &accTotal, &totalRep, &knownUnique); err != nil {
+			return nil, nil, nil, err
 		}
 		p.ProgramPays = p.OffersBounty
 		p.ProgramValue, p.ProgramKnown = queueQuality(detail.String, score, freshWeighted, fresh)
 		_ = json.Unmarshal([]byte(rewards.String), &p.Rewards)
+
+		cred := credAggs[p.ProgramID]
+		offeredCreds := cred.offered || profileOffersCreds(profileJSON.String)
+		p.HeldCredAccounts = cred.heldAccounts
+		p.NeedsCreds = offeredCreds && cred.heldAccounts == 0
 
 		statsAt := parseQueueTS(statsCapturedAt.String)
 		statsFresh := !statsAt.IsZero() && !statsAt.After(now) && !statsAt.Before(now.AddDate(0, 0, -7))
@@ -150,8 +173,10 @@ func (s *Store) queuePrograms(ctx context.Context, now time.Time, reader queueRe
 		synced := parseQueueTS(disclosedAt.String)
 		p.DisclosuresKnown = !synced.IsZero() && !synced.After(now) && !synced.Before(now.AddDate(0, 0, -30))
 
+		var paidTotalPtr *float64
 		if statsFresh {
 			p.StatsCurrency = statsCurrency.String
+			paidTotalPtr = floatPtr(paidTotal)
 			if avg, ok := avgBountyMid(avgLow, avgHigh); ok {
 				p.AvgBounty = sql.NullFloat64{Float64: avg, Valid: true}
 			}
@@ -169,14 +194,25 @@ func (s *Store) queuePrograms(ctx context.Context, now time.Time, reader queueRe
 				p.reports90dVal = float64(rMonth.Int64) * 3.0
 				p.Reports90d = int(rMonth.Int64) * 3
 			}
-			if hunters.Valid && hunters.Int64 >= 0 {
-				p.huntersKnown = true
-				p.HuntersCount = int(hunters.Int64)
+			hc := maxIntPtr(intPtr(hunters), intPtr(thanked), intPtr(hunters90))
+			if hunters.Valid || thanked.Valid || hunters90.Valid {
+				if hc >= 0 {
+					p.huntersKnown = true
+					p.HuntersCount = hc
+				}
 			}
 			if knownUnique.Valid && knownUnique.Int64 >= 0 {
 				p.saturationKnown = true
 				p.KnownIssuesUnique = int(knownUnique.Int64)
 			}
+			sat := saturationCountPtrs(intPtr(rewardedRep), intPtr(resolvedRep), intPtr(accTotal), intPtr(totalRep), intPtr(knownUnique))
+			p.Fortress = isFortress(private, sat, hc, paidTotalPtr)
+			if totalRep.Valid && totalRep.Int64 >= 15 && accTotal.Valid && float64(accTotal.Int64)/float64(totalRep.Int64) < 0.12 {
+				p.LowAcceptanceYield = true
+			}
+		}
+		if p.reportsKnown && p.Reports90d >= 50 && resolutionsSynced && float64(resolved90d)/float64(p.Reports90d) < 0.12 {
+			p.LowAcceptanceYield = true
 		}
 
 		// ZeroRecentPayout on mature paying programs.
@@ -242,13 +278,41 @@ func (s *Store) queuePrograms(ctx context.Context, now time.Time, reader queueRe
 			}
 		}
 
+		surf := surfaceAggs[p.ProgramID]
+		p.EffectiveInScope = testability.EffectiveInScope(p.InScope, surf.distinctApexes, surf.wildcardApexes, surf.webEntries, surf.nonWebEntries)
+		topTableUSD, tableKnown := rewardTableTopUSD(p.Rewards, p.Currency)
+		hardReqUnmet := p.ReqCleared || p.ReqApplication || p.ReqEEA || p.IDVerifiedUnmet || p.SignalUnmet || p.ReportQuotaExhausted
+		assess := testability.Assess(testability.ProgramInput{
+			Platform:             p.Platform,
+			OffersBounty:         p.OffersBounty,
+			TopTableUSD:          topTableUSD,
+			TableKnown:           tableKnown,
+			PolicyText:           programPolicyText(policy.String, profileJSON.String),
+			NoAutomationFlag:     p.NoAutomation,
+			HeldCredAccounts:     cred.heldAccounts,
+			OfferedCreds:         offeredCreds,
+			HasSandboxOrAPIScope: surf.hasSandboxOrAPIScope,
+			Fortress:             p.Fortress,
+			HardReqUnmet:         hardReqUnmet,
+		})
+		p.AccountPolicyKnown = assess.PolicyKnown
+		p.AuthTestingBanned = assess.AuthTestingBanned
+		p.AIAgentsBanned = assess.AIAgentsBanned
+		p.TemporaryBountyPause = assess.TemporaryBountyPause
+		p.SelfSignup = assess.SelfSignupMentioned
+		p.PhoneOrOTPRequired = assess.PhoneOrOTPRequired
+		p.ManualCouponOrRequest = assess.ManualCouponOrRequest
+		p.PaidPlanRequired = assess.PaidPlanRequired
+		p.SandboxOrAPIDocs = assess.SandboxOrAPIDocs
+		p.HunterPrefersAuthAPI = hunterProfile.PrefersAuthAccessAPI
+
 		out[p.ProgramID] = p
 	}
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return nil, nil, nil, err
 	}
 	normalizeQueuePrograms(out)
-	return out, nil
+	return out, wildcardApexes, newRootTargets, nil
 }
 
 type queueMyReportAgg struct {
@@ -282,6 +346,59 @@ func readQueueMyReports(ctx context.Context, reader queueReader) (map[int64]queu
 			return nil, fmt.Errorf("queue my_reports scan: %w", err)
 		}
 		out[pid] = agg
+	}
+	return out, rows.Err()
+}
+
+func readQueueHunterProfile(ctx context.Context, reader queueReader) (testability.HunterProfile, error) {
+	rows, err := reader.QueryContext(ctx, `
+		SELECT title, vrt, submitted_vrt, original_vrt
+		FROM my_reports
+		WHERE gone_at IS NULL
+			AND state IN ('accepted', 'resolved', 'accepted_risk')`)
+	if err != nil {
+		return testability.HunterProfile{}, fmt.Errorf("queue hunter profile: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var texts []string
+	for rows.Next() {
+		var title, vrt, subVRT, origVRT string
+		if err := rows.Scan(&title, &vrt, &subVRT, &origVRT); err != nil {
+			return testability.HunterProfile{}, fmt.Errorf("queue hunter profile scan: %w", err)
+		}
+		texts = append(texts, strings.Join([]string{title, vrt, subVRT, origVRT}, " "))
+	}
+	if err := rows.Err(); err != nil {
+		return testability.HunterProfile{}, err
+	}
+	return testability.ClassifyHunterReports(texts), nil
+}
+
+func readQueueNewRootTargets(ctx context.Context, since time.Time, reader queueReader) (map[queueTargetKey]bool, error) {
+	rows, err := reader.QueryContext(ctx, `
+		SELECT DISTINCT t.program_id, t.kind, t.value
+		FROM scope_entries e
+		JOIN programs p ON p.id = e.program_id
+		JOIN scope_targets t ON t.scope_entry_id = e.id
+		WHERE e.in_scope = 1 AND e.removed_at IS NULL AND e.added_at >= ?1 AND e.added_bound = 0
+			AND `+queueProgramLiveSQL+`
+			AND t.kind IN `+webKinds+` AND t.apex <> ''
+			AND NOT EXISTS (
+				SELECT 1 FROM scope_targets t2 JOIN scope_entries e2 ON e2.id = t2.scope_entry_id
+				WHERE t2.program_id = t.program_id AND t2.kind IN `+webKinds+` AND t2.apex <> '' AND t2.apex = t.apex
+					AND e2.in_scope = 1 AND (e2.added_at IS NULL OR e2.added_at < e.added_at OR e2.added_bound = 1)
+			)`, ts(since))
+	if err != nil {
+		return nil, fmt.Errorf("queue new root targets: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[queueTargetKey]bool{}
+	for rows.Next() {
+		var k queueTargetKey
+		if err := rows.Scan(&k.ProgramID, &k.Kind, &k.Value); err != nil {
+			return nil, fmt.Errorf("queue new root targets scan: %w", err)
+		}
+		out[k] = true
 	}
 	return out, rows.Err()
 }
@@ -440,29 +557,36 @@ func normalizeQueuePrograms(programs map[int64]*queueProgram) {
 			})
 		}
 	}
+	queueEffAssets := func(p *queueProgram) float64 {
+		n := p.InScope
+		if p.EffectiveInScope > 0 {
+			n = p.EffectiveInScope
+		}
+		return math.Max(10, float64(n))
+	}
 	addDupSignal(func(p *queueProgram) (float64, bool) {
 		if !p.DisclosuresKnown {
 			return 0, false
 		}
-		return 100 * float64(p.Disclosed365) / math.Max(10, float64(p.InScope)), true
+		return 100 * float64(p.Disclosed365) / queueEffAssets(p), true
 	})
 	addDupSignal(func(p *queueProgram) (float64, bool) {
 		if !p.reportsKnown {
 			return 0, false
 		}
-		return p.reports90dVal / math.Max(10, float64(p.InScope)), true
+		return p.reports90dVal / queueEffAssets(p), true
 	})
 	addDupSignal(func(p *queueProgram) (float64, bool) {
 		if !p.huntersKnown {
 			return 0, false
 		}
-		return float64(p.HuntersCount) / math.Max(10, float64(p.InScope)), true
+		return float64(p.HuntersCount) / queueEffAssets(p), true
 	})
 	addDupSignal(func(p *queueProgram) (float64, bool) {
 		if !p.saturationKnown {
 			return 0, false
 		}
-		return float64(p.KnownIssuesUnique) / math.Max(10, float64(p.InScope)), true
+		return float64(p.KnownIssuesUnique) / queueEffAssets(p), true
 	})
 
 	for id, p := range programs {

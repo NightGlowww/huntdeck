@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/mdpsec/huntdeck/internal/huntqueue"
+	"github.com/mdpsec/huntdeck/internal/testability"
 )
 
 // QueueCandidates scores the whole eligible source stream before limiting it.
@@ -56,6 +57,9 @@ func queueInputMatches(in QueueInput, f QueueFilter, now time.Time) bool {
 		return false
 	}
 	if f.BountyOnly && (!in.ProgramPays || !in.BountyKnown || !in.BountyEligible) {
+		return false
+	}
+	if f.Ready && !in.Ready {
 		return false
 	}
 	if f.Scanned == "yes" && !in.HandedOff || f.Scanned == "no" && in.HandedOff {
@@ -190,7 +194,7 @@ func (s *Store) eachQueueCandidate(ctx context.Context, now time.Time, visit fun
 	if err != nil {
 		return nil, err
 	}
-	programs, err := s.queuePrograms(ctx, now, snapshot)
+	programs, wildcardApexes, newRootTargets, err := s.queuePrograms(ctx, now, snapshot)
 	if err != nil {
 		return nil, fmt.Errorf("queue programs: %w", err)
 	}
@@ -235,6 +239,21 @@ func (s *Store) eachQueueCandidate(ctx context.Context, now time.Time, visit fun
 		}
 		candidate.PayoutUSD, candidate.TypicalPayoutUSD, candidate.PayoutKnown, candidate.BountyEligible, candidate.HighOnlyTiers, candidate.PayoutBasis = queueReward(p, in.Value, entries)
 		candidate.BountyKnown = true
+		candidate.NewRoot = newRootTargets[queueTargetKey{in.ProgramID, in.Kind, in.Value}]
+		candidate.CoveredByWildcard = isCoveredByWildcard(in.Kind, in.Apex, time.Time{}, wildcardApexes[in.ProgramID])
+		allShard := len(entries) > 0
+		anyRich := false
+		for _, e := range entries {
+			if !testability.IsRegionalShard(in.Value, e.Instruction) {
+				allShard = false
+			}
+			if testability.IsRichBusinessSurface(in.Kind, in.Value, e.Instruction) {
+				anyRich = true
+			}
+		}
+		candidate.RegionalShard = allShard
+		candidate.RichBusinessSurface = anyRich && !allShard
+		candidate.Ready = huntqueue.IsReady(candidate.ScoringInputs(now))
 		if err := visit(candidate); err != nil {
 			return nil, err
 		}

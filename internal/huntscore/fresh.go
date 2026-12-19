@@ -1,6 +1,7 @@
 package huntscore
 
 import (
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -15,6 +16,7 @@ func fresh(p store.ScoreProgram, entries []store.ScoreEntry, raisedAt time.Time,
 	var week, month, quarter, wild, wild90 int
 	roots := map[string]bool{}
 	roots90 := map[string]bool{}
+	seenByApex := map[string]int{}
 	var newest *store.ScoreEntry
 	for i, e := range entries {
 		age := now.Sub(e.AddedAt)
@@ -31,6 +33,16 @@ func fresh(p store.ScoreProgram, entries []store.ScoreEntry, raisedAt time.Time,
 		w *= severityWeight(e.MaxSeverity)
 		if e.NewRoot {
 			w *= 1.5
+		} else {
+			if apex := entryApex(e); apex != "" {
+				seenByApex[apex]++
+				if n := seenByApex[apex]; n > 1 {
+					w *= 1.0 / math.Sqrt(float64(n))
+				}
+			}
+			if e.CoveredByWildcard || e.RegionalShard {
+				w *= 0.25
+			}
 		}
 		points += w
 		if age <= 7*24*time.Hour {
@@ -94,7 +106,11 @@ func fresh(p store.ScoreProgram, entries []store.ScoreEntry, raisedAt time.Time,
 	}
 	launched := p.StartedAt
 	if (launched == nil || launched.IsZero()) && p.NewAt != nil && !p.NewPrivate {
-		launched = p.NewAt
+		hasOlderScope := !p.EarliestScopeAt.IsZero() && p.EarliestScopeAt.Before(p.NewAt.Add(-7*24*time.Hour))
+		hasPriorReports := p.TotalReports != nil && *p.TotalReports >= 10
+		if !hasOlderScope && !hasPriorReports {
+			launched = p.NewAt
+		}
 	}
 	event(launched, 30*24*time.Hour, 14, 6, "New program, launched")
 	event(p.ResumedAt, 14*24*time.Hour, 7, 4, "Reopened")
@@ -162,6 +178,18 @@ func severityWeight(sev string) float64 {
 		return 0.3
 	}
 	return 1
+}
+
+func entryApex(e store.ScoreEntry) string {
+	if e.Apex != "" {
+		return e.Apex
+	}
+	for _, t := range e.Targets {
+		if t.Apex != "" {
+			return t.Apex
+		}
+	}
+	return ""
 }
 
 // Legacy/direct inputs may only carry the boolean. Stored entries carry the

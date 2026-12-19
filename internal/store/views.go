@@ -10,6 +10,7 @@ import (
 
 	"github.com/mdpsec/huntdeck/internal/platform"
 	"github.com/mdpsec/huntdeck/internal/scope"
+	"github.com/mdpsec/huntdeck/internal/testability"
 )
 
 // ProgramDetail is everything stored about one program.
@@ -63,9 +64,12 @@ type ProgramDetail struct {
 	Requirements     ProgramRequirements
 	// Testing is the program's rules for test traffic; nil until a platform
 	// has said.
-	Testing *platform.TestingRules
-	Ignored bool
-	Tags    []string
+	Testing          *platform.TestingRules
+	Ignored          bool
+	Tags             []string
+	Testability      testability.Assessment
+	EffectiveInScope int
+	NewRoots90d      int
 }
 
 // EntryView is a scope entry with its derived targets.
@@ -96,21 +100,21 @@ type EntryView struct {
 func (s *Store) Program(ctx context.Context, platformName, handle string) (*ProgramDetail, error) {
 	var d ProgramDetail
 	var started, joined, invited, removed, synced, checked, unavailable, hunt sql.NullString
-	var firstSeen, lastSeen, rewards, tags string
+	var firstSeen, lastSeen, rewards, profileJSON, tags string
 	var testingKnown bool
 	var testing platform.TestingRules
 	var collab, cost, splitting, swag, disclosure sql.NullInt64
 	err := s.db.R.QueryRowContext(ctx, `
 		SELECT id, platform, handle, name, url, private, state, platform_id, offers_bounty, currency, fast_payments,
 			safe_harbor, triage_active, open_scope, started_at, joined_at, first_seen_at, last_seen_at, removed_at, scope_synced_at,
-			scope_checked_at, scope_unavailable_at, policy, COALESCE(rewards, '[]'), hunt_detail, ignored, `+tagsColumn+`,
+			scope_checked_at, scope_unavailable_at, policy, COALESCE(rewards, '[]'), COALESCE(profile, ''), hunt_detail, ignored, `+tagsColumn+`,
 			testing_known, COALESCE(test_rate_limit, 0), test_no_automation, test_user_agent, test_header, test_platform_email,
 			collaboration, industry, country, triage_service, report_cost, bounty_splitting, offers_swag, safe_harbor_level,
 			coordinated_disclosure, invite_pending, invited_at, `+requirementColumns+`
 		FROM programs p WHERE platform = ? AND handle = ?`, platformName, handle).
 		Scan(append([]any{&d.ID, &d.Platform, &d.Handle, &d.Name, &d.URL, &d.Private, &d.State, &d.PlatformID, &d.OffersBounty,
 			&d.Currency, &d.FastPayments, &d.SafeHarbor, &d.TriageActive, &d.OpenScope, &started, &joined,
-			&firstSeen, &lastSeen, &removed, &synced, &checked, &unavailable, &d.Policy, &rewards, &hunt, &d.Ignored, &tags,
+			&firstSeen, &lastSeen, &removed, &synced, &checked, &unavailable, &d.Policy, &rewards, &profileJSON, &hunt, &d.Ignored, &tags,
 			&testingKnown, &testing.RateLimit, &testing.NoAutomation, &testing.UserAgent, &testing.Header, &testing.PlatformEmail,
 			&collab, &d.Industry, &d.Country, &d.TriageService, &cost, &splitting, &swag, &d.SafeHarborLevel, &disclosure, &d.InvitePending, &invited},
 			d.Requirements.scanTargets()...)...)
@@ -169,23 +173,129 @@ func (s *Store) Program(ctx context.Context, platformName, handle string) (*Prog
 	if d.Stats, err = s.UserStatsHistory(ctx, platformName, handle); err != nil {
 		return nil, err
 	}
-	if d.PublicStats, err = s.LatestProgramStats(ctx, d.ID); err != nil || d.PublicStats == nil {
-		return &d, err
+	if d.PublicStats, err = s.LatestProgramStats(ctx, d.ID); err != nil {
+		return nil, err
 	}
-	// Platforms whose stats don't carry the bounty table have it from the
-	// scope download.
-	if len(d.PublicStats.Rewards) == 0 {
-		if err := json.Unmarshal([]byte(rewards), &d.PublicStats.Rewards); err != nil {
-			return nil, fmt.Errorf("rewards: %w", err)
+	var rewardRows []platform.RewardRow
+	if err := json.Unmarshal([]byte(rewards), &rewardRows); err != nil {
+		rewardRows = nil
+	}
+	if d.PublicStats != nil {
+		// Platforms whose stats don't carry the bounty table have it from the
+		// scope download.
+		if len(d.PublicStats.Rewards) == 0 {
+			if err := json.Unmarshal([]byte(rewards), &d.PublicStats.Rewards); err != nil {
+				return nil, fmt.Errorf("rewards: %w", err)
+			}
 		}
-	}
-	for _, id := range d.PublicStats.Profile.CredentialScopes {
-		for i := range d.Entries {
-			if d.Entries[i].Key == id {
-				d.Entries[i].Credentials = true
-				d.CredentialAssets = append(d.CredentialAssets, d.Entries[i].Identifier)
+		if len(rewardRows) == 0 {
+			rewardRows = d.PublicStats.Rewards
+		}
+		for _, id := range d.PublicStats.Profile.CredentialScopes {
+			for i := range d.Entries {
+				if d.Entries[i].Key == id {
+					d.Entries[i].Credentials = true
+					d.CredentialAssets = append(d.CredentialAssets, d.Entries[i].Identifier)
+				}
 			}
 		}
 	}
+
+	var heldCreds, offeredCredFlag int
+	if err := s.db.R.QueryRowContext(ctx, `
+		SELECT COALESCE(SUM(CASE WHEN held = 1 AND revoked = 0 THEN 1 ELSE 0 END), 0),
+			COALESCE(MAX(CASE WHEN offered = 1 THEN 1 ELSE 0 END), 0)
+		FROM test_credentials
+		WHERE program_id = ? AND gone_at IS NULL`, d.ID).Scan(&heldCreds, &offeredCredFlag); err != nil {
+		return nil, err
+	}
+	offeredCreds := offeredCredFlag > 0 || profileOffersCreds(profileJSON)
+
+	distinctApexes := map[string]bool{}
+	wildcardApexes := map[string]bool{}
+	rawInScope, webEntries, nonWebEntries := 0, 0, 0
+	hasSandboxOrAPIScope := false
+	knownOldApex := map[string]bool{}
+	earliestApex := map[string]time.Time{}
+	for _, e := range d.Entries {
+		if !e.InScope {
+			continue
+		}
+		for _, t := range e.Targets {
+			if t.Apex == "" || (t.Kind != scope.KindWildcard && t.Kind != scope.KindDomain && t.Kind != scope.KindURL) {
+				continue
+			}
+			if e.AddedAt == nil || e.AddedBound {
+				knownOldApex[t.Apex] = true
+			} else if cur, ok := earliestApex[t.Apex]; !ok || e.AddedAt.Before(cur) {
+				earliestApex[t.Apex] = *e.AddedAt
+			}
+		}
+		if e.RemovedAt != nil {
+			continue
+		}
+		rawInScope++
+		switch e.AssetType {
+		case scope.AssetWildcard, scope.AssetDomain, scope.AssetURL, scope.AssetAPI:
+			webEntries++
+		default:
+			nonWebEntries++
+		}
+		if isSandboxOrAPIEntry(e.AssetType, e.Identifier, e.Instruction) {
+			hasSandboxOrAPIScope = true
+		}
+		for _, t := range e.Targets {
+			if t.Apex == "" {
+				continue
+			}
+			if t.Kind == scope.KindWildcard || t.Kind == scope.KindDomain || t.Kind == scope.KindURL {
+				distinctApexes[t.Apex] = true
+			}
+			if t.Kind == scope.KindWildcard {
+				wildcardApexes[t.Apex] = true
+			}
+		}
+	}
+	d.EffectiveInScope = testability.EffectiveInScope(rawInScope, len(distinctApexes), len(wildcardApexes), webEntries, nonWebEntries)
+	cutoff90d := s.Now().AddDate(0, 0, -90)
+	newRootApexes := map[string]bool{}
+	for _, e := range d.Entries {
+		if !e.InScope || e.RemovedAt != nil || e.AddedAt == nil || e.AddedBound || e.AddedAt.Before(cutoff90d) {
+			continue
+		}
+		for _, t := range e.Targets {
+			if t.Apex == "" || (t.Kind != scope.KindWildcard && t.Kind != scope.KindDomain && t.Kind != scope.KindURL) {
+				continue
+			}
+			if !knownOldApex[t.Apex] && !earliestApex[t.Apex].Before(*e.AddedAt) {
+				newRootApexes[t.Apex] = true
+			}
+		}
+	}
+	d.NewRoots90d = len(newRootApexes)
+
+	fortress := false
+	if d.PublicStats != nil {
+		ps := d.PublicStats
+		sat := saturationCountPtrs(ps.RewardedReports, ps.ResolvedReports, ps.AcceptedReports, ps.TotalReports, ps.KnownIssuesUnique)
+		hc := maxIntPtr(ps.Hunters, ps.HackersThanked, ps.Hunters90d)
+		fortress = isFortress(d.Private, sat, hc, ps.BountiesPaid)
+	}
+	hardReqUnmet := d.Requirements.Cleared || d.Requirements.Application || d.Requirements.EEA
+	topTableUSD, tableKnown := rewardTableTopUSD(rewardRows, d.Currency)
+	d.Testability = testability.Assess(testability.ProgramInput{
+		Platform:             d.Platform,
+		OffersBounty:         d.OffersBounty,
+		TopTableUSD:          topTableUSD,
+		TableKnown:           tableKnown,
+		PolicyText:           programPolicyText(d.Policy, profileJSON),
+		NoAutomationFlag:     testingKnown && testing.NoAutomation,
+		HeldCredAccounts:     heldCreds,
+		OfferedCreds:         offeredCreds,
+		HasSandboxOrAPIScope: hasSandboxOrAPIScope,
+		NewRoots90d:          d.NewRoots90d,
+		Fortress:             fortress,
+		HardReqUnmet:         hardReqUnmet,
+	})
 	return &d, nil
 }
