@@ -76,7 +76,7 @@ func TestQueuePageRendersBuiltRows(t *testing.T) {
 	if err := e.store.RefreshHuntQueue(context.Background(), time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	res, body := e.do(e.client(), http.MethodGet, "/queue", nil, http.Header{"Accept-Language": {"zh-CN"}})
+	res, body := e.do(e.client(), http.MethodGet, "/queue?one=0", nil, nil)
 	if res.StatusCode != http.StatusOK {
 		t.Fatalf("queue page: %d %.200s", res.StatusCode, body)
 	}
@@ -402,12 +402,15 @@ func TestQueueAndDashboardRenderTagsAndEvidence(t *testing.T) {
 	}
 
 	// English Queue
-	res, queueEN := e.do(e.client(), http.MethodGet, "/queue", nil, nil)
+	res, queueEN := e.do(e.client(), http.MethodGet, "/queue", nil, http.Header{"Accept-Language": {"en"}})
 	if res.StatusCode != http.StatusOK {
 		t.Fatalf("GET /queue: %d", res.StatusCode)
 	}
 	for _, want := range []string{
-		`Prioritized targets based on program quality, bounty, response speed, competition, freshness and attack surface.`,
+		`Today&#39;s hunt list`,
+		`Start with the targets most worth your attention today.`,
+		`Curated mode`,
+		`View all targets`,
 		`Ranking overview`,
 		`class="evidence-sections"`,
 		`class="evidence-grid"`,
