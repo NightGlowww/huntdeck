@@ -117,6 +117,7 @@ table.qblocked td.c-target code { max-width: 100%; overflow-wrap: anywhere; }
 table.qlist th.c-qscore { width: 100px; }
 table.qlist td { vertical-align: top; padding-block: 12px; }
 .qlist tbody tr { transition: background-color .14s ease, box-shadow .14s ease; }
+.qlist tbody tr:first-child { background: linear-gradient(90deg, color-mix(in srgb, var(--accent-weak) 58%, transparent), transparent 72%); box-shadow: inset 3px 0 0 var(--accent); }
 .qlist tbody tr:hover { background: color-mix(in srgb, var(--accent-weak) 42%, transparent); box-shadow: inset 3px 0 0 var(--accent); }
 .qlist td.c-prog .link { font-weight: 650; }
 .qlist td.c-prog .prog-platform { display: block; margin-top: 3px; }
