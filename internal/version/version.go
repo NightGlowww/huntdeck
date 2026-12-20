@@ -14,8 +14,8 @@ var Version = "dev"
 // 0 means the build matches its commit exactly.
 var Pending = "0"
 
-// String returns the full build version (including short VCS revision when
-// available) for logs, CLI output, and deploy verification.
+// String returns the release version. Dirty local builds retain a short
+// diagnostic suffix, while clean builds keep the public version plain.
 func String() string {
 	rev, dirty := vcsRevision()
 	return formatString(Version, Pending, rev, dirty)
@@ -47,23 +47,18 @@ func formatString(ver, pending, rev string, dirty bool) string {
 	if ver == "" {
 		ver = "dev"
 	}
-	if rev == "" {
-		if dirty && !strings.HasSuffix(ver, "-dirty") {
-			return ver + "-dirty"
-		}
+	if !dirty {
 		return ver
+	}
+	if rev == "" {
+		return ver + "-dirty"
 	}
 	if len(rev) > 7 {
 		rev = rev[:7]
 	}
-	if !dirty && strings.Contains(ver, "+") {
-		return ver
-	}
-	if dirty {
-		rev += "-dirty"
-		if pending != "" && pending != "0" {
-			rev += " " + pending + " pending"
-		}
+	rev += "-dirty"
+	if pending != "" && pending != "0" {
+		rev += " " + pending + " pending"
 	}
 	return ver + " (" + rev + ")"
 }

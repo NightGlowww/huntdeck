@@ -242,20 +242,22 @@ anything:
 ```
 $ scripts/deploy.sh --host prod-1 --check
 ==> running on prod-1
-huntdeck deploy-202611181914 (1aa6d33db261-dirty)
+huntdeck v2.8.1
 huntdeck-huntdeck-1 Up About a minute (healthy)
 ```
 
-The version string is what `-ldflags -X .../version.Version` was set to at build
-time: `deploy-<timestamp>` from this script, `dev` from a plain `make build`.
+The version string is the standard `vMAJOR.MINOR.PATCH` value passed through
+`-ldflags -X .../version.Version`. On `main`, `scripts/version.sh` chooses the
+next patch after the latest tag. A release tag such as `v2.8.1` remains the
+authoritative version. Dirty local builds may add a diagnostic suffix.
 
 With `--expect <version>` it also fails (exit 1) when the host runs something
 else, so a scheduled run can tell drift from a deploy that worked:
 
 ```
-$ scripts/deploy.sh --host prod-1 --check --expect deploy-202611181920
+$ scripts/deploy.sh --host prod-1 --check --expect v2.8.1
 ==> running on prod-1
-huntdeck deploy-202611181920 (1aa6d33db261-dirty)
+huntdeck v2.8.1
 huntdeck-huntdeck-1 Up 2 seconds (health: starting)
 $ echo $?
 0
