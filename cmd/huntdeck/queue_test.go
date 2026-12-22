@@ -525,6 +525,9 @@ func TestQueueArtexFiltersAndNeverFallsBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	ts := now.Format(store.TimeFormat)
+	if _, err := d.W.ExecContext(ctx, `INSERT INTO accepted_reports (program_id, report_id, submitted_at, accepted_at, bounty, before_window, first_seen_at, updated_at) SELECT id, 'acc-1', ?, ?, 500, 0, ?, ? FROM programs WHERE handle IN ('clean','captcha','static','zerovalid')`, ts, ts, ts, ts); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := d.W.ExecContext(ctx, `INSERT INTO my_reports (platform, report_key, program_id, program_handle, title, state, submitted_at, first_seen_at, updated_at) SELECT 'hackerone', 'r-zero-1', id, handle, 'Informative check', 'informative', ?, ?, ? FROM programs WHERE handle='zerovalid'`, ts, ts, ts); err != nil {
 		t.Fatal(err)
 	}

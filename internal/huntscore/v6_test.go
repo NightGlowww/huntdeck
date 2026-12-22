@@ -50,8 +50,8 @@ func TestV6ModelVersionAndFreshApexNewRootWildcardPrecedence(t *testing.T) {
 	}
 
 	s := score(t, d)
-	if s[1].Model != "huntscore-v7" {
-		t.Fatalf("model = %q, want huntscore-v7", s[1].Model)
+	if s[1].Model != "huntscore-v8" {
+		t.Fatalf("model = %q, want huntscore-v8", s[1].Model)
 	}
 	fSame, fDist := part(s[1], Fresh), part(s[2], Fresh)
 	if fSame.Score >= fDist.Score {

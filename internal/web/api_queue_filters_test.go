@@ -83,6 +83,9 @@ func TestQueueAPIAppliesTheChips(t *testing.T) {
 		if _, ok := tb["authorized_roots"].([]any); !ok {
 			t.Errorf("%s: testability.authorized_roots must be array, got %T", path, tb["authorized_roots"])
 		}
+		if _, ok := tb["authorized_hosts_and_paths"].([]any); !ok {
+			t.Errorf("%s: testability.authorized_hosts_and_paths must be array, got %T", path, tb["authorized_hosts_and_paths"])
+		}
 	}
 	// A window that does not parse is a 400, not a silently ignored filter.
 	if code, _ := get("added=abc"); code != http.StatusBadRequest {

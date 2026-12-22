@@ -10,12 +10,12 @@ import (
 )
 
 func TestV7ModelVersion(t *testing.T) {
-	if ModelVersion != "huntscore-v7" {
-		t.Fatalf("ModelVersion = %q, want huntscore-v7", ModelVersion)
+	if ModelVersion != "huntscore-v8" {
+		t.Fatalf("ModelVersion = %q, want huntscore-v8", ModelVersion)
 	}
 	d := store.ScoreData{Programs: []store.ScoreProgram{prog(1, "hackerone")}}
-	if got := score(t, d)[1].Model; got != "huntscore-v7" {
-		t.Fatalf("detail.Model = %q, want huntscore-v7", got)
+	if got := score(t, d)[1].Model; got != "huntscore-v8" {
+		t.Fatalf("detail.Model = %q, want huntscore-v8", got)
 	}
 }
 

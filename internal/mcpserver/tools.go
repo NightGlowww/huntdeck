@@ -74,7 +74,7 @@ var tools = []tool{
 	},
 	{
 		Name:        "huntdeck_program",
-		Description: "One program in full: what it pays, its numbers, its policy, deterministic testability preflight fields (including artex_ready, authorized_roots, staging_only_scope, verified_payout_90d, zero_valid_history, captcha_or_bot_block), and its assets in scope.",
+		Description: "One program in full: what it pays, its numbers, its policy, deterministic testability preflight fields (including artex_ready, authorized_roots, authorized_hosts_and_paths, staging_only_scope, verified_payout_90d, zero_valid_history, captcha_or_bot_block), and its assets in scope.",
 		Schema: object(map[string]any{
 			"platform":     prop("string", "hackerone, bugcrowd, intigriti, yeswehack, vulbox, issuehunt, gobugfree, inspectiv, cyberbay, independent or custom"),
 			"handle":       prop("string", "the program's handle on its platform"),
@@ -295,7 +295,7 @@ var tools = []tool{
 	},
 	{
 		Name: "huntdeck_queue",
-		Description: "HuntQueue (v7): relative target priorities with testability-first readiness, ARTEX execution-readiness filtering (artex / artex_ready), eligibility, payout evidence and practical constraints, " +
+		Description: "HuntQueue (v8): relative target priorities with testability-first readiness, strict ARTEX execution-readiness filtering (artex / artex_ready: verified 90d payouts, production non-staging HTTP/API excluding downloads/binaries, no CAPTCHA/OTP), eligibility, payout evidence and practical constraints, " +
 			"with explanations, filtered pagination, ready filtering and evaluation status. Not an hourly earnings estimate or proof that requirements are met. " +
 			"Built every half hour; current eligibility is checked on reads.",
 		Schema: object(map[string]any{
@@ -310,7 +310,7 @@ var tools = []tool{
 			"bounty":   prop("boolean", "Only currently bounty-eligible targets on paying programs"),
 			"one":      prop("boolean", "One row per program, its best target only"),
 			"ready":    prop("boolean", "Only Go-ready targets without account, phone/OTP, coupon or automation blockers"),
-			"artex":    prop("boolean", "Only ARTEX execution-ready targets: 2-account HTTP/API production scope, active payouts, no OTP/CAPTCHA/0-valid friction"),
+			"artex":    prop("boolean", "Only ARTEX execution-ready targets: 2-account HTTP/API production scope (excluding downloads/binaries/staging/testnet), verified 90d payouts, no OTP/CAPTCHA/0-valid friction"),
 			"explain":  prop("boolean", "With true, each row carries its factor breakdown: what each input did to its score"),
 		}),
 		Call: func(ctx context.Context, s *Server, args map[string]any) (string, error) {

@@ -7,8 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
+	"github.com/mdpsec/huntdeck/internal/huntqueue"
 	"github.com/mdpsec/huntdeck/internal/platform"
 	"github.com/mdpsec/huntdeck/internal/scope"
 	"github.com/mdpsec/huntdeck/internal/testability"
@@ -65,17 +67,18 @@ type ProgramDetail struct {
 	Requirements     ProgramRequirements
 	// Testing is the program's rules for test traffic; nil until a platform
 	// has said.
-	Testing           *platform.TestingRules
-	Ignored           bool
-	Tags              []string
-	Testability       testability.Assessment
-	EffectiveInScope  int
-	NewRoots90d       int
-	AuthorizedRoots   []string
-	StagingOnlyScope  bool
-	VerifiedPayout90d bool
-	ZeroValidHistory  bool
-	ArtexReady        bool
+	Testing                 *platform.TestingRules
+	Ignored                 bool
+	Tags                    []string
+	Testability             testability.Assessment
+	EffectiveInScope        int
+	NewRoots90d             int
+	AuthorizedRoots         []string
+	AuthorizedHostsAndPaths []string
+	StagingOnlyScope        bool
+	VerifiedPayout90d       bool
+	ZeroValidHistory        bool
+	ArtexReady              bool
 }
 
 // EntryView is a scope entry with its derived targets.
@@ -218,10 +221,12 @@ func (s *Store) Program(ctx context.Context, platformName, handle string) (*Prog
 	offeredCreds := offeredCredFlag > 0 || profileOffersCreds(profileJSON)
 
 	d.AuthorizedRoots = []string{}
+	d.AuthorizedHostsAndPaths = []string{}
 	distinctApexes := map[string]bool{}
 	wildcardApexes := map[string]bool{}
 	wildcardRuleMap := map[string]time.Time{}
 	authorizedRootSet := map[string]bool{}
+	authorizedHostPathSet := map[string]bool{}
 	rawInScope, webEntries, nonWebEntries := 0, 0, 0
 	webAPIEntries, stagingWebAPIEntries := 0, 0
 	hasSandboxOrAPIScope := false
@@ -260,16 +265,27 @@ func (s *Store) Program(ctx context.Context, platformName, handle string) (*Prog
 							testability.IsThirdPartyStoreOrRepoHost(t.Kind, t.Value) {
 							continue
 						}
-						root := normalizeWildcardSuffix(t.Apex)
-						if root == "" {
-							root = normalizeWildcardSuffix(normalizeHostForWildcard(t.Value))
+						// authorized_roots holds ONLY non-shared wildcard suffixes so
+						// path-limited URLs and single subdomains are never widened to
+						// a whole root domain.
+						if t.Kind == scope.KindWildcard {
+							if suffix := normalizeWildcardSuffix(t.Value); suffix != "" && !testability.IsSharedMultiTenantApex(suffix) {
+								authorizedRootSet[suffix] = true
+							}
 						}
-						if root != "" {
-							authorizedRootSet[root] = true
+						if hp := canonicalAuthorizedTarget(t.Kind, t.Value); hp != "" {
+							authorizedHostPathSet[hp] = true
 						}
 					}
-				} else if root := normalizeWildcardSuffix(normalizeHostForWildcard(e.Identifier)); root != "" {
-					authorizedRootSet[root] = true
+				} else {
+					if e.AssetType == scope.AssetWildcard {
+						if suffix := normalizeWildcardSuffix(e.Identifier); suffix != "" && !testability.IsSharedMultiTenantApex(suffix) {
+							authorizedRootSet[suffix] = true
+						}
+					}
+					if hp := canonicalAuthorizedTarget(e.AssetType, e.Identifier); hp != "" {
+						authorizedHostPathSet[hp] = true
+					}
 				}
 			}
 		default:
@@ -312,6 +328,13 @@ func (s *Store) Program(ctx context.Context, platformName, handle string) (*Prog
 			d.AuthorizedRoots = append(d.AuthorizedRoots, root)
 		}
 		sort.Strings(d.AuthorizedRoots)
+	}
+	if len(authorizedHostPathSet) > 0 {
+		d.AuthorizedHostsAndPaths = make([]string, 0, len(authorizedHostPathSet))
+		for hp := range authorizedHostPathSet {
+			d.AuthorizedHostsAndPaths = append(d.AuthorizedHostsAndPaths, hp)
+		}
+		sort.Strings(d.AuthorizedHostsAndPaths)
 	}
 	d.StagingOnlyScope = webAPIEntries > 0 && stagingWebAPIEntries == webAPIEntries
 	now := s.Now()
@@ -404,9 +427,323 @@ func (s *Store) Program(ctx context.Context, platformName, handle string) (*Prog
 		Fortress:             fortress,
 		HardReqUnmet:         hardReqUnmet,
 	})
-	d.ArtexReady = d.OffersBounty && d.Testability.Ready && !d.Testability.AIAgentsBanned &&
-		!d.Testability.PolicyNoAutomation && !d.Testability.CaptchaOrBotBlock &&
-		!d.StagingOnlyScope && !d.ZeroValidHistory && !fortress &&
-		(d.Testability.TwoAccountReady == testability.TwoAccountConfirmed || d.Testability.TwoAccountReady == testability.TwoAccountLikely)
+	d.ArtexReady, err = s.programDetailArtexReady(ctx, &d, rewardRows, testingKnown, heldCreds, offeredCreds, fortress, wildcardRules, knownOldApex, earliestApex, cutoff90d, now)
+	if err != nil {
+		return nil, err
+	}
 	return &d, nil
+}
+
+// canonicalAuthorizedTarget formats one live in-scope target preserving host
+// and path constraints so URL-level scopes never widen to an entire apex.
+func canonicalAuthorizedTarget(kind, value string) string {
+	if testability.IsInternalOrNonRoutable(kind, value) || testability.IsThirdPartyStoreOrRepoHost(kind, value) {
+		return ""
+	}
+	switch strings.ToLower(strings.TrimSpace(kind)) {
+	case scope.KindWildcard:
+		if suffix := normalizeWildcardSuffix(value); suffix != "" {
+			return "*." + suffix
+		}
+		return ""
+	case scope.KindDomain:
+		return normalizeHostForWildcard(value)
+	case scope.KindURL, scope.AssetAPI:
+		host := normalizeHostForWildcard(value)
+		if host == "" {
+			return ""
+		}
+		rest := strings.TrimSpace(value)
+		if i := strings.Index(rest, "://"); i >= 0 {
+			rest = rest[i+3:]
+		}
+		if qIdx := strings.IndexAny(rest, "?#"); qIdx >= 0 {
+			rest = rest[:qIdx]
+		}
+		path := ""
+		if j := strings.IndexByte(rest, '/'); j >= 0 {
+			path = rest[j:]
+		}
+		if path == "" || path == "/" {
+			return host
+		}
+		if path != "/*" {
+			path = strings.TrimRight(path, "/")
+		}
+		if path == "" {
+			return host
+		}
+		return host + path
+	default:
+		return ""
+	}
+}
+
+// programDetailArtexReady evaluates d against the exact same
+// huntqueue.IsArtexReady gate used by the queue, returning true when any live
+// in-scope target of d passes.
+func (s *Store) programDetailArtexReady(
+	ctx context.Context,
+	d *ProgramDetail,
+	rewardRows []platform.RewardRow,
+	testingKnown bool,
+	heldCreds int,
+	offeredCreds bool,
+	fortress bool,
+	wildcardRules []wildcardRule,
+	knownOldApex map[string]bool,
+	earliestApex map[string]time.Time,
+	cutoff90d, now time.Time,
+) (bool, error) {
+	// Fast exit: closed, paused, ignored, pending invite, or unknown state can never be ARTEX-ready.
+	if d.Ignored || d.InvitePending || d.State != platform.StateOpen || d.ScopeUnavailableAt != nil {
+		return false, nil
+	}
+	var reqMinSignal float64
+	if d.Requirements.MinSignal != nil {
+		reqMinSignal = *d.Requirements.MinSignal
+	}
+	qp := &queueProgram{
+		QueueInput: QueueInput{
+			ProgramID:             d.ID,
+			ProgramPays:           d.OffersBounty,
+			Platform:              d.Platform,
+			Handle:                d.Handle,
+			Name:                  d.Name,
+			InScope:               0,
+			EffectiveInScope:      d.EffectiveInScope,
+			NeedsCreds:            offeredCreds && heldCreds == 0,
+			NoAutomation:          (testingKnown && d.Testing != nil && d.Testing.NoAutomation) || d.Testability.PolicyNoAutomation,
+			AccessKnown:           d.Requirements.Known && testingKnown,
+			NeedsAccessReview:     reqMinSignal > 0 || d.Requirements.IDVerified || d.Requirements.Cleared || d.Requirements.Application || d.Requirements.EEA,
+			ReqMinSignal:          reqMinSignal,
+			ReqIDVerified:         d.Requirements.IDVerified,
+			ReqCleared:            d.Requirements.Cleared,
+			ReqApplication:        d.Requirements.Application,
+			ReqEEA:                d.Requirements.EEA,
+			AccountPolicyKnown:    d.Testability.PolicyKnown,
+			AuthTestingBanned:     d.Testability.AuthTestingBanned,
+			AIAgentsBanned:        d.Testability.AIAgentsBanned,
+			TemporaryBountyPause:  d.Testability.TemporaryBountyPause,
+			CaptchaOrBotBlock:     d.Testability.CaptchaOrBotBlock,
+			HeldCredAccounts:      heldCreds,
+			SelfSignup:            d.Testability.SelfSignupMentioned,
+			PhoneOrOTPRequired:    d.Testability.PhoneOrOTPRequired,
+			ManualCouponOrRequest: d.Testability.ManualCouponOrRequest,
+			PaidPlanRequired:      d.Testability.PaidPlanRequired,
+			SandboxOrAPIDocs:      d.Testability.SandboxOrAPIDocs,
+			StagingOnlyProgram:    d.StagingOnlyScope,
+			VerifiedPayout90d:     d.VerifiedPayout90d,
+			Fortress:              fortress,
+		},
+		OffersBounty: d.OffersBounty,
+		Currency:     d.Currency,
+		Rewards:      rewardRows,
+	}
+	var bountyMax sql.NullFloat64
+	if err := s.db.R.QueryRowContext(ctx, `SELECT bounty_max FROM programs WHERE id = ?`, d.ID).Scan(&bountyMax); err != nil {
+		return false, err
+	}
+	qp.Ceiling = bountyMax
+
+	var acceptedSinceStr, acceptedSyncedStr sql.NullString
+	var resolutionsSynced bool
+	if err := s.db.R.QueryRowContext(ctx, `
+		SELECT accepted_since, accepted_synced_at,
+			(resolutions_synced_at IS NOT NULL AND EXISTS (SELECT 1 FROM resolved_reports WHERE program_id = p.id))
+		FROM programs p WHERE p.id = ?`, d.ID).Scan(&acceptedSinceStr, &acceptedSyncedStr, &resolutionsSynced); err != nil {
+		return false, err
+	}
+
+	var paidAccepted90d, resolved90d int
+	var shownBounties90d float64
+	if err := s.db.R.QueryRowContext(ctx, `
+		SELECT
+			COALESCE((SELECT SUM(CASE WHEN COALESCE(priority, 0) < 5 THEN 1 ELSE 0 END) FROM accepted_reports WHERE program_id = ?1 AND before_window = 0 AND accepted_at >= ?2 AND accepted_at <= ?3), 0),
+			COALESCE((SELECT COUNT(*) FROM resolved_reports WHERE program_id = ?1 AND resolved_at >= ?2 AND resolved_at <= ?3), 0) +
+			COALESCE((SELECT COUNT(*) FROM disclosed_reports WHERE program_id = ?1 AND disclosed_at >= ?2 AND disclosed_at <= ?3), 0),
+			COALESCE((SELECT SUM(CASE WHEN bounty > 0 THEN bounty ELSE 0 END) FROM accepted_reports WHERE program_id = ?1 AND before_window = 0 AND accepted_at >= ?2 AND accepted_at <= ?3), 0) +
+			COALESCE((SELECT SUM(CASE WHEN bounty > 0 THEN bounty ELSE 0 END) FROM resolved_reports WHERE program_id = ?1 AND resolved_at >= ?2 AND resolved_at <= ?3), 0)`,
+		d.ID, ts(cutoff90d), ts(now)).Scan(&paidAccepted90d, &resolved90d, &shownBounties90d); err != nil {
+		return false, err
+	}
+
+	statsFresh := false
+	if d.PublicStats != nil {
+		ps := d.PublicStats
+		statsFresh = !ps.CapturedAt.IsZero() && !ps.CapturedAt.After(now) && now.Sub(ps.CapturedAt) <= 7*24*time.Hour
+		if statsFresh {
+			qp.StatsCurrency = ps.Currency
+			if avg, ok := avgBountyMid(sql.NullFloat64{Float64: valOrZero(ps.AvgBountyLow), Valid: ps.AvgBountyLow != nil},
+				sql.NullFloat64{Float64: valOrZero(ps.AvgBountyHigh), Valid: ps.AvgBountyHigh != nil}); ok {
+				qp.AvgBounty = sql.NullFloat64{Float64: avg, Valid: true}
+			}
+			r90 := reports90dFromPtrs(ps.ReportsLast90d, ps.ReportsLast7d, ps.ReportsThisMonth)
+			if r90 > 0 || ps.ReportsLast90d != nil || ps.ReportsLast7d != nil || ps.ReportsThisMonth != nil {
+				qp.reportsKnown = true
+				qp.Reports90d = r90
+			}
+			if ps.Hunters != nil || ps.HackersThanked != nil || ps.Hunters90d != nil {
+				if hc := maxIntPtr(ps.Hunters, ps.HackersThanked, ps.Hunters90d); hc >= 0 {
+					qp.huntersKnown = true
+					qp.HuntersCount = hc
+				}
+			}
+			if ps.TotalReports != nil && *ps.TotalReports >= 15 && ps.AcceptedReports != nil && float64(*ps.AcceptedReports)/float64(*ps.TotalReports) < 0.12 {
+				qp.LowAcceptanceYield = true
+			}
+		}
+	}
+	if qp.reportsKnown && qp.Reports90d >= 50 && resolutionsSynced && float64(resolved90d)/float64(qp.Reports90d) < 0.12 {
+		qp.LowAcceptanceYield = true
+	}
+	if d.OffersBounty {
+		mature := d.StartedAt == nil || d.StartedAt.IsZero() || now.Sub(*d.StartedAt) > 30*24*time.Hour
+		if mature {
+			positivePaid90d := statsFresh && d.PublicStats != nil && d.PublicStats.BountiesPaidLast90d != nil &&
+				finiteQueueValue(*d.PublicStats.BountiesPaidLast90d) && *d.PublicStats.BountiesPaidLast90d > 0
+			zeroStatsPaid90d := statsFresh && d.PublicStats != nil && d.PublicStats.BountiesPaidLast90d != nil &&
+				finiteQueueValue(*d.PublicStats.BountiesPaidLast90d) && *d.PublicStats.BountiesPaidLast90d == 0
+			acceptedSince := parseQueueTS(acceptedSinceStr.String)
+			acceptedSynced := parseQueueTS(acceptedSyncedStr.String)
+			fullWindow := !acceptedSince.IsZero() && !acceptedSince.After(cutoff90d)
+			acceptedFresh := !acceptedSynced.IsZero() && !acceptedSynced.After(now) && !acceptedSynced.Before(now.AddDate(0, 0, -7))
+			if zeroStatsPaid90d || (!positivePaid90d && fullWindow && acceptedFresh && paidAccepted90d == 0 && shownBounties90d == 0) {
+				qp.ZeroRecentPayout = true
+			}
+		}
+	}
+
+	if d.ZeroValidHistory {
+		qp.SubmittedTotal = 1
+		qp.ValidReports = 0
+	}
+
+	researcherStats, err := readQueueResearcherStats(ctx, s.db.R)
+	if err != nil {
+		return false, err
+	}
+	if rs, ok := researcherStats[d.Platform]; ok {
+		if rs.RemainingReports != nil && *rs.RemainingReports <= 0 {
+			qp.ReportQuotaExhausted = true
+		}
+		if qp.ReqIDVerified && rs.Verified != nil {
+			if *rs.Verified {
+				qp.IDVerifiedMet = true
+			} else {
+				qp.IDVerifiedUnmet = true
+			}
+		}
+		if qp.ReqMinSignal > 0 && finiteQueueValue(qp.ReqMinSignal) {
+			if rs.SubjectToSignalReq != nil && !*rs.SubjectToSignalReq {
+				qp.SignalMet = true
+			} else {
+				var sig *float64
+				if rs.PastYear.Signal != nil {
+					sig = rs.PastYear.Signal
+				} else if rs.AllTime.Signal != nil {
+					sig = rs.AllTime.Signal
+				}
+				if sig != nil && finiteQueueValue(*sig) {
+					if *sig >= qp.ReqMinSignal {
+						qp.SignalMet = true
+					} else {
+						qp.SignalUnmet = true
+					}
+				}
+			}
+		}
+	}
+
+	type groupedTarget struct {
+		kind, value, apex string
+		addedAt           time.Time
+		addedBound        bool
+		entries           []queueScopeEvidence
+	}
+	groups := map[queueTargetKey]*groupedTarget{}
+	inScopeCount := 0
+	for _, e := range d.Entries {
+		if !e.InScope || e.RemovedAt != nil {
+			continue
+		}
+		inScopeCount++
+		ev := queueScopeEvidence{
+			Identifier:  e.Identifier,
+			Severity:    e.MaxSeverity,
+			Bounty:      e.BountyEligible,
+			Instruction: e.Instruction,
+		}
+		var addedAt time.Time
+		if e.AddedAt != nil {
+			addedAt = *e.AddedAt
+		}
+		add := func(kind, value, apex string) {
+			if kind == "" || value == "" {
+				return
+			}
+			k := queueTargetKey{ProgramID: d.ID, Kind: kind, Value: value}
+			g, ok := groups[k]
+			if !ok {
+				g = &groupedTarget{kind: kind, value: value, apex: apex, addedAt: addedAt, addedBound: e.AddedBound}
+				groups[k] = g
+			}
+			g.entries = append(g.entries, ev)
+		}
+		if len(e.Targets) > 0 {
+			for _, t := range e.Targets {
+				add(t.Kind, t.Value, t.Apex)
+			}
+		} else if e.AssetType == scope.AssetAndroid || e.AssetType == scope.AssetIOS {
+			add(e.AssetType, e.Identifier, "")
+		}
+	}
+	qp.InScope = inScopeCount
+	for _, g := range groups {
+		cand := qp.QueueInput
+		cand.Kind, cand.Value, cand.Apex = g.kind, g.value, g.apex
+		cand.AddedAt = g.addedAt
+		cand.PayoutUSD, cand.TypicalPayoutUSD, cand.PayoutKnown, cand.BountyEligible, cand.HighOnlyTiers, cand.PayoutBasis = queueReward(qp, g.value, g.entries)
+		cand.BountyKnown = true
+		cand.InternalNetwork = testability.IsInternalOrNonRoutable(g.kind, g.value)
+		cand.ThirdPartySurface = testability.IsThirdPartyStoreOrRepoHost(g.kind, g.value)
+		cand.CoveredByWildcard = isCoveredByWildcard(wildcardRules, g.kind, g.value, g.addedAt)
+		cand.NewRoot = !g.addedBound && !g.addedAt.IsZero() && !g.addedAt.Before(cutoff90d) &&
+			g.apex != "" && !knownOldApex[g.apex] && !earliestApex[g.apex].Before(g.addedAt) &&
+			qualifiesAsNewRoot(g.kind, g.value, g.apex, cand.CoveredByWildcard)
+		allShard := len(g.entries) > 0
+		allStaging := len(g.entries) > 0
+		allWS := len(g.entries) > 0
+		anyRich := false
+		for _, e := range g.entries {
+			if !testability.IsRegionalShard(g.value, e.Instruction) {
+				allShard = false
+			}
+			if !testability.IsStagingOrTestnetTarget(g.kind, g.value, e.Instruction) {
+				allStaging = false
+			}
+			if !testability.IsWebSocketOnly(g.kind, g.value, e.Instruction) {
+				allWS = false
+			}
+			if testability.IsRichBusinessSurface(g.kind, g.value, e.Instruction) {
+				anyRich = true
+			}
+		}
+		cand.RegionalShard = allShard
+		cand.StagingOrTestnet = allStaging
+		cand.StaticOrContent = testability.IsStaticOrContentURL(g.kind, g.value)
+		cand.WebSocketOnly = allWS
+		cand.RichBusinessSurface = anyRich && !allShard && !cand.InternalNetwork && !cand.ThirdPartySurface && !cand.StaticOrContent && !cand.WebSocketOnly
+		if huntqueue.IsArtexReady(cand.ScoringInputs(now)) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func valOrZero(p *float64) float64 {
+	if p == nil {
+		return 0
+	}
+	return *p
 }

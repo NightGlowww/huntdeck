@@ -3667,7 +3667,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "1/true/yes: only ARTEX execution-ready targets (automatable two-account access without CAPTCHA/bot blocks, clean production HTTP/Web/API surface, active paying rewards, healthy competition, and no 0-valid personal history)."
+            "description": "1/true/yes: only ARTEX execution-ready targets (automatable two-account access with no CAPTCHA/OTP blocks, clean production HTTP/Web/API surface excluding downloads/binaries and staging/testnet, verified 90-day payouts, healthy competition, and no 0-valid personal history)."
           }
         ],
         "responses": {

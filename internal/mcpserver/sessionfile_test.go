@@ -37,6 +37,11 @@ func writeSessionFixture(t *testing.T, text string, mode os.FileMode) string {
 	if err := os.WriteFile(file, []byte(text), mode); err != nil {
 		t.Fatal(err)
 	}
+	// os.WriteFile applies process umask; enforce mode explicitly so the
+	// "public" (0o644) rejection subtest holds even under umask 0077.
+	if err := os.Chmod(file, mode); err != nil {
+		t.Fatal(err)
+	}
 	return file
 }
 

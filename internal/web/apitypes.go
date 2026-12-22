@@ -446,13 +446,14 @@ type apiQueueRow struct {
 // assessment together with deduplicated attack-surface metrics.
 type apiTestabilityJSON struct {
 	testability.Assessment
-	EffectiveInScope  int      `json:"effective_in_scope"`
-	NewRoots90d       int      `json:"new_roots_90d"`
-	StagingOnlyScope  bool     `json:"staging_only_scope"`
-	VerifiedPayout90d bool     `json:"verified_payout_90d"`
-	ZeroValidHistory  bool     `json:"zero_valid_history"`
-	ArtexReady        bool     `json:"artex_ready"`
-	AuthorizedRoots   []string `json:"authorized_roots"`
+	EffectiveInScope        int      `json:"effective_in_scope"`
+	NewRoots90d             int      `json:"new_roots_90d"`
+	StagingOnlyScope        bool     `json:"staging_only_scope"`
+	VerifiedPayout90d       bool     `json:"verified_payout_90d"`
+	ZeroValidHistory        bool     `json:"zero_valid_history"`
+	ArtexReady              bool     `json:"artex_ready"`
+	AuthorizedRoots         []string `json:"authorized_roots"`
+	AuthorizedHostsAndPaths []string `json:"authorized_hosts_and_paths"`
 }
 
 // apiTestRule is one thing to know before testing a program.

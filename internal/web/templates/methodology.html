@@ -184,7 +184,7 @@
       </div>
       <div class="mdim-card comp">
         <div class="mdim-head"><h3>Competition</h3><span>30% default</span></div>
-        <p>Model <code>huntscore-v7</code>. Up to four signals, each ranked within the platform for the scope's size: reports submitted in 90 days, accepted (valid) reports in 90 days, hunters on the program, and historical findings (known issues, rewarded, resolved or accepted totals). Only the signals a program publishes count. They are combined as a soft maximum, <code>0.70 × the busiest signal + 0.30 × the weighted average</code>, so one crowded signal is not averaged away by quiet ones. Small cohorts shrink toward the middle (two phantom peers at 0.5), and private programs get a boost. A mature program showing 0–3 accepted reports is floored at 50% crowded: few accepted reports alone does not confirm low competition. Low acceptance yield (&lt;12% valid rate) floors crowding at 78%; a severe low-yield swamp tier (&lt;5% yield at ≥30 total or ≥100 90d reports, or &lt;10% at ≥400 90d reports) floors crowding at 90% with a -6 penalty, and mature, heavily hunted programs take a -12 penalty. Fortress detection is scope-density- and USD-aware (comparing valid saturation, hunters, 90-day reports, and USD-converted lifetime payouts per deduplicated asset). When this part scores under 35, the overall score is multiplied by 0.55–1.00 (the crowding dampener) and the reasons say so. With no signal at all the part is unknown and scores <code>35</code>.</p>
+        <p>Model <code>huntscore-v8</code>. Up to four signals, each ranked within the platform for the scope's size: reports submitted in 90 days, accepted (valid) reports in 90 days, hunters on the program, and historical findings (known issues, rewarded, resolved or accepted totals). Only the signals a program publishes count. They are combined as a soft maximum, <code>0.70 × the busiest signal + 0.30 × the weighted average</code>, so one crowded signal is not averaged away by quiet ones. Small cohorts shrink toward the middle (two phantom peers at 0.5), and private programs get a boost. A mature program showing 0–3 accepted reports is floored at 50% crowded: few accepted reports alone does not confirm low competition. Low acceptance yield (&lt;12% valid rate) floors crowding at 78%; a severe low-yield swamp tier (&lt;5% yield at ≥30 total or ≥100 90d reports, or &lt;10% at ≥400 90d reports) floors crowding at 90% with a -6 penalty, and mature, heavily hunted programs take a -12 penalty. Fortress detection is scope-density- and USD-aware (comparing valid saturation, hunters, 90-day reports, and USD-converted lifetime payouts per deduplicated asset). When this part scores under 35, the overall score is multiplied by 0.55–1.00 (the crowding dampener) and the reasons say so. With no signal at all the part is unknown and scores <code>35</code>.</p>
       </div>
       <div class="mdim-card payout">
         <div class="mdim-head"><h3>Payout</h3><span>25% default</span></div>
@@ -262,7 +262,7 @@
           <div class="mfactor-row">
             <div class="mfactor-top"><span class="mfactor-name">Quality</span><span class="mfactor-wt">18% · w=0.18</span></div>
             <div class="mfactor-track"><div class="mfactor-fill mw-80"></div></div>
-            <p class="mfactor-desc">The non-fresh HuntScore components (<code>huntscore-v7</code>), normalized by their remaining weights and dampened when Competition scores under 35 (<code>0.60–1.00</code>). Marking <code>ProgramKnown</code> requires ≥50% of component weight present; sparser scores shrink toward 40/100, and fully missing quality uses 45/100.</p>
+            <p class="mfactor-desc">The non-fresh HuntScore components (<code>huntscore-v8</code>), normalized by their remaining weights and dampened when Competition scores under 35 (<code>0.60–1.00</code>). Marking <code>ProgramKnown</code> requires ≥50% of component weight present; sparser scores shrink toward 40/100, and fully missing quality uses 45/100.</p>
           </div>
           <div class="mfactor-row">
             <div class="mfactor-top"><span class="mfactor-name">Money</span><span class="mfactor-wt">14% · w=0.14</span></div>
@@ -305,7 +305,7 @@
           </div>
           <div class="mq-callout">
             <h4>Live eligibility and honest coverage</h4>
-            <p>Model <code>huntqueue-v7</code>. Rows and counts recheck current program and scope state, and programs that ban authenticated testing are gated out. The blocked list explains known blockers among stored rows, not every inaccessible program. Every eligible candidate is scored before representative selection; coverage reports retained programs, below-floor exclusions and capacity truncation.</p>
+            <p>Model <code>huntqueue-v8</code>. Rows and counts recheck current program and scope state, and programs that ban authenticated testing are gated out. The blocked list explains known blockers among stored rows, not every inaccessible program. Every eligible candidate is scored before representative selection; coverage reports retained programs, below-floor exclusions and capacity truncation.</p>
           </div>
           <div class="mq-callout">
             <h4>History is evidence, not a validation pass</h4>

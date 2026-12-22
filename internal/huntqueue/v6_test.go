@@ -6,8 +6,8 @@ import (
 )
 
 func TestV6ModelVersion(t *testing.T) {
-	if ModelVersion != "huntqueue-v7" {
-		t.Fatalf("ModelVersion = %q, want huntqueue-v7", ModelVersion)
+	if ModelVersion != "huntqueue-v8" {
+		t.Fatalf("ModelVersion = %q, want huntqueue-v8", ModelVersion)
 	}
 }
 

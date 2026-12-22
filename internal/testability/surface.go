@@ -16,10 +16,10 @@ var (
 	reCloudRegionLabel  = regexp.MustCompile(`(?i)(?:^|\.)(?:us|eu|ap|sa|ca|me|af|cn|il)-(?:east|west|north|south|central|northeast|southeast|northwest|southwest)-[1-9](?:\.|$)`)
 	reInfraShardRegion  = regexp.MustCompile(`(?i)^(?:oos|s3|oss|cos|obs|cdn|pop|edge|gw|scf|relay|turn|stun)[0-9-]*\.(?:eu|us|ap|cn|me|sa|ca|af)(?:[.-]|$)`)
 	reRichSurface       = regexp.MustCompile(`(?i)(?:^|[./-])(api|graphql|sandbox|portal|console|admin|partner|dashboard|app|auth|sso|oauth)(?:[./-]|$)`)
-	reActiveAppToken    = regexp.MustCompile(`(?i)(?:^|[./_-])(api|graphql|oauth|sso|auth|login|signin|admin|portal|console|dashboard|app|account|partner|webhook|rpc|swagger|openapi|v[1-9])(?:[./_-]|$)`)
-	reStaticPath        = regexp.MustCompile(`(?i)/(?:blog|blogs|news|press|media|careers|jobs|about(?:-us)?|legal|privacy(?:-policy)?|terms(?:-of-(?:service|use))?|cookie(?:-policy)?|wp-content|static)(?:/|$|\?|#)`)
-	reStaticExt         = regexp.MustCompile(`(?i)\.(?:pdf|png|jpe?g|gif|svg|webp|ico|css|woff2?|ttf|mp4|zip|tar\.gz)(?:\?|#|$)`)
-	reStaticHost        = regexp.MustCompile(`(?i)^(?:blog|blogs|news|press|careers|jobs|status)\.`)
+	reAPIEndpointToken  = regexp.MustCompile(`(?i)(?:^|[./_-])(?:api|graphql|oauth2?|oidc|saml|webhook|rpc|grpc|swagger|openapi|v[1-9][0-9]*)(?:[./_-]|$)`)
+	reStaticPath        = regexp.MustCompile(`(?i)/(?:blog|blogs|news|press|media|careers|jobs|about(?:-us)?|legal|privacy(?:-policy)?|terms(?:-of-(?:service|use))?|cookie(?:-policy)?|wp-content|static|downloads?|dl|releases|ext|installers?|binaries|dist|packages)(?:/|$)`)
+	reStaticExt         = regexp.MustCompile(`(?i)\.(?:xpi|crx|dmg|exe|msi|msix|pkg|deb|rpm|appimage|apk|ipa|aab|jar|war|bin|iso|img|tgz|tar\.gz|tar\.bz2|tar\.xz|7z|rar|zip|gz|bz2|xz|pdf|png|jpe?g|gif|svg|webp|avif|ico|css|map|woff2?|ttf|otf|eot|mp4|mp3|webm|mov|avi|wav)$`)
+	reStaticHost        = regexp.MustCompile(`(?i)^(?:blog|blogs|news|press|careers|jobs|status|downloads?|dl|static|assets|media|files|mirrors?|releases)\.`)
 	reStagingHost       = regexp.MustCompile(`(?i)(?:^|[.-])(?:staging|stage|stg|testnet|devnet|uat|preprod|nonprod|sandbox)(?:[.-]|$)`)
 	reStagingInstr      = regexp.MustCompile(`(?i)\b(?:staging[- ]only|testnet[- ]only|test environment only|non-production only|capped at low)\b`)
 	reWebSocketHTTPWord = regexp.MustCompile(`(?i)(?:^|[^a-z0-9])(?:api|graphql|http|rest|oauth|portal|app|dashboard)(?:[^a-z0-9]|$)`)
@@ -76,6 +76,7 @@ var (
 
 	sharedMultiTenantHosts = []string{
 		"amazonaws.com",
+		"aws.amazon.com",
 		"cloudfront.net",
 		"azurewebsites.net",
 		"azureedge.net",
@@ -105,6 +106,14 @@ var (
 		"force.com",
 		"salesforce.com",
 		"notion.site",
+		"cloudflare.com",
+		"atlassian.net",
+		"okta.com",
+		"auth0.com",
+		"b2clogin.com",
+		"onmicrosoft.com",
+		"sharepoint.com",
+		"googleapis.com",
 	}
 )
 
@@ -321,10 +330,17 @@ func IsStaticOrContentURL(kind, value string) bool {
 	if qIdx := strings.IndexAny(path, "?#"); qIdx >= 0 {
 		pathOnly = path[:qIdx]
 	}
-	if (h != "" && reActiveAppToken.MatchString(h)) || (pathOnly != "" && reActiveAppToken.MatchString(pathOnly)) {
+	// Binary installers, browser extensions, and static assets are always
+	// static regardless of host or path prefix (e.g. api.example.com/ext/a.xpi).
+	if pathOnly != "" && reStaticExt.MatchString(pathOnly) {
+		return true
+	}
+	// Explicit API endpoints override static path/host keywords such as
+	// api.example.com/v1/blog or example.com/api/v2/downloads.
+	if (h != "" && reAPIEndpointToken.MatchString(h)) || (pathOnly != "" && reAPIEndpointToken.MatchString(pathOnly)) {
 		return false
 	}
-	if path != "" && (reStaticPath.MatchString(path) || reStaticExt.MatchString(path)) {
+	if pathOnly != "" && reStaticPath.MatchString(pathOnly) {
 		return true
 	}
 	return h != "" && reStaticHost.MatchString(h)

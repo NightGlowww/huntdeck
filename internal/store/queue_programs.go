@@ -228,7 +228,10 @@ func (s *Store) queuePrograms(ctx context.Context, now time.Time, reader queueRe
 		positivePaid90d := statsFresh && paid90d.Valid && finiteQueueValue(paid90d.Float64) && paid90d.Float64 > 0
 		acceptedSynced := parseQueueTS(acceptedSyncedStr.String)
 		acceptedFresh := !acceptedSynced.IsZero() && !acceptedSynced.After(now) && !acceptedSynced.Before(now.AddDate(0, 0, -7))
-		p.VerifiedPayout90d = positivePaid90d || (acceptedFresh && shownBounties90d > 0)
+		// Positive paid reports within [now-90d, now] are valid evidence of a
+		// recent payout regardless of sync age, matching ProgramDetail.VerifiedPayout90d.
+		// Sync freshness is still required below to assert ZeroRecentPayout.
+		p.VerifiedPayout90d = positivePaid90d || shownBounties90d > 0
 
 		// ZeroRecentPayout on mature paying programs.
 		if p.OffersBounty {

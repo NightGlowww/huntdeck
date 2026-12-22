@@ -8,6 +8,30 @@ start) stay compatible within a major version.
 
 ## [Unreleased]
 
+## [2.10.1] - 2026-12-23
+
+### Added
+
+- **Exact Scope Host/Path Field (`authorized_hosts_and_paths`, SEC-432)**:
+  - `store.ProgramDetail` and `apiTestabilityJSON` (`/api/v1/programs/{platform}/{handle}`, `/api/v2/programs/{platform}/{handle}`) now expose non-null `authorized_hosts_and_paths` preserving exact host and path constraints across live in-scope web/API targets (excluding internal and third-party store/repo entries).
+
+### Changed
+
+- **HuntScore v8 & HuntQueue v8 (`huntscore-v8`, `huntqueue-v8`, SEC-432)**:
+  - `huntqueue.IsArtexReady` now enforces `VerifiedPayout90d == true` as a hard gate, unconditionally rejects `CaptchaOrBotBlock` and `PhoneOrOTPRequired` even when `HeldCredAccounts >= 2` (while still allowing 2+ held credentials to bypass manual coupon requests), and unconditionally rejects `StagingOrTestnet`.
+  - OpenAPI (`openapi.json`, `openapi.zh.json`), EN/ZH methodology templates, `docs/cli.md`, `docs/mcp.md`, `docs/design/strengthening.md`, and `docs/pipeline.md` aligned to v8.
+
+### Fixed
+
+- **Static Download & Binary Extension False Positives (`internal/testability/surface.go`, SEC-432)**:
+  - `reStaticExt` now covers `.xpi`, `.crx`, `.dmg`, `.exe`, `.msi`, `.msix`, `.pkg`, `.deb`, `.rpm`, `.appimage`, `.apk`, `.ipa`, `.aab`, `.jar`, `.war`, `.bin`, `.iso`, `.img`, archives, fonts, and media; `reStaticPath` covers `download`/`downloads`/`dl`/`releases`/`ext`/`installers`/`binaries`/`dist`/`packages`; `reStaticHost` covers `downloads.`/`dl.`/`static.`/`assets.`/`media.`/`files.`/`mirrors.`/`releases.`.
+  - Evaluated `reStaticExt` and `reStaticPath` strictly on `pathOnly` (query/fragment safe), checked binary/static extensions before any API override, and narrowed `reActiveAppToken` to `reAPIEndpointToken` so `/download/app/` and `app.example.com/blog/...` are no longer rescued.
+- **Detail vs Queue `artex_ready` Discrepancy & Over-Broad `authorized_roots` (`internal/store/views.go`, `internal/store/queue_programs.go`, SEC-432)**:
+  - `store.ProgramDetail.ArtexReady` now delegates directly to `huntqueue.IsArtexReady` across the program's live in-scope targets, removing the duplicated hand-written formula, and aligns `VerifiedPayout90d` so positive paid reports inside `[now-90d, now]` count identically in both detail and queue paths.
+  - `authorized_roots` now includes only non-shared, non-internal, non-third-party `wildcard` suffixes (preventing path-limited URLs and single subdomains from widening to a whole apex), and `sharedMultiTenantHosts` adds `aws.amazon.com`, `cloudflare.com`, `atlassian.net`, `okta.com`, `auth0.com`, `b2clogin.com`, `onmicrosoft.com`, `sharepoint.com`, and `googleapis.com`.
+- **`umask 0077` Test Mode Enforcement (`internal/mcpserver/sessionfile_test.go`, SEC-432)**:
+  - `writeSessionFixture` now calls `os.Chmod(file, mode)` explicitly so `TestSessionFileRejectsWrongFilesWithoutEchoOrFallback/public` passes under strict process umasks.
+
 ## [2.10.0] - 2026-12-22
 
 ### Added
@@ -1041,7 +1065,8 @@ The first public release.
   it begins with months of history for the public programs
   (`HUNTDECK_SEED_URL=off` to start empty).
 
-[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.10.0...HEAD
+[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.10.1...HEAD
+[2.10.1]: https://github.com/NightGlowww/huntdeck/compare/v2.10.0...v2.10.1
 [2.10.0]: https://github.com/NightGlowww/huntdeck/compare/v2.9.0...v2.10.0
 [2.9.0]: https://github.com/NightGlowww/huntdeck/compare/v2.8.4...v2.9.0
 [2.8.4]: https://github.com/NightGlowww/huntdeck/compare/v2.8.3...v2.8.4

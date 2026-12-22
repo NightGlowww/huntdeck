@@ -27,7 +27,7 @@ and the ones that can take `--data` say so.
   factor evidence unless `--fresh` explicitly requests recomputation. `--candidates`
   limits retention after all eligible candidates have been scored, not a differently
   ranked preselection. `--one` chooses each program's best matching target.
-  `--paying` retains its program-level meaning; `--bounty` requires target-level reward eligibility; `--ready` keeps only Go-ready targets without account, phone/OTP, coupon or automation blockers; `--artex` keeps only ARTEX execution-ready targets (2-account HTTP/API production scope, active payouts, no OTP/CAPTCHA/0-valid friction). Invalid/empty/repeated program
+  `--paying` retains its program-level meaning; `--bounty` requires target-level reward eligibility; `--ready` keeps only Go-ready targets without account, phone/OTP, coupon or automation blockers; `--artex` keeps only ARTEX execution-ready targets (2-account HTTP/API production scope excluding downloads/binaries/staging/testnet, verified 90d payouts, no OTP/CAPTCHA/0-valid friction). Invalid/empty/repeated program
   selectors, invalid windows and extra positional arguments are rejected.
 - **`huntdeck audit-texts [-limit 10] [-json]`** - ask the decision model whether
   the sentences it writes about a target are supported by the numbers behind

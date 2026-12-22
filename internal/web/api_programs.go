@@ -326,6 +326,10 @@ func (s *server) apiProgramDetail(w http.ResponseWriter, r *http.Request, v2 boo
 	if authorizedRoots == nil {
 		authorizedRoots = []string{}
 	}
+	authorizedHostsAndPaths := slices.Clone(p.AuthorizedHostsAndPaths)
+	if authorizedHostsAndPaths == nil {
+		authorizedHostsAndPaths = []string{}
+	}
 	out := apiProgramJSON{
 		apiProgramRef: refJSON(p.ProgramRef), Invite: detailInviteJSON(p), OffersBounty: p.OffersBounty, Currency: p.Currency,
 		FastPayments: p.FastPayments, SafeHarbor: p.SafeHarbor, StartedAt: p.StartedAt, JoinedAt: p.JoinedAt,
@@ -335,14 +339,15 @@ func (s *server) apiProgramDetail(w http.ResponseWriter, r *http.Request, v2 boo
 		Hunt: p.Hunt, Ignored: p.Ignored, Tags: nonNil(p.Tags),
 		Requirements: reqsJSON(p.Requirements), TestCredentials: nonNil(p.CredentialAssets), Testing: testingJSON(p.Testing),
 		Testability: &apiTestabilityJSON{
-			Assessment:        p.Testability,
-			EffectiveInScope:  p.EffectiveInScope,
-			NewRoots90d:       p.NewRoots90d,
-			StagingOnlyScope:  p.StagingOnlyScope,
-			VerifiedPayout90d: p.VerifiedPayout90d,
-			ZeroValidHistory:  p.ZeroValidHistory,
-			ArtexReady:        p.ArtexReady,
-			AuthorizedRoots:   authorizedRoots,
+			Assessment:              p.Testability,
+			EffectiveInScope:        p.EffectiveInScope,
+			NewRoots90d:             p.NewRoots90d,
+			StagingOnlyScope:        p.StagingOnlyScope,
+			VerifiedPayout90d:       p.VerifiedPayout90d,
+			ZeroValidHistory:        p.ZeroValidHistory,
+			ArtexReady:              p.ArtexReady,
+			AuthorizedRoots:         authorizedRoots,
+			AuthorizedHostsAndPaths: authorizedHostsAndPaths,
 		},
 	}
 	if want("rules") {

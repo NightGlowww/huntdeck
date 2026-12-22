@@ -385,10 +385,10 @@ func TestV6BootModelMismatchDetected(t *testing.T) {
 	if day != "2026-11-20" || model != "huntscore-v5" {
 		t.Fatalf("LatestScoreRun = (%q, %q), want (2026-11-20, huntscore-v5)", day, model)
 	}
-	if model == "huntscore-v7" {
-		t.Fatalf("expected stale v5 model %q to mismatch huntscore-v7", model)
+	if model == "huntscore-v8" {
+		t.Fatalf("expected stale v5 model %q to mismatch huntscore-v8", model)
 	}
-	if fmt.Sprintf("%s", evaluationScoreModel) != "huntscore-v7" {
-		t.Fatalf("evaluationScoreModel = %q, want huntscore-v7", evaluationScoreModel)
+	if fmt.Sprintf("%s", evaluationScoreModel) != "huntscore-v8" {
+		t.Fatalf("evaluationScoreModel = %q, want huntscore-v8", evaluationScoreModel)
 	}
 }

@@ -22,8 +22,8 @@ func artexBase() Inputs {
 }
 
 func TestV7ModelVersion(t *testing.T) {
-	if ModelVersion != "huntqueue-v7" {
-		t.Fatalf("ModelVersion = %q, want huntqueue-v7", ModelVersion)
+	if ModelVersion != "huntqueue-v8" {
+		t.Fatalf("ModelVersion = %q, want huntqueue-v8", ModelVersion)
 	}
 }
 
@@ -34,26 +34,43 @@ func TestV7IsArtexReadyAllGates(t *testing.T) {
 	}
 	assertScoreMatchesExplain(t, "artex_clean", clean)
 
-	// Clean wildcard with 2 held accounts also qualifies, even with CAPTCHA on signup.
-	held2 := artexBase()
-	held2.Kind = "wildcard"
-	held2.SelfSignup = false
-	held2.CaptchaOrBotBlock = true
-	held2.PhoneOrOTPRequired = true
-	held2.HeldCredAccounts = 2
-	if !IsArtexReady(held2) {
-		t.Fatalf("wildcard with 2 held accounts should be ARTEX-ready despite CAPTCHA/OTP")
+	// Clean wildcard with 2 held accounts bypasses manual coupon requests,
+	// but CAPTCHA/Turnstile and Phone/OTP remain hard blockers in v8.
+	held2Coupon := artexBase()
+	held2Coupon.Kind = "wildcard"
+	held2Coupon.SelfSignup = false
+	held2Coupon.ManualCouponOrRequest = true
+	held2Coupon.HeldCredAccounts = 2
+	if !IsArtexReady(held2Coupon) {
+		t.Fatalf("wildcard with 2 held accounts should be ARTEX-ready despite manual coupon request")
 	}
-	assertScoreMatchesExplain(t, "artex_held2_captcha", held2)
+	assertScoreMatchesExplain(t, "artex_held2_coupon", held2Coupon)
 
-	// StagingOrTestnet with known full-tier payout and non-staging-only program stays allowed.
+	held2Captcha := artexBase()
+	held2Captcha.Kind = "wildcard"
+	held2Captcha.SelfSignup = false
+	held2Captcha.CaptchaOrBotBlock = true
+	held2Captcha.HeldCredAccounts = 2
+	if IsArtexReady(held2Captcha) {
+		t.Fatalf("2 held accounts must NOT bypass CaptchaOrBotBlock in IsArtexReady")
+	}
+	held2OTP := artexBase()
+	held2OTP.Kind = "wildcard"
+	held2OTP.SelfSignup = false
+	held2OTP.PhoneOrOTPRequired = true
+	held2OTP.HeldCredAccounts = 2
+	if IsArtexReady(held2OTP) {
+		t.Fatalf("2 held accounts must NOT bypass PhoneOrOTPRequired in IsArtexReady")
+	}
+
+	// StagingOrTestnet is unconditionally excluded from IsArtexReady in v8.
 	stagingPaid := artexBase()
 	stagingPaid.StagingOrTestnet = true
 	stagingPaid.StagingOnlyProgram = false
 	stagingPaid.PayoutKnown = true
 	stagingPaid.HighOnlyTiers = false
-	if !IsArtexReady(stagingPaid) {
-		t.Fatalf("staging target with known non-high-only payout should stay ARTEX-ready")
+	if IsArtexReady(stagingPaid) {
+		t.Fatalf("staging target must fail IsArtexReady even with known full-tier payout")
 	}
 
 	// Just below competition thresholds stays allowed.
@@ -109,6 +126,7 @@ func TestV7IsArtexReadyAllGates(t *testing.T) {
 		{"payout_unknown", func(in *Inputs) { in.PayoutKnown = false }},
 		{"payout_zero", func(in *Inputs) { in.PayoutUSD = 0 }},
 		{"zero_recent_payout", func(in *Inputs) { in.ZeroRecentPayout = true }},
+		{"verified_payout_false", func(in *Inputs) { in.VerifiedPayout90d = false }},
 		{"temp_bounty_pause", func(in *Inputs) { in.TemporaryBountyPause = true }},
 		// Gate 5: Healthy competition
 		{"fortress_fresh", func(in *Inputs) { in.Fortress = true; in.AddedAt = in.Now.Add(-48 * time.Hour) }},

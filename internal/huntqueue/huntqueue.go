@@ -31,7 +31,7 @@ const (
 )
 
 // ModelVersion identifies the evidence and normalization contract of this ranking.
-const ModelVersion = "huntqueue-v7"
+const ModelVersion = "huntqueue-v8"
 
 // PayoutCapUSD is where the money factor saturates: $10,000 scores 1.0.
 const PayoutCapUSD = 10000
@@ -233,8 +233,11 @@ func IsArtexReady(in Inputs) bool {
 	if !IsReady(in) {
 		return false
 	}
+	if in.CaptchaOrBotBlock || in.PhoneOrOTPRequired {
+		return false
+	}
 	automatableAccess := in.HeldCredAccounts >= 2 ||
-		(in.SelfSignup && !in.PhoneOrOTPRequired && !in.ManualCouponOrRequest && !in.PaidPlanRequired && !in.NeedsCreds && !in.CaptchaOrBotBlock)
+		(in.SelfSignup && !in.ManualCouponOrRequest && !in.PaidPlanRequired && !in.NeedsCreds)
 	if !automatableAccess || in.NoAutomation || in.AIAgentsBanned || in.AuthTestingBanned {
 		return false
 	}
@@ -244,13 +247,10 @@ func IsArtexReady(in Inputs) bool {
 	default:
 		return false
 	}
-	if in.InternalNetwork || in.ThirdPartySurface || in.RegionalShard || in.StaticOrContent || in.WebSocketOnly || in.StagingOnlyProgram {
+	if in.InternalNetwork || in.ThirdPartySurface || in.RegionalShard || in.StaticOrContent || in.WebSocketOnly || in.StagingOnlyProgram || in.StagingOrTestnet {
 		return false
 	}
-	if in.StagingOrTestnet && (!in.PayoutKnown || in.HighOnlyTiers) {
-		return false
-	}
-	if !in.BountyKnown || !in.BountyEligible || !in.PayoutKnown || in.PayoutUSD <= 0 || in.ZeroRecentPayout || in.TemporaryBountyPause {
+	if !in.BountyKnown || !in.BountyEligible || !in.PayoutKnown || in.PayoutUSD <= 0 || in.ZeroRecentPayout || in.TemporaryBountyPause || !in.VerifiedPayout90d {
 		return false
 	}
 	if in.Fortress || in.LowAcceptanceYield {

@@ -61,6 +61,15 @@ func TestV7QueueArtexFilterMaterialisedAndFresh(t *testing.T) {
 		rewardsJSON, q.ids["globex"]); err != nil {
 		t.Fatal(err)
 	}
+	// Seed verified 90-day payouts for all three so the test isolates static/CAPTCHA gates.
+	paidTS := ts(now.AddDate(0, 0, -5))
+	for _, h := range []string{"acme", "initech", "globex"} {
+		if _, err := q.s.db.W.ExecContext(q.ctx,
+			`INSERT INTO accepted_reports(program_id, report_id, submitted_at, accepted_at, bounty, before_window, first_seen_at, updated_at)
+			 VALUES (?, 'acc-1', ?, ?, 500, 0, ?, ?)`, q.ids[h], paidTS, paidTS, paidTS, paidTS); err != nil {
+			t.Fatal(err)
+		}
+	}
 	// Replace initech entry identifier with static path so StaticOrContent is true.
 	if _, err := q.s.db.W.ExecContext(q.ctx,
 		`UPDATE scope_entries SET identifier='https://example.net/blog/welcome' WHERE program_id=?`,
@@ -262,6 +271,20 @@ func TestV7PlatformEmailFlagUnlocksReadyWithEmptyPolicy(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// Seed verified 90-day payout so ARTEX hard gate passes.
+	if err := s.Write(ctx, func(tx *Tx) error {
+		var pid int64
+		if err := tx.tx.QueryRowContext(ctx, `SELECT id FROM programs WHERE handle='alias-prog'`).Scan(&pid); err != nil {
+			return err
+		}
+		paidTS := ts(now.AddDate(0, 0, -5))
+		_, err := tx.tx.ExecContext(ctx,
+			`INSERT INTO accepted_reports(program_id, report_id, submitted_at, accepted_at, bounty, before_window, first_seen_at, updated_at)
+			 VALUES (?, 'acc-alias', ?, ?, 500, 0, ?, ?)`, pid, paidTS, paidTS, paidTS, paidTS)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
 	detail, err := s.Program(ctx, "hackerone", "alias-prog")
 	if err != nil {
 		t.Fatal(err)
@@ -302,6 +325,9 @@ func TestV7ProgramDetailFieldsAndAuthorizedRoots(t *testing.T) {
 	}
 	if empty.AuthorizedRoots == nil || len(empty.AuthorizedRoots) != 0 {
 		t.Fatalf("empty AuthorizedRoots = %#v, want non-nil []string{}", empty.AuthorizedRoots)
+	}
+	if empty.AuthorizedHostsAndPaths == nil || len(empty.AuthorizedHostsAndPaths) != 0 {
+		t.Fatalf("empty AuthorizedHostsAndPaths = %#v, want non-nil []string{}", empty.AuthorizedHostsAndPaths)
 	}
 
 	// Populated program with internal/3P exclusions, staging-only sibling, verified payout, and 0-valid history.
@@ -380,6 +406,9 @@ func TestV7ProgramDetailFieldsAndAuthorizedRoots(t *testing.T) {
 			{"a1", "api.alpha.example", scope.AssetDomain, scope.KindDomain, "api.alpha.example", "alpha.example"},
 			{"a2", "https://portal.alpha.example/app", scope.AssetURL, scope.KindURL, "https://portal.alpha.example/app", "alpha.example"},
 			{"b", "https://beta.example.net/v1", scope.AssetAPI, scope.KindURL, "https://beta.example.net/v1", ""},
+			{"cloud", "https://quicksight.aws.example.com", scope.AssetURL, scope.KindURL, "https://quicksight.aws.example.com", "example.com"},
+			{"vendor", "https://www.vendor.example/lpro-web/login", scope.AssetURL, scope.KindURL, "https://www.vendor.example/lpro-web/login", "vendor.example"},
+			{"paas", "chat-tenant.azurewebsites.net", scope.AssetDomain, scope.KindDomain, "chat-tenant.azurewebsites.net", "azurewebsites.net"},
 		} {
 			eid, err := tx.InsertEntry(ctx, prodID, item.key, "h1", platform.ScopeEntry{
 				Identifier: item.id, AssetType: item.asset, InScope: true, BountyEligible: true, CreatedAt: &now,
@@ -390,6 +419,15 @@ func TestV7ProgramDetailFieldsAndAuthorizedRoots(t *testing.T) {
 			if err := tx.ReplaceTargets(ctx, eid, []scope.Target{{Kind: item.kind, Value: item.value, Host: item.value, Apex: item.apex}}); err != nil {
 				return err
 			}
+		}
+		if err := tx.SetRewards(ctx, prodID, []platform.RewardRow{{
+			Scope:    "All",
+			Low:      platform.RewardRange{Min: 100, Max: 250},
+			Medium:   platform.RewardRange{Min: 500, Max: 1000},
+			High:     platform.RewardRange{Min: 1500, Max: 3000},
+			Critical: platform.RewardRange{Min: 3000, Max: 5000},
+		}}); err != nil {
+			return err
 		}
 		paid90 := 12500.0
 		return tx.RecordProgramStats(ctx, prodID, platform.ProgramStats{
@@ -421,9 +459,21 @@ func TestV7ProgramDetailFieldsAndAuthorizedRoots(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantRoots := []string{"alpha.example", "beta.example.net", "zeta.example"}
+	wantRoots := []string{"zeta.example"}
 	if !slices.Equal(prod.AuthorizedRoots, wantRoots) {
 		t.Fatalf("prod.AuthorizedRoots = %v, want %v", prod.AuthorizedRoots, wantRoots)
+	}
+	wantHostsAndPaths := []string{
+		"*.zeta.example",
+		"api.alpha.example",
+		"beta.example.net/v1",
+		"chat-tenant.azurewebsites.net",
+		"portal.alpha.example/app",
+		"quicksight.aws.example.com",
+		"www.vendor.example/lpro-web/login",
+	}
+	if !slices.Equal(prod.AuthorizedHostsAndPaths, wantHostsAndPaths) {
+		t.Fatalf("prod.AuthorizedHostsAndPaths = %v, want %v", prod.AuthorizedHostsAndPaths, wantHostsAndPaths)
 	}
 	if prod.StagingOnlyScope {
 		t.Fatal("prod.StagingOnlyScope = true, want false")
@@ -487,5 +537,65 @@ func TestV7ScoreEntryStaticAndStagingFields(t *testing.T) {
 	}
 	if e := byID["api.acme.example"]; e.StaticOrContent || e.StagingOrTestnet {
 		t.Fatalf("prod entry = static:%v staging:%v, want false/false", e.StaticOrContent, e.StagingOrTestnet)
+	}
+}
+
+func TestV8ProgramDetailArtexReadyParityWithQueue(t *testing.T) {
+	q := newQueueTest(t)
+	now := q.s.Now()
+	q.seed(t, []queueSeed{
+		{"acme", "domain", "api.acme.example", 80, "", now},
+		{"initech", "domain", "unpaid.example.net", 80, "", now},
+		{"globex", "domain", "dl.example.org", 80, "", now},
+	})
+	rewardsJSON := `[{"scope":"All","low":{"min":100,"max":200},"medium":{"min":500,"max":1000},"high":{"min":1500,"max":3000},"critical":{"min":3000,"max":5000}}]`
+	if _, err := q.s.db.W.ExecContext(q.ctx,
+		`UPDATE programs SET offers_bounty=1, policy='Self-register a free account to test.', bounty_max=5000, currency='USD', rewards=? WHERE id IN (?,?,?)`,
+		rewardsJSON, q.ids["acme"], q.ids["initech"], q.ids["globex"]); err != nil {
+		t.Fatal(err)
+	}
+	// Replace globex entry with an .xpi download URL only.
+	for _, stmt := range []string{
+		`UPDATE scope_entries SET asset_type='url', identifier='https://downloads.example.org/ext/latest.xpi' WHERE program_id=?`,
+		`UPDATE target_scores SET kind='url', value='https://downloads.example.org/ext/latest.xpi' WHERE program_id=?`,
+		`UPDATE scope_targets SET kind='url', value='https://downloads.example.org/ext/latest.xpi' WHERE program_id=?`,
+	} {
+		if _, err := q.s.db.W.ExecContext(q.ctx, stmt, q.ids["globex"]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Verified 90-day payout ONLY on acme and globex; initech has verified_payout_90d=false.
+	paidTS := ts(now.AddDate(0, 0, -5))
+	for _, h := range []string{"acme", "globex"} {
+		if _, err := q.s.db.W.ExecContext(q.ctx,
+			`INSERT INTO accepted_reports(program_id, report_id, submitted_at, accepted_at, bounty, before_window, first_seen_at, updated_at)
+			 VALUES (?, 'acc-v8', ?, ?, 500, 0, ?, ?)`, q.ids[h], paidTS, paidTS, paidTS, paidTS); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := q.s.RefreshHuntQueue(q.ctx, now); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		platform, handle string
+		want             bool
+	}{
+		{"hackerone", "acme", true},
+		{"bugcrowd", "initech", false}, // verified_payout_90d=false must fail BOTH detail and queue
+		{"hackerone", "globex", false}, // .xpi download only must fail BOTH detail and queue
+	} {
+		rows, _, err := q.s.HuntQueueTop(q.ctx, QueueFilter{Program: tc.platform + "/" + tc.handle, Artex: true}, 10, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		detail, err := q.s.Program(q.ctx, tc.platform, tc.handle)
+		if err != nil {
+			t.Fatal(err)
+		}
+		queueHas := len(rows) > 0
+		if detail.ArtexReady != tc.want || queueHas != tc.want {
+			t.Fatalf("%s/%s: detail.ArtexReady=%v queueHas=%v, want %v (verified_payout_90d=%v)",
+				tc.platform, tc.handle, detail.ArtexReady, queueHas, tc.want, detail.VerifiedPayout90d)
+		}
 	}
 }

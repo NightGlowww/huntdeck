@@ -57,7 +57,7 @@ A stdio-capable client can instead launch `huntdeck-mcp` with the arguments abov
 | `huntdeck_status` | Programs and scope entries per platform, last poll |
 | `huntdeck_invites` | Private programs you were invited to (`platform`, `sort`, `limit`, `offset`) |
 | `huntdeck_programs` | Search programs (`q`, `platform`, `state`, `bounty`, `sort`, `limit`, `offset`) |
-| `huntdeck_program` | One program in full, by `platform` and `handle`, `parts` picks the projection (default `facts,brief,rules`; `scope_limit`/`scope_offset` page the scope: a full program with 5,000 disclosures is a megabyte); includes deterministic `testability` Go/No-Go pre-flight fields (`artex_ready`, `authorized_roots`, `staging_only_scope`, `verified_payout_90d`, `zero_valid_history`, `captcha_or_bot_block`) |
+| `huntdeck_program` | One program in full, by `platform` and `handle`, `parts` picks the projection (default `facts,brief,rules`; `scope_limit`/`scope_offset` page the scope: a full program with 5,000 disclosures is a megabyte); includes deterministic `testability` Go/No-Go pre-flight fields (`artex_ready`, `authorized_roots` for wildcard suffixes only, `authorized_hosts_and_paths` for exact host/path scope constraints, `staging_only_scope`, `verified_payout_90d`, `zero_valid_history`, `captcha_or_bot_block`) |
 | `huntdeck_programs_csv` | The matching programs as CSV text, every column |
 | `huntdeck_targets` | In-scope targets (`kind`, `platform`, `q`, `scope`, `bounty`, `added`, `tag`, `sort`, `limit`, `offset`) |
 | `huntdeck_match` | Which programs list a host, IP or URL in scope |
@@ -71,7 +71,7 @@ A stdio-capable client can instead launch `huntdeck-mcp` with the arguments abov
 | `huntdeck_reports_analytics` | Analytics across your own reports: acceptance/duplicate rates, monthly earnings and triage times (`range`, `from`, `to`) |
 | `huntdeck_scope_text` | A program's scope entries as plain text, one per line |
 | `huntdeck_export` | The scope as a Burp, ZAP or Caido import file (the body to save) |
-| `huntdeck_queue` | Relative target priority (v7 testability-first and ARTEX execution readiness) with filtered pagination (`program=platform/handle`, `platform`, `kind`, `added`, `paying`, `bounty`, `ready`, `artex`, `one`, `scanned`, `limit`, `offset`) and optional `explain`; each row includes `artex_ready`, plus evidence/coverage status, not an earnings forecast |
+| `huntdeck_queue` | Relative target priority (v8 testability-first and strict ARTEX execution readiness) with filtered pagination (`program=platform/handle`, `platform`, `kind`, `added`, `paying`, `bounty`, `ready`, `artex`, `one`, `scanned`, `limit`, `offset`) and optional `explain`; each row includes `artex_ready` (hard-gated on verified 90d payouts, production non-staging HTTP/API surface excluding downloads/binaries, and no CAPTCHA/OTP), plus evidence/coverage status, not an earnings forecast |
 | `huntdeck_board` | The Hunt board in one answer: totals, this week's churn, reopened and paused programs, top hunts |
 | `huntdeck_stats` | Program public stats and currency totals (`q`, `platform`, `bounty`, `sort`, `limit`, `offset`) |
 | `huntdeck_platform_stats` | Platform-level totals and 12-month time series (`platform`, `visibility`, `q`, `bounty`, `sort`, `rev`, `limit`, `offset`) |
