@@ -100,7 +100,7 @@ func (s *Store) queuePrograms(ctx context.Context, now time.Time, reader queueRe
  COALESCE(pa.paid_n,0),COALESCE(rb.resolved_90d,0)+COALESCE(d90.n,0),COALESCE(pa.shown_bounty,0)+COALESCE(rb.shown_bounty,0),
  CASE WHEN json_valid(p.profile) THEN COALESCE(json_array_length(p.profile,'$.standards_exclusions'),0) ELSE 0 END,
  p.policy,p.profile,
- ps.captured_at,COALESCE(ps.currency,''),ps.bounties_paid,ps.bounties_paid_90d,ps.avg_bounty_low,ps.avg_bounty_high,
+ ps.captured_at,COALESCE(ps.currency,''),COALESCE(ps.rewards,''),ps.bounties_paid,ps.bounties_paid_90d,ps.avg_bounty_low,ps.avg_bounty_high,
  ps.triage_hours,ps.validation_hours,ps.first_response_hours,
  ps.reports_90d,ps.reports_7d,ps.reports_month,
  ps.hunters,ps.hackers_thanked,ps.hunters_90d,
@@ -124,7 +124,7 @@ func (s *Store) queuePrograms(ctx context.Context, now time.Time, reader queueRe
 	for rows.Next() {
 		p := new(queueProgram)
 		var rewards, detail, disclosedAt, policy, profileJSON sql.NullString
-		var startedAtStr, acceptedSinceStr, acceptedSyncedStr, statsCapturedAt, statsCurrency sql.NullString
+		var startedAtStr, acceptedSinceStr, acceptedSyncedStr, statsCapturedAt, statsCurrency, statsRewards sql.NullString
 		var score, freshWeighted, fresh, speed sql.NullFloat64
 		var paidTotal, paid90d, avgLow, avgHigh, triageHours, validationHours, firstRespHours sql.NullFloat64
 		var total, valid, r90, r7, rMonth, hunters, thanked, hunters90, rewardedRep, resolvedRep, accTotal, totalRep, knownUnique sql.NullInt64
@@ -136,7 +136,7 @@ func (s *Store) queuePrograms(ctx context.Context, now time.Time, reader queueRe
 			&p.ReqMinSignal, &p.ReqIDVerified, &p.ReqCleared, &p.ReqApplication, &p.ReqEEA, &total, &valid,
 			&startedAtStr, &acceptedSinceStr, &acceptedSyncedStr, &resolutionsSynced, &paidAccepted90d, &resolved90d, &shownBounties90d,
 			&p.StandardsExclusions, &policy, &profileJSON,
-			&statsCapturedAt, &statsCurrency, &paidTotal, &paid90d, &avgLow, &avgHigh,
+			&statsCapturedAt, &statsCurrency, &statsRewards, &paidTotal, &paid90d, &avgLow, &avgHigh,
 			&triageHours, &validationHours, &firstRespHours,
 			&r90, &r7, &rMonth, &hunters, &thanked, &hunters90,
 			&rewardedRep, &resolvedRep, &accTotal, &totalRep, &knownUnique); err != nil {
@@ -145,6 +145,9 @@ func (s *Store) queuePrograms(ctx context.Context, now time.Time, reader queueRe
 		p.ProgramPays = p.OffersBounty
 		p.ProgramValue, p.ProgramKnown = queueQuality(detail.String, score, freshWeighted, fresh)
 		_ = json.Unmarshal([]byte(rewards.String), &p.Rewards)
+		if len(p.Rewards) == 0 && statsRewards.String != "" {
+			_ = json.Unmarshal([]byte(statsRewards.String), &p.Rewards)
+		}
 
 		cred := credAggs[p.ProgramID]
 		offeredCreds := cred.offered || profileOffersCreds(profileJSON.String)

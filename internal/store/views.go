@@ -92,6 +92,7 @@ type EntryView struct {
 	Identifier        string
 	BountyEligible    bool
 	MaxSeverity       string
+	RewardTier        string
 	Instruction       string
 	FirstSeenAt       time.Time
 	RemovedAt         *time.Time
@@ -149,7 +150,7 @@ func (s *Store) Program(ctx context.Context, platformName, handle string) (*Prog
 
 	rows, err := s.db.R.QueryContext(ctx, `
 		SELECT e.id, e.entry_key, e.in_scope, e.asset_type, e.platform_asset_type, e.identifier, e.bounty_eligible, e.max_severity,
-			e.instruction, e.first_seen_at, e.removed_at, e.added_at, e.platform_created_at IS NOT NULL, e.added_bound,
+			e.reward_tier, e.instruction, e.first_seen_at, e.removed_at, e.added_at, e.platform_created_at IS NOT NULL, e.added_bound,
 			e.cvss_confidentiality, e.cvss_integrity, e.cvss_availability, t.kind, t.value, t.host, t.apex
 		FROM scope_entries e LEFT JOIN scope_targets t ON t.scope_entry_id = e.id
 		WHERE e.program_id = ?
@@ -163,7 +164,7 @@ func (s *Store) Program(ctx context.Context, platformName, handle string) (*Prog
 		var first string
 		var rem, added, kind, value, host, apex sql.NullString
 		if err := rows.Scan(&e.ID, &e.Key, &e.InScope, &e.AssetType, &e.PlatformAssetType, &e.Identifier, &e.BountyEligible,
-			&e.MaxSeverity, &e.Instruction, &first, &rem, &added, &e.AddedByPlatform, &e.AddedBound,
+			&e.MaxSeverity, &e.RewardTier, &e.Instruction, &first, &rem, &added, &e.AddedByPlatform, &e.AddedBound,
 			&e.CVSS.Confidentiality, &e.CVSS.Integrity, &e.CVSS.Availability, &kind, &value, &host, &apex); err != nil {
 			return nil, err
 		}
@@ -361,13 +362,15 @@ func (s *Store) Program(ctx context.Context, platformName, handle string) (*Prog
 	fortress := false
 	if d.PublicStats != nil {
 		ps := d.PublicStats
-		validSat := validSaturationCountPtrs(ps.RewardedReports, ps.ResolvedReports, ps.AcceptedReports, ps.KnownIssuesUnique)
-		hc := maxIntPtr(ps.Hunters, ps.HackersThanked, ps.Hunters90d)
-		r90 := reports90dFromPtrs(ps.ReportsLast90d, ps.ReportsLast7d, ps.ReportsThisMonth)
-		fortress = isFortress(d.Private, validSat, hc, r90, d.EffectiveInScope, ps.BountiesPaid, ps.Currency)
-		statsFresh := !ps.CapturedAt.IsZero() && !ps.CapturedAt.After(now) && now.Sub(ps.CapturedAt) <= 7*24*time.Hour
-		if statsFresh && ps.BountiesPaidLast90d != nil && finiteQueueValue(*ps.BountiesPaidLast90d) && *ps.BountiesPaidLast90d > 0 {
-			d.VerifiedPayout90d = true
+		statsFresh := !ps.CapturedAt.IsZero() && !ps.CapturedAt.After(now) && !ps.CapturedAt.Before(now.AddDate(0, 0, -7))
+		if statsFresh {
+			validSat := validSaturationCountPtrs(ps.RewardedReports, ps.ResolvedReports, ps.AcceptedReports, ps.KnownIssuesUnique)
+			hc := maxIntPtr(ps.Hunters, ps.HackersThanked, ps.Hunters90d)
+			r90 := reports90dFromPtrs(ps.ReportsLast90d, ps.ReportsLast7d, ps.ReportsThisMonth)
+			fortress = isFortress(d.Private, validSat, hc, r90, d.EffectiveInScope, ps.BountiesPaid, ps.Currency)
+			if ps.BountiesPaidLast90d != nil && finiteQueueValue(*ps.BountiesPaidLast90d) && *ps.BountiesPaidLast90d > 0 {
+				d.VerifiedPayout90d = true
+			}
 		}
 	}
 	if !d.VerifiedPayout90d {
@@ -410,7 +413,43 @@ func (s *Store) Program(ctx context.Context, platformName, handle string) (*Prog
 		d.ZeroValidHistory = usValid.Int64 == 0
 	}
 
-	hardReqUnmet := d.Requirements.Cleared || d.Requirements.Application || d.Requirements.EEA
+	researcherStats, err := readQueueResearcherStats(ctx, s.db.R)
+	if err != nil {
+		return nil, err
+	}
+	var reportQuotaExhausted, idVerifiedMet, idVerifiedUnmet, signalMet, signalUnmet bool
+	if rs, ok := researcherStats[d.Platform]; ok {
+		if rs.RemainingReports != nil && *rs.RemainingReports <= 0 {
+			reportQuotaExhausted = true
+		}
+		if d.Requirements.IDVerified && rs.Verified != nil {
+			if *rs.Verified {
+				idVerifiedMet = true
+			} else {
+				idVerifiedUnmet = true
+			}
+		}
+		if d.Requirements.MinSignal != nil && *d.Requirements.MinSignal > 0 && finiteQueueValue(*d.Requirements.MinSignal) {
+			if rs.SubjectToSignalReq != nil && !*rs.SubjectToSignalReq {
+				signalMet = true
+			} else {
+				var sig *float64
+				if rs.PastYear.Signal != nil {
+					sig = rs.PastYear.Signal
+				} else if rs.AllTime.Signal != nil {
+					sig = rs.AllTime.Signal
+				}
+				if sig != nil && finiteQueueValue(*sig) {
+					if *sig >= *d.Requirements.MinSignal {
+						signalMet = true
+					} else {
+						signalUnmet = true
+					}
+				}
+			}
+		}
+	}
+	hardReqUnmet := d.Requirements.Cleared || d.Requirements.Application || d.Requirements.EEA || idVerifiedUnmet || signalUnmet || reportQuotaExhausted
 	topTableUSD, tableKnown := rewardTableTopUSD(rewardRows, d.Currency)
 	d.Testability = testability.Assess(testability.ProgramInput{
 		Platform:             d.Platform,
@@ -427,7 +466,9 @@ func (s *Store) Program(ctx context.Context, platformName, handle string) (*Prog
 		Fortress:             fortress,
 		HardReqUnmet:         hardReqUnmet,
 	})
-	d.ArtexReady, err = s.programDetailArtexReady(ctx, &d, rewardRows, testingKnown, heldCreds, offeredCreds, fortress, wildcardRules, knownOldApex, earliestApex, cutoff90d, now)
+	d.ArtexReady, err = s.programDetailArtexReady(ctx, &d, rewardRows, testingKnown, heldCreds, offeredCreds, fortress,
+		reportQuotaExhausted, idVerifiedMet, idVerifiedUnmet, signalMet, signalUnmet,
+		wildcardRules, knownOldApex, earliestApex, cutoff90d, now)
 	if err != nil {
 		return nil, err
 	}
@@ -490,13 +531,14 @@ func (s *Store) programDetailArtexReady(
 	heldCreds int,
 	offeredCreds bool,
 	fortress bool,
+	reportQuotaExhausted, idVerifiedMet, idVerifiedUnmet, signalMet, signalUnmet bool,
 	wildcardRules []wildcardRule,
 	knownOldApex map[string]bool,
 	earliestApex map[string]time.Time,
 	cutoff90d, now time.Time,
 ) (bool, error) {
-	// Fast exit: closed, paused, ignored, pending invite, or unknown state can never be ARTEX-ready.
-	if d.Ignored || d.InvitePending || d.State != platform.StateOpen || d.ScopeUnavailableAt != nil {
+	// Fast exit: removed, closed, paused, ignored, pending invite, or unknown state can never be ARTEX-ready.
+	if d.RemovedAt != nil || d.Ignored || d.InvitePending || d.State != platform.StateOpen || d.ScopeUnavailableAt != nil {
 		return false, nil
 	}
 	var reqMinSignal float64
@@ -619,41 +661,11 @@ func (s *Store) programDetailArtexReady(
 		qp.ValidReports = 0
 	}
 
-	researcherStats, err := readQueueResearcherStats(ctx, s.db.R)
-	if err != nil {
-		return false, err
-	}
-	if rs, ok := researcherStats[d.Platform]; ok {
-		if rs.RemainingReports != nil && *rs.RemainingReports <= 0 {
-			qp.ReportQuotaExhausted = true
-		}
-		if qp.ReqIDVerified && rs.Verified != nil {
-			if *rs.Verified {
-				qp.IDVerifiedMet = true
-			} else {
-				qp.IDVerifiedUnmet = true
-			}
-		}
-		if qp.ReqMinSignal > 0 && finiteQueueValue(qp.ReqMinSignal) {
-			if rs.SubjectToSignalReq != nil && !*rs.SubjectToSignalReq {
-				qp.SignalMet = true
-			} else {
-				var sig *float64
-				if rs.PastYear.Signal != nil {
-					sig = rs.PastYear.Signal
-				} else if rs.AllTime.Signal != nil {
-					sig = rs.AllTime.Signal
-				}
-				if sig != nil && finiteQueueValue(*sig) {
-					if *sig >= qp.ReqMinSignal {
-						qp.SignalMet = true
-					} else {
-						qp.SignalUnmet = true
-					}
-				}
-			}
-		}
-	}
+	qp.ReportQuotaExhausted = reportQuotaExhausted
+	qp.IDVerifiedMet = idVerifiedMet
+	qp.IDVerifiedUnmet = idVerifiedUnmet
+	qp.SignalMet = signalMet
+	qp.SignalUnmet = signalUnmet
 
 	type groupedTarget struct {
 		kind, value, apex string
@@ -671,6 +683,7 @@ func (s *Store) programDetailArtexReady(
 		ev := queueScopeEvidence{
 			Identifier:  e.Identifier,
 			Severity:    e.MaxSeverity,
+			RewardTier:  e.RewardTier,
 			Bounty:      e.BountyEligible,
 			Instruction: e.Instruction,
 		}

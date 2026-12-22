@@ -104,6 +104,7 @@ func TestV7QueueArtexFilterMaterialisedAndFresh(t *testing.T) {
 	}
 
 	// Materialised path.
+	now = q.s.Now()
 	if err := q.s.RefreshHuntQueue(q.ctx, now); err != nil {
 		t.Fatal(err)
 	}
@@ -573,6 +574,61 @@ func TestV8ProgramDetailArtexReadyParityWithQueue(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// Seed a multi-tier Bugcrowd program whose API entry has empty max_severity
+	// and matches only via scope_entries.reward_tier (regression for v2.10.2 parity).
+	if err := q.s.Write(q.ctx, func(tx *Tx) error {
+		tieredID, err := tx.UpsertProgram(q.ctx, "bugcrowd", platform.Program{
+			Handle: "tiered-bc", Name: "Tiered Bugcrowd", State: platform.StateOpen, OffersBounty: true, Currency: "USD",
+			Policy: "Self-register a free account to test.",
+		})
+		if err != nil {
+			return err
+		}
+		eid, err := tx.InsertEntry(q.ctx, tieredID, "tier-api", "bc", platform.ScopeEntry{
+			Identifier: "https://api.tiered.example/", AssetType: scope.AssetAPI, InScope: true, BountyEligible: true,
+			RewardTier: "In Scope - Secondary", CreatedAt: &now,
+		}, false)
+		if err != nil {
+			return err
+		}
+		if err := tx.ReplaceTargets(q.ctx, eid, []scope.Target{{Kind: scope.KindDomain, Value: "api.tiered.example", Host: "api.tiered.example", Apex: "tiered.example"}}); err != nil {
+			return err
+		}
+		if err := tx.SetEntryRewardTiers(q.ctx, tieredID, map[string]string{"tier-api": "In Scope - Secondary"}); err != nil {
+			return err
+		}
+		if err := tx.SetRewards(q.ctx, tieredID, []platform.RewardRow{
+			{
+				Scope:    "In Scope - Primary",
+				Low:      platform.RewardRange{Min: 100, Max: 250},
+				Medium:   platform.RewardRange{Min: 500, Max: 750},
+				High:     platform.RewardRange{Min: 1500, Max: 3000},
+				Critical: platform.RewardRange{Min: 6000, Max: 50000},
+			},
+			{
+				Scope:    "In Scope - Secondary",
+				Low:      platform.RewardRange{Min: 100, Max: 250},
+				Medium:   platform.RewardRange{Min: 500, Max: 750},
+				High:     platform.RewardRange{Min: 1500, Max: 3000},
+				Critical: platform.RewardRange{Min: 3500, Max: 10000},
+			},
+		}); err != nil {
+			return err
+		}
+		paid90 := 9200.0
+		if err := tx.RecordProgramStats(q.ctx, tieredID, platform.ProgramStats{
+			Currency:            "USD",
+			BountiesPaidLast90d: &paid90,
+		}); err != nil {
+			return err
+		}
+		_, err = tx.tx.ExecContext(q.ctx, `INSERT INTO target_scores(program_id,kind,value,apex,bounty,added_at,score,reasons) VALUES(?,?,?,?,1,?,80,'[]')`,
+			tieredID, scope.KindDomain, "api.tiered.example", "tiered.example", ts(now))
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	now = q.s.Now()
 	if err := q.s.RefreshHuntQueue(q.ctx, now); err != nil {
 		t.Fatal(err)
 	}
@@ -581,8 +637,9 @@ func TestV8ProgramDetailArtexReadyParityWithQueue(t *testing.T) {
 		want             bool
 	}{
 		{"hackerone", "acme", true},
-		{"bugcrowd", "initech", false}, // verified_payout_90d=false must fail BOTH detail and queue
-		{"hackerone", "globex", false}, // .xpi download only must fail BOTH detail and queue
+		{"bugcrowd", "tiered-bc", true}, // multi-tier Bugcrowd program must match via EntryView.RewardTier
+		{"bugcrowd", "initech", false},  // verified_payout_90d=false must fail BOTH detail and queue
+		{"hackerone", "globex", false},  // .xpi download only must fail BOTH detail and queue
 	} {
 		rows, _, err := q.s.HuntQueueTop(q.ctx, QueueFilter{Program: tc.platform + "/" + tc.handle, Artex: true}, 10, 0)
 		if err != nil {

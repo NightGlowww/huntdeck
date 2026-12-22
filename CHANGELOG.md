@@ -8,6 +8,14 @@ start) stay compatible within a major version.
 
 ## [Unreleased]
 
+## [2.10.2] - 2026-12-23
+
+### Fixed
+
+- **Tiered-Reward `ProgramDetail.ArtexReady` Parity (`internal/store/views.go`, `internal/store/queue_programs.go`, SEC-432)**:
+  - `EntryView` now loads `scope_entries.reward_tier` and passes it into `queueScopeEvidence.RewardTier`, restoring `ProgramDetail.ArtexReady` parity with `HuntQueueTop(Artex: true)` on multi-tier reward tables (e.g., Bugcrowd programs with named scope tiers).
+  - Aligned `views.go` `fortress` / `VerifiedPayout90d` evaluation behind the 7-day `statsFresh` window, added `d.RemovedAt != nil` to the `programDetailArtexReady` fast exit, moved `readQueueResearcherStats` ahead of `testability.Assess` so `hardReqUnmet` includes researcher standing (`id_verified`, `min_signal`, report quota) identically to `queue_programs.go`, and added a `ps.rewards` fallback in `queue_programs.go` when `programs.rewards` is empty.
+
 ## [2.10.1] - 2026-12-23
 
 ### Added
@@ -1065,7 +1073,8 @@ The first public release.
   it begins with months of history for the public programs
   (`HUNTDECK_SEED_URL=off` to start empty).
 
-[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.10.1...HEAD
+[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.10.2...HEAD
+[2.10.2]: https://github.com/NightGlowww/huntdeck/compare/v2.10.1...v2.10.2
 [2.10.1]: https://github.com/NightGlowww/huntdeck/compare/v2.10.0...v2.10.1
 [2.10.0]: https://github.com/NightGlowww/huntdeck/compare/v2.9.0...v2.10.0
 [2.9.0]: https://github.com/NightGlowww/huntdeck/compare/v2.8.4...v2.9.0
