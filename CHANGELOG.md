@@ -8,37 +8,67 @@ start) stay compatible within a major version.
 
 ## [Unreleased]
 
+## [2.8.3] - 2026-12-22
+
+### Changed
+
+- **Full-Site UI & UX Polish (SEC-425)**:
+  - Unified global keyboard shortcuts in `keys.js` (`.kb-help`), removing the duplicate `.keyhelp` dialog from `app.js` and `02-shell.css`, resolving the `g s` conflict in favor of `/stats`, and adding `g q`, `g r`, `g e`, `g a`, and `g ,`.
+  - `.flash.note` info banner styling in `09-forms.css`; polished `/login` (`100dvh`, safe-area padding, focus/error states), global shell scrollbars, focus rings, sticky headers, and mobile tap targets.
+  - Inline copy buttons on `/targets`, `/match`, and program Scope tabs; empty/unqueried state with example patterns on `/match`; `role="status" aria-live="polite"` on `/reports` active filter count; sticky desktop sidebars on report details (`.rdetail > .rside`) and notification previews (`.fgrid > .cpreview`); `data-busy` saving feedback on program notes; clear-search link and severity left-accent borders on `/logs`.
+  - Tightened `tabular-nums` alignment, mobile tab scrolling, policy prose readability, and Mail split-pane/stepper/metadata responsiveness across `12-board.css`, `15-programs.css`, `18-program.css`, `20-lists.css`, `21-system.css`, `24-browser.css`, `25-accounts.css`, `27-mcp.css`, `28-logs.css`, `30-notes.css`, `32-reports.css`, `33-mail.css`, `34-credentials.css`, and `34-decisions.css`.
+
+### Fixed
+
+- **UI, Heading Hierarchy, Layout & i18n Fixes (SEC-425)**:
+  - Missing `.i` base class on the alert icon SVG in `error.html` so 404/500 pages render cleanly.
+  - Duplicate `<h1>` headings on `/queue`, `/stats`, `/reports`, `/reports/analytics`, `/standing`, `/email`, `/email/stats`, `/email/setup`, `/email/{id}`, `/reports/{id}`, and read-only tour pages via `.tb-name` / breadcrumb trails in `topbar-title`.
+  - Untranslated labels in `match.html` (`.Via.Kind`), `partials/program-email.html` (`.NLSegments`), `partials/mail-message.html` (plurals), `queue.html` (`.qblocked` kind), and `owntour.html` (figcaption), plus `ClearURL` reset links on list empty states when only `q` is set.
+  - Settings › Polling grid squeeze at `900–1320px`, missing space in `/queue`'s `Updated` badge, `4px` vertical offset between `/programs` row action icons, and an invalid `<form>` nested inside `<p class="panel-foot">` on `report.html`.
+
+## [2.8.2] - 2026-12-20
+
+### Fixed
+
+- **Plain SemVer Release Versioning (`scripts/version.sh`, SEC-393)**: Derive the next patch version (`vMAJOR.MINOR.PATCH`) on clean builds ahead of a Git tag instead of emitting `-dev.N+SHA` suffixes, keeping diagnostic suffixes only on dirty local working trees.
+
+## [2.8.1] - 2026-12-20
+
 ### Added
 
 - **Testability Pre-Flight Engine (`internal/testability`) & `ready` Queue Filter (`0104_hunt_queue_ready.sql`)**:
-  - Added deterministic Go/No-Go policy assessment (`AccountAccess`, `TwoAccountReady`, `Verdict`, `Ready`), `EffectiveInScope` surface deduplication, regional-shard/rich-business-surface classifiers, and hunter auth/API profile classification.
-  - Added the `ready` filter across the CLI (`huntdeck queue --ready`), REST API (`/api/v1/queue?ready=1` and `ready` row field), MCP (`huntdeck_queue` `ready` argument), and Web UI (**Ready to test** chip), filtering out blocked, friction-heavy, and regional-shard targets without ever falling back to unfiltered rows when empty.
-  - Exposed `testability` (including `effective_in_scope` and `new_roots_90d`) on `/api/v1/programs/{platform}/{handle}` and `/api/v2/programs/{platform}/{handle}`.
+  - Deterministic Go/No-Go policy assessment (`AccountAccess`, `TwoAccountReady`, `Verdict`, `Ready`), `EffectiveInScope` surface deduplication, regional-shard/rich-business-surface classifiers, and hunter auth/API profile classification.
+  - `ready` filter across the CLI (`huntdeck queue --ready`), REST API (`/api/v1/queue?ready=1` and `ready` row field), MCP (`huntdeck_queue` `ready` argument), and Web UI (**Ready to test** chip), filtering out blocked, friction-heavy, and regional-shard targets without ever falling back to unfiltered rows when empty.
+  - `testability` (including `effective_in_scope` and `new_roots_90d`) on `/api/v1/programs/{platform}/{handle}` and `/api/v2/programs/{platform}/{handle}`.
+- **Settings 2FA OTP Widget, QR/URL Parser, Encrypted Account Notes & Browser Clipboard**:
+  - Live 6-digit OTP widget, `otpauth://` QR/URL parser, encrypted account backup notes, and bidirectional login-browser clipboard sync in Settings › Accounts and Browser.
 - **USD Earnings & Award-Day FX Conversion (`internal/fx`, `HUNTDECK_EXCHANGE_RATES`)**:
   - Convert report payments in non-USD currencies to US dollars using the European Central Bank's daily reference rates (`amount_usd` in `/api/v1/reports` and `/api/v1/reports/{id}`), showing original amounts beside USD on report pages and Analytics (disable with `HUNTDECK_EXCHANGE_RATES=false` or in Settings).
 - **Manual Payments on Synced Reports (`by_hand`)**:
   - Allow adding off-platform or make-it-right payments from a synced report's **Edit** form; syncs keep them and the API flags them with `by_hand`.
 - **HackenProof Manual Reports**:
-  - Added **HackenProof** to the **Add a report** platform list.
+  - **HackenProof** in the **Add a report** platform list.
 - **Duplicates & Their Originals (`/reports`, `/reports/analytics`, `/api/v1/reports`)**:
   - Show original-report details on duplicate report pages and in the reports API (`duplicate_of`, `duplicate_of_url`, `duplicate_of_report_id`, `original_severity`, `original_severity_source`, `original_cvss`, `original_submitted_at`, `days_behind`, `original_state`, `original_bounty`, `original_bounty_currency`, `original_title`, `original_vrt`, `original_target`, `original_versus`), using HackerOne GraphQL `"Duplicate of"` lookups, Bugcrowd activity-feed and VRT defaults, Intigriti duplicate IDs, and full details from your own original reports; existing duplicates re-sync once over subsequent polls.
-  - Added the **Duplicate** status filter in Reports (`status=duplicate`) and the **Duplicates and their originals** breakdown panel in Analytics (`duplicate_originals`).
+  - **Duplicate** status filter in Reports (`status=duplicate`) and **Duplicates and their originals** breakdown panel in Analytics (`duplicate_originals`).
 - **Bugcrowd Submitted VRT Tracking (`submitted_vrt`, `vrt`, `vrt_change`)**:
   - Recover the submitted VRT entry from Bugcrowd report revisions when triage changed it, exposing `submitted_vrt`, `vrt`, `submitted_vrt_severity`, `vrt_severity`, and `vrt_change` on report pages and in the API.
 - **Reports On-Demand Sync & Analytics Per-Report Tile**:
-  - Added **Update all** on Reports (`POST /reports/update`, `POST /api/v1/poll/{platform}?mode=reports`) to check the platforms of the reports in view immediately.
-  - Added the **Per report** tile on Analytics (`earned_per_report` and `earned_per_non_duplicate`) and reordered total tiles for tablet and phone layouts.
+  - **Update all** on Reports (`POST /reports/update`, `POST /api/v1/poll/{platform}?mode=reports`) to check the platforms of the reports in view immediately.
+  - **Per report** tile on Analytics (`earned_per_report` and `earned_per_non_duplicate`) and reordered total tiles for tablet and phone layouts.
 - **Optional Cloudflare Turnstile Pre-Clearance (`HUNTDECK_TURNSTILE_SITEKEY`)**:
   - Support optional Turnstile pre-clearance (off unless configured) when an instance's API sits behind Turnstile.
 - **CyberBay Platform Support (`platform/cyberbay`, `CB_*`, `cb`)**:
-  - Added full CyberBay platform integration across programs, scope, invites (`participate`), terms/rules acceptance, researcher standing, program stats, and own reports/payout transactions, with direct/TOTP/browser login (`community.cyberbay.tech`) or `CB_TOKEN` (`accessToken` / `Cookie`), `cb` CLI/URL alias, Settings › Accounts, OpenAPI, MCP tools, and Chinese i18n.
+  - Full CyberBay platform integration across programs, scope, invites (`participate`), terms/rules acceptance, researcher standing, program stats, and own reports/payout transactions, with direct/TOTP/browser login (`community.cyberbay.tech`) or `CB_TOKEN` (`accessToken` / `Cookie`), `cb` CLI/URL alias, Settings › Accounts, OpenAPI, MCP tools, and Chinese i18n.
 
 ### Changed
 
+- **Program-Diverse Curated Queue Default (SEC-391)**:
+  - Defaulted HuntQueue to curated shortlist mode (`one=1`, one top target per program) while keeping the full target stream accessible (`one=0`), with the Today's Hunt List hero, shortlist counters, timestamps, and top-recommendation highlight.
 - **HuntScore & HuntQueue v5 (`huntscore-v5`, `huntqueue-v5`)**:
   - Rebalanced HuntQueue weights to prioritize testability (`Readiness 22%`, `Duplicates 20%`, `Quality 18%`, `Money 14%`, `Freshness 11%`, `Surface 9%`, `Speed 6%`), added the `auth_testing_banned` gate (exempting `source` and `smart_contract`), added `huntqueue.IsReady`, discounted regional shards and wildcard-covered duplicates, boosted rich business surfaces and new roots, and added hunter archetype fit.
   - Hardened HuntScore against stale inflated `StatsTopBounty` ceilings (`topMetric`), repetitive regional shard surface inflation (`EffectiveInScope`), low-acceptance-yield traps, mature public fortresses, paused/`<= $100` USD caps, and `$100k/$250` headline skew; shifted payout weights to `top 0.15 / paid90 0.45 / avg 0.40`; updated `queueReward` to prefer observed `AvgBounty` in USD when `maxCap >= 3`.
-  - Updated `huntdeck serve` to check `LatestScoreRun` and immediately refresh both HuntScore and HuntQueue when the stored model revision lags `huntscore.ModelVersion`.
+  - `huntdeck serve` now checks `LatestScoreRun` and immediately refreshes both HuntScore and HuntQueue when the stored model revision lags `huntscore.ModelVersion`.
 - **Analytics Severity Agreement (`severity_agreement`)**:
   - Count `informative` closures as lowered to None (`downgraded`) regardless of their displayed severity.
   - Group `not_applicable`, `out_of_scope`, and `spam` closures separately as **Not comparable (NA/OOS)** (`severity_agreement.not_rated`, empty `severity_agreement` per report) so shares total 100% across all decided reports, and show conditional "changed, from what not known" and "unrated" rows only when present.
@@ -47,32 +77,26 @@ start) stay compatible within a major version.
   - Described the new report and analytics fields, value enums, `status=duplicate`, and `mode=reports`.
 - **Top Bar Responsive Layout (`02-shell.css`)**:
   - Narrow the search box first and drop button labels earlier so action buttons do not slide under the search bar on narrower windows.
-- **Full-Site UI & UX Polish (SEC-425)**:
-  - Unified global keyboard shortcuts in `keys.js` (`.kb-help`), removing the duplicate `.keyhelp` dialog from `app.js` and `02-shell.css`, resolving the `g s` conflict in favor of `/stats`, and adding `g q`, `g r`, `g e`, `g a`, and `g ,`.
-  - Added `.flash.note` info banner styling in `09-forms.css`; polished `/login` (`100dvh`, safe-area padding, focus/error states), global shell scrollbars, focus rings, sticky headers, and mobile tap targets.
-  - Added inline copy buttons on `/targets`, `/match`, and program Scope tabs; added a helpful empty/unqueried state with example patterns on `/match`; added `role="status" aria-live="polite"` on `/reports` active filter count; added sticky desktop sidebars on report details (`.rdetail > .rside`) and notification previews (`.fgrid > .cpreview`); added `data-busy` saving feedback on program notes; and added a clear-search link and severity left-accent borders on `/logs`.
-  - Tightened `tabular-nums` alignment, mobile tab scrolling, policy prose readability, and Mail split-pane/stepper/metadata responsiveness across `12-board.css`, `15-programs.css`, `18-program.css`, `20-lists.css`, `21-system.css`, `24-browser.css`, `25-accounts.css`, `27-mcp.css`, `28-logs.css`, `30-notes.css`, `32-reports.css`, `33-mail.css`, `34-credentials.css`, and `34-decisions.css`.
 
 ### Fixed
 
+- **Untriaged Claimed Severity Display (SEC-387)**:
+  - Render claimed severity cleanly on untriaged reports instead of mislabeling it as struck-through or unrated.
+- **Platform Login, Scope Noise & Latency (SEC-385)**:
+  - Suppressed blocking WebAuthn prompts during automated logins, added Okta `"Can't verify"` fallback handling, reduced canceled-request `499` noise, and improved `/paid` and `/healthz` latency.
 - **Plain-HTTP LAN/Tailnet Form Saves & Copy Buttons (`Referrer-Policy: same-origin`)**:
   - Switched `Referrer-Policy` from `no-referrer` to `same-origin` so browsers send `Origin` on same-origin POSTs over plain HTTP (fixing CSRF `"Sec-Fetch-Site is missing, and Origin does not match Host"` failures while still withholding referrers from external sites).
-  - Added a clipboard fallback for copy buttons over plain HTTP outside localhost, reporting `"Couldn't copy"` if the browser refuses it too.
+  - Clipboard fallback for copy buttons over plain HTTP outside localhost, reporting `"Couldn't copy"` if the browser refuses it too.
 - **Website Login & Bugcrowd Okta Passkey Handling (`browser`, `weblogin`, `bugcrowd`)**:
   - Keep pre-filled matching email inputs and clear mismatched ones instead of failing with `"the field doesn't hold what was typed"`.
   - Automatically select `"Verify with something else"` and authenticator TOTP when Bugcrowd's Okta login prompts for a passkey first, instead of timing out.
 - **GObugfree Report Sync, Scope Extraction & Rules Parsing (`platform/gobugfree`, `store`, `web`)**:
-  - Fixed GObugfree report detail sync (timeline, comments, milestones, and opt-in write-ups via `/reports/{id}` with SSR HTML fallback), structured scope target extraction, rules of engagement classification, and synced-empty report UI handling.
-- **UI, Heading Hierarchy, Layout & i18n Fixes (SEC-425)**:
-  - Added the missing `.i` base class to the alert icon SVG on `error.html` so 404/500 pages render cleanly.
-  - Eliminated duplicate `<h1>` headings on `/queue`, `/stats`, `/reports`, `/reports/analytics`, `/standing`, `/email`, `/email/stats`, `/email/setup`, `/email/{id}`, and `/reports/{id}` by adding `.tb-name` / breadcrumb trails in `topbar-title`.
-  - Fixed untranslated labels in `match.html` (`.Via.Kind`), `partials/program-email.html` (`.NLSegments`), `partials/mail-message.html` (plurals), `queue.html` (`.qblocked` kind), and `owntour.html` (figcaption); fixed `ClearURL` reset links on list empty states when only `q` is set.
-  - Fixed the Settings › Polling grid squeeze at `900–1320px`, the missing space in `/queue`'s `Updated` badge, the `4px` vertical offset between `/programs` row action icons, and an invalid `<form>` nested inside `<p class="panel-foot">` on `report.html`.
+  - GObugfree report detail sync (timeline, comments, milestones, and opt-in write-ups via `/reports/{id}` with SSR HTML fallback), structured scope target extraction, rules of engagement classification, and synced-empty report UI handling.
 
 ### Security
 
 - **Go & `x/net` Updates (`go.mod`, `Dockerfile`)**:
-  - Updated toolchain and dependency versions to Go `1.27.5` and `golang.org/x/net` `v0.64.0`.
+  - Toolchain and dependency updates to Go `1.27.5` and `golang.org/x/net` `v0.64.0`.
 
 ## [2.8.0] - 2026-12-09
 
@@ -954,7 +978,10 @@ The first public release.
   it begins with months of history for the public programs
   (`HUNTDECK_SEED_URL=off` to start empty).
 
-[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.8.0...HEAD
+[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.8.3...HEAD
+[2.8.3]: https://github.com/NightGlowww/huntdeck/compare/v2.8.2...v2.8.3
+[2.8.2]: https://github.com/NightGlowww/huntdeck/compare/v2.8.1...v2.8.2
+[2.8.1]: https://github.com/NightGlowww/huntdeck/compare/v2.8.0...v2.8.1
 [2.8.0]: https://github.com/NightGlowww/huntdeck/compare/v2.7.3...v2.8.0
 [2.7.3]: https://github.com/NightGlowww/huntdeck/compare/v2.7.2...v2.7.3
 [2.7.2]: https://github.com/NightGlowww/huntdeck/compare/v2.7.0...v2.7.2
