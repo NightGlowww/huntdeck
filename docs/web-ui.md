@@ -151,6 +151,7 @@ The number is relative priority, not an hourly-return forecast. Program value
 | Paying programs | preserve the program-level bounty filter |
 | Bounty-eligible targets | require current target-level reward eligibility |
 | Ready to test | keep only Go-ready targets without unmet account, phone/OTP, coupon, paid-plan, regional-shard or automation/AI blockers |
+| ARTEX ready | keep only execution-ready automated targets (`artex=1`: 2-account HTTP/API production scope excluding static/installer downloads and staging/testnet hosts, verified 90-day payouts, no CAPTCHA/OTP gates even with held credentials, and no 0-valid personal history) |
 | Added in 7 days | recent recorded target access/addition |
 | One per program | each program's best matching target, before pagination |
 | Already / not handed over | current scanner handoff state |
@@ -160,7 +161,7 @@ Click a target to open its exact current scope entry, retaining a return link to
 the filtered queue. **Prepare handoff** opens a project/target-scoped preview;
 opening it creates no tasks, and submission cannot silently become a global batch.
 Program pages put a compact **Before you test** summary before copy/export, with
-recorded restrictions, deterministic testability findings (`auth_testing_banned`, AI-agent bans, temporary bounty pauses, phone/OTP, manual coupon/credential requests, self-signup and sandbox/API availability) and explicit unknowns. On `/queue`, v5 renders compact status pills for each blocker and positive signal (`AI banned`, `Paused cap`, `Phone / OTP`, `Coupon / req`, `Paid plan`, `2+ creds held`, `Self-signup + API`, `Self-signup`, `New root`, `Regional shard`, `Under wildcard`, `Mature giant`, `High dup rate`, `Fits your profile`), and disables automated handoff when policy forbids automation or AI agents. On Scope, typing updates copy/download
+recorded restrictions, deterministic testability findings (`auth_testing_banned`, AI-agent bans, temporary bounty pauses, phone/OTP, manual coupon/credential requests, self-signup and sandbox/API availability) and explicit unknowns. On `/queue`, HuntQueue (v8) renders compact status pills for each blocker and positive signal (`AI banned`, `Paused cap`, `Phone / OTP`, `Coupon / req`, `Paid plan`, `CAPTCHA / bot`, `Static / blog`, `Staging / testnet` / Staging only, `WS only`, `Paid in 90d`, `Private net`, `3rd-party listing`, `2+ creds held`, `Self-signup + API`, `Self-signup`, `New root`, `Regional shard`, `Under wildcard`, `Mature giant`, `High dup rate`, `Fits your profile`, and `You: 0/N` for 0 valid history), and disables automated handoff when policy forbids automation or AI agents. On Scope, typing updates copy/download
 immediately; Enter searches the complete list. Text exports include all matches,
 independently of the HTML row limit, and copying restores its label/icons on success,
 failure and timeout.

@@ -30,7 +30,7 @@ scanner". The score itself is unchanged: scanned is not worthless.
 - The stall is visible: `StalledFor` renders on /scan and in `doctor`
   (`TestStallFor`); a backlog stuck for two hours says so.
 
-### Ranking and live eligibility (v1.11–v7)
+### Ranking and live eligibility (v1.11–v8)
 
 HuntQueue (`huntqueue-v8`) evaluates the full eligible target stream before retaining program
 representatives and additional high-priority targets. UI/API counts and rows
@@ -47,6 +47,18 @@ gate (exempting `source` and `smart_contract`). The stored factor breakdown come
 from the same Inputs and evaluation as the score. On boot, `serve.go` checks
 `LatestScoreRun` and triggers an immediate `huntscore-v8` / `huntqueue-v8` refresh
 whenever the stored score model revision lags `huntscore.ModelVersion`.
+
+Under the v8 ARTEX preflight contract, callers always select candidates through
+`artex=1` first, then validate the chosen target's concrete host and path
+against `testability.authorized_hosts_and_paths` (exact single domains such as
+`api.sub.acme.example`, path-scoped URLs such as `app.acme.example/v2`, and
+wildcards such as `*.suite.acme.example`). `testability.authorized_roots` holds
+non-shared wildcard suffixes only (e.g. `suite.acme.example`) and must never be
+equated to a single-domain target's apex. Because `authorized_hosts_and_paths`
+contains every authorized web/API entry — including static download paths such
+as `downloads.acme.example/ext/latest.xpi` — `artex=1` filtering must happen
+first, and operator preflight still checks scanned markers, hunter/asset
+competition density, and concrete two-account workflows.
 
 Guards include `TestQueueV2ImmediatelyRejectsStaleEligibility`, the queue v2 pagination/coverage and
 reward-evidence cases, and the existing handed-off marker tests. Daily ranking
@@ -199,6 +211,7 @@ finished task again (removing that skip turns it red).
 | internal/private-network addresses and third-party store/repo listings ranked like testable targets | RFC 1918/non-routable hosts and store/repo URLs got `NewRoot`, `RichBusinessSurface`, and `Ready = true` | `IsInternalOrNonRoutable` / `IsThirdPartyStoreOrRepoHost` / `IsSharedMultiTenantApex` classifiers, readiness/surface penalties, `NewRoot` & `Ready` suppression + `TestIsInternalOrNonRoutable`, `TestIsThirdPartyStoreOrRepoHost`, `TestIsSharedMultiTenantApex`, `TestV6InternalAndThirdPartyPenaltiesAndNewRootSuppression` |
 | raw-count `isFortress` and non-USD totals misclassified large/foreign programs | wide-scope or non-USD programs were flagged as fortresses while dense crowded hubs slipped through | scope-density & `USDValue`-aware `isFortress` using `validSaturationCountPtrs` + `TestV7IsFortressScopeDensityAndCurrency` |
 | CAPTCHA/bot gates, static/blog URLs, staging-only scope, WS-only endpoints, and 0-valid personal records looked ARTEX-ready | automated runs hit Turnstile/bot walls, low-value marketing paths, WS-only endpoints, or programs with 0 valid reports | `huntqueue.IsArtexReady`, migration `0105` (`artex_ready`), `artex=1` / `"ARTEX ready"` filter, `CaptchaOrBotBlock` rule in `beforeYouTest`, surface/0-valid penalties + `TestV7IsArtexReadyAllGates`, `TestV7ZeroValidDampeningAndOrdering`, `TestV7QueueArtexFilterMaterialisedAndFresh`, `TestBeforeYouTestSurfacesTestability` |
+| binary/extension downloads (including `kind="api"`), unverified 90d payouts, `reward_tier` detail-vs-queue drift, held-cred OTP/CAPTCHA bypass, and single-domain rejection from wildcard-only `authorized_roots` | static downloads like `downloads.acme.example/ext/latest.xpi` leaked into ARTEX candidates, `ProgramDetail.ArtexReady` diverged from `HuntQueueTop(Artex: true)`, held credentials bypassed OTP/CAPTCHA gates, or apex equality against `authorized_roots` falsely dropped valid single-domain targets like `api.sub.acme.example` | `IsStaticOrContentURL` handles `kind="api"` on `pathOnly` before API overrides, `huntqueue.IsArtexReady` hard-gates `VerifiedPayout90d` and rejects OTP/CAPTCHA/staging unconditionally, `EntryView` propagates `reward_tier`, `authorized_hosts_and_paths` serves primary exact host/path preflight while `authorized_roots` stays wildcard-only + `TestIsStaticOrContentURL`, `TestV8ProgramDetailArtexReadyParityWithQueue`, `TestV8KindAPIStaticDownloadExcludedFromArtexReady` |
 | server kept serving stale model scores after an upgrade | 30-minute ticker only checked `LatestScoreDay`, so a same-day upgrade (e.g. v5 → v6) waited until UTC midnight | `LatestScoreRun` check in `cmd/huntdeck/serve.go` refreshes when stored `model != huntscore.ModelVersion` + `TestLatestScoreRun` |
 | GObugfree quick poll overwrote the saved policy | the listing's one-line summary replaced the full policy fetched with the scope detail | the listing leaves `Policy` empty so the store keeps the stored one (`COALESCE(NULLIF(excluded.policy, ''), policy)`) + `internal/platform/gobugfree` tests |
 | program-page scan button widened to the program's whole backlog | a form with a program name but no reviewed targets scanned everything the program had, or another program's targets | handler requires this program, `exact=1` and named targets before any call + `TestProgramScanRefusesAnythingButTheReviewedSelection` |

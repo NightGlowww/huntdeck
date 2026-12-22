@@ -656,3 +656,141 @@ func TestV8ProgramDetailArtexReadyParityWithQueue(t *testing.T) {
 		}
 	}
 }
+
+func TestV8KindAPIStaticDownloadExcludedFromArtexReady(t *testing.T) {
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	s := newTestStore(t, func() time.Time { return now })
+	ctx := t.Context()
+
+	b5000 := 5000.0
+	paid90 := 8000.0
+	rewards := []platform.RewardRow{{
+		Scope:    "All",
+		Low:      platform.RewardRange{Min: 100, Max: 250},
+		Medium:   platform.RewardRange{Min: 500, Max: 1000},
+		High:     platform.RewardRange{Min: 1500, Max: 3000},
+		Critical: platform.RewardRange{Min: 3000, Max: 5000},
+	}}
+
+	cases := []struct {
+		handle     string
+		identifier string
+		wantStatic bool
+		wantArtex  bool
+	}{
+		{
+			handle:     "acme-api-xpi",
+			identifier: "https://api.acme.example/ext/client.xpi",
+			wantStatic: true,
+			wantArtex:  false,
+		},
+		{
+			handle:     "acme-api-v1",
+			identifier: "https://api.acme.example/v1",
+			wantStatic: false,
+			wantArtex:  true,
+		},
+	}
+
+	if err := s.Write(ctx, func(tx *Tx) error {
+		for _, tc := range cases {
+			pid, err := tx.UpsertProgram(ctx, "hackerone", platform.Program{
+				Handle: tc.handle, Name: tc.handle, State: platform.StateOpen, OffersBounty: true, Currency: "USD",
+				Policy: "Self-register a free account to test.", BountyMax: &b5000,
+			})
+			if err != nil {
+				return err
+			}
+			eid, err := tx.InsertEntry(ctx, pid, tc.identifier, "h1", platform.ScopeEntry{
+				Identifier: tc.identifier, AssetType: scope.AssetAPI, InScope: true, BountyEligible: true, CreatedAt: &now,
+			}, false)
+			if err != nil {
+				return err
+			}
+			if err := tx.ReplaceTargets(ctx, eid, []scope.Target{{
+				Kind: scope.KindURL, Value: tc.identifier, Host: "api.acme.example", Apex: "acme.example",
+			}}); err != nil {
+				return err
+			}
+			if err := tx.SetRewards(ctx, pid, rewards); err != nil {
+				return err
+			}
+			if err := tx.RecordProgramStats(ctx, pid, platform.ProgramStats{
+				Currency:            "USD",
+				BountiesPaidLast90d: &paid90,
+			}); err != nil {
+				return err
+			}
+			if _, err := tx.tx.ExecContext(ctx, `INSERT INTO target_scores(program_id,kind,value,apex,bounty,added_at,score,reasons) VALUES(?,?,?,?,1,?,80,'[]')`,
+				pid, scope.KindURL, tc.identifier, "acme.example", ts(now)); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.RefreshHuntQueue(ctx, now); err != nil {
+		t.Fatal(err)
+	}
+
+	cands, err := s.QueueCandidates(ctx, 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byHandle := map[string]QueueInput{}
+	for _, c := range cands {
+		byHandle[c.Handle] = c
+	}
+
+	for _, tc := range cases {
+		cand, ok := byHandle[tc.handle]
+		if !ok {
+			t.Fatalf("missing QueueCandidate for %s (got %+v)", tc.handle, cands)
+		}
+		if cand.StaticOrContent != tc.wantStatic {
+			t.Fatalf("%s: cand.StaticOrContent = %v, want %v", tc.handle, cand.StaticOrContent, tc.wantStatic)
+		}
+		if cand.ArtexReady != tc.wantArtex {
+			t.Fatalf("%s: cand.ArtexReady = %v, want %v", tc.handle, cand.ArtexReady, tc.wantArtex)
+		}
+		detail, err := s.Program(ctx, "hackerone", tc.handle)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if detail.ArtexReady != tc.wantArtex {
+			t.Fatalf("%s: detail.ArtexReady = %v, want %v", tc.handle, detail.ArtexReady, tc.wantArtex)
+		}
+		rows, _, err := s.HuntQueueTop(ctx, QueueFilter{Program: "hackerone/" + tc.handle, Artex: true}, 10, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantRows := 0
+		if tc.wantArtex {
+			wantRows = 1
+		}
+		if len(rows) != wantRows {
+			t.Fatalf("%s: HuntQueueTop(Artex: true) returned %d rows (%+v), want %d", tc.handle, len(rows), rows, wantRows)
+		}
+	}
+
+	// ScoreData passes scope_entries.asset_type ("api") directly to IsStaticOrContentURL.
+	sd, err := s.ScoreData(ctx, now.AddDate(0, 0, -90))
+	if err != nil {
+		t.Fatal(err)
+	}
+	byID := map[string]ScoreEntry{}
+	for _, e := range sd.Recent {
+		byID[e.Identifier] = e
+	}
+	for _, tc := range cases {
+		entry, ok := byID[tc.identifier]
+		if !ok {
+			t.Fatalf("missing ScoreData.Recent entry for %s", tc.identifier)
+		}
+		if entry.AssetType != scope.AssetAPI || entry.StaticOrContent != tc.wantStatic {
+			t.Fatalf("%s: ScoreEntry asset_type=%q static=%v, want %q/%v", tc.handle, entry.AssetType, entry.StaticOrContent, scope.AssetAPI, tc.wantStatic)
+		}
+	}
+}

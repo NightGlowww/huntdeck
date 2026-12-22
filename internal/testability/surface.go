@@ -308,12 +308,12 @@ func extractPath(value string) string {
 	return ""
 }
 
-// IsStaticOrContentURL reports whether a web/domain/wildcard scope entry points
+// IsStaticOrContentURL reports whether a web/domain/wildcard/api scope entry points
 // to static assets or brochure/content pages rather than an active application
 // or API surface.
 func IsStaticOrContentURL(kind, value string) bool {
 	switch strings.ToLower(strings.TrimSpace(kind)) {
-	case "url", "domain", "wildcard", "":
+	case "url", "domain", "wildcard", "api", "":
 	default:
 		return false
 	}

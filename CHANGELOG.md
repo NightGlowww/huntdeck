@@ -8,6 +8,21 @@ start) stay compatible within a major version.
 
 ## [Unreleased]
 
+## [2.10.3] - 2026-12-23
+
+### Changed
+
+- **v8 ARTEX Preflight Contract & Reference Sync (SEC-432)**:
+  - Synchronized Methodology templates (EN/ZH), CLI help (`huntdeck queue --artex`), MCP tool schemas (`huntdeck_program`, `huntdeck_queue`), OpenAPI 3.1 descriptions (`openapi.json`, `openapi.zh.json`), and documentation (`docs/mcp.md`, `docs/api.md`, `docs/web-ui.md`, `docs/pipeline.md`, `docs/design/strengthening.md`) to `huntscore-v8` / `huntqueue-v8`.
+  - Documented the two-step ARTEX preflight sequence: filter candidates via `artex=true` / `artex=1` first, then verify concrete host/path scope against `testability.authorized_hosts_and_paths` (such as `api.sub.acme.example`, `app.acme.example/v2`, and `*.suite.acme.example`). `testability.authorized_roots` is restricted to wildcard suffixes (such as `suite.acme.example`) and must not be equated to single-domain target apexes; operators still inspect scanned status, competition density, and two-account business workflows.
+
+### Fixed
+
+- **Static Downloads Mislabeled as `kind="api"` (`internal/testability/surface.go`, SEC-432)**:
+  - `IsStaticOrContentURL` now handles `kind="api"` alongside `url`, `domain`, `wildcard`, and empty kinds so static installer/extension downloads such as `downloads.acme.example/ext/latest.xpi` are excluded from `artex_ready` while genuine API endpoints remain eligible (`TestIsStaticOrContentURL`, `TestV8KindAPIStaticDownloadExcludedFromArtexReady`).
+- **Authorized-Roots Single-Domain Preflight Misuse (SEC-432)**:
+  - Clarified across API, MCP, OpenAPI, and pipeline docs that `authorized_hosts_and_paths` (not wildcard-only `authorized_roots`) is the primary host/path scope check after `artex=true` filtering, preventing valid single-domain targets from being falsely rejected and preventing un-filtered static download paths in `authorized_hosts_and_paths` from being selected directly.
+
 ## [2.10.2] - 2026-12-23
 
 ### Fixed
@@ -1073,7 +1088,8 @@ The first public release.
   it begins with months of history for the public programs
   (`HUNTDECK_SEED_URL=off` to start empty).
 
-[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.10.2...HEAD
+[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.10.3...HEAD
+[2.10.3]: https://github.com/NightGlowww/huntdeck/compare/v2.10.2...v2.10.3
 [2.10.2]: https://github.com/NightGlowww/huntdeck/compare/v2.10.1...v2.10.2
 [2.10.1]: https://github.com/NightGlowww/huntdeck/compare/v2.10.0...v2.10.1
 [2.10.0]: https://github.com/NightGlowww/huntdeck/compare/v2.9.0...v2.10.0

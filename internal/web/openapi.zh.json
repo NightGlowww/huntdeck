@@ -69,11 +69,11 @@
     },
     "getProgram": {
       "summary": "获取单个项目",
-      "description": "单个项目的完整信息，与项目页一致：赏金区间与狩猎评分、范围条目及其目标、公开统计（响应 / 分诊 / 发放 / 解决时间、按危害的数量、赏金表）、门槛、测试凭据与测试流量规则，以及平台对项目运营的说明。"
+      "description": "单个项目的完整信息，与项目页一致：赏金区间与狩猎评分、范围条目及其目标、公开统计（响应 / 分诊 / 发放 / 解决时间、按危害的数量、赏金表）、门槛、测试凭据与测试流量规则、确定性可测性预检字段 testability（含 artex_ready、用于精确 host/path 授权预检的 authorized_hosts_and_paths、仅用于非共享通配符后缀核对的 authorized_roots、verified_payout_90d、staging_only_scope、zero_valid_history、captcha_or_bot_block），以及平台对项目运营的说明。"
     },
     "getProgramV2": {
       "summary": "获取单个项目（每个数字带新鲜度）",
-      "description": "同「获取单个项目」，数字为对象：value、estimated、source、updated_at；另含 updated_at 与 last_synced_at。"
+      "description": "同「获取单个项目」，同样包含确定性可测性预检字段 testability（artex_ready、用于精确 host/path 授权预检的 authorized_hosts_and_paths、仅用于非共享通配符后缀核对的 authorized_roots、verified_payout_90d、staging_only_scope、zero_valid_history、captcha_or_bot_block）；数字为对象：value、estimated、source、updated_at；另含 updated_at 与 last_synced_at。"
     },
     "burpScope": {
       "summary": "Burp Suite 范围",
@@ -145,7 +145,7 @@
     },
     "queue": {
       "summary": "狩猎队列",
-      "description": "按目标是否可以今天开工以及每小时价值排序的狩猎队列。"
+      "description": "按目标是否可以今天开工以及相对价值排序的狩猎队列（huntqueue-v8 / huntscore-v8）。先按 artex=1 选出可执行候选目标池，再用项目详情的 testability.authorized_hosts_and_paths 核对具体主机与路径（不要用 authorized_roots 相等校验单域名目标），并人工复核 scanned 状态、竞争度与双账号业务路径。"
     },
     "health": {
       "summary": "健康检查",
@@ -229,7 +229,7 @@
     "q": "名称或 handle 包含该词；以 - 开头的词表示排除含它的项目（acme -staging）。",
     "range": "时间范围。",
     "ready": "1/true/yes：仅保留通过可测性预检、可直接开工的目标。",
-    "artex": "1/true/yes：仅保留 ARTEX 可直跑目标（可自动化双账号、无 CAPTCHA/OTP 阻塞、生产级 HTTP/Web/API 资产且排除预发/测试网与静态下载页、近 90 天已验证实付赏金、竞争度健康且无 0 有效历史记录）。",
+    "artex": "1/true/yes：筛选 huntqueue-v8 / huntscore-v8 的 ARTEX 可直跑候选目标池（可自动化双账号并无条件排除 CAPTCHA/机器人校验与手机号/短信验证码、生产级 HTTP/Web/API 资产且排除预发/测试网与静态下载页/仅 WS 端点、近 90 天已验证实付赏金、竞争度健康且无 0 有效个人历史）。选出候选目标后，再用项目接口 testability.authorized_hosts_and_paths 核对具体主机与路径（不要用 authorized_roots 相等校验单域名目标），并人工复核 scanned、竞争度和双账号业务路径。",
     "refresh": "即使本地缓存仍有效，也立即从平台重新读取。",
     "resumed": "暂停后在……之内重新开放。",
     "rev": "1：反转排序。",

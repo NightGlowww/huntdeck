@@ -74,7 +74,7 @@ var tools = []tool{
 	},
 	{
 		Name:        "huntdeck_program",
-		Description: "One program in full: what it pays, its numbers, its policy, deterministic testability preflight fields (including artex_ready, authorized_roots, authorized_hosts_and_paths, staging_only_scope, verified_payout_90d, zero_valid_history, captcha_or_bot_block), and its assets in scope.",
+		Description: "One program in full: what it pays, its numbers, its policy, deterministic testability preflight fields (artex_ready, authorized_hosts_and_paths for exact host/path ARTEX scope preflight after filtering candidates with huntdeck_queue(artex=true), authorized_roots for wildcard suffixes only — never use authorized_roots to reject single-domain targets, plus verified_payout_90d, staging_only_scope, zero_valid_history, captcha_or_bot_block), and its assets in scope.",
 		Schema: object(map[string]any{
 			"platform":     prop("string", "hackerone, bugcrowd, intigriti, yeswehack, vulbox, issuehunt, gobugfree, inspectiv, cyberbay, independent or custom"),
 			"handle":       prop("string", "the program's handle on its platform"),
@@ -295,7 +295,7 @@ var tools = []tool{
 	},
 	{
 		Name: "huntdeck_queue",
-		Description: "HuntQueue (v8): relative target priorities with testability-first readiness, strict ARTEX execution-readiness filtering (artex / artex_ready: verified 90d payouts, production non-staging HTTP/API excluding downloads/binaries, no CAPTCHA/OTP), eligibility, payout evidence and practical constraints, " +
+		Description: "HuntQueue (v8): relative target priorities with testability-first readiness and ARTEX execution-ready candidate pool filtering (artex=true: verified 90d payouts, production non-staging HTTP/API excluding downloads/binaries/testnet, no CAPTCHA/OTP; still inspect scanned status, competition density, and 2-account business workflow, then verify concrete host/path scope against huntdeck_program testability.authorized_hosts_and_paths), eligibility, payout evidence and practical constraints, " +
 			"with explanations, filtered pagination, ready filtering and evaluation status. Not an hourly earnings estimate or proof that requirements are met. " +
 			"Built every half hour; current eligibility is checked on reads.",
 		Schema: object(map[string]any{
@@ -304,13 +304,13 @@ var tools = []tool{
 			"program":  prop("string", "Only this program, as platform/handle"),
 			"scanned":  prop("string", "yes: already handed to the scanner; no: not handed over yet"),
 			"platform": prop("string", "Only this platform (hackerone, bugcrowd, intigriti, yeswehack, vulbox, issuehunt, gobugfree, inspectiv, cyberbay)"),
-			"kind":     prop("string", "Only this kind of asset (wildcard, domain, url, ip, cidr, android, ios)"),
+			"kind":     prop("string", "Only this kind of asset (wildcard, domain, url, api, ip, cidr, android, ios)"),
 			"added":    prop("string", "Only targets added within this many days, written 7d"),
 			"paying":   prop("boolean", "Only targets on programs that pay bounties"),
 			"bounty":   prop("boolean", "Only currently bounty-eligible targets on paying programs"),
 			"one":      prop("boolean", "One row per program, its best target only"),
 			"ready":    prop("boolean", "Only Go-ready targets without account, phone/OTP, coupon or automation blockers"),
-			"artex":    prop("boolean", "Only ARTEX execution-ready targets: 2-account HTTP/API production scope (excluding downloads/binaries/staging/testnet), verified 90d payouts, no OTP/CAPTCHA/0-valid friction"),
+			"artex":    prop("boolean", "Filter the ARTEX execution-ready candidate pool (2-account HTTP/API production scope excluding downloads/binaries/staging/testnet, verified 90d payouts, no OTP/CAPTCHA/0-valid friction); follow with huntdeck_program testability.authorized_hosts_and_paths preflight and check scanned status, competition density, and 2-account business workflow"),
 			"explain":  prop("boolean", "With true, each row carries its factor breakdown: what each input did to its score"),
 		}),
 		Call: func(ctx context.Context, s *Server, args map[string]any) (string, error) {

@@ -192,7 +192,7 @@ curl -s "http://127.0.0.1:8080/api/v1/targets?kind=wildcards&since=24h&comment=1
 
 ## Program answers
 
-`GET /api/v1/programs/{platform}/{handle}` (and `/api/v2/programs/{platform}/{handle}`) returns `rules`: what a tester must do, quoted from the policy where it states it. Both also include `testability`, the deterministic pre-flight assessment (`policy_known`, `auth_testing_banned`, `ai_agents_banned`, `policy_no_automation`, `temporary_bounty_pause`, `self_signup_mentioned`, `phone_or_otp_required`, `manual_coupon_or_request`, `paid_plan_required`, `sandbox_or_api_docs`, `account_access`, `two_account_ready`, `verdict`, `ready`, `effective_in_scope`, and `new_roots_90d`). When a model has read that policy (`huntdeck ai-extract`, or the button in Settings), the same answer carries `ai_rules` with `ai_model` and `ai_read_at`: a paraphrase to check against the quotes, never a replacement for them.
+`GET /api/v1/programs/{platform}/{handle}` (and `/api/v2/programs/{platform}/{handle}`) returns `rules`: what a tester must do, quoted from the policy where it states it. Both also include `testability`, the deterministic v8 preflight assessment (`policy_known`, `auth_testing_banned`, `ai_agents_banned`, `policy_no_automation`, `temporary_bounty_pause`, `self_signup_mentioned`, `phone_or_otp_required`, `manual_coupon_or_request`, `paid_plan_required`, `sandbox_or_api_docs`, `captcha_or_bot_block`, `account_access`, `two_account_ready`, `verdict`, `ready`, `effective_in_scope`, `new_roots_90d`, `staging_only_scope`, `verified_payout_90d`, `zero_valid_history`, `artex_ready`, `authorized_hosts_and_paths`, and `authorized_roots`). For ARTEX preflight, filter candidates via `/api/v1/queue?artex=1` first, then verify the chosen target's concrete host and path against `authorized_hosts_and_paths` (exact single domains such as `api.sub.acme.example`, path-scoped URLs such as `app.acme.example/v2`, and wildcards such as `*.suite.acme.example`); `authorized_roots` holds non-shared wildcard suffixes only (such as `suite.acme.example`), so never require a single-domain target's apex to appear in `authorized_roots`. Always run `/api/v1/queue?artex=1` before checking `authorized_hosts_and_paths`, because `authorized_hosts_and_paths` includes all authorized web/API scope entries including static download paths (such as `downloads.acme.example/ext/latest.xpi`) that ARTEX must not select directly. When a model has read that policy (`huntdeck ai-extract`, or the button in Settings), the same answer carries `ai_rules` with `ai_model` and `ai_read_at`: a paraphrase to check against the quotes, never a replacement for them.
 
 #
 
@@ -218,6 +218,7 @@ eligibility is checked again when reading rows and counts.
 ```sh
 curl -s "http://127.0.0.1:8080/api/v1/queue?limit=5&one=1"
 curl -s "http://127.0.0.1:8080/api/v1/queue?ready=1&one=1"
+curl -s "http://127.0.0.1:8080/api/v1/queue?artex=1&one=1&limit=5&explain=1"
 curl -s "http://127.0.0.1:8080/api/v1/queue?program=bugcrowd/example&scanned=no&explain=1"
 curl -s "http://127.0.0.1:8080/api/v1/queue?limit=50&offset=50"
 ```
@@ -230,12 +231,13 @@ curl -s "http://127.0.0.1:8080/api/v1/queue?limit=50&offset=50"
 | `paying` | only targets on programs that pay bounties (the existing program-level filter) |
 | `bounty` | only currently bounty-eligible targets on paying programs |
 | `ready` | only Go-ready targets without account, phone/OTP, coupon or automation blockers |
+| `artex` | only ARTEX execution-ready targets (2-account HTTP/API production scope excluding static/installer downloads and staging/testnet hosts, verified 90d payouts, no OTP/CAPTCHA/0-valid friction); verify the picked target's concrete host/path against `testability.authorized_hosts_and_paths` |
 | `one` | each program's best matching target, selected before pagination |
 | `scanned` | `yes` for already handed over, `no` for not handed over; other values return 400 |
 | `explain=1` | factor `value`, `weight`, `effect`, `known` and optional `samples`; public-factor samples count comparison programs, personal samples count reports |
 
-`paying`, `bounty`, `ready` and `one` accept `1`, `true` or `yes`. Rows include `name`, `platform`,
-`handle`, `kind`, `value`, `ready`, bounded `score` and explanations. `computed_at` dates the
+`paying`, `bounty`, `ready`, `artex` and `one` accept `1`, `true` or `yes`. Rows include `name`, `platform`,
+`handle`, `kind`, `value`, `ready`, `artex_ready`, bounded `score` and explanations. `computed_at` dates the
 saved score; `total`, `limit`, `offset` and `has_more` describe the filtered list.
 All factor effects multiply back to `score / 100` (within rounding); personal
 history is a separate multiplier, not an extra percentage of the six weights.

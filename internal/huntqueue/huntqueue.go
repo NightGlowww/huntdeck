@@ -130,7 +130,7 @@ type Inputs struct {
 	InternalNetwork       bool
 	ThirdPartySurface     bool
 
-	// v7 execution-readiness, surface quality, and payout verification inputs.
+	// v7/v8 execution-readiness, surface quality, and payout verification inputs.
 	CaptchaOrBotBlock  bool
 	StaticOrContent    bool
 	StagingOrTestnet   bool

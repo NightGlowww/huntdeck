@@ -61,7 +61,7 @@ func TestQueueAPIAppliesTheChips(t *testing.T) {
 			t.Errorf("artex=1 returned row %s/%s %s with artex_ready=false", row.Platform, row.Handle, row.Value)
 		}
 	}
-	// Programs API (v1 and v2) exposes v7 testability fields and never emits null for authorized_roots.
+	// Programs API (v1 and v2) exposes v8 testability fields and never emits null for authorized_roots or authorized_hosts_and_paths.
 	for _, path := range []string{"/api/v1/programs/fake/acme", "/api/v2/programs/fake/acme"} {
 		prRes, prBody := e.do(e.client(), http.MethodGet, path, nil, nil)
 		if prRes.StatusCode != http.StatusOK {

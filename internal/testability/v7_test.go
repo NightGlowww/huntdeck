@@ -364,8 +364,15 @@ func TestIsStaticOrContentURL(t *testing.T) {
 		{"query string only path not flagged", "url", "https://example.com?redirect=/blog", false},
 		{"plain marketing root not flagged", "url", "https://www.example.com/", false},
 
+		// API kind follows the same binary-extension, API-token, and static-host/path rules
+		{"api kind binary extension xpi", "api", "https://api.example.com/ext/addon.xpi", true},
+		{"api kind downloads host releases path", "api", "https://downloads.example.com/releases/latest", true},
+		{"api kind blog host news path", "api", "https://blog.example.com/news", true},
+		{"api kind api host root", "api", "https://api.example.com", false},
+		{"api kind api host v1 downloads", "api", "https://api.example.com/v1/downloads", false},
+		{"api kind portal graphql path", "api", "https://portal.example.com/graphql", false},
+
 		// Non-web kinds never flagged
-		{"api kind excluded", "api", "https://blog.example.com/news", false},
 		{"android kind excluded", "android", "com.example.blog", false},
 		{"ios kind excluded", "ios", "com.example.news", false},
 		{"source kind excluded", "source", "https://example.com/blog", false},
@@ -482,6 +489,11 @@ func TestIsHTTPWebOrAPISurfaceAndRichSurfaceV7(t *testing.T) {
 		{"domain public", "domain", "app.example.com", "", true},
 		{"url public", "url", "https://api.example.com/v1", "", true},
 		{"api kind public", "api", "api.example.net", "", true},
+		{"api kind api host root", "api", "https://api.example.com", "", true},
+		{"api kind api host v1 downloads", "api", "https://api.example.com/v1/downloads", "", true},
+		{"api kind portal graphql path", "api", "https://portal.example.com/graphql", "", true},
+		{"api kind binary extension xpi excluded", "api", "https://api.example.com/ext/addon.xpi", "", false},
+		{"api kind downloads host releases path excluded", "api", "https://downloads.example.com/releases/latest", "", false},
 		{"api host with blog path stays http api", "url", "https://api.example.com/v1/blog", "", true},
 		{"internal excluded", "url", "https://api.internal/v1", "", false},
 		{"third party store excluded", "url", "https://github.com/acme/repo", "", false},
@@ -515,6 +527,11 @@ func TestIsHTTPWebOrAPISurfaceAndRichSurfaceV7(t *testing.T) {
 		{"api still rich", "domain", "api.example.com", "", true},
 		{"static blog excluded from rich even with portal instruction", "url", "https://example.com/blog/post", "portal", false},
 		{"websocket excluded from rich even with api kind", "api", "wss://ws.example.com/feed", "", false},
+		{"api kind api host root is rich", "api", "https://api.example.com", "", true},
+		{"api kind api host v1 downloads is rich", "api", "https://api.example.com/v1/downloads", "", true},
+		{"api kind portal graphql path is rich", "api", "https://portal.example.com/graphql", "", true},
+		{"api kind binary extension xpi excluded from rich", "api", "https://api.example.com/ext/addon.xpi", "", false},
+		{"api kind downloads host releases path excluded from rich", "api", "https://downloads.example.com/releases/latest", "", false},
 	}
 
 	for _, tc := range richCases {

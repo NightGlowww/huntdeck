@@ -57,7 +57,7 @@ A stdio-capable client can instead launch `huntdeck-mcp` with the arguments abov
 | `huntdeck_status` | Programs and scope entries per platform, last poll |
 | `huntdeck_invites` | Private programs you were invited to (`platform`, `sort`, `limit`, `offset`) |
 | `huntdeck_programs` | Search programs (`q`, `platform`, `state`, `bounty`, `sort`, `limit`, `offset`) |
-| `huntdeck_program` | One program in full, by `platform` and `handle`, `parts` picks the projection (default `facts,brief,rules`; `scope_limit`/`scope_offset` page the scope: a full program with 5,000 disclosures is a megabyte); includes deterministic `testability` Go/No-Go pre-flight fields (`artex_ready`, `authorized_roots` for wildcard suffixes only, `authorized_hosts_and_paths` for exact host/path scope constraints, `staging_only_scope`, `verified_payout_90d`, `zero_valid_history`, `captcha_or_bot_block`) |
+| `huntdeck_program` | One program in full, by `platform` and `handle`, `parts` picks the projection (default `facts,brief,rules`; `scope_limit`/`scope_offset` page the scope: a full program with 5,000 disclosures is a megabyte); includes deterministic `testability` Go/No-Go preflight fields (`artex_ready`, `authorized_hosts_and_paths` for exact host/path ARTEX scope verification after filtering candidates with `huntdeck_queue` `{artex: true}`, `authorized_roots` for wildcard suffixes only — never use `authorized_roots` equality to reject single-domain targets, plus `staging_only_scope`, `verified_payout_90d`, `zero_valid_history`, `captcha_or_bot_block`) |
 | `huntdeck_programs_csv` | The matching programs as CSV text, every column |
 | `huntdeck_targets` | In-scope targets (`kind`, `platform`, `q`, `scope`, `bounty`, `added`, `tag`, `sort`, `limit`, `offset`) |
 | `huntdeck_match` | Which programs list a host, IP or URL in scope |
@@ -71,7 +71,7 @@ A stdio-capable client can instead launch `huntdeck-mcp` with the arguments abov
 | `huntdeck_reports_analytics` | Analytics across your own reports: acceptance/duplicate rates, monthly earnings and triage times (`range`, `from`, `to`) |
 | `huntdeck_scope_text` | A program's scope entries as plain text, one per line |
 | `huntdeck_export` | The scope as a Burp, ZAP or Caido import file (the body to save) |
-| `huntdeck_queue` | Relative target priority (v8 testability-first and strict ARTEX execution readiness) with filtered pagination (`program=platform/handle`, `platform`, `kind`, `added`, `paying`, `bounty`, `ready`, `artex`, `one`, `scanned`, `limit`, `offset`) and optional `explain`; each row includes `artex_ready` (hard-gated on verified 90d payouts, production non-staging HTTP/API surface excluding downloads/binaries, and no CAPTCHA/OTP), plus evidence/coverage status, not an earnings forecast |
+| `huntdeck_queue` | Relative target priority (v8 testability-first and strict ARTEX execution readiness) with filtered pagination (`program=platform/handle`, `platform`, `kind`, `added`, `paying`, `bounty`, `ready`, `artex`, `one`, `scanned`, `limit`, `offset`) and optional `explain`; each row includes `artex_ready` (hard-gated on verified 90d payouts, production non-staging HTTP/API surface excluding static/installer downloads and binaries, no CAPTCHA/OTP gates even with held credentials, healthy competition density, and no 0-valid personal history). Treat `artex: true` as the execution-ready candidate pool, then verify concrete host/path scope against `huntdeck_program` `testability.authorized_hosts_and_paths`; evidence/coverage status, not an earnings forecast |
 | `huntdeck_board` | The Hunt board in one answer: totals, this week's churn, reopened and paused programs, top hunts |
 | `huntdeck_stats` | Program public stats and currency totals (`q`, `platform`, `bounty`, `sort`, `limit`, `offset`) |
 | `huntdeck_platform_stats` | Platform-level totals and 12-month time series (`platform`, `visibility`, `q`, `bounty`, `sort`, `rev`, `limit`, `offset`) |
@@ -82,14 +82,19 @@ program) comes back as a tool error the agent can read, not as a crash.
 
 ### A session, in the order an agent makes it
 
-Walked through against a live instance, to check the tools are enough on their
-own:
+Follow this two-step v8 ARTEX preflight sequence to go from candidate selection
+to verified, execution-ready scope without opening a browser:
 
 | Step | Call | What comes back |
 |---|---|---|
-| what is worth today | `huntdeck_queue {limit: 5, explain: true}` | five rows with score and reasons; `factors` names what held each one back (`quality x0.78, personal x0.90` on the first) |
-| is it safe to start | `huntdeck_program {platform, handle, parts: "facts,brief,rules"}` | `rules` as structured items — a `header` with the exact string to send, an `email` alias, a `warn` for what the policy forbids; when a model has read the policy the answer also carries `ai_rules` (a paraphrase, with `ai_model`); `facts` for triage, safe harbour, industry; `brief` for the policy text |
-| what do I attack | the same answer's `scope` (summary) or `parts: "scope"` with `scope_limit` | in-scope assets, with the program's own notes |
+| 1. candidate filter first | `huntdeck_queue {artex: true, one: true, limit: 5, explain: true}` (optionally `scanned: "no"`) | up to five execution-ready candidates with score, reasons and `factors` (`quality x0.78, personal x0.90` on the first). `artex: true` filters out static/installer URLs, staging/testnet hosts, unverified-90d-payout programs, CAPTCHA/OTP gates, fortresses, and 0-valid personal history — still inspect already-scanned reasons, hunter/asset competition density, and real two-account business workflows before picking a target |
+| 2. exact scope preflight | `huntdeck_program {platform, handle, parts: "facts,brief,rules"}` | `rules` as structured items (exact `header` string, `email` alias, `warn` items; plus `ai_rules`/`ai_model` when extracted), `facts` (triage, safe harbour, industry), `brief`, and `testability`: validate the chosen `artex=true` target's host and path against `testability.authorized_hosts_and_paths` — exact single domains (`api.sub.acme.example`), path-scoped URLs (`app.acme.example/v2`), and wildcards (`*.suite.acme.example`). Use `testability.authorized_roots` ONLY to check wildcard-suffix coverage (`suite.acme.example`) — never require a single-domain target's apex to appear in `authorized_roots` |
+| full scope details (if needed) | the same answer's `scope` (summary) or `parts: "scope"` with `scope_limit` | in-scope assets, with the program's own notes |
+
+Always filter targets with `artex: true` **before** checking
+`authorized_hosts_and_paths`, because `authorized_hosts_and_paths` lists all
+authorized web/API scope entries including static download paths (such as
+`downloads.acme.example/ext/latest.xpi`) that ARTEX must not select directly.
 
 That is enough to go from "which target" to "ready to test" without opening a
 browser. The payloads are 0.7 KB for the queue and about 64 KB for one program's
