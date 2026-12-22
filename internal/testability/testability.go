@@ -47,6 +47,7 @@ type ProgramInput struct {
 	NoAutomationFlag     bool
 	HeldCredAccounts     int
 	OfferedCreds         bool
+	PlatformEmailFlag    bool
 	HasSandboxOrAPIScope bool
 	NewRoots90d          int
 	Fortress             bool
@@ -60,6 +61,7 @@ type Assessment struct {
 	AIAgentsBanned        bool   `json:"ai_agents_banned"`
 	PolicyNoAutomation    bool   `json:"policy_no_automation"`
 	TemporaryBountyPause  bool   `json:"temporary_bounty_pause"`
+	CaptchaOrBotBlock     bool   `json:"captcha_or_bot_block"`
 	SelfSignupMentioned   bool   `json:"self_signup_mentioned"`
 	PhoneOrOTPRequired    bool   `json:"phone_or_otp_required"`
 	ManualCouponOrRequest bool   `json:"manual_coupon_or_request"`
@@ -90,11 +92,31 @@ var (
 		`(?i)\b(?:temporarily paused (?:our|the|this) (?:program|bount(?:y|ies))|temporary (?:program|bounty) pause)\b`,
 	)
 
+	reCaptchaOrBot = regexp.MustCompile(
+		`(?i)\b(?:cloudflare turnstile|turnstile (?:challenge|protection|verification)|(?:solve|complete|pass) (?:a |the )?(?:recaptcha|hcaptcha|captcha)|(?:recaptcha|hcaptcha|captcha) (?:is )?(?:enabled|required|enforced)|datadome|perimeterx|bot fight mode)\b`,
+	)
+
+	reSelfSignupNegation = regexp.MustCompile(
+		`(?i)\b(?:do not|don't|must not|never|cannot|can't|not|no|prohibit(?:ed|s)?|forbid(?:den|s)?)\s+(?:attempt to\s+|try to\s+)?$`,
+	)
+
+	reEmailAliasGuard = regexp.MustCompile(
+		`(?i)\b(?:do not email|email|contact|reach out to)\s+[^\n.]{0,30}$`,
+	)
+
 	// Note: platform email aliases (@bugcrowdninja.com, @wearehackerone.com,
 	// @intigriti.me, @yeswehack.ninja) match self-signup and are never treated
 	// as account barriers.
-	reSelfSignup = regexp.MustCompile(
-		`(?i)(?:\b(?:self[- ]register|register a (?:new )?account|sign up for a (?:free )?account|create your own (?:test )?accounts?|create (?:two|2|multiple|separate|test) accounts?|open registration)\b|\b(?:sign up|register) (?:with|using) your @[a-z0-9.-]+)`,
+	reSelfSignupPatterns = []*regexp.Regexp{
+		regexp.MustCompile(`(?i)\b(?:self[- ]register|self[- ]service (?:account )?(?:registration|sign[- ]?up)|open registration)\b`),
+		regexp.MustCompile(`(?i)\b(?:create|register|sign[- ]?up(?: for)?) (?:an? |your own |free |new |two |2 |multiple |separate |test )+accounts?\b`),
+		regexp.MustCompile(`(?i)\b(?:register|sign[- ]?up) (?:at|on|via|through) https?://`),
+		regexp.MustCompile(`(?i)\bfree[- ]trial (?:accounts?|registration|sign[- ]?up)\b`),
+		regexp.MustCompile(`(?i)\b(?:sign[- ]?up|register|create [^\n.]{0,30}accounts?|test accounts?) [^\n.]{0,50}@[a-z0-9.-]+\b`),
+	}
+
+	reSelfSignupAlias = regexp.MustCompile(
+		`(?i)@(?:wearehackerone\.com|bugcrowdninja\.com|intigriti\.me|yeswehack\.ninja)\b`,
 	)
 
 	rePhoneOrOTP = regexp.MustCompile(
@@ -120,15 +142,16 @@ func Assess(in ProgramInput) Assessment {
 	text := in.PolicyText
 
 	var a Assessment
-	a.PolicyKnown = strings.TrimSpace(text) != "" || in.HeldCredAccounts > 0 || in.OfferedCreds || in.NoAutomationFlag
+	a.PolicyKnown = strings.TrimSpace(text) != "" || in.HeldCredAccounts > 0 || in.OfferedCreds || in.NoAutomationFlag || in.PlatformEmailFlag
 
 	a.AuthTestingBanned = reAuthTestingBanned.MatchString(text)
 	a.AIAgentsBanned = reAIAgentsBanned.MatchString(text)
 	a.PolicyNoAutomation = in.NoAutomationFlag || matchesPolicyNoAutomation(text)
 	a.TemporaryBountyPause = reTemporaryPause.MatchString(text) ||
 		(in.OffersBounty && in.TableKnown && in.TopTableUSD > 0 && in.TopTableUSD <= 100)
+	a.CaptchaOrBotBlock = reCaptchaOrBot.MatchString(text)
 
-	a.SelfSignupMentioned = !a.AuthTestingBanned && reSelfSignup.MatchString(text)
+	a.SelfSignupMentioned = !a.AuthTestingBanned && (in.PlatformEmailFlag || matchesSelfSignup(text))
 	a.PhoneOrOTPRequired = rePhoneOrOTP.MatchString(text)
 	a.ManualCouponOrRequest = reManualCoupon.MatchString(text) || (in.OfferedCreds && in.HeldCredAccounts == 0)
 	a.PaidPlanRequired = rePaidPlan.MatchString(text)
@@ -145,6 +168,39 @@ func Assess(in ProgramInput) Assessment {
 func matchesPolicyNoAutomation(text string) bool {
 	for _, m := range rePolicyNoAutomation.FindAllStringIndex(text, -1) {
 		if !reAutomationRateLimitTail.MatchString(text[m[1]:]) {
+			return true
+		}
+	}
+	return false
+}
+
+func isWordByte(b byte) bool {
+	return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '_'
+}
+
+func precededBy(text string, idx, maxLookback int, re *regexp.Regexp) bool {
+	start := max(0, idx-maxLookback)
+	prefix := text[start:idx]
+	loc := re.FindStringIndex(prefix)
+	if loc == nil {
+		return false
+	}
+	if start > 0 && loc[0] == 0 && isWordByte(text[start-1]) {
+		return false
+	}
+	return true
+}
+
+func matchesSelfSignup(text string) bool {
+	for _, re := range reSelfSignupPatterns {
+		for _, m := range re.FindAllStringIndex(text, -1) {
+			if !precededBy(text, m[0], 30, reSelfSignupNegation) {
+				return true
+			}
+		}
+	}
+	for _, m := range reSelfSignupAlias.FindAllStringIndex(text, -1) {
+		if !precededBy(text, m[0], 30, reSelfSignupNegation) && !precededBy(text, m[0], 60, reEmailAliasGuard) {
 			return true
 		}
 	}
@@ -200,6 +256,9 @@ func classifyVerdict(in ProgramInput, a Assessment) string {
 	}
 	if in.Fortress {
 		return VerdictLowPriority
+	}
+	if a.CaptchaOrBotBlock && in.HeldCredAccounts == 0 {
+		return VerdictVerifyFirst
 	}
 	if a.TwoAccountReady == TwoAccountConfirmed || a.TwoAccountReady == TwoAccountLikely ||
 		(a.SandboxOrAPIDocs && a.AccountAccess != AccountUnknown) {

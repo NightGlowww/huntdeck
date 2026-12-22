@@ -143,6 +143,8 @@ func (s *Store) scoreEntries(ctx context.Context, cond, added string, wildcardRu
 		e.ThirdPartySurface = testability.IsThirdPartyStoreOrRepoHost(e.AssetType, e.Identifier)
 		e.CoveredByWildcard = isCoveredByWildcard(wildcardRules[e.ProgramID], e.AssetType, e.Identifier, e.AddedAt)
 		e.RegionalShard = testability.IsRegionalShard(e.Identifier, instruction)
+		e.StaticOrContent = testability.IsStaticOrContentURL(e.AssetType, e.Identifier)
+		e.StagingOrTestnet = testability.IsStagingOrTestnetTarget(e.AssetType, e.Identifier, instruction)
 		e.RichBusinessSurface = testability.IsRichBusinessSurface(e.AssetType, e.Identifier, instruction)
 		byID[e.ID] = len(out)
 		out = append(out, e)

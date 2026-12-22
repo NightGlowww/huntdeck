@@ -92,7 +92,7 @@ func (s *Store) queuePrograms(ctx context.Context, now time.Time, reader queueRe
   GROUP BY program_id)
  SELECT p.id,p.platform,p.handle,p.name,p.private,p.offers_bounty,p.currency,p.bounty_max,p.rewards,p.hunt_detail,
  hs.score,hs.fresh_weighted,hs.fresh,sp.days,COALESCE(sp.n,0),COALESCE(d.n,0),p.disclosures_synced_at,
- COALESCE(sc.n,0),COALESCE(f.n,0),p.test_no_automation,(p.req_known AND p.testing_known),
+ COALESCE(sc.n,0),COALESCE(f.n,0),p.test_no_automation,p.testing_known,p.test_platform_email,(p.req_known AND p.testing_known),
  (COALESCE(p.req_min_signal,0)>0 OR p.req_id_verified OR p.req_cleared OR p.req_application OR p.req_eea),
  COALESCE(p.req_min_signal,0),p.req_id_verified,p.req_cleared,p.req_application,p.req_eea,
  us.reports,us.valid_reports,
@@ -129,10 +129,10 @@ func (s *Store) queuePrograms(ctx context.Context, now time.Time, reader queueRe
 		var paidTotal, paid90d, avgLow, avgHigh, triageHours, validationHours, firstRespHours sql.NullFloat64
 		var total, valid, r90, r7, rMonth, hunters, thanked, hunters90, rewardedRep, resolvedRep, accTotal, totalRep, knownUnique sql.NullInt64
 		var speedCount, paidAccepted90d, resolved90d int
-		var private, resolutionsSynced bool
+		var private, testingKnown, platformEmail, resolutionsSynced bool
 		var shownBounties90d float64
 		if err := rows.Scan(&p.ProgramID, &p.Platform, &p.Handle, &p.Name, &private, &p.OffersBounty, &p.Currency, &p.Ceiling, &rewards, &detail,
-			&score, &freshWeighted, &fresh, &speed, &speedCount, &p.Disclosed365, &disclosedAt, &p.InScope, &p.Flips, &p.NoAutomation, &p.AccessKnown, &p.NeedsAccessReview,
+			&score, &freshWeighted, &fresh, &speed, &speedCount, &p.Disclosed365, &disclosedAt, &p.InScope, &p.Flips, &p.NoAutomation, &testingKnown, &platformEmail, &p.AccessKnown, &p.NeedsAccessReview,
 			&p.ReqMinSignal, &p.ReqIDVerified, &p.ReqCleared, &p.ReqApplication, &p.ReqEEA, &total, &valid,
 			&startedAtStr, &acceptedSinceStr, &acceptedSyncedStr, &resolutionsSynced, &paidAccepted90d, &resolved90d, &shownBounties90d,
 			&p.StandardsExclusions, &policy, &profileJSON,
@@ -179,6 +179,10 @@ func (s *Store) queuePrograms(ctx context.Context, now time.Time, reader queueRe
 		synced := parseQueueTS(disclosedAt.String)
 		p.DisclosuresKnown = !synced.IsZero() && !synced.After(now) && !synced.Before(now.AddDate(0, 0, -30))
 
+		surf := surfaceAggs[p.ProgramID]
+		p.EffectiveInScope = testability.EffectiveInScope(p.InScope, surf.distinctApexes, surf.wildcardApexes, surf.webEntries, surf.nonWebEntries)
+		p.StagingOnlyProgram = surf.stagingOnly
+
 		var paidTotalPtr *float64
 		if statsFresh {
 			p.StatsCurrency = statsCurrency.String
@@ -211,8 +215,8 @@ func (s *Store) queuePrograms(ctx context.Context, now time.Time, reader queueRe
 				p.saturationKnown = true
 				p.KnownIssuesUnique = int(knownUnique.Int64)
 			}
-			sat := saturationCountPtrs(intPtr(rewardedRep), intPtr(resolvedRep), intPtr(accTotal), intPtr(totalRep), intPtr(knownUnique))
-			p.Fortress = isFortress(private, sat, hc, paidTotalPtr)
+			validSat := validSaturationCountPtrs(intPtr(rewardedRep), intPtr(resolvedRep), intPtr(accTotal), intPtr(knownUnique))
+			p.Fortress = isFortress(private, validSat, hc, p.Reports90d, p.EffectiveInScope, paidTotalPtr, p.StatsCurrency)
 			if totalRep.Valid && totalRep.Int64 >= 15 && accTotal.Valid && float64(accTotal.Int64)/float64(totalRep.Int64) < 0.12 {
 				p.LowAcceptanceYield = true
 			}
@@ -221,17 +225,19 @@ func (s *Store) queuePrograms(ctx context.Context, now time.Time, reader queueRe
 			p.LowAcceptanceYield = true
 		}
 
+		positivePaid90d := statsFresh && paid90d.Valid && finiteQueueValue(paid90d.Float64) && paid90d.Float64 > 0
+		acceptedSynced := parseQueueTS(acceptedSyncedStr.String)
+		acceptedFresh := !acceptedSynced.IsZero() && !acceptedSynced.After(now) && !acceptedSynced.Before(now.AddDate(0, 0, -7))
+		p.VerifiedPayout90d = positivePaid90d || (acceptedFresh && shownBounties90d > 0)
+
 		// ZeroRecentPayout on mature paying programs.
 		if p.OffersBounty {
 			startedAt := parseQueueTS(startedAtStr.String)
 			mature := startedAt.IsZero() || now.Sub(startedAt) > 30*24*time.Hour
 			if mature {
-				positivePaid90d := statsFresh && paid90d.Valid && finiteQueueValue(paid90d.Float64) && paid90d.Float64 > 0
 				zeroStatsPaid90d := statsFresh && paid90d.Valid && finiteQueueValue(paid90d.Float64) && paid90d.Float64 == 0
 				acceptedSince := parseQueueTS(acceptedSinceStr.String)
-				acceptedSynced := parseQueueTS(acceptedSyncedStr.String)
 				fullWindow := !acceptedSince.IsZero() && !acceptedSince.After(now.AddDate(0, 0, -90))
-				acceptedFresh := !acceptedSynced.IsZero() && !acceptedSynced.After(now) && !acceptedSynced.Before(now.AddDate(0, 0, -7))
 				if zeroStatsPaid90d || (!positivePaid90d && fullWindow && acceptedFresh && paidAccepted90d == 0 && shownBounties90d == 0) {
 					p.ZeroRecentPayout = true
 				}
@@ -284,8 +290,6 @@ func (s *Store) queuePrograms(ctx context.Context, now time.Time, reader queueRe
 			}
 		}
 
-		surf := surfaceAggs[p.ProgramID]
-		p.EffectiveInScope = testability.EffectiveInScope(p.InScope, surf.distinctApexes, surf.wildcardApexes, surf.webEntries, surf.nonWebEntries)
 		topTableUSD, tableKnown := rewardTableTopUSD(p.Rewards, p.Currency)
 		hardReqUnmet := p.ReqCleared || p.ReqApplication || p.ReqEEA || p.IDVerifiedUnmet || p.SignalUnmet || p.ReportQuotaExhausted
 		assess := testability.Assess(testability.ProgramInput{
@@ -297,6 +301,7 @@ func (s *Store) queuePrograms(ctx context.Context, now time.Time, reader queueRe
 			NoAutomationFlag:     p.NoAutomation,
 			HeldCredAccounts:     cred.heldAccounts,
 			OfferedCreds:         offeredCreds,
+			PlatformEmailFlag:    testingKnown && platformEmail,
 			HasSandboxOrAPIScope: surf.hasSandboxOrAPIScope,
 			Fortress:             p.Fortress,
 			HardReqUnmet:         hardReqUnmet,
@@ -306,6 +311,7 @@ func (s *Store) queuePrograms(ctx context.Context, now time.Time, reader queueRe
 		p.AuthTestingBanned = assess.AuthTestingBanned
 		p.AIAgentsBanned = assess.AIAgentsBanned
 		p.TemporaryBountyPause = assess.TemporaryBountyPause
+		p.CaptchaOrBotBlock = assess.CaptchaOrBotBlock
 		p.SelfSignup = assess.SelfSignupMentioned
 		p.PhoneOrOTPRequired = assess.PhoneOrOTPRequired
 		p.ManualCouponOrRequest = assess.ManualCouponOrRequest

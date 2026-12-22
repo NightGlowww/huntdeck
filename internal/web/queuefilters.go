@@ -13,7 +13,7 @@ import (
 func queueFilterFromQuery(q url.Values) (store.QueueFilter, error) {
 	f := store.QueueFilter{
 		Platform: q.Get("platform"), Program: q.Get("program"), Kind: q.Get("kind"),
-		Paying: truthy(q.Get("paying")), BountyOnly: truthy(q.Get("bounty")), Ready: truthy(q.Get("ready")), OnePerProgram: truthy(q.Get("one")),
+		Paying: truthy(q.Get("paying")), BountyOnly: truthy(q.Get("bounty")), Ready: truthy(q.Get("ready")), Artex: truthy(q.Get("artex")), OnePerProgram: truthy(q.Get("one")),
 		Added: q.Get("added"), Scanned: q.Get("scanned"),
 	}
 	if q.Has("program") && (len(q["program"]) != 1 || f.Program == "") {

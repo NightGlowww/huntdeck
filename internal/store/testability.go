@@ -78,11 +78,24 @@ func rewardTableTopUSD(rewards []platform.RewardRow, currency string) (float64, 
 	return USDValue(top, currency)
 }
 
-func isFortress(private bool, sat, hc int, paidTotal *float64) bool {
+func isFortress(private bool, validSat, hc, reports90d, effectiveInScope int, paidTotal *float64, currency string) bool {
 	if private {
 		return false
 	}
-	return sat >= 400 || hc >= 300 || (paidTotal != nil && *paidTotal >= 500000)
+	var paidTotalUSD float64
+	var paidTotalOK bool
+	if paidTotal != nil {
+		paidTotalUSD, paidTotalOK = USDValue(*paidTotal, currency)
+	}
+	eff := max(1, effectiveInScope)
+	satPer := float64(validSat) / float64(eff)
+	hcPer := float64(hc) / float64(eff)
+	r90Per := float64(reports90d) / float64(eff)
+	mega := (validSat >= 1500 || hc >= 1200 || (paidTotalOK && paidTotalUSD >= 2_000_000)) &&
+		(satPer >= 15 || hcPer >= 12 || r90Per >= 4 || (paidTotalOK && paidTotalUSD/float64(eff) >= 50_000))
+	dense := ((validSat >= 500 && satPer >= 20) || (hc >= 400 && hcPer >= 15) || (paidTotalOK && paidTotalUSD >= 750_000 && paidTotalUSD/float64(eff) >= 35_000)) &&
+		!(reports90d > 0 && r90Per < 2.5)
+	return mega || dense
 }
 
 func maxIntPtr(ptrs ...*int) int {
@@ -93,6 +106,28 @@ func maxIntPtr(ptrs ...*int) int {
 		}
 	}
 	return best
+}
+
+func reports90dFromPtrs(r90, r7, rMonth *int) int {
+	switch {
+	case r90 != nil && *r90 >= 0:
+		return *r90
+	case r7 != nil && *r7 >= 0:
+		return int(math.Round(float64(*r7) * 90.0 / 7.0))
+	case rMonth != nil && *rMonth >= 0:
+		return *rMonth * 3
+	default:
+		return 0
+	}
+}
+
+func validSaturationCountPtrs(rewarded, resolved, accepted, knownUnique *int) int {
+	var scaled *int
+	if knownUnique != nil && *knownUnique > 0 {
+		v := 2 * *knownUnique
+		scaled = &v
+	}
+	return maxIntPtr(rewarded, resolved, accepted, scaled)
 }
 
 func saturationCountPtrs(rewarded, resolved, accepted, total, knownUnique *int) int {
@@ -199,6 +234,7 @@ type scopeSurfaceAgg struct {
 	nonWebEntries        int
 	webOrAPIEntries      int
 	hasSandboxOrAPIScope bool
+	stagingOnly          bool
 	earliestScopeAt      time.Time
 }
 
@@ -283,6 +319,50 @@ func readScopeSurfaceAggs(ctx context.Context, reader queueReader) (map[int64]sc
 	}
 	if err := rows.Close(); err != nil {
 		return nil, nil, err
+	}
+
+	rows, err = reader.QueryContext(ctx, `
+		SELECT program_id, asset_type, identifier, instruction
+		FROM scope_entries
+		WHERE in_scope = 1 AND removed_at IS NULL
+			AND asset_type IN ('wildcard','domain','url','api')`)
+	if err != nil {
+		return nil, nil, err
+	}
+	webCounts := map[int64]int{}
+	allStaging := map[int64]bool{}
+	for rows.Next() {
+		var pid int64
+		var assetType, identifier, instruction string
+		if err := rows.Scan(&pid, &assetType, &identifier, &instruction); err != nil {
+			_ = rows.Close()
+			return nil, nil, err
+		}
+		if testability.IsInternalOrNonRoutable(assetType, identifier) ||
+			testability.IsThirdPartyStoreOrRepoHost(assetType, identifier) {
+			continue
+		}
+		if webCounts[pid] == 0 {
+			allStaging[pid] = true
+		}
+		webCounts[pid]++
+		if allStaging[pid] && !testability.IsStagingOrTestnetTarget(assetType, identifier, instruction) {
+			allStaging[pid] = false
+		}
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return nil, nil, err
+	}
+	if err := rows.Close(); err != nil {
+		return nil, nil, err
+	}
+	for pid, n := range webCounts {
+		if n > 0 && allStaging[pid] {
+			a := out[pid]
+			a.stagingOnly = true
+			out[pid] = a
+		}
 	}
 
 	wildcards, err := readWildcardRules(ctx, reader)

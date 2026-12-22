@@ -418,6 +418,81 @@ func TestQueueTagsV6Pills(t *testing.T) {
 	}
 }
 
+// TestQueueTagsV7Pills pins the compact pill and full tooltip of each
+// huntqueue-v7 reason in both EN and ZH.
+func TestQueueTagsV7Pills(t *testing.T) {
+	bundle, err := i18n.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	trFor := func(lang string) func(string, ...string) string {
+		return func(msg string, args ...string) string {
+			out := bundle.T(lang, msg)
+			for _, a := range args {
+				out = strings.Replace(out, "%s", a, 1)
+			}
+			return out
+		}
+	}
+	tests := []struct {
+		key              string
+		class            string
+		enText, zhText   string
+		enTitle, zhTitle string
+	}{
+		{
+			"CAPTCHA, Turnstile or bot challenge in login flow",
+			"tag-warn",
+			"CAPTCHA / bot", "人机校验",
+			"CAPTCHA, Turnstile or bot challenge in login flow",
+			"登录流程存在 CAPTCHA、Turnstile 或机器人校验",
+		},
+		{
+			"static content or marketing path: narrow business logic surface",
+			"tag-note",
+			"Static / blog", "静态 / 博客",
+			"static content or marketing path: narrow business logic surface",
+			"静态内容或营销页面：业务逻辑面较窄",
+		},
+		{
+			"staging or testnet target: check impact and bounty cap",
+			"tag-warn",
+			"Staging / testnet", "预发 / 测试网",
+			"staging or testnet target: check impact and bounty cap",
+			"预发或测试网目标：需确认影响与赏金上限",
+		},
+		{
+			"WebSocket-only endpoint: check HTTP evidence support",
+			"tag-warn",
+			"WS only", "仅 WS",
+			"WebSocket-only endpoint: check HTTP evidence support",
+			"纯 WebSocket 端点：需确认 HTTP 取证支持",
+		},
+		{
+			"verified payouts in the last 90 days",
+			"tag-money",
+			"Paid in 90d", "近 90 天实付",
+			"verified payouts in the last 90 days",
+			"近 90 天已有实付赏金记录",
+		},
+	}
+	for _, tt := range tests {
+		reasons := []huntqueue.Reason{{Key: tt.key}}
+		for lang, w := range map[string][3]string{"en": {tt.class, tt.enText, tt.enTitle}, "zh": {tt.class, tt.zhText, tt.zhTitle}} {
+			tags := queueTags(reasons, trFor(lang))
+			if len(tags) != 1 {
+				t.Fatalf("%s %q: %d tags, want 1", lang, tt.key, len(tags))
+			}
+			if tags[0].Class != w[0] || tags[0].Text != w[1] || tags[0].Title != w[2] {
+				t.Errorf("%s %q = %+v, want class=%q text=%q title=%q", lang, tt.key, tags[0], w[0], w[1], w[2])
+			}
+			if strings.Contains(tags[0].Text, "%s") || strings.Contains(tags[0].Title, "%s") {
+				t.Errorf("%s %q leaked raw %%s placeholder: %+v", lang, tt.key, tags[0])
+			}
+		}
+	}
+}
+
 func TestQueueAndDashboardRenderTagsAndEvidence(t *testing.T) {
 	e := newTestEnv(t, func(*Deps) {})
 	if err := e.store.RefreshHuntQueue(context.Background(), time.Now()); err != nil {

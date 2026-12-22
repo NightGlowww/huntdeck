@@ -151,6 +151,8 @@ type ScoreEntry struct {
 	RichBusinessSurface bool
 	InternalNetwork     bool
 	ThirdPartySurface   bool
+	StaticOrContent     bool
+	StagingOrTestnet    bool
 	Targets             []ScoreTarget
 }
 
@@ -278,9 +280,10 @@ func (s *Store) ScoreData(ctx context.Context, since time.Time) (ScoreData, erro
 		now := s.Now()
 		statsFresh := p.StatsAt != nil && !p.StatsAt.IsZero() && !p.StatsAt.After(now) && now.Sub(*p.StatsAt) <= 7*24*time.Hour
 		if statsFresh {
-			sat := saturationCountPtrs(p.RewardedReports, p.ResolvedReports, p.AcceptedTotal, p.TotalReports, p.KnownIssuesUnique)
+			validSat := validSaturationCountPtrs(p.RewardedReports, p.ResolvedReports, p.AcceptedTotal, p.KnownIssuesUnique)
 			hc := maxIntPtr(p.Hunters, p.HackersThanked, p.Hunters90d)
-			p.Fortress = isFortress(p.Private, sat, hc, p.PaidTotal)
+			r90 := reports90dFromPtrs(p.Reports90d, p.Reports7d, p.ReportsMonth)
+			p.Fortress = isFortress(p.Private, validSat, hc, r90, p.EffectiveInScope, p.PaidTotal, p.StatsCurrency)
 		}
 
 		cred := credAggs[p.ID]

@@ -149,7 +149,7 @@ func (s *server) queuePage(w http.ResponseWriter, r *http.Request) {
 	}
 	d.Pager = newPager(r, perPage, facets.Total)
 	d.Total = facets.Total
-	d.NoFilter = filter.Platform == "" && filter.Program == "" && filter.Kind == "" && !filter.Paying && !filter.BountyOnly && !filter.Ready && filter.Added == "" && (!filter.OnePerProgram || defaultDiverse) && filter.Scanned == ""
+	d.NoFilter = filter.Platform == "" && filter.Program == "" && filter.Kind == "" && !filter.Paying && !filter.BountyOnly && !filter.Ready && !filter.Artex && filter.Added == "" && (!filter.OnePerProgram || defaultDiverse) && filter.Scanned == ""
 	d.GatedTotal = facets.GatedTotal
 	for gate, n := range facets.GateCounts {
 		d.GatedBy = append(d.GatedBy, store.QueueGate{Gate: gate, Count: n})
@@ -200,7 +200,7 @@ func queuePageNeedsDefaultDiversity(q url.Values) bool {
 	if q.Has("one") {
 		return false
 	}
-	for _, key := range []string{"platform", "program", "kind", "paying", "bounty", "ready", "added", "scanned"} {
+	for _, key := range []string{"platform", "program", "kind", "paying", "bounty", "ready", "artex", "added", "scanned"} {
 		if q.Get(key) != "" {
 			return false
 		}
@@ -323,6 +323,16 @@ func queueTags(reasons []huntqueue.Reason, t func(string, ...string) string) []q
 			tags = append(tags, queueTag{Class: "tag-warn", Text: t("Coupon / req"), Title: t(r.Key, r.Args...)})
 		case "paid subscription required to test":
 			tags = append(tags, queueTag{Class: "tag-warn", Text: t("Paid plan"), Title: t(r.Key, r.Args...)})
+		case "CAPTCHA, Turnstile or bot challenge in login flow":
+			tags = append(tags, queueTag{Class: "tag-warn", Text: t("CAPTCHA / bot"), Title: t(r.Key, r.Args...)})
+		case "static content or marketing path: narrow business logic surface":
+			tags = append(tags, queueTag{Class: "tag-note", Text: t("Static / blog"), Title: t(r.Key, r.Args...)})
+		case "staging or testnet target: check impact and bounty cap":
+			tags = append(tags, queueTag{Class: "tag-warn", Text: t("Staging / testnet"), Title: t(r.Key, r.Args...)})
+		case "WebSocket-only endpoint: check HTTP evidence support":
+			tags = append(tags, queueTag{Class: "tag-warn", Text: t("WS only"), Title: t(r.Key, r.Args...)})
+		case "verified payouts in the last 90 days":
+			tags = append(tags, queueTag{Class: "tag-money", Text: t("Paid in 90d"), Title: t(r.Key, r.Args...)})
 		case "2+ test accounts held":
 			tags = append(tags, queueTag{Class: "tag-fresh", Text: t("2+ creds held"), Title: t(r.Key, r.Args...)})
 		case "self-service signup and sandbox/API available":
@@ -421,6 +431,7 @@ func queueChips(q url.Values, f store.QueueFilter, platforms []string, scanYes, 
 	}
 	chips = append(chips, []queueChip{
 		{Label: "Ready to test", Href: toggle("ready", boolParam(f.Ready), "1", ""), On: f.Ready},
+		{Label: "ARTEX ready", Href: toggle("artex", boolParam(f.Artex), "1", ""), On: f.Artex},
 		{Label: "Paying programs", Href: toggle("paying", boolParam(f.Paying), "1", ""), On: f.Paying},
 		{Label: "Bounty-eligible targets", Href: toggle("bounty", boolParam(f.BountyOnly), "1", ""), On: f.BountyOnly},
 		{Label: "Added in 7 days", Href: toggle("added", f.Added, "7d", ""), On: f.Added == "7d"},
@@ -437,7 +448,7 @@ func queueChips(q url.Values, f store.QueueFilter, platforms []string, scanYes, 
 	}
 	// One way back out: several chips can be on at once, and turning each off to
 	// clear the page is the kind of small chore that makes filters feel heavy.
-	if f.Platform != "" || f.Program != "" || f.Kind != "" || f.Scanned != "" || f.Paying || f.BountyOnly || f.Ready || f.Added != "" || (f.OnePerProgram && !implicitOne) {
+	if f.Platform != "" || f.Program != "" || f.Kind != "" || f.Scanned != "" || f.Paying || f.BountyOnly || f.Ready || f.Artex || f.Added != "" || (f.OnePerProgram && !implicitOne) {
 		chips = append(chips, queueChip{Label: "Clear filters", Href: "/queue", Clear: true})
 	}
 	return chips
@@ -478,6 +489,7 @@ func biggestLoss(factors []huntqueue.Factor) queueLoss {
 var queueChipLabels = map[string]bool{
 	"All platforms":           true,
 	"Ready to test":           true,
+	"ARTEX ready":             true,
 	"Paying programs":         true,
 	"Bounty-eligible targets": true,
 	"Added in 7 days":         true,

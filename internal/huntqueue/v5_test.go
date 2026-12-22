@@ -35,8 +35,8 @@ func assertScoreMatchesExplain(t *testing.T, name string, in Inputs) Result {
 }
 
 func TestV5WeightsAndModelVersion(t *testing.T) {
-	if ModelVersion != "huntqueue-v6" {
-		t.Fatalf("ModelVersion = %q, want huntqueue-v6", ModelVersion)
+	if ModelVersion != "huntqueue-v7" {
+		t.Fatalf("ModelVersion = %q, want huntqueue-v7", ModelVersion)
 	}
 	if wReadiness != 0.22 || wDup != 0.20 || wQuality != 0.18 || wMoney != 0.14 || wFresh != 0.11 || wSurface != 0.09 || wSpeed != 0.06 {
 		t.Fatalf("unexpected v5 weights: readiness=%.2f dup=%.2f quality=%.2f money=%.2f fresh=%.2f surface=%.2f speed=%.2f",

@@ -434,19 +434,25 @@ type apiQueueRow struct {
 	Value    string `json:"value"`
 	Apex     string `json:"apex,omitempty"`
 	// Factors is the score breakdown, returned when the request asks for it.
-	Factors []apiQueueFactor `json:"factors,omitempty"`
-	Score   float64          `json:"score"`
-	Ready   bool             `json:"ready"`
-	Reasons []string         `json:"reasons"`
-	Gate    string           `json:"gate,omitempty"`
+	Factors    []apiQueueFactor `json:"factors,omitempty"`
+	Score      float64          `json:"score"`
+	Ready      bool             `json:"ready"`
+	ArtexReady bool             `json:"artex_ready"`
+	Reasons    []string         `json:"reasons"`
+	Gate       string           `json:"gate,omitempty"`
 }
 
 // apiTestabilityJSON is a program's deterministic pre-flight testability
 // assessment together with deduplicated attack-surface metrics.
 type apiTestabilityJSON struct {
 	testability.Assessment
-	EffectiveInScope int `json:"effective_in_scope"`
-	NewRoots90d      int `json:"new_roots_90d"`
+	EffectiveInScope  int      `json:"effective_in_scope"`
+	NewRoots90d       int      `json:"new_roots_90d"`
+	StagingOnlyScope  bool     `json:"staging_only_scope"`
+	VerifiedPayout90d bool     `json:"verified_payout_90d"`
+	ZeroValidHistory  bool     `json:"zero_valid_history"`
+	ArtexReady        bool     `json:"artex_ready"`
+	AuthorizedRoots   []string `json:"authorized_roots"`
 }
 
 // apiTestRule is one thing to know before testing a program.

@@ -28,6 +28,7 @@ type HuntQueueRow struct {
 	// to the number, so a reader can ask "why 68" without the inputs.
 	Factors    []huntqueue.Factor
 	Ready      bool
+	ArtexReady bool
 	ComputedAt time.Time
 }
 
@@ -39,6 +40,7 @@ type QueueFilter struct {
 	Paying        bool // API v1 contract: targets on programs that pay bounties
 	BountyOnly    bool // currently bounty-eligible targets on paying programs
 	Ready         bool // only targets ready to test immediately (huntqueue.IsReady)
+	Artex         bool // only targets execution-ready for ARTEX (huntqueue.IsArtexReady)
 	OnePerProgram bool
 	Scanned       string
 	Added         string
@@ -73,6 +75,9 @@ func (f QueueFilter) whereAt(now time.Time) (string, []any) {
 	if f.Ready {
 		clauses = append(clauses, "q.ready = 1")
 	}
+	if f.Artex {
+		clauses = append(clauses, "q.artex_ready = 1")
+	}
 	switch f.Scanned {
 	case "yes":
 		clauses = append(clauses, "EXISTS (SELECT 1 FROM scan_handoffs h WHERE (h.target = q.value OR h.target = q.apex) AND h.state <> 'skipped')")
@@ -99,9 +104,9 @@ func AddedDays(v string) (int, bool) {
 }
 
 const queueColumnsSQL = `q.program_id, p.platform, p.handle, p.name, q.kind, q.value, q.apex,
- q.score, ` + queueGateSQL + ` AS gate, q.reasons, q.factors, q.ready, q.computed_at`
+ q.score, ` + queueGateSQL + ` AS gate, q.reasons, q.factors, q.ready, q.artex_ready, q.computed_at`
 const queueRankedColumnsSQL = `q.program_id, p.platform, p.handle, p.name, q.kind, q.value, q.apex,
- q.score, q.gate, q.reasons, q.factors, q.ready, q.computed_at`
+ q.score, q.gate, q.reasons, q.factors, q.ready, q.artex_ready, q.computed_at`
 const queueRankedFromSQL = ` FROM hunt_queue q INDEXED BY hunt_queue_best JOIN programs p ON p.id=q.program_id
  JOIN target_scores ts ON ts.program_id=q.program_id AND ts.kind=q.kind AND ts.value=q.value`
 const queueRankedWhereSQL = ` WHERE q.gate='' AND ` + queueProgramLiveSQL + ` AND ` + queueTargetLiveSQL
@@ -278,7 +283,7 @@ func readQueueRowsFrom(ctx context.Context, reader queueReader, query string, ar
 	for rows.Next() {
 		var r HuntQueueRow
 		var reasons, factors, at string
-		if err := rows.Scan(&r.ProgramID, &r.Platform, &r.Handle, &r.Name, &r.Kind, &r.Value, &r.Apex, &r.Score, &r.Gate, &reasons, &factors, &r.Ready, &at); err != nil {
+		if err := rows.Scan(&r.ProgramID, &r.Platform, &r.Handle, &r.Name, &r.Kind, &r.Value, &r.Apex, &r.Score, &r.Gate, &reasons, &factors, &r.Ready, &r.ArtexReady, &at); err != nil {
 			return nil, err
 		}
 		if distinct {

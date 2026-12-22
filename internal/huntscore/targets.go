@@ -80,8 +80,15 @@ func targetScore(p store.ScoreProgram, det store.HuntDetail, e store.ScoreEntry,
 		asset = math.Min(1.0, asset*1.30)
 		reasons = append(reasons, "Root domain new to the program")
 	}
-	if e.RichBusinessSurface && !e.InternalNetwork && !e.ThirdPartySurface {
+	if e.RichBusinessSurface && !e.InternalNetwork && !e.ThirdPartySurface && !e.StaticOrContent {
 		asset *= 1.15
+	}
+	if e.StaticOrContent {
+		asset *= 0.55
+		reasons = append(reasons, "Static content or marketing URL")
+	} else if e.StagingOrTestnet && (!p.OffersBounty || !e.Bounty) {
+		asset *= 0.75
+		reasons = append(reasons, "Staging or testnet target")
 	}
 	unique := 1.0
 	switch t.Shared {

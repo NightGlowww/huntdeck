@@ -57,6 +57,15 @@ type QueueInput struct {
 	InternalNetwork       bool
 	ThirdPartySurface     bool
 	Ready                 bool
+
+	// v7 execution-readiness, surface quality, and payout verification inputs.
+	CaptchaOrBotBlock  bool
+	StaticOrContent    bool
+	StagingOrTestnet   bool
+	StagingOnlyProgram bool
+	WebSocketOnly      bool
+	VerifiedPayout90d  bool
+	ArtexReady         bool
 }
 
 func (in QueueInput) ScoringInputs(now time.Time) huntqueue.Inputs {
@@ -85,5 +94,8 @@ func (in QueueInput) ScoringInputs(now time.Time) huntqueue.Inputs {
 		RegionalShard: in.RegionalShard, RichBusinessSurface: in.RichBusinessSurface, EffectiveInScope: in.EffectiveInScope,
 		Fortress: in.Fortress, LowAcceptanceYield: in.LowAcceptanceYield, HunterPrefersAuthAPI: in.HunterPrefersAuthAPI,
 		InternalNetwork: in.InternalNetwork, ThirdPartySurface: in.ThirdPartySurface,
+		CaptchaOrBotBlock: in.CaptchaOrBotBlock, StaticOrContent: in.StaticOrContent,
+		StagingOrTestnet: in.StagingOrTestnet, StagingOnlyProgram: in.StagingOnlyProgram,
+		WebSocketOnly: in.WebSocketOnly, VerifiedPayout90d: in.VerifiedPayout90d,
 	}
 }

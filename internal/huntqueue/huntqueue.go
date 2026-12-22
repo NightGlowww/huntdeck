@@ -31,7 +31,7 @@ const (
 )
 
 // ModelVersion identifies the evidence and normalization contract of this ranking.
-const ModelVersion = "huntqueue-v6"
+const ModelVersion = "huntqueue-v7"
 
 // PayoutCapUSD is where the money factor saturates: $10,000 scores 1.0.
 const PayoutCapUSD = 10000
@@ -129,6 +129,14 @@ type Inputs struct {
 	HunterPrefersAuthAPI  bool
 	InternalNetwork       bool
 	ThirdPartySurface     bool
+
+	// v7 execution-readiness, surface quality, and payout verification inputs.
+	CaptchaOrBotBlock  bool
+	StaticOrContent    bool
+	StagingOrTestnet   bool
+	StagingOnlyProgram bool
+	WebSocketOnly      bool
+	VerifiedPayout90d  bool
 }
 
 // Reason is one line of why a target scored as it did: a message key and its
@@ -192,12 +200,16 @@ func IsReady(in Inputs) bool {
 		(in.PhoneOrOTPRequired && in.HeldCredAccounts <= 0) ||
 		(in.ManualCouponOrRequest && in.HeldCredAccounts <= 0) ||
 		(in.PaidPlanRequired && in.HeldCredAccounts <= 0) ||
+		(in.CaptchaOrBotBlock && in.HeldCredAccounts <= 0) ||
 		in.RegionalShard ||
-		in.Fortress ||
 		in.LowAcceptanceYield ||
 		in.InternalNetwork ||
 		in.ThirdPartySurface ||
 		hasUnmetSpecificAccessReqs(in) {
+		return false
+	}
+	freshOnFortress := in.NewRoot || (!in.AddedAt.IsZero() && !in.Now.IsZero() && !in.AddedAt.After(in.Now) && in.Now.Sub(in.AddedAt) <= 14*24*time.Hour)
+	if in.Fortress && !freshOnFortress {
 		return false
 	}
 	if in.HeldCredAccounts > 0 || in.SelfSignup {
@@ -209,6 +221,50 @@ func IsReady(in Inputs) bool {
 	if in.AccountPolicyKnown {
 		kind := strings.ToLower(strings.TrimSpace(in.Kind))
 		return in.SandboxOrAPIDocs || kind == "cidr" || kind == "ip"
+	}
+	return true
+}
+
+// IsArtexReady reports whether a target is strictly execution-ready for automated
+// ARTEX runs: immediately testable, 2-account automatable without bot blocks,
+// clean production HTTP/Web/API surface, active paying rewards, healthy
+// competition, and no 0-valid personal track record.
+func IsArtexReady(in Inputs) bool {
+	if !IsReady(in) {
+		return false
+	}
+	automatableAccess := in.HeldCredAccounts >= 2 ||
+		(in.SelfSignup && !in.PhoneOrOTPRequired && !in.ManualCouponOrRequest && !in.PaidPlanRequired && !in.NeedsCreds && !in.CaptchaOrBotBlock)
+	if !automatableAccess || in.NoAutomation || in.AIAgentsBanned || in.AuthTestingBanned {
+		return false
+	}
+	kind := strings.ToLower(strings.TrimSpace(in.Kind))
+	switch kind {
+	case "wildcard", "domain", "url", "api":
+	default:
+		return false
+	}
+	if in.InternalNetwork || in.ThirdPartySurface || in.RegionalShard || in.StaticOrContent || in.WebSocketOnly || in.StagingOnlyProgram {
+		return false
+	}
+	if in.StagingOrTestnet && (!in.PayoutKnown || in.HighOnlyTiers) {
+		return false
+	}
+	if !in.BountyKnown || !in.BountyEligible || !in.PayoutKnown || in.PayoutUSD <= 0 || in.ZeroRecentPayout || in.TemporaryBountyPause {
+		return false
+	}
+	if in.Fortress || in.LowAcceptanceYield {
+		return false
+	}
+	eff := max(1, max(in.EffectiveInScope, in.InScope))
+	if in.Reports90d >= 100 && float64(in.Reports90d)/float64(eff) >= 12.0 {
+		return false
+	}
+	if in.HuntersCount >= 100 && float64(in.HuntersCount)/float64(eff) >= 10.0 {
+		return false
+	}
+	if in.SubmittedTotal > 0 && in.ValidReports == 0 {
+		return false
 	}
 	return true
 }
@@ -407,11 +463,14 @@ func readiness(in Inputs) float64 {
 	if in.PaidPlanRequired && in.HeldCredAccounts <= 0 {
 		r *= 0.35
 	}
+	if in.CaptchaOrBotBlock && in.HeldCredAccounts <= 0 {
+		r *= 0.45
+	}
 	if in.InternalNetwork {
 		r *= 0.30
 	}
 	floor := 0.15
-	if in.AIAgentsBanned || in.TemporaryBountyPause || in.PhoneOrOTPRequired || in.PaidPlanRequired {
+	if in.AIAgentsBanned || in.TemporaryBountyPause || in.PhoneOrOTPRequired || in.PaidPlanRequired || in.CaptchaOrBotBlock {
 		floor = 0.06
 	}
 	return math.Max(floor, r)
@@ -421,7 +480,9 @@ func matchesHunterAuthAPIProfile(in Inputs) bool {
 	if !in.HunterPrefersAuthAPI ||
 		in.NoAutomation || in.AIAgentsBanned || in.AuthTestingBanned ||
 		in.RegionalShard || in.HighOnlyTiers ||
-		in.InternalNetwork || in.ThirdPartySurface {
+		in.InternalNetwork || in.ThirdPartySurface ||
+		in.StaticOrContent || in.WebSocketOnly || in.CaptchaOrBotBlock ||
+		(in.SubmittedTotal > 0 && in.ValidReports == 0) {
 		return false
 	}
 	kind := strings.ToLower(strings.TrimSpace(in.Kind))
@@ -445,6 +506,13 @@ func personal(in Inputs) float64 {
 	valid := max(0, min(in.ValidReports, n))
 	rate := (float64(valid) + priorWeight*personalPrior) / (float64(n) + priorWeight)
 	p := 0.50 + 0.50*(rate/(rate+personalPrior))
+	if n > 0 && valid == 0 {
+		if n == 1 {
+			p *= 0.82
+		} else {
+			p *= 0.70
+		}
+	}
 	if in.HunterPrefersAuthAPI {
 		if matchesHunterAuthAPIProfile(in) {
 			p = math.Min(0.95, p*1.06)
@@ -502,6 +570,18 @@ func reasons(in Inputs) []Reason {
 	if in.ThirdPartySurface {
 		out = append(out, Reason{Key: "third-party store or repository listing: narrow host scope"})
 	}
+	if in.CaptchaOrBotBlock && in.HeldCredAccounts <= 0 {
+		out = append(out, Reason{Key: "CAPTCHA, Turnstile or bot challenge in login flow"})
+	}
+	if in.StaticOrContent {
+		out = append(out, Reason{Key: "static content or marketing path: narrow business logic surface"})
+	}
+	if in.StagingOrTestnet && (in.StagingOnlyProgram || !in.PayoutKnown || in.HighOnlyTiers) {
+		out = append(out, Reason{Key: "staging or testnet target: check impact and bounty cap"})
+	}
+	if in.WebSocketOnly {
+		out = append(out, Reason{Key: "WebSocket-only endpoint: check HTTP evidence support"})
+	}
 	hasUnmetReq := hasUnmetSpecificAccessReqs(in)
 	if in.ReqIDVerified && !in.IDVerifiedMet {
 		out = append(out, Reason{Key: "identity verification required"})
@@ -538,7 +618,8 @@ func reasons(in Inputs) []Reason {
 	hasV5AccessBlock := in.AIAgentsBanned || in.TemporaryBountyPause ||
 		(in.PhoneOrOTPRequired && in.HeldCredAccounts <= 0) ||
 		(in.ManualCouponOrRequest && in.HeldCredAccounts <= 0) ||
-		(in.PaidPlanRequired && in.HeldCredAccounts <= 0)
+		(in.PaidPlanRequired && in.HeldCredAccounts <= 0) ||
+		(in.CaptchaOrBotBlock && in.HeldCredAccounts <= 0)
 	if !in.NoAutomation && !in.NeedsCreds && !hasUnmetReq && !hasV5AccessBlock && !hasV5AccountPositive {
 		switch {
 		case in.NeedsAccessReview && !in.IDVerifiedMet && !in.SignalMet:
@@ -574,6 +655,9 @@ func reasons(in Inputs) []Reason {
 		!math.IsNaN(in.TypicalPayoutUSD) && !math.IsInf(in.TypicalPayoutUSD, 0) &&
 		in.PayoutUSD >= 15*in.TypicalPayoutUSD {
 		out = append(out, Reason{Key: "typical payout $%s despite $%s ceiling", Args: []string{moneyText(in.TypicalPayoutUSD), moneyText(in.PayoutUSD)}})
+	}
+	if in.VerifiedPayout90d && in.BountyKnown && in.BountyEligible && in.PayoutKnown && in.PayoutUSD > 0 && !in.ZeroRecentPayout && !in.TemporaryBountyPause {
+		out = append(out, Reason{Key: "verified payouts in the last 90 days"})
 	}
 	if in.HighOnlyTiers {
 		out = append(out, Reason{Key: "only high and critical severities pay bounties"})
@@ -738,6 +822,9 @@ func evaluate(in Inputs) (float64, []Factor) {
 			m *= 0.25
 		}
 	}
+	if in.VerifiedPayout90d && in.BountyKnown && in.BountyEligible && in.PayoutKnown && in.PayoutUSD > 0 && !in.ZeroRecentPayout && !in.TemporaryBountyPause {
+		m = math.Min(1.0, m*1.08)
+	}
 	dup := duplicates(in)
 	if in.Fortress {
 		dup *= 0.72
@@ -755,7 +842,7 @@ func evaluate(in Inputs) (float64, []Factor) {
 		surf *= 0.45
 	} else if in.CoveredByWildcard && (kind == "domain" || kind == "url") {
 		surf *= 0.65
-	} else if in.RichBusinessSurface && kind != "wildcard" && !in.InternalNetwork && !in.ThirdPartySurface {
+	} else if in.RichBusinessSurface && kind != "wildcard" && !in.InternalNetwork && !in.ThirdPartySurface && !in.StaticOrContent && !in.WebSocketOnly {
 		surf = math.Min(0.92, surf*1.15)
 	}
 	if in.ThirdPartySurface {
@@ -764,9 +851,18 @@ func evaluate(in Inputs) (float64, []Factor) {
 	if in.InternalNetwork {
 		surf *= 0.55
 	}
+	if in.StaticOrContent {
+		surf *= 0.55
+	}
+	if in.WebSocketOnly {
+		surf *= 0.65
+	}
+	if in.StagingOrTestnet && (in.StagingOnlyProgram || !in.PayoutKnown || in.HighOnlyTiers) {
+		surf *= 0.72
+	}
 	readinessKnown := in.AccessKnown || in.AccountPolicyKnown || in.NoAutomation || in.NeedsCreds ||
 		in.AIAgentsBanned || in.TemporaryBountyPause || in.PhoneOrOTPRequired ||
-		in.ManualCouponOrRequest || in.PaidPlanRequired || in.SelfSignup ||
+		in.ManualCouponOrRequest || in.PaidPlanRequired || in.CaptchaOrBotBlock || in.SelfSignup ||
 		in.SandboxOrAPIDocs || in.HeldCredAccounts > 0 || in.InternalNetwork ||
 		hasSpecificAccessReqs(in) || in.StandardsExclusions > 0
 	factors := []Factor{

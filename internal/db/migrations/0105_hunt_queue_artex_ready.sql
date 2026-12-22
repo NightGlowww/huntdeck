@@ -1,0 +1,1 @@
+ALTER TABLE hunt_queue ADD COLUMN artex_ready INTEGER NOT NULL DEFAULT 0;

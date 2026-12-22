@@ -3919,6 +3919,21 @@
     "third-party store or repository listing: narrow host scope": "第三方商店或仓库页面：主机测试面受限",
     "3rd-party listing": "第三方页面",
     "typical payout $%s despite $%s ceiling": "常规赏金约 $%s（最高上限 $%s）",
-    "~$%s typical": "常规 ~$%s"
+    "~$%s typical": "常规 ~$%s",
+    "ARTEX ready": "ARTEX 可直跑",
+    "CAPTCHA, Turnstile or bot challenge in login flow": "登录流程存在 CAPTCHA、Turnstile 或机器人校验",
+    "CAPTCHA / bot": "人机校验",
+    "static content or marketing path: narrow business logic surface": "静态内容或营销页面：业务逻辑面较窄",
+    "Static / blog": "静态 / 博客",
+    "staging or testnet target: check impact and bounty cap": "预发或测试网目标：需确认影响与赏金上限",
+    "Staging / testnet": "预发 / 测试网",
+    "WebSocket-only endpoint: check HTTP evidence support": "纯 WebSocket 端点：需确认 HTTP 取证支持",
+    "WS only": "仅 WS",
+    "verified payouts in the last 90 days": "近 90 天已有实付赏金记录",
+    "Paid in 90d": "近 90 天实付",
+    "Static content or marketing URL": "静态内容或营销 URL",
+    "Staging or testnet target": "预发或测试网目标",
+    "CAPTCHA or bot challenge": "人机校验或机器人防护",
+    "Policy notes Turnstile, CAPTCHA, or bot protection on login or testing endpoints.": "政策提及登录或测试端点启用了 Turnstile、CAPTCHA 或机器人防护。"
   }
 }

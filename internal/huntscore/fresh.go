@@ -73,9 +73,12 @@ func fresh(p store.ScoreProgram, entries []store.ScoreEntry, raisedAt time.Time,
 			w *= 0.30
 		} else if e.CoveredByWildcard || e.RegionalShard {
 			w *= 0.25
-		} else if e.NewRoot {
+		} else if e.NewRoot && !e.StaticOrContent {
 			w *= 1.5
 			allowNewRoot = true
+		}
+		if e.StaticOrContent {
+			w *= 0.50
 		}
 		points += w
 		if age <= 7*24*time.Hour {

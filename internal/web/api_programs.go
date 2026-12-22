@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -321,6 +322,10 @@ func (s *server) apiProgramDetail(w http.ResponseWriter, r *http.Request, v2 boo
 		return false
 	}
 
+	authorizedRoots := slices.Clone(p.AuthorizedRoots)
+	if authorizedRoots == nil {
+		authorizedRoots = []string{}
+	}
 	out := apiProgramJSON{
 		apiProgramRef: refJSON(p.ProgramRef), Invite: detailInviteJSON(p), OffersBounty: p.OffersBounty, Currency: p.Currency,
 		FastPayments: p.FastPayments, SafeHarbor: p.SafeHarbor, StartedAt: p.StartedAt, JoinedAt: p.JoinedAt,
@@ -329,7 +334,16 @@ func (s *server) apiProgramDetail(w http.ResponseWriter, r *http.Request, v2 boo
 		Stats: statsJSON(latest), PublicStats: publicStatsJSON(p.PublicStats, true), Scope: []apiScopeEntry{},
 		Hunt: p.Hunt, Ignored: p.Ignored, Tags: nonNil(p.Tags),
 		Requirements: reqsJSON(p.Requirements), TestCredentials: nonNil(p.CredentialAssets), Testing: testingJSON(p.Testing),
-		Testability: &apiTestabilityJSON{Assessment: p.Testability, EffectiveInScope: p.EffectiveInScope, NewRoots90d: p.NewRoots90d},
+		Testability: &apiTestabilityJSON{
+			Assessment:        p.Testability,
+			EffectiveInScope:  p.EffectiveInScope,
+			NewRoots90d:       p.NewRoots90d,
+			StagingOnlyScope:  p.StagingOnlyScope,
+			VerifiedPayout90d: p.VerifiedPayout90d,
+			ZeroValidHistory:  p.ZeroValidHistory,
+			ArtexReady:        p.ArtexReady,
+			AuthorizedRoots:   authorizedRoots,
+		},
 	}
 	if want("rules") {
 		for _, r := range beforeYouTest(p) {

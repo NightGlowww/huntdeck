@@ -14,6 +14,7 @@ func TestBeforeYouTestSurfacesTestability(t *testing.T) {
 			AIAgentsBanned:        true,
 			TemporaryBountyPause:  true,
 			PhoneOrOTPRequired:    true,
+			CaptchaOrBotBlock:     true,
 			ManualCouponOrRequest: true,
 			SandboxOrAPIDocs:      true,
 		},
@@ -24,6 +25,7 @@ func TestBeforeYouTestSurfacesTestability(t *testing.T) {
 		"AI agents prohibited":                  true,
 		"Bounties paused or token cap":          true,
 		"Phone number or OTP required":          true,
+		"CAPTCHA or bot challenge":              true,
 		"Coupon or credential request required": true,
 	}
 	foundSandbox := false

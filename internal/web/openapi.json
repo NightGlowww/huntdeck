@@ -3660,6 +3660,14 @@
               "type": "string"
             },
             "description": "1/true/yes: only targets whose program passed testability pre-flight readiness checks."
+          },
+          {
+            "name": "artex",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "1/true/yes: only ARTEX execution-ready targets (automatable two-account access without CAPTCHA/bot blocks, clean production HTTP/Web/API surface, active paying rewards, healthy competition, and no 0-valid personal history)."
           }
         ],
         "responses": {
@@ -3699,6 +3707,9 @@
                           "ready": {
                             "type": "boolean"
                           },
+                          "artex_ready": {
+                            "type": "boolean"
+                          },
                           "reasons": {
                             "type": "array",
                             "items": {
@@ -3729,6 +3740,9 @@
                             "type": "number"
                           },
                           "ready": {
+                            "type": "boolean"
+                          },
+                          "artex_ready": {
                             "type": "boolean"
                           },
                           "gate": {

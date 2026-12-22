@@ -71,3 +71,37 @@ func TestQueueToolReadyParam(t *testing.T) {
 		t.Errorf("omitted ready unexpectedly sent ready query param: %q", sent)
 	}
 }
+
+func TestQueueToolArtexParam(t *testing.T) {
+	srv := instance(t, "pw")
+	s := New(srv.URL, "pw", "test", false)
+	call := func(args map[string]any) string {
+		t.Helper()
+		out, err := s.callTool(context.Background(), "huntdeck_queue", args)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var d struct {
+			Rows []struct {
+				Value string `json:"value"`
+			} `json:"rows"`
+		}
+		if err := json.Unmarshal([]byte(out), &d); err != nil {
+			t.Fatal(err)
+		}
+		if len(d.Rows) == 0 {
+			t.Fatalf("no rows: %.200s", out)
+		}
+		return d.Rows[0].Value
+	}
+
+	if sent := call(map[string]any{"artex": true}); !strings.Contains(sent, "artex=1") {
+		t.Errorf("artex=true did not send artex=1: %q", sent)
+	}
+	if sent := call(map[string]any{"artex": false}); strings.Contains(sent, "artex=") {
+		t.Errorf("artex=false unexpectedly sent artex query param: %q", sent)
+	}
+	if sent := call(map[string]any{}); strings.Contains(sent, "artex=") {
+		t.Errorf("omitted artex unexpectedly sent artex query param: %q", sent)
+	}
+}

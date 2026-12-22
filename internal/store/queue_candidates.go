@@ -62,6 +62,9 @@ func queueInputMatches(in QueueInput, f QueueFilter, now time.Time) bool {
 	if f.Ready && !in.Ready {
 		return false
 	}
+	if f.Artex && !in.ArtexReady {
+		return false
+	}
 	if f.Scanned == "yes" && !in.HandedOff || f.Scanned == "no" && in.HandedOff {
 		return false
 	}
@@ -244,19 +247,34 @@ func (s *Store) eachQueueCandidate(ctx context.Context, now time.Time, visit fun
 		candidate.CoveredByWildcard = isCoveredByWildcard(wildcardRules[in.ProgramID], in.Kind, in.Value, candidate.AddedAt)
 		candidate.NewRoot = newRootTargets[queueTargetKey{in.ProgramID, in.Kind, in.Value}] &&
 			qualifiesAsNewRoot(in.Kind, in.Value, in.Apex, candidate.CoveredByWildcard)
+		candidate.StaticOrContent = testability.IsStaticOrContentURL(in.Kind, in.Value)
 		allShard := len(entries) > 0
+		allStaging := len(entries) > 0
+		allWS := len(entries) > 0
 		anyRich := false
 		for _, e := range entries {
 			if !testability.IsRegionalShard(in.Value, e.Instruction) {
 				allShard = false
 			}
+			if !testability.IsStagingOrTestnetTarget(in.Kind, in.Value, e.Instruction) {
+				allStaging = false
+			}
+			if !testability.IsWebSocketOnly(in.Kind, in.Value, e.Instruction) {
+				allWS = false
+			}
 			if testability.IsRichBusinessSurface(in.Kind, in.Value, e.Instruction) {
 				anyRich = true
 			}
 		}
+		if len(entries) == 0 {
+			allWS = testability.IsWebSocketOnly(in.Kind, in.Value, "")
+		}
 		candidate.RegionalShard = allShard
-		candidate.RichBusinessSurface = anyRich && !allShard && !candidate.InternalNetwork && !candidate.ThirdPartySurface
+		candidate.StagingOrTestnet = allStaging
+		candidate.WebSocketOnly = allWS
+		candidate.RichBusinessSurface = anyRich && !allShard && !candidate.InternalNetwork && !candidate.ThirdPartySurface && !candidate.StaticOrContent && !candidate.WebSocketOnly
 		candidate.Ready = huntqueue.IsReady(candidate.ScoringInputs(now))
+		candidate.ArtexReady = huntqueue.IsArtexReady(candidate.ScoringInputs(now))
 		if err := visit(candidate); err != nil {
 			return nil, err
 		}

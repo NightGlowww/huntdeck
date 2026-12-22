@@ -100,8 +100,8 @@ func TestScoreRangeAndReasons(t *testing.T) {
 }
 
 func TestSurfaceOrderingAndKindPriority(t *testing.T) {
-	if ModelVersion != "huntqueue-v6" {
-		t.Fatalf("ModelVersion = %q, want huntqueue-v6", ModelVersion)
+	if ModelVersion != "huntqueue-v7" {
+		t.Fatalf("ModelVersion = %q, want huntqueue-v7", ModelVersion)
 	}
 	scoreFor := func(kind string) Result {
 		in := base()

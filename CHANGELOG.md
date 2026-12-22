@@ -8,6 +8,32 @@ start) stay compatible within a major version.
 
 ## [Unreleased]
 
+## [2.10.0] - 2026-12-22
+
+### Added
+
+- **ARTEX Execution-Readiness Mode (`0105_hunt_queue_artex_ready.sql`, `huntqueue-v7`, SEC-431)**:
+  - `huntqueue.IsArtexReady` and `hunt_queue.artex_ready` column enforcing all 7 ARTEX execution gates (Go-ready 2-account automatable access without OTP/coupon/paid/CAPTCHA/AI-ban/no-automation friction, clean HTTP/Web/API production surface, active paying rewards, healthy competition density, and no `0 valid of N` track record).
+  - Consistent `artex` filter and `artex_ready` flag across CLI (`huntdeck queue --artex`), REST API (`/api/v1/queue?artex=1`, `artex_ready`), OpenAPI (`openapi.json`, `openapi.zh.json`), MCP (`huntdeck_queue` `artex` argument), and Web UI (**ARTEX ready** chip), never falling back to unfiltered rows when empty.
+  - Program preflight metadata (`artex_ready`, `captcha_or_bot_block`, `staging_only_scope`, `verified_payout_90d`, `zero_valid_history`, and non-nil `authorized_roots`) on `/api/v1/programs/{platform}/{handle}` and `/api/v2/programs/{platform}/{handle}`.
+- **Execution-Friction Classifiers & v7 UI Copy (`internal/testability`, `internal/web`, `internal/i18n`, SEC-431)**:
+  - `CaptchaOrBotBlock` (Turnstile, reCAPTCHA, hCaptcha, DataDome, PerimeterX, Bot Fight Mode; ignoring scope-exclusion wording), `IsStaticOrContentURL`, `IsStagingOrTestnetTarget`, `IsWebSocketOnly`, and `IsHTTPWebOrAPISurface`.
+  - Five v7 compact queue pills (`CAPTCHA / bot`, `Static / blog`, `Staging / testnet`, `WS only`, `Paid in 90d`), `beforeYouTest` CAPTCHA alert rule, 15 Chinese catalog entries in `internal/i18n/catalog/zh.json`, updated EN/ZH methodology pages, and v7 documentation in `docs/design/strengthening.md`, `docs/pipeline.md`, `docs/cli.md`, and `docs/mcp.md`.
+
+### Changed
+
+- **HuntScore v7 & HuntQueue v7 Calibration (`huntscore-v7`, `huntqueue-v7`, SEC-431)**:
+  - `0 valid of 1` (`×0.82`) and `0 valid of >=2` (`×0.70`) personal-history dampening with `matchesHunterAuthAPIProfile` boost suppression on `0/N`, static/content, WebSocket-only, and CAPTCHA-blocked targets.
+  - Static/content URL discounts (`0.50×` in `huntscore.fresh` with `NewRoot` suppressed, `0.55×` in `targets` and `huntqueue` with `RichBusinessSurface` suppressed), `0.65×` WebSocket-only discount, `0.72×`/`0.75×` conditional staging/testnet discounts, `0.45×` CAPTCHA readiness penalty, and `1.08×` active verified-payout boost (`verified payouts in the last 90 days`).
+  - `reRichSurface` no longer treats `staging`, `uat`, and `dev` hosts as business-surface boosts.
+  - `huntqueue.IsReady` now allows fresh targets (`<= 14d` or `NewRoot`) on fortress programs while `IsArtexReady` still excludes them.
+
+### Fixed
+
+- **Over-Strict `ready=true` False-Negative Recall Collapse (SEC-431)**:
+  - `isFortress` now uses `validSaturationCountPtrs` (excluding raw unaccepted `total_reports`), scope density (`EffectiveInScope`), recent 90-day crowding, and `USDValue` currency conversion across `huntscore.go`, `queue_programs.go`, and `views.go`, so quiet wide-scope SaaS programs and non-USD totals are no longer misclassified as fortresses.
+  - Wired structured `programs.test_platform_email` (`PlatformEmailFlag`) into `testability.Assess` and broadened `reSelfSignup` with negation/contact guards while keeping `AuthTestingBanned`, held credentials, coupon, OTP, and paid-plan precedence intact.
+
 ## [2.9.0] - 2026-12-22
 
 ### Added
@@ -1015,7 +1041,8 @@ The first public release.
   it begins with months of history for the public programs
   (`HUNTDECK_SEED_URL=off` to start empty).
 
-[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.9.0...HEAD
+[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.10.0...HEAD
+[2.10.0]: https://github.com/NightGlowww/huntdeck/compare/v2.9.0...v2.10.0
 [2.9.0]: https://github.com/NightGlowww/huntdeck/compare/v2.8.4...v2.9.0
 [2.8.4]: https://github.com/NightGlowww/huntdeck/compare/v2.8.3...v2.8.4
 [2.8.3]: https://github.com/NightGlowww/huntdeck/compare/v2.8.2...v2.8.3

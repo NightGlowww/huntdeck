@@ -87,6 +87,9 @@ func beforeYouTest(p *store.ProgramDetail) []testRule {
 	if tb.PhoneOrOTPRequired {
 		out = append(out, testRule{Kind: "warn", Title: "Phone number or OTP required", Detail: "Test account signup requires phone verification, SMS OTP, or a messenger login.", Alert: true, FromPolicy: true})
 	}
+	if tb.CaptchaOrBotBlock {
+		out = append(out, testRule{Kind: "warn", Title: "CAPTCHA or bot challenge", Detail: "Policy notes Turnstile, CAPTCHA, or bot protection on login or testing endpoints.", Alert: true, FromPolicy: true})
+	}
 	if tb.ManualCouponOrRequest && len(p.CredentialAssets) == 0 && (std == nil || std.Profile.CredentialPool == nil) {
 		out = append(out, testRule{Kind: "warn", Title: "Coupon or credential request required", Detail: "Access requires requesting a coupon, trial, or test credentials.", Alert: true, FromPolicy: true})
 	}

@@ -22,8 +22,8 @@ func factorByName(factors []Factor, name string) (Factor, bool) {
 }
 
 func TestV4WeightsAndModelVersion(t *testing.T) {
-	if ModelVersion != "huntqueue-v6" {
-		t.Fatalf("ModelVersion = %q, want huntqueue-v6", ModelVersion)
+	if ModelVersion != "huntqueue-v7" {
+		t.Fatalf("ModelVersion = %q, want huntqueue-v7", ModelVersion)
 	}
 	sum := wQuality + wMoney + wDup + wSpeed + wFresh + wReadiness + wSurface
 	if math.Abs(sum-1.0) > 1e-12 {
@@ -145,7 +145,7 @@ func TestV4PersonalShrinkageAndReason(t *testing.T) {
 	extremeHigh.ValidReports, extremeHigh.SubmittedTotal = 2000, 1000 // capped to 1000
 	extremeLow := base()
 	extremeLow.ValidReports, extremeLow.SubmittedTotal = 0, 1000
-	if personal(extremeHigh) > 0.90 || personal(extremeHigh) < 0.899 || personal(extremeLow) < 0.50 || personal(extremeLow) > 0.505 {
+	if personal(extremeHigh) > 0.90 || personal(extremeHigh) < 0.899 || personal(extremeLow) < 0.35 || personal(extremeLow) > 0.355 {
 		t.Fatalf("bounds broken: high=%.6f low=%.6f", personal(extremeHigh), personal(extremeLow))
 	}
 	resHigh := Score(extremeHigh)

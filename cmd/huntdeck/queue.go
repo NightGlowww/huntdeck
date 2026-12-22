@@ -44,6 +44,7 @@ func queueCmd(args []string, stdout, stderr io.Writer) int {
 	paying := fs.Bool("paying", false, "only targets on programs that pay bounties")
 	bounty := fs.Bool("bounty", false, "only bounty-eligible targets on paying programs")
 	ready := fs.Bool("ready", false, "only Go-ready targets without account, phone/OTP, coupon or automation blockers")
+	artex := fs.Bool("artex", false, "only ARTEX execution-ready targets (2-account HTTP/API production scope, active payouts, no OTP/CAPTCHA/0-valid friction)")
 	added := fs.String("added", "", "only targets added within this many days (e.g. 7d)")
 	fresh := fs.Bool("fresh", false, "skip the materialised table and compute now (for timing)")
 	explain := fs.Bool("explain", false, "show the saved factor breakdown; use --fresh to recompute")
@@ -91,7 +92,7 @@ func queueCmd(args []string, stdout, stderr io.Writer) int {
 
 	now := time.Now()
 	s := store.New(d, func() time.Time { return now })
-	filter := store.QueueFilter{Platform: *platform, Program: program, Kind: *kind, Paying: *paying, BountyOnly: *bounty, Ready: *ready, OnePerProgram: *one, Scanned: *scanned, Added: *added}
+	filter := store.QueueFilter{Platform: *platform, Program: program, Kind: *kind, Paying: *paying, BountyOnly: *bounty, Ready: *ready, Artex: *artex, OnePerProgram: *one, Scanned: *scanned, Added: *added}
 	if !*fresh {
 		rows, computed, err := s.HuntQueueTop(ctx, filter, *limit, 0)
 		if err != nil {

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 	"time"
 
 	"github.com/mdpsec/huntdeck/internal/platform"
@@ -64,12 +65,17 @@ type ProgramDetail struct {
 	Requirements     ProgramRequirements
 	// Testing is the program's rules for test traffic; nil until a platform
 	// has said.
-	Testing          *platform.TestingRules
-	Ignored          bool
-	Tags             []string
-	Testability      testability.Assessment
-	EffectiveInScope int
-	NewRoots90d      int
+	Testing           *platform.TestingRules
+	Ignored           bool
+	Tags              []string
+	Testability       testability.Assessment
+	EffectiveInScope  int
+	NewRoots90d       int
+	AuthorizedRoots   []string
+	StagingOnlyScope  bool
+	VerifiedPayout90d bool
+	ZeroValidHistory  bool
+	ArtexReady        bool
 }
 
 // EntryView is a scope entry with its derived targets.
@@ -211,10 +217,13 @@ func (s *Store) Program(ctx context.Context, platformName, handle string) (*Prog
 	}
 	offeredCreds := offeredCredFlag > 0 || profileOffersCreds(profileJSON)
 
+	d.AuthorizedRoots = []string{}
 	distinctApexes := map[string]bool{}
 	wildcardApexes := map[string]bool{}
 	wildcardRuleMap := map[string]time.Time{}
+	authorizedRootSet := map[string]bool{}
 	rawInScope, webEntries, nonWebEntries := 0, 0, 0
+	webAPIEntries, stagingWebAPIEntries := 0, 0
 	hasSandboxOrAPIScope := false
 	knownOldApex := map[string]bool{}
 	earliestApex := map[string]time.Time{}
@@ -239,6 +248,30 @@ func (s *Store) Program(ctx context.Context, platformName, handle string) (*Prog
 		switch e.AssetType {
 		case scope.AssetWildcard, scope.AssetDomain, scope.AssetURL, scope.AssetAPI:
 			webEntries++
+			if !testability.IsInternalOrNonRoutable(e.AssetType, e.Identifier) &&
+				!testability.IsThirdPartyStoreOrRepoHost(e.AssetType, e.Identifier) {
+				webAPIEntries++
+				if testability.IsStagingOrTestnetTarget(e.AssetType, e.Identifier, e.Instruction) {
+					stagingWebAPIEntries++
+				}
+				if len(e.Targets) > 0 {
+					for _, t := range e.Targets {
+						if testability.IsInternalOrNonRoutable(t.Kind, t.Value) ||
+							testability.IsThirdPartyStoreOrRepoHost(t.Kind, t.Value) {
+							continue
+						}
+						root := normalizeWildcardSuffix(t.Apex)
+						if root == "" {
+							root = normalizeWildcardSuffix(normalizeHostForWildcard(t.Value))
+						}
+						if root != "" {
+							authorizedRootSet[root] = true
+						}
+					}
+				} else if root := normalizeWildcardSuffix(normalizeHostForWildcard(e.Identifier)); root != "" {
+					authorizedRootSet[root] = true
+				}
+			}
 		default:
 			nonWebEntries++
 		}
@@ -273,7 +306,16 @@ func (s *Store) Program(ctx context.Context, platformName, handle string) (*Prog
 		wildcardRules = append(wildcardRules, wildcardRule{suffix: suffix, addedAt: at})
 	}
 	d.EffectiveInScope = testability.EffectiveInScope(rawInScope, len(distinctApexes), len(wildcardApexes), webEntries, nonWebEntries)
-	cutoff90d := s.Now().AddDate(0, 0, -90)
+	if len(authorizedRootSet) > 0 {
+		d.AuthorizedRoots = make([]string, 0, len(authorizedRootSet))
+		for root := range authorizedRootSet {
+			d.AuthorizedRoots = append(d.AuthorizedRoots, root)
+		}
+		sort.Strings(d.AuthorizedRoots)
+	}
+	d.StagingOnlyScope = webAPIEntries > 0 && stagingWebAPIEntries == webAPIEntries
+	now := s.Now()
+	cutoff90d := now.AddDate(0, 0, -90)
 	newRootApexes := map[string]bool{}
 	for _, e := range d.Entries {
 		if !e.InScope || e.RemovedAt != nil || e.AddedAt == nil || e.AddedBound || e.AddedAt.Before(cutoff90d) {
@@ -296,10 +338,55 @@ func (s *Store) Program(ctx context.Context, platformName, handle string) (*Prog
 	fortress := false
 	if d.PublicStats != nil {
 		ps := d.PublicStats
-		sat := saturationCountPtrs(ps.RewardedReports, ps.ResolvedReports, ps.AcceptedReports, ps.TotalReports, ps.KnownIssuesUnique)
+		validSat := validSaturationCountPtrs(ps.RewardedReports, ps.ResolvedReports, ps.AcceptedReports, ps.KnownIssuesUnique)
 		hc := maxIntPtr(ps.Hunters, ps.HackersThanked, ps.Hunters90d)
-		fortress = isFortress(d.Private, sat, hc, ps.BountiesPaid)
+		r90 := reports90dFromPtrs(ps.ReportsLast90d, ps.ReportsLast7d, ps.ReportsThisMonth)
+		fortress = isFortress(d.Private, validSat, hc, r90, d.EffectiveInScope, ps.BountiesPaid, ps.Currency)
+		statsFresh := !ps.CapturedAt.IsZero() && !ps.CapturedAt.After(now) && now.Sub(ps.CapturedAt) <= 7*24*time.Hour
+		if statsFresh && ps.BountiesPaidLast90d != nil && finiteQueueValue(*ps.BountiesPaidLast90d) && *ps.BountiesPaidLast90d > 0 {
+			d.VerifiedPayout90d = true
+		}
 	}
+	if !d.VerifiedPayout90d {
+		var hasPaid int
+		if err := s.db.R.QueryRowContext(ctx, `
+			SELECT CASE WHEN EXISTS (
+				SELECT 1 FROM accepted_reports
+				WHERE program_id = ?1 AND before_window = 0 AND accepted_at >= ?2 AND accepted_at <= ?3 AND bounty > 0
+			) OR EXISTS (
+				SELECT 1 FROM resolved_reports
+				WHERE program_id = ?1 AND resolved_at >= ?2 AND resolved_at <= ?3 AND bounty > 0
+			) THEN 1 ELSE 0 END`, d.ID, ts(cutoff90d), ts(now)).Scan(&hasPaid); err != nil {
+			return nil, err
+		}
+		d.VerifiedPayout90d = hasPaid > 0
+	}
+
+	var myTotal, myValid int
+	if err := s.db.R.QueryRowContext(ctx, `
+		SELECT COUNT(*),
+			COALESCE(SUM(CASE WHEN r.state IN ('accepted', 'resolved', 'accepted_risk') THEN 1 ELSE 0 END), 0)
+		FROM my_reports r
+		WHERE r.gone_at IS NULL
+			AND r.state NOT IN ('new', 'triaged', '')
+			AND (r.program_id = ?1 OR ((r.program_id IS NULL OR r.program_id = 0) AND r.platform = ?2 AND r.program_handle <> '' AND lower(r.program_handle) = lower(?3)))`,
+		d.ID, d.Platform, d.Handle).Scan(&myTotal, &myValid); err != nil {
+		return nil, err
+	}
+	var usTotal, usValid sql.NullInt64
+	if err := s.db.R.QueryRowContext(ctx, `
+		SELECT reports, valid_reports FROM program_user_stats
+		WHERE program_id = ?1 AND captured_at <= ?2
+		ORDER BY captured_at DESC LIMIT 1`, d.ID, ts(now)).Scan(&usTotal, &usValid); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return nil, err
+	}
+	hasUS := usTotal.Valid && usValid.Valid && usTotal.Int64 > 0 && usValid.Int64 >= 0 && usValid.Int64 <= usTotal.Int64
+	if myTotal > 0 && (!hasUS || myTotal >= int(usTotal.Int64)) {
+		d.ZeroValidHistory = myValid == 0
+	} else if hasUS {
+		d.ZeroValidHistory = usValid.Int64 == 0
+	}
+
 	hardReqUnmet := d.Requirements.Cleared || d.Requirements.Application || d.Requirements.EEA
 	topTableUSD, tableKnown := rewardTableTopUSD(rewardRows, d.Currency)
 	d.Testability = testability.Assess(testability.ProgramInput{
@@ -311,10 +398,15 @@ func (s *Store) Program(ctx context.Context, platformName, handle string) (*Prog
 		NoAutomationFlag:     testingKnown && testing.NoAutomation,
 		HeldCredAccounts:     heldCreds,
 		OfferedCreds:         offeredCreds,
+		PlatformEmailFlag:    testingKnown && testing.PlatformEmail,
 		HasSandboxOrAPIScope: hasSandboxOrAPIScope,
 		NewRoots90d:          d.NewRoots90d,
 		Fortress:             fortress,
 		HardReqUnmet:         hardReqUnmet,
 	})
+	d.ArtexReady = d.OffersBounty && d.Testability.Ready && !d.Testability.AIAgentsBanned &&
+		!d.Testability.PolicyNoAutomation && !d.Testability.CaptchaOrBotBlock &&
+		!d.StagingOnlyScope && !d.ZeroValidHistory && !fortress &&
+		(d.Testability.TwoAccountReady == testability.TwoAccountConfirmed || d.Testability.TwoAccountReady == testability.TwoAccountLikely)
 	return &d, nil
 }

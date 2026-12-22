@@ -15,7 +15,15 @@ var (
 	reCloudRegionToken  = regexp.MustCompile(`(?i)\.(aws|gcp|azure|euce\d|usea\d|apse\d|saea\d|afso\d|meso\d|euso\d|apso\d|(?:eu|us|ap|sa|af|me)-(?:north|south|east|west|central|northeast|southeast)-\d)\.`)
 	reCloudRegionLabel  = regexp.MustCompile(`(?i)(?:^|\.)(?:us|eu|ap|sa|ca|me|af|cn|il)-(?:east|west|north|south|central|northeast|southeast|northwest|southwest)-[1-9](?:\.|$)`)
 	reInfraShardRegion  = regexp.MustCompile(`(?i)^(?:oos|s3|oss|cos|obs|cdn|pop|edge|gw|scf|relay|turn|stun)[0-9-]*\.(?:eu|us|ap|cn|me|sa|ca|af)(?:[.-]|$)`)
-	reRichSurface       = regexp.MustCompile(`(?i)(?:^|[./-])(api|graphql|sandbox|staging|uat|dev|portal|console|admin|partner|dashboard|app|auth|sso|oauth)(?:[./-]|$)`)
+	reRichSurface       = regexp.MustCompile(`(?i)(?:^|[./-])(api|graphql|sandbox|portal|console|admin|partner|dashboard|app|auth|sso|oauth)(?:[./-]|$)`)
+	reActiveAppToken    = regexp.MustCompile(`(?i)(?:^|[./_-])(api|graphql|oauth|sso|auth|login|signin|admin|portal|console|dashboard|app|account|partner|webhook|rpc|swagger|openapi|v[1-9])(?:[./_-]|$)`)
+	reStaticPath        = regexp.MustCompile(`(?i)/(?:blog|blogs|news|press|media|careers|jobs|about(?:-us)?|legal|privacy(?:-policy)?|terms(?:-of-(?:service|use))?|cookie(?:-policy)?|wp-content|static)(?:/|$|\?|#)`)
+	reStaticExt         = regexp.MustCompile(`(?i)\.(?:pdf|png|jpe?g|gif|svg|webp|ico|css|woff2?|ttf|mp4|zip|tar\.gz)(?:\?|#|$)`)
+	reStaticHost        = regexp.MustCompile(`(?i)^(?:blog|blogs|news|press|careers|jobs|status)\.`)
+	reStagingHost       = regexp.MustCompile(`(?i)(?:^|[.-])(?:staging|stage|stg|testnet|devnet|uat|preprod|nonprod|sandbox)(?:[.-]|$)`)
+	reStagingInstr      = regexp.MustCompile(`(?i)\b(?:staging[- ]only|testnet[- ]only|test environment only|non-production only|capped at low)\b`)
+	reWebSocketHTTPWord = regexp.MustCompile(`(?i)(?:^|[^a-z0-9])(?:api|graphql|http|rest|oauth|portal|app|dashboard)(?:[^a-z0-9]|$)`)
+	reWebSocketOnlyInst = regexp.MustCompile(`(?i)\bwebsocket[- ]only\b`)
 
 	nonRoutablePrefixes = []netip.Prefix{
 		netip.MustParsePrefix("100.64.0.0/10"),   // CGNAT (RFC 6598)
@@ -269,11 +277,118 @@ func IsRegionalShard(host, instruction string) bool {
 	return reCloudRegionLabel.MatchString(norm) || reInfraShardRegion.MatchString(norm)
 }
 
+func extractPath(value string) string {
+	s := strings.TrimSpace(value)
+	if s == "" {
+		return ""
+	}
+	if _, err := netip.ParsePrefix(s); err == nil {
+		return ""
+	}
+	rest := s
+	if i := strings.Index(s, "://"); i >= 0 {
+		rest = s[i+3:]
+	}
+	pathPart := rest
+	if qIdx := strings.IndexAny(rest, "?#"); qIdx >= 0 {
+		pathPart = rest[:qIdx]
+	}
+	if j := strings.IndexByte(pathPart, '/'); j >= 0 {
+		return rest[j:]
+	}
+	return ""
+}
+
+// IsStaticOrContentURL reports whether a web/domain/wildcard scope entry points
+// to static assets or brochure/content pages rather than an active application
+// or API surface.
+func IsStaticOrContentURL(kind, value string) bool {
+	switch strings.ToLower(strings.TrimSpace(kind)) {
+	case "url", "domain", "wildcard", "":
+	default:
+		return false
+	}
+	s := strings.TrimSpace(value)
+	if s == "" {
+		return false
+	}
+	if _, err := netip.ParsePrefix(s); err == nil {
+		return false
+	}
+	h := extractHost(s)
+	path := extractPath(s)
+	pathOnly := path
+	if qIdx := strings.IndexAny(path, "?#"); qIdx >= 0 {
+		pathOnly = path[:qIdx]
+	}
+	if (h != "" && reActiveAppToken.MatchString(h)) || (pathOnly != "" && reActiveAppToken.MatchString(pathOnly)) {
+		return false
+	}
+	if path != "" && (reStaticPath.MatchString(path) || reStaticExt.MatchString(path)) {
+		return true
+	}
+	return h != "" && reStaticHost.MatchString(h)
+}
+
+// IsStagingOrTestnetTarget reports whether a scope entry targets a staging,
+// testnet, pre-production, or sandbox environment. Source and hardware kinds
+// are never flagged.
+func IsStagingOrTestnetTarget(kind, value, instruction string) bool {
+	switch strings.ToLower(strings.TrimSpace(kind)) {
+	case "source", "hardware":
+		return false
+	}
+	h := extractHost(value)
+	if h != "" {
+		if reStagingHost.MatchString(h) {
+			return true
+		}
+		if strings.HasPrefix(h, "test.") && strings.Count(h, ".") >= 2 {
+			return true
+		}
+	}
+	return reStagingInstr.MatchString(instruction)
+}
+
+// IsWebSocketOnly reports whether a scope entry appears to expose only a
+// WebSocket endpoint rather than a standard HTTP web or API surface.
+func IsWebSocketOnly(kind, value, instruction string) bool {
+	_ = kind
+	lv := strings.ToLower(strings.TrimSpace(value))
+	if strings.HasPrefix(lv, "ws://") || strings.HasPrefix(lv, "wss://") {
+		return true
+	}
+	h := extractHost(value)
+	if (strings.HasPrefix(h, "ws.") || strings.HasPrefix(h, "wss.")) &&
+		!reWebSocketHTTPWord.MatchString(value) && !reWebSocketHTTPWord.MatchString(instruction) {
+		return true
+	}
+	return reWebSocketOnlyInst.MatchString(instruction)
+}
+
+// IsHTTPWebOrAPISurface reports whether a scope entry is a routable,
+// first-party, non-static, non-WebSocket-only web or API surface.
+func IsHTTPWebOrAPISurface(kind, value, instruction string) bool {
+	switch strings.ToLower(strings.TrimSpace(kind)) {
+	case "wildcard", "domain", "url", "api":
+	default:
+		return false
+	}
+	return !IsInternalOrNonRoutable(kind, value) &&
+		!IsThirdPartyStoreOrRepoHost(kind, value) &&
+		!IsStaticOrContentURL(kind, value) &&
+		!IsWebSocketOnly(kind, value, instruction)
+}
+
 // IsRichBusinessSurface reports whether a scope entry represents an API,
 // sandbox, developer portal, admin, auth, or application surface that is not
-// internal/non-routable, a third-party store/repo host, or a regional shard.
+// internal/non-routable, a third-party store/repo host, static/content,
+// WebSocket-only, or a regional shard.
 func IsRichBusinessSurface(kind, value, instruction string) bool {
 	if IsInternalOrNonRoutable(kind, value) || IsThirdPartyStoreOrRepoHost(kind, value) {
+		return false
+	}
+	if IsStaticOrContentURL(kind, value) || IsWebSocketOnly(kind, value, instruction) {
 		return false
 	}
 	if IsRegionalShard(value, instruction) {
