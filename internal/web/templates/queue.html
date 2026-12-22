@@ -1,16 +1,17 @@
+{{define "topbar-title"}}<nav class="trail" aria-label="{{T "Main"}}"><span class="here">{{T .Title}}</span></nav>{{end}}
+
 {{define "content"}}{{with .Data}}
-<h1 class="m-heading">{{T "Hunt queue"}}</h1>
 <div class="queue-lead">
   <div class="queue-hero">
     <div class="queue-hero-copy">
       <span class="queue-hero-eyebrow">{{T "Today's hunt list"}}</span>
-      <h1 class="m-heading">{{T "Hunt queue"}}</h1>
+      <h1 class="queue-hero-title">{{T "Hunt queue"}}</h1>
       <p class="lead">{{T "Start with the targets most worth your attention today."}}</p>
     </div>
     <div class="queue-hero-meta">
       {{if .DefaultDiverse}}<span class="queue-hero-badge">{{T "Curated shortlist"}}</span>{{end}}
       <span class="queue-hero-count">{{TF "%d targets" .Total}}</span>
-      <span class="queue-hero-updated">{{T "Updated"}} <span data-ago data-at="{{iso .ComputedAt}}">{{ago .ComputedAt}}</span></span>
+      {{if not .ComputedAt.IsZero}}<span class="queue-hero-updated">{{T "Updated"}} <span data-ago data-at="{{iso .ComputedAt}}">{{ago .ComputedAt}}</span></span>{{end}}
     </div>
   </div>
   <details class="lead-more score-guide">
@@ -154,7 +155,7 @@
     {{range .Gated}}
       <tr>
         <td class="c-prog"><div class="pn">{{template "ptag" .Platform}}<a class="link" href="/programs/{{.Platform}}/{{.Handle}}">{{.Handle}}</a></div></td>
-        <td class="c-target"><code class="mono small">{{.Kind}} {{.Value}}</code></td>
+        <td class="c-target"><span class="qtarget"><span class="qkind">{{template "kind-name" .Kind}}</span><code class="mono small">{{.Value}}</code></span></td>
         <td class="c-wide small muted" data-label="{{T "Why"}}">{{if or (eq .Gate "invite_pending") (eq .Gate "requirements_unmet") (eq .Gate "paused_or_closed") (eq .Gate "ignored") (eq .Gate "scope_unavailable") (eq .Gate "removed") (eq .Gate "auth_testing_banned")}}{{T (printf "gate %s" .Gate)}}{{else}}{{T .Gate}}{{end}}</td>
       </tr>
     {{end}}

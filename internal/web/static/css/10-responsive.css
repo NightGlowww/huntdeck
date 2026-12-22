@@ -155,6 +155,8 @@
   .omni input[type="search"] { height: 44px; font-size: max(16px, calc(13.5px * var(--fs, 1))); } /* iOS: focus without zooming the page */
   .tb-right { position: relative; flex-wrap: wrap; gap: 6px; margin-left: auto; }
   .tb-right :is(.theme-toggle, .tb-btn) { min-width: 44px; min-height: 44px; justify-content: center; }
+  .demo-banner .db-cta { min-height: 36px; padding-inline: 12px; }
+  .demo-banner .db-x { width: 36px; height: 36px; }
   .tb-right .colpick { position: static; }
   .tb-right :is(.colpick .menu, .tb-menu .menu) { top: calc(100% + 8px); }
   .tb-right :is(.colpick .menu, .tb-menu .menu, .tm-pop) { max-width: calc(100vw - 28px);

@@ -46,7 +46,7 @@
   <div class="empty-state">
     <svg class="i big-i" aria-hidden="true"><use href="#i-coin"/></svg>
     <p>{{T "No paid reports match these filters."}}</p>
-    {{if or (hasFilters .Pills) .Filter.Query}}<div class="empty-actions"><a class="button secondary small" href="{{.ClearURL}}">{{if hasFilters .Pills}}{{T "Clear filters"}}{{else}}{{T "Clear the search"}}{{end}}</a></div>{{end}}
+    {{if or (hasFilters .Pills) .Filter.Query}}<div class="empty-actions"><a class="button secondary small" href="{{if hasFilters .Pills}}{{.ClearURL}}{{else}}/paid{{end}}">{{if hasFilters .Pills}}{{T "Clear filters"}}{{else}}{{T "Clear the search"}}{{end}}</a></div>{{end}}
   </div>
 {{end}}
 </section>

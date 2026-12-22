@@ -5,8 +5,12 @@
   padding: 16px 18px; border: 1px solid var(--border); border-radius: var(--radius-lg, var(--radius)); background: var(--surface); box-shadow: var(--shadow-card); }
 .ph-main { min-width: 0; flex: 1 1 320px; }
 .ph h1 { font-size: calc(22px * var(--fs, 1)); font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; overflow-wrap: anywhere; }
-.ph .metaline { margin-top: 7px; }
-.ph-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ph .title-row { min-width: 0; }
+.ph .chips { min-width: 0; }
+.ph .chip.tag { max-width: 100%; overflow-wrap: anywhere; }
+.ph .metaline { margin-top: 7px; min-width: 0; }
+.ph .metaline .mono { min-width: 0; overflow-wrap: anywhere; }
+.ph-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 .ph-actions form { margin: 0; }
 .ph-actions .scan-now-form { display: inline-flex; margin: 0; }
 /* ScopeSentry scan: an accent-tinted pill, apart from the solid "Open on platform" button. */
@@ -96,11 +100,11 @@
 .ptabs a.on .count { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
 /* Phones: horizontally swipeable tab strip with comfortable touch targets and sticky edge fades. */
 @media (max-width: 700px) {
-  .ptabs { gap: 4px; flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+  .ptabs { gap: 4px; flex-wrap: nowrap; overflow-x: auto; scroll-padding-inline: 24px; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
   .ptabs a { min-height: 44px; padding: 10px 12px; }
-  .ptabs::before, .ptabs::after { content: ""; flex: none; position: sticky; pointer-events: none; z-index: 1; }
-  .ptabs::before { order: -1; left: 0; width: 16px; margin-right: -16px; background: linear-gradient(to right, var(--bg), transparent); opacity: var(--ptab-l, 0); }
-  .ptabs::after { order: 99; right: 0; width: 20px; margin-left: auto; background: linear-gradient(to left, var(--bg), transparent); opacity: var(--ptab-r, 0); }
+  .ptabs::before, .ptabs::after { content: ""; flex: none; align-self: stretch; position: sticky; pointer-events: none; z-index: 1; }
+  .ptabs::before { order: -1; left: 0; width: 20px; margin-right: -20px; background: linear-gradient(to right, var(--bg), transparent); opacity: var(--ptab-l, 0); }
+  .ptabs::after { order: 99; right: 0; width: 24px; margin-left: -24px; background: linear-gradient(to left, var(--bg), transparent); opacity: var(--ptab-r, 0); }
   @supports (animation-timeline: scroll(self inline)) {
     .ptabs { animation: ptab-edge linear both; animation-timeline: scroll(self inline); }
   }
@@ -123,15 +127,21 @@
 @media (min-width: 1501px) { .polgrid.wide { grid-template-columns: 260px minmax(0, 1fr); } }
 .toc { position: sticky; top: calc(72px + var(--db-h)); display: flex; flex-direction: column; max-height: calc(100dvh - 88px - var(--db-h)); }
 .toc-list { display: grid; align-content: start; padding: 6px 8px 10px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
-.toc-list a { padding: 4px 8px; border-radius: 5px; color: var(--text-2); font-size: calc(12.5px * var(--fs, 1)); line-height: 1.35; }
+.toc-list a { padding: 4px 8px; border-radius: 5px; color: var(--text-2); font-size: calc(12.5px * var(--fs, 1)); line-height: 1.35; min-width: 0; overflow-wrap: anywhere; }
 .toc-list a:hover { background: var(--row-hover); color: var(--text); }
 .toc-list a.t1 { margin-top: 6px; color: var(--text); font-weight: 600; }
 .toc-list a.t1:first-child { margin-top: 0; }
 .toc-list a.t3 { padding-left: 22px; color: var(--muted); }
 .toc-list a.on { background: var(--accent-weak); color: var(--accent); }
-.prose > .md { padding: 14px 22px 18px; }
+.prose > .md { padding: 18px 24px 22px; max-width: 76ch; line-height: 1.65; }
+.prose > .exclusions { max-width: 76ch; line-height: 1.6; overflow-wrap: anywhere; }
+.prose > .exclusions li { padding: 8px 0; border-top: 1px solid var(--border); }
+.prose > .exclusions li:first-child { border-top: 0; }
 .prose[id], .prose .md [id] { scroll-margin-top: calc(72px + var(--db-h)); }
-@media (max-width: 700px) { .prose > .md { padding: 10px 14px 16px; } }
+@media (max-width: 700px) {
+  .prose > .md { padding: 14px 16px 18px; }
+  .prose > .exclusions { padding: 8px 16px 14px 32px; }
+}
 @media (max-width: 1500px) { .polgrid { grid-template-columns: 240px minmax(0, 1fr); } .polgrid > aside { grid-column: 2; } }
 @media (max-width: 1000px) {
   .polgrid { grid-template-columns: minmax(0, 1fr); }
@@ -209,6 +219,8 @@ nav.seg em, .fchip em { color: var(--muted); font: calc(11px * var(--fs, 1)) var
 .scope-table th.sc-bounty, .scope-table th.sc-sev { width: 96px; }
 .scope-table th.sc-added { width: 112px; } /* "≤ 2018-12-12"; its age is in the tooltip */
 .scope-table td.asset { min-width: 0; max-width: none; }
+.scope-asset-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.scope-asset-val { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .scope-table td.asset .expands { margin-top: 3px; font-family: var(--mono); font-size: calc(12px * var(--fs, 1)); color: var(--text-2); overflow-wrap: anywhere; }
 .scope-table td.notes { min-width: 0; }
 .note1, .note > summary { display: block; overflow: hidden; color: var(--text-2); text-overflow: ellipsis; white-space: nowrap; }
@@ -264,6 +276,8 @@ nav.seg em, .fchip em { color: var(--muted); font: calc(11px * var(--fs, 1)) var
   .scope-table td { justify-items: start; } /* chips, severities and dates keep their own width */
   .scope-table td.asset { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px 8px; font-weight: 600; padding-bottom: 6px; }
   .scope-table td.asset::before { flex: 1 0 100%; font-weight: 650; }
+  .scope-table td.asset .scope-asset-row { flex: 1 0 100%; align-items: flex-start; gap: 8px; }
+  .scope-table td.asset .scope-asset-val { flex: 1 1 auto; align-self: center; }
   .scope-table td.asset .expands { flex: 1 0 100%; }
   .scope-table td.notes { white-space: normal; }
   .scope-table td.notes .note1, .scope-table td.notes .note > summary { white-space: normal; overflow-wrap: anywhere; }

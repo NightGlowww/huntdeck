@@ -3,7 +3,12 @@
    first, a row per line, every row the same height. */
 .flist td { height: 44px; padding-top: 0; padding-bottom: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 table.fixed.flist td.asset { white-space: nowrap; }
+.flist td.num { font-variant-numeric: tabular-nums; }
 .flist td.c-target { font: calc(12.5px * var(--fs, 1)) var(--mono); }
+.tlist th.c-open { width: 76px; }
+.tlist td.c-open { white-space: nowrap; overflow: visible; }
+.tlist td.c-open .icon-btn.qcopy { display: inline-grid; vertical-align: middle; }
+.tlist td.c-open .open-ext { display: inline-grid; vertical-align: middle; margin-left: 2px; }
 .flist .c-open { padding-left: 4px; padding-right: 10px; text-align: center; }
 .flist th.c-open { width: 44px; }
 .flist .chips { flex-wrap: nowrap; }
@@ -30,10 +35,10 @@ table.fixed.flist td.asset { white-space: nowrap; }
 .queue-hero-copy { min-width: 0; }
 .queue-hero-eyebrow { display: inline-flex; align-items: center; gap: 7px; margin-bottom: 7px; color: var(--accent); font: 700 calc(11px * var(--fs, 1))/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
 .queue-hero-eyebrow::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 4px var(--good-weak); }
-.queue-hero .m-heading { margin: 0 0 5px; font-size: clamp(21px, 2.1vw, 31px); letter-spacing: -.025em; }
+.queue-hero-title { margin: 0 0 5px; color: var(--text); font-size: clamp(21px, 2.1vw, 31px); font-weight: 650; line-height: 1.2; letter-spacing: -.025em; }
 .queue-hero .lead { color: var(--text-2); font-size: calc(14px * var(--fs, 1)); line-height: 1.45; }
 .queue-hero-meta { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 7px; flex: none; color: var(--muted); font-size: calc(12px * var(--fs, 1)); }
-.queue-hero-badge, .queue-hero-count, .queue-hero-updated { display: inline-flex; align-items: center; min-height: 28px; padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px; background: color-mix(in srgb, var(--surface) 72%, transparent); white-space: nowrap; }
+.queue-hero-badge, .queue-hero-count, .queue-hero-updated { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px; background: color-mix(in srgb, var(--surface) 72%, transparent); white-space: nowrap; }
 .queue-hero-badge { border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); background: var(--accent-weak); color: var(--accent); font-weight: 650; }
 .queue-hero-count { color: var(--text); font-weight: 650; font-variant-numeric: tabular-nums; }
 .lead-more { color: var(--muted); font-size: calc(12.5px * var(--fs, 1)); }
@@ -49,6 +54,20 @@ table.fixed.flist td.asset { white-space: nowrap; }
 .queue-panel .panel-head h2 { color: var(--text); font-size: calc(14.5px * var(--fs, 1)); letter-spacing: 0; text-transform: none; }
 .queue-panel .panel-head .sub { margin-right: auto; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; color: var(--muted); font-size: calc(12.5px * var(--fs, 1)); }
 .match-form button[type="submit"] { height: 44px; padding: 0 18px; }
+.match-empty .empty-state { padding: 36px 24px 32px; }
+.match-empty .big-i { color: var(--accent); }
+.match-empty h2 { margin: 0 0 8px; }
+.match-empty p { max-width: 58ch; }
+.match-examples { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin-top: 16px; }
+.match-ex { display: inline-flex; align-items: center; min-height: 28px; padding: 4px 10px; border: 1px solid var(--border-input); border-radius: 999px; background: var(--surface-2); color: var(--text); text-decoration: none; transition: border-color .14s ease, background-color .14s ease, color .14s ease; }
+.match-ex:hover { border-color: var(--accent); background: var(--accent-weak); color: var(--accent); text-decoration: none; }
+.match-ex code { padding: 0; background: none; color: inherit; font-size: calc(12px * var(--fs, 1)); }
+.match-tips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; margin: 18px 0 0; padding: 0; list-style: none; color: var(--muted); font-size: calc(12px * var(--fs, 1)); }
+.match-tips li { display: inline-flex; align-items: center; gap: 6px; }
+.match-tips li::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--border-2); flex: none; }
+.match-table td.c-wide .qtarget { display: flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; }
+.match-table td.c-wide .qtarget code { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.match-table td.nowrap { font-variant-numeric: tabular-nums; }
 
 .qlist th.c-prog { width: 210px; }
 .qlist th.c-qscore { width: 100px; }
@@ -128,6 +147,10 @@ tbody tr[data-href] { cursor: pointer; }
   table.fixed.flist.cards td.c-detail,
   table.fixed.flist.cards td.c-report { white-space: normal; overflow-wrap: anywhere; }
   table.fixed.flist.cards td .view { margin-left: 0; margin-top: 4px; display: inline-flex; align-items: center; }
+  .match-table td.c-wide[data-label] { display: block; flex-basis: 100%; min-width: 0; padding: 8px 0 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: transparent; }
+  .match-table td.c-wide[data-label]::before { display: block; margin-bottom: 5px; }
+  .match-table td.c-wide .qtarget { align-items: flex-start; width: 100%; }
+  .match-table td.c-wide .qtarget code { flex: 1 1 auto; white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
 }
 @media (max-width: 700px) {
   .activef .qv, .activef :is(button.link, a.link) { min-height: 44px; }
@@ -136,6 +159,9 @@ tbody tr[data-href] { cursor: pointer; }
   .ptable .pager { flex-wrap: wrap; padding: 10px 14px; }
   .ptable .pager .buttons { flex-wrap: wrap; }
   .match-form .search.big input[type="search"] { font-size: max(16px, calc(15px * var(--fs, 1))); }
+  .match-empty .empty-state { padding: 28px 16px 24px; }
+  .match-ex { min-height: 36px; padding: 6px 12px; }
+  .match-tips { flex-direction: column; align-items: center; gap: 6px; margin-top: 14px; }
   .panel-head .aside.icon-link, .pojia-back { min-height: 44px; display: inline-flex; align-items: center; }
   .pojia-ext { min-width: 44px; min-height: 44px; }
   .pojia-chip { min-height: 44px; align-content: center; }

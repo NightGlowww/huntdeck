@@ -5,13 +5,25 @@
 // - "/" (app.js) focuses the search.
 (() => {
   const pages = [
-    ["h", "/", "Hunt board"], ["p", "/programs", "Programs"], ["i", "/invites", "Invites"], ["t", "/targets", "Targets"],
-    ["c", "/changes", "Changes"], ["d", "/disclosed", "Disclosed"], ["s", "/stats", "Stats"], ["m", "/match", "Scope check"],
+    ["h", "/", "Hunt board"],
+    ["q", "/queue", "Hunt queue"],
+    ["p", "/programs", "Programs"],
+    ["i", "/invites", "Invites"],
+    ["t", "/targets", "Targets"],
+    ["c", "/changes", "Changes"],
+    ["d", "/disclosed", "Disclosed"],
+    ["s", "/stats", "Stats"],
+    ["r", "/reports", "Reports"],
+    ["e", "/email", "Email"],
+    ["m", "/match", "Scope check"],
+    ["a", "/api", "API"],
+    [",", "/settings", "Settings"],
   ];
   const typing = (t) => t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName);
   const rows = () => [...document.querySelectorAll("main tr[data-href], main .nrow[data-href]")].filter((r) => r.offsetParent !== null);
   let cur = null; // the row j and k are on
   let g = 0; // when "g" was pressed, waiting for the page's letter
+  let lastFocus = null;
 
   const mark = (row) => {
     cur?.classList.remove("kb-row");
@@ -42,33 +54,55 @@
       for (const [k, what] of keys) {
         const dt = document.createElement("dt");
         for (const part of k.split(" ")) {
-          if (part === "/" && k !== "/") { dt.append(" / "); continue; }
-          if (part === "or") { dt.append(" or "); continue; }
+          if (part === "/" && k !== "/") {
+            const sep = document.createElement("span");
+            sep.className = "kb-sep";
+            sep.textContent = "/";
+            dt.append(sep);
+            continue;
+          }
+          if (part === "or") {
+            const sep = document.createElement("span");
+            sep.className = "kb-sep";
+            sep.textContent = t("or");
+            dt.append(sep);
+            continue;
+          }
           const kbd = document.createElement("kbd");
           kbd.textContent = part;
-          dt.append(kbd, " ");
+          dt.append(kbd);
         }
         const dd = document.createElement("dd");
         dd.textContent = what;
         dl.append(dt, dd);
       }
+      const foot = document.createElement("div");
+      foot.className = "kb-help-foot";
       const close = document.createElement("button");
       close.type = "button";
       close.className = "button secondary small";
       close.textContent = t("Close");
       close.addEventListener("click", () => help.close());
+      foot.append(close);
       help.addEventListener("click", (e) => { if (e.target === help) help.close(); }); // the backdrop
-      help.append(h, dl, close);
+      help.addEventListener("close", () => {
+        if (lastFocus && lastFocus.isConnected && typeof lastFocus.focus === "function") lastFocus.focus();
+        lastFocus = null;
+      });
+      help.append(h, dl, foot);
       document.body.append(help);
     }
+    lastFocus = document.activeElement;
     help.showModal();
   };
 
   document.addEventListener("keydown", (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || typing(e.target) || help?.open) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || e.repeat || typing(e.target) || help?.open) return;
+    if (document.querySelector("dialog[open]")) return;
     if (g && Date.now() - g < 1500) {
       g = 0;
-      const page = pages.find(([k]) => k === e.key);
+      const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      const page = pages.find(([k]) => k === key);
       if (page) {
         e.preventDefault();
         if (window.HuntDeck) window.HuntDeck.navigate(page[1]);

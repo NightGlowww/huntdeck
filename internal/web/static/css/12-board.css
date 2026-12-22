@@ -59,10 +59,10 @@ table.surface .tv-row .tv { min-width: 0; }
 table.surface .tv-row .more { flex: none; color: var(--muted); font-size: calc(12px * var(--fs, 1)); white-space: nowrap; }
 table.surface .tv-row .more:hover { color: var(--accent); }
 .pay { display: flex; align-items: center; gap: 8px; overflow: hidden; white-space: nowrap; color: var(--muted); }
-.pay .amt { color: var(--text); font: 600 calc(12.5px * var(--fs, 1)) var(--mono); }
+.pay .amt { color: var(--text); font: 600 calc(12.5px * var(--fs, 1)) var(--mono); font-variant-numeric: tabular-nums; }
 .pay .upto { font-size: calc(12px * var(--fs, 1)); }
 .pay .none { color: var(--faint); }
-table.surface td.c-ptotal { font: 600 calc(12.5px * var(--fs, 1)) var(--mono); white-space: nowrap; }
+table.surface td.c-ptotal { font: 600 calc(12.5px * var(--fs, 1)) var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .kind-under { display: none; margin-top: 3px; overflow: hidden; white-space: nowrap; }
 /* Phones: the program goes under the target, its column hidden. */
 .prog-under { display: none; margin-top: 3px; }

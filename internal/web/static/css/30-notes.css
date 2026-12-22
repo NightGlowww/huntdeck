@@ -15,6 +15,10 @@
 .notes-status { color: var(--muted); font-size: calc(12px * var(--fs, 1)); }
 .notes-status.bad { color: var(--bad); font-weight: 600; }
 @media (max-width: 700px) {
+  .pnotes > form { padding: 12px 14px; }
   .notes-text { min-height: 220px; font-size: max(16px, calc(13px * var(--fs, 1))); }
-  .notes-foot :is(button, .button) { min-height: 44px; height: auto; }
+  .notes-foot { flex-direction: column; align-items: stretch; }
+  .notes-foot > span:first-child { flex: none; }
+  .notes-foot .grow { display: none; }
+  .notes-foot :is(button, .button) { min-height: 44px; height: auto; width: 100%; }
 }

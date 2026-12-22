@@ -123,6 +123,7 @@
    as a second line, every row keeps room for it, so rows with and without
    one are the same height. */
 .plist-table tbody td { height: 51px; }
+.plist-table td.num { font-variant-numeric: tabular-nums; }
 /* Paid, reports received and reports resolved sit under one "Last 90
    days" heading. A fixed table takes its widths from the first header row,
    so the heading carries the three columns' width (--tw each), shared out
@@ -146,7 +147,8 @@
 .plist-table.has-accept td.c-open { text-align: right; white-space: nowrap; }
 .plist-table .accept-btn { width: auto; padding: 0 9px; }
 .plist-table .accept-form + .open-ext { display: inline-grid; margin-left: 4px; vertical-align: middle; }
-.plist-table td.c-open .open-ext + .open-ext { margin-left: 2px; vertical-align: middle; }
+.plist-table td.c-open .open-ext { vertical-align: middle; }
+.plist-table td.c-open .open-ext + .open-ext { margin-left: 2px; }
 .open-ext { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; color: var(--muted); }
 .open-ext:hover { background: var(--row-hover); color: var(--accent); }
 .open-ext .i { width: 15px; height: 15px; }

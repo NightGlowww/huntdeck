@@ -4,6 +4,16 @@ input[type="search"], input[type="text"], input[type="url"], input[type="passwor
   height: 32px; padding: 0 10px; border: 1px solid var(--border-2); border-radius: var(--radius-ctrl); background: var(--surface); color: var(--text);
   box-shadow: var(--shadow-xs); transition: border-color .14s ease, box-shadow .14s ease;
 }
+input[type="search"]:hover:not(:focus):not(:disabled):not([aria-invalid="true"]),
+input[type="text"]:hover:not(:focus):not(:disabled):not([aria-invalid="true"]),
+input[type="url"]:hover:not(:focus):not(:disabled):not([aria-invalid="true"]),
+input[type="password"]:hover:not(:focus):not(:disabled):not([aria-invalid="true"]),
+input[type="number"]:hover:not(:focus):not(:disabled):not([aria-invalid="true"]),
+input[type="time"]:hover:not(:focus):not(:disabled):not([aria-invalid="true"]),
+input[type="date"]:hover:not(:focus):not(:disabled):not([aria-invalid="true"]),
+select:hover:not(:focus):not(:disabled):not([aria-invalid="true"]) {
+  border-color: var(--border-input);
+}
 select {
   appearance: none; -webkit-appearance: none;
   padding: 0 30px 0 10px; line-height: 1.25; cursor: pointer;
@@ -105,6 +115,16 @@ label.toggle.toggle-sm input[type="checkbox"]:checked::after { transform: transl
    pages wrote class="flash warn" and there was no rule, so every warning
    rendered as a plain black-bordered paragraph. */
 .flash.warn { border-color: color-mix(in srgb, var(--warn) 45%, transparent); background: var(--warn-weak); color: var(--warn); }
+/* Info banner: .flash.note also overrides .note's margin, muted color and
+   smaller font so informational notices match the other flash states while
+   keeping >= 6:1 contrast across every palette in light and dark mode. */
+.flash.note {
+  margin: 0 0 16px; font-size: inherit;
+  border-color: color-mix(in srgb, var(--info) 42%, var(--border));
+  border-left-color: var(--info);
+  background: color-mix(in srgb, var(--info) 10%, var(--surface));
+  color: color-mix(in srgb, var(--info) 70%, var(--text));
+}
 
 .pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--border);
   color: var(--muted); font: calc(12px * var(--fs, 1)) var(--mono); }
@@ -115,7 +135,7 @@ label.toggle.toggle-sm input[type="checkbox"]:checked::after { transform: transl
 .empty-state p { max-width: 62ch; margin: 0 auto 10px; }
 .empty-state .empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
 .empty-state.small { padding: 22px 16px; font-size: calc(12.5px * var(--fs, 1)); }
-.empty-state .big-i { width: 28px; height: 28px; margin-bottom: 10px; color: var(--faint); }
+.empty-state .big-i { display: inline-block; width: 32px; height: 32px; margin-bottom: 10px; color: var(--faint); }
 
 
 pre.code { margin: 0; padding: 12px 14px; overflow-x: auto; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2);
@@ -148,6 +168,9 @@ pre.code code { padding: 0; background: none; color: var(--text); }
   :root:not([data-theme="light"]) select {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M4 6l4 4 4-4' stroke='%23ffffff' stroke-opacity='0.72' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   }
+}
+@media (max-width: 700px) {
+  .empty-state { padding: 28px 18px; }
 }
 @media (min-width: 701px) {
   :root[data-fs="lg"] button.small:not(.link), :root[data-fs="xl"] button.small:not(.link),

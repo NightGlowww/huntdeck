@@ -1,3 +1,4 @@
+{{define "topbar-title"}}<nav class="trail" aria-label="{{T "Back to"}}"><a href="/email">{{T "Email"}}</a><span class="sep">/</span><span class="here">HuntMail</span></nav>{{end}}
 {{define "topbar-actions"}}<a class="tb-btn" href="/email/stats" title="{{T "Ask HuntMail again: the page doesn't refresh by itself"}}"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg><span class="label">{{T "Refresh"}}</span></a><a class="tb-btn" href="/email" title="{{T "Your HuntMail inbox"}}"><svg class="i" aria-hidden="true"><use href="#i-inbox"/></svg><span class="label">{{T "Inbox"}}</span></a>{{end}}
 
 {{define "content"}}{{with .Data}}

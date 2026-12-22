@@ -14,7 +14,7 @@ func TestNotes(t *testing.T) {
 	e := newTestEnv(t)
 	c := e.client()
 	_, body := e.do(c, http.MethodGet, "/programs/fake/acme?tab=notes", nil, nil)
-	for _, want := range []string{`<form method="post" action="/programs/fake/acme/note">`,
+	for _, want := range []string{`<form method="post" action="/programs/fake/acme/note" data-busy="Saving…">`,
 		`<textarea id="notes-text" name="note"`, "Kept in HuntDeck", "Save note"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("notes tab lacks %s", want)

@@ -87,8 +87,9 @@ pre.mail-text { margin: 0; padding: 15px 18px; max-height: 70vh; overflow: auto;
   @keyframes msetup-spin { to { transform: rotate(360deg); } }
 }
 .msetup-steps { margin: 0; padding: 4px 0; list-style: none; }
-.msetup-steps li { display: grid; grid-template-columns: minmax(72px, auto) minmax(0, auto) 1fr; gap: 4px 12px; align-items: baseline; padding: 9px 16px; border-top: 1px solid var(--border); border-left: 3px solid transparent; }
+.msetup-steps li { display: grid; grid-template-columns: minmax(76px, auto) minmax(140px, 210px) minmax(0, 1fr); gap: 6px 14px; align-items: baseline; padding: 11px 16px; border-top: 1px solid var(--border); border-left: 3px solid transparent; line-height: 1.45; }
 .msetup-steps li:first-child { border-top: 0; }
+.msetup-steps li.done { border-left-color: color-mix(in srgb, var(--good) 55%, transparent); }
 .msetup-steps li.running { border-left-color: var(--accent); background: color-mix(in srgb, var(--accent-weak) 45%, transparent); }
 .msetup-steps li.failed { border-left-color: var(--bad); background: color-mix(in srgb, var(--bad-weak) 45%, transparent); }
 .msetup-steps .chip { justify-self: start; }
@@ -105,6 +106,8 @@ svg.mbar { display: block; width: 100%; height: 4px; margin-top: 6px; overflow: 
 .mbar-bg { fill: var(--surface-3); }
 .mbar-fill { fill: var(--accent); }
 .mbar-fill.hot { fill: var(--bad); }
+.mstats .stat .v { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.mdomains td { vertical-align: middle; }
 .mdomains th, .mdomains td { padding: 8px 16px; border-top: 1px solid var(--border); text-align: left; }
 .mdomains thead th { border-top: 0; color: var(--muted); font-size: calc(11px * var(--fs, 1)); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
 .mdomains .num { width: 84px; text-align: right; font-variant-numeric: tabular-nums; }
@@ -123,7 +126,7 @@ svg.mbar { display: block; width: 100%; height: 4px; margin-top: 6px; overflow: 
 @media (min-width: 1280px) {
   .mpanes { display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 9fr); gap: 16px; align-items: start; }
   .mpanes > .panel { margin: 0; }
-  .mpane { display: block; position: sticky; top: calc(72px + var(--db-h, 0px)); max-height: calc(100dvh - 88px - var(--db-h, 0px)); overflow-y: auto; }
+  .mpane { display: block; position: sticky; top: calc(72px + var(--db-h, 0px)); align-self: start; min-width: 0; max-height: calc(100dvh - 88px - var(--db-h, 0px)); overflow-y: auto; overscroll-behavior: contain; padding: 0 2px 4px; }
   .mpane > .panel + .panel, .mpane .stack > .panel + .panel { margin-top: 12px; }
   .mpane[aria-busy] { opacity: .55; transition: opacity .15s .1s; }
   .mpanes .mlist th.c-prog { width: 17%; }
@@ -166,15 +169,19 @@ svg.mbar { display: block; width: 100%; height: 4px; margin-top: 6px; overflow: 
 .mlist td.c-prog .pn { flex-wrap: nowrap; }
 .mlist td.c-prog .pn .name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mlist td.c-code code.mcode { max-width: calc(100% - 28px); overflow: hidden; text-overflow: ellipsis; vertical-align: middle; display: inline-block; }
-/* No scroll bars: the pane, a message's links and its text scroll with
-   the wheel or trackpad, as HuntDeck's other scrolling boxes do. */
-.mpane, .mlinks-box, pre.mail-text { scrollbar-width: none; }
-:is(.mpane, .mlinks-box, pre.mail-text)::-webkit-scrollbar { display: none; }
+/* Subtle thin scrollbars keep long messages, links and the split pane
+   clearly scrollable without crowding content. */
+.mpane, .mlinks-box, pre.mail-text { scrollbar-width: thin; scrollbar-color: var(--border-2) transparent; }
+.mlinks-box, pre.mail-text { overscroll-behavior: contain; }
+:is(.mpane, .mlinks-box, pre.mail-text)::-webkit-scrollbar { width: 6px; height: 6px; }
+:is(.mpane, .mlinks-box, pre.mail-text)::-webkit-scrollbar-track { background: transparent; }
+:is(.mpane, .mlinks-box, pre.mail-text)::-webkit-scrollbar-thumb { border-radius: 999px; background: color-mix(in srgb, var(--border-2) 90%, transparent); }
+:is(.mpane, .mlinks-box, pre.mail-text)::-webkit-scrollbar-thumb:hover { background: var(--muted); }
 .mlist tr.on > td { background: var(--accent-weak); }
 .mlist tr.on > td:first-child { box-shadow: inset 3px 0 var(--accent); }
 .mpane .mhead { margin: 0 0 12px; }
 .mpane .mhead .actions { flex-wrap: wrap; }
-h2.mpane-title { margin: 0 0 6px; font-size: calc(18px * var(--fs, 1)); line-height: 1.3; overflow-wrap: anywhere; }
+h2.mpane-title { margin: 0 0 6px; font-size: calc(18px * var(--fs, 1)); line-height: 1.3; overflow-wrap: anywhere; word-break: break-word; }
 .mpane .split { grid-template-columns: minmax(0, 1fr); }
 .mpane-empty { padding: 48px 16px; text-align: center; }
 .mlinkbtn { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border-radius: 5px; background: var(--accent-weak); color: var(--accent); font-size: calc(12px * var(--fs, 1)); font-weight: 600; text-decoration: none; }
@@ -188,18 +195,26 @@ h2.mpane-title { margin: 0 0 6px; font-size: calc(18px * var(--fs, 1)); line-hei
 /* Email › Blocks. */
 .mblockf > button { display: inline-flex; align-items: center; gap: 6px; }
 .mblockf > button .i { width: 14px; height: 14px; }
+.mblock-err { margin: 12px 16px 0; }
+.mblocks td { vertical-align: middle; }
 .mblocks th.c-hits { width: 76px; }
 .mblocks th.c-when { width: 92px; }
 .mblocks th.c-acts { width: 196px; } /* "Only newsletters" and "Unblock" side by side */
-.mblocks td.c-what { overflow-wrap: anywhere; }
+.mblocks td.c-what { line-height: 1.45; overflow-wrap: anywhere; }
+.mblocks td.c-hits { font-variant-numeric: tabular-nums; }
 .mblock-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .mblocks tr.on > td { background: var(--accent-weak); } /* the one just added */
 /* A message: who it's from first (two tables side by side where there's
    room), the links folded, Block as a menu beside the view buttons. */
 .mmsg { gap: 12px; }
+.mhead h1 { word-break: break-word; }
 .mhead .sub { min-width: 0; overflow-wrap: anywhere; }
 .mhead .sub .link { overflow-wrap: anywhere; }
-.mmeta { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); }
+.mmeta { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); container: mmeta / inline-size; }
+.mmeta .mside + .mside { border-top: 1px solid var(--border); }
+@container mmeta (min-width: 480px) {
+  .mmeta .mside + .mside { border-top: 0; border-left: 1px solid var(--border); }
+}
 .mmeta .kv th { width: 96px; }
 .mchecks { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--muted); font-size: calc(12px * var(--fs, 1)); }
 .mtext-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
@@ -217,7 +232,7 @@ h2.mpane-title { margin: 0 0 6px; font-size: calc(18px * var(--fs, 1)); line-hei
 .mblock-menu > summary .i { width: 13px; height: 13px; }
 .mblock-menu > summary .chev-d { transform: rotate(90deg); }
 .mblock-menu[open] > summary .chev-d { transform: rotate(-90deg); }
-.mblock-menu .menu { top: 34px; min-width: 300px; }
+.mblock-menu .menu { top: 34px; min-width: 300px; max-width: min(380px, calc(100vw - 32px)); }
 .mblock-menu .menu b { font-weight: 600; overflow-wrap: anywhere; }
 .mblock-menu .menu button { white-space: normal; text-align: left; height: auto; min-height: 36px; padding-block: 6px; }
 .mlinks-fold > summary { list-style: none; cursor: pointer; }
@@ -275,8 +290,8 @@ h2.mpane-title { margin: 0 0 6px; font-size: calc(18px * var(--fs, 1)); line-hei
 .kv.msetup-perms { margin: 0; width: 100%; }
 .kv.msetup-perms tr { border-bottom: 0; }
 .kv.msetup-perms tbody tr:hover { background: transparent; }
-.kv.msetup-perms th { width: 1%; white-space: nowrap; padding: 6px 12px 6px 0; border-top: 1px solid var(--border); font-weight: 500; text-align: left; }
-.kv.msetup-perms td { padding: 6px 0; border-top: 1px solid var(--border); text-align: left; }
+.kv.msetup-perms th { width: 1%; white-space: nowrap; padding: 6px 12px 6px 0; border-top: 1px solid var(--border); font-weight: 500; text-align: left; vertical-align: top; }
+.kv.msetup-perms td { padding: 6px 0; border-top: 1px solid var(--border); text-align: left; vertical-align: top; }
 .kv.msetup-perms td code { padding: 0; background: none; color: var(--text); font-size: calc(12.5px * var(--fs, 1)); }
 .kv.msetup-perms tr:first-child :is(th, td) { border-top: 0; }
 .msetup-perms-note { margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--border); line-height: 1.5; }
@@ -288,12 +303,13 @@ h2.mpane-title { margin: 0 0 6px; font-size: calc(18px * var(--fs, 1)); line-hei
 @media (max-width: 1500px) { .mlists { grid-template-columns: minmax(0, 1fr); } .mlists > #mail-blocks { margin-top: 0; } }
 .msenders th.c-n { width: 84px; }
 .msenders th.c-acts { width: 204px; } /* "newsletters blocked" and Unblock side by side */
+.msenders td { vertical-align: middle; }
 .msenders td.c-what { overflow-wrap: anywhere; }
 .msenders td.c-acts { text-align: right; }
 
 @media (max-width: 900px) {
   .mlist.cards td.c-to, .mlist.cards td.c-from .msender { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
-  .mlist.cards td.c-subj { font-weight: 550; line-height: 1.4; }
+  .mlist.cards td.c-subj { font-weight: 550; line-height: 1.4; overflow-wrap: anywhere; word-break: break-word; }
   .mlist.cards td.c-code { flex-wrap: wrap; white-space: normal; }
   .msenders.cards td.c-acts, .mblocks.cards td.c-acts { flex: 1 1 100%; text-align: left; }
   .msenders.cards .mblock-btns, .mblocks.cards .mblock-btns { justify-content: flex-start; }
@@ -316,9 +332,11 @@ h2.mpane-title { margin: 0 0 6px; font-size: calc(18px * var(--fs, 1)); line-hei
   #msetup-form label.wide input { font-size: calc(12.5px * var(--fs, 1)); }
 }
 @media (max-width: 700px) {
-  .msetup-steps li { grid-template-columns: auto minmax(0, 1fr); }
-  .msetup-steps li > span:last-child:not(.chip) { grid-column: 2; }
+  .msetup-steps li { grid-template-columns: minmax(72px, auto) minmax(0, 1fr); gap: 4px 10px; }
+  .msetup-steps li > span:last-child:not(.chip) { grid-column: 1 / -1; }
   .msetup-done-acts .button { min-height: 44px; height: auto; }
+  .mail-intro-acts .button { min-height: 44px; height: auto; }
+  .mblock-btns button.small { min-height: 40px; }
   .kv.msetup-perms th { white-space: normal; }
   .kv.msetup-perms td code { overflow-wrap: anywhere; word-break: break-word; }
   #msetup-form > form.profile-form > button[type="submit"] { min-height: 44px; }
@@ -334,7 +352,7 @@ h2.mpane-title { margin: 0 0 6px; font-size: calc(18px * var(--fs, 1)); line-hei
   .mblockf > button[type="submit"] { min-height: 44px; height: auto; }
   .mpager { flex-wrap: wrap; gap: 10px; }
   .mpager .buttons { flex-wrap: wrap; }
-  .mpager .buttons :is(a, span) { min-height: 44px; }
+  .mpager .buttons :is(a, span) { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; }
   .mlist td.c-code .icon-btn { width: 36px; height: 36px; }
   .mlist td.c-code .mlinkbtn { min-height: 36px; padding: 4px 10px; }
   .mhead { position: relative; }

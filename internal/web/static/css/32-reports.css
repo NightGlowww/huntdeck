@@ -9,7 +9,8 @@
 table.rlist :is(.c-triaged, .c-closed):not(.col-show) { display: none !important; } /* until chosen in Customize; cards too */
 .rlist :is(th, td):is(.c-sev, .c-state, .c-bounty, .c-submitted, .c-triaged, .c-closed) { padding-inline: 8px; text-align: center; }
 .rlist th:is(.c-sev, .c-state, .c-bounty, .c-submitted, .c-triaged, .c-closed) a { justify-content: center; }
-.rlist td.c-bounty { line-height: 1.25; }
+.rlist td.c-bounty { line-height: 1.25; font-variant-numeric: tabular-nums; }
+.rlist td:is(.c-submitted, .c-triaged, .c-closed, .c-activity) { font-variant-numeric: tabular-nums; }
 .rlist tr.quiet td { opacity: .62; }
 .rlist tbody tr[data-href] { cursor: pointer; }
 .rlist .rtitle-row { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; min-width: 0; }
@@ -90,6 +91,11 @@ svg.rdist-bar { display: block; width: 100%; height: 7px; border-radius: 999px; 
 .rpay-kv th { width: auto; white-space: nowrap; }
 .rpay-kv td.rpay-meta { text-align: right; }
 .rpay-orig { font-size: calc(11.5px * var(--fs, 1)); white-space: nowrap; }
+.rside .rpay-kv :is(th, td) { padding: 9px 12px; }
+.rside .rpay-kv td.rpay-meta { font-size: calc(11.5px * var(--fs, 1)); overflow-wrap: anywhere; }
+.rside .rpay-kv .rpay-orig { display: block; margin-top: 2px; }
+.rside .kv td.num { font-variant-numeric: tabular-nums; }
+.rside .panel-foot form.inline { display: inline; margin: 0; }
 
 /* Compact horizontal milestones strip. */
 .rmile-list { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; margin: 0; padding: 13px 18px; list-style: none; }
@@ -180,7 +186,7 @@ html:not(.js) .rthread-controls { display: none; }
 .rrole.role-you { background: var(--accent-weak); color: var(--accent); }
 .rrole.role-bot { background: var(--surface-3); color: var(--text-2); }
 .rauthor { color: var(--text); font: 600 calc(12.5px * var(--fs, 1))/1.2 var(--mono); overflow-wrap: anywhere; }
-.raction { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 5px; background: var(--surface-3); color: var(--text-2); font-size: calc(11.5px * var(--fs, 1)); font-weight: 600; }
+.raction { display: inline-flex; align-items: center; max-width: 100%; padding: 2px 8px; border-radius: 5px; background: var(--surface-3); color: var(--text-2); font-size: calc(11.5px * var(--fs, 1)); font-weight: 600; overflow-wrap: anywhere; }
 .raction.is-state { background: var(--info-weak); color: var(--info); }
 .raction.is-severity { background: var(--warn-weak); color: var(--warn); }
 .raction.is-bounty { background: var(--good-weak); color: var(--good); }
@@ -234,7 +240,7 @@ html:not(.js) .rthread-controls { display: none; }
 
 /* Sticky right sidebar & earned hero. */
 @media (min-width: 1151px) {
-  .rside { position: sticky; top: calc(72px + var(--db-h, 0px)); max-height: calc(100dvh - 88px - var(--db-h, 0px)); overflow-y: auto; scrollbar-width: thin; }
+  .rdetail > .rside { position: sticky; top: calc(72px + var(--db-h, 0px)); align-self: start; min-width: 0; max-height: calc(100dvh - 88px - var(--db-h, 0px)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 0 2px 4px; }
 }
 .rearned-hero { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 16px 18px; border-bottom: 1px solid var(--border); background: linear-gradient(135deg, color-mix(in srgb, var(--good-weak) 52%, var(--surface)), var(--surface)); }
 .rearned-amt { color: var(--good); font: 700 calc(25px * var(--fs, 1))/1.15 var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -0.025em; }
@@ -277,9 +283,11 @@ html:not(.js) .rthread-controls { display: none; }
 .rpays input.cur { width: 64px; text-transform: uppercase; }
 input[type="date"] { color-scheme: light dark; }
 .rpays .profile-form { gap: 10px 20px; }
+.rform-fields { gap: 14px 20px; }
 .rform-fields > label:not(.wide) { min-width: 150px; }
 @media (min-width: 701px) {
   .rpays .profile-form + .profile-form > label > span:first-child { display: none; } /* the labels once, over the first row */
+  .rpays .rform-pay-row input, .rpays .rform-pay-row select { min-height: 34px; height: auto; }
 }
 @media (max-width: 700px) {
   .own-form input[type="date"] { font-size: max(16px, calc(14px * var(--fs, 1))); min-height: 44px; height: auto; width: 100%; }
@@ -298,6 +306,7 @@ input[type="date"] { color-scheme: light dark; }
 .ahead .segs, .arange { align-items: center; }
 .ahead .segs a { height: 28px; }
 .arange { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: 100%; }
+.arange-note { min-width: 0; line-height: 1.45; }
 .drp {
   display: inline-flex; align-items: center; gap: 4px; max-width: 100%; min-width: 0; height: 34px; padding: 0 8px 0 10px;
   border: 1px solid var(--border-input); border-radius: var(--radius-ctrl); background: var(--surface); color: var(--text);
@@ -388,7 +397,7 @@ button.drp-day:focus-visible { outline: 2px solid var(--accent); outline-offset:
 @media (max-width: 680px) {
   .drp-pop { max-width: calc(100vw - 16px); }
   .drp-panels { display: grid; grid-template-columns: minmax(0, 1fr); }
-  .drp-cal { width: min(296px, calc(100vw - 40px)); }
+  .drp-cal { width: min(296px, calc(100vw - 44px)); }
   .drp-cal--right { display: none; }
   .drp-cal--left .drp-nav-next { visibility: visible; pointer-events: auto; }
   .drp-head { grid-template-columns: 34px 34px 1fr 34px 34px; }
@@ -397,7 +406,7 @@ button.drp-day:focus-visible { outline: 2px solid var(--accent); outline-offset:
   button.drp-day { width: 36px; height: 36px; font-size: calc(13px * var(--fs, 1)); }
 }
 .ibar-cell { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; }
-.ibar-n { min-width: 2.2ch; text-align: right; }
+.ibar-n { min-width: 2.2ch; text-align: right; font-variant-numeric: tabular-nums; }
 svg.ibar { width: 48px; height: 4px; flex: none; overflow: visible; }
 .ibar-bg { fill: var(--surface-3); }
 .ibar-fill { fill: var(--accent); }
@@ -414,17 +423,18 @@ svg.ibar { width: 48px; height: 4px; flex: none; overflow: visible; }
 svg.bc-plot { display: block; width: 100%; height: 200px; overflow: visible; }
 .bc-grid { stroke: var(--border); stroke-width: 1; stroke-dasharray: 3 3; }
 .bc-base { stroke: var(--border-2); stroke-width: 1; }
-.bc-axis { fill: var(--faint); font: calc(10.5px * var(--fs, 1)) var(--mono); text-anchor: end; }
-.bc-total { fill: var(--text-2); font: 600 calc(11px * var(--fs, 1)) var(--mono); text-anchor: middle; }
+.bc-axis { fill: var(--muted); font: calc(10.5px * var(--fs, 1)) var(--mono); font-variant-numeric: tabular-nums; text-anchor: end; }
+.bc-total { fill: var(--text-2); font: 600 calc(11px * var(--fs, 1)) var(--mono); font-variant-numeric: tabular-nums; text-anchor: middle; }
 .bc-hit { fill: transparent; }
 .bc-col:hover .bc-hit { fill: color-mix(in srgb, var(--surface-3) 55%, transparent); }
 svg.bc-months { display: block; width: 100%; height: 18px; margin-top: 4px; overflow: visible; }
-.bc-months text { fill: var(--muted); font: calc(10.5px * var(--fs, 1)) var(--mono); text-anchor: middle; }
-.alegend b { margin-left: 3px; color: var(--text-2); font: 600 calc(11.5px * var(--fs, 1)) var(--mono); }
+.bc-months text { fill: var(--muted); font: calc(10.5px * var(--fs, 1)) var(--mono); font-variant-numeric: tabular-nums; text-anchor: middle; }
+.alegend b { margin-left: 3px; color: var(--text-2); font: 600 calc(11.5px * var(--fs, 1)) var(--mono); font-variant-numeric: tabular-nums; }
 /* Analytics is a board (board.js): its boxes keep the page's own heading
    style, not the Hunt board's. */
 .aboard .panel-head h2 { color: var(--text-2); font-size: calc(11.5px * var(--fs, 1)); letter-spacing: .07em; text-transform: uppercase; }
 .aboard .stats { margin-bottom: 0; }
+.astats .stat .v { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 /* Seven totals: narrower tiles keep them on one row where a 1,000px page
    has room (the phone layout keeps its two columns). */
 @media (min-width: 701px) { .stats.astats { grid-template-columns: repeat(auto-fit, minmax(calc(128px * var(--fs, 1)), 1fr)); } .astats .stat { padding-inline: 16px; } }
@@ -516,7 +526,7 @@ svg.agree { display: block; width: 100%; height: 12px; margin-bottom: 10px; bord
 .zone-field input.quiet-days { width: 120px; max-width: 100%; }
 /* Earned in all sits beside the bar charts on wide screens: as tall as they are. */
 .aboard .mchart .mc-plot { height: 193px; }
-@container (max-width: 560px) { .bc-total, .bc-axis, .bc-months text { font-size: calc(9px * var(--fs, 1)); } }
+@container (max-width: 560px) { .bc-total, .bc-axis, .bc-months text { font-size: calc(9.5px * var(--fs, 1)); } }
 
 /* Reports header strip & compact HackerOne stats card (partials/researcher-stats.html). */
 .rtop { margin-bottom: 16px; }
@@ -559,7 +569,7 @@ svg.agree { display: block; width: 100%; height: 12px; margin-bottom: 10px; bord
 .h1s-val { color: var(--text); font: 650 calc(16px * var(--fs, 1))/1.2 var(--mono); font-variant-numeric: tabular-nums; }
 .h1s-val.neg { color: var(--warn); }
 .h1s-lbl { color: var(--muted); font-size: calc(11px * var(--fs, 1)); white-space: nowrap; }
-.h1s-pct { color: var(--faint); font-family: var(--mono); font-size: calc(10.5px * var(--fs, 1)); }
+.h1s-pct { color: var(--faint); font-family: var(--mono); font-size: calc(10.5px * var(--fs, 1)); font-variant-numeric: tabular-nums; }
 .h1s-empty { padding: 10px 12px; text-align: left; }
 
 /* Standing (/standing): unified table overview across all platforms. */
@@ -713,8 +723,11 @@ svg.agree { display: block; width: 100%; height: 12px; margin-bottom: 10px; bord
   .h1s-metric:nth-child(n + 3) { border-top: 1px solid var(--border); }
 }
 @media (max-width: 420px) {
+  .arange { width: 100%; }
+  .drp { width: 100%; padding: 0 4px 0 8px; gap: 2px; }
+  .drp input[type="text"] { flex: 1 1 0; width: 0; min-width: 0; padding: 0 2px; }
   .rstats .stat { padding: 12px 12px; }
   .rstats .stat .v { font-size: calc(21px * var(--fs, 1)); overflow-wrap: anywhere; }
-  .st-summary .stat .v { font-size: calc(20px * var(--fs, 1)); }
+  .st-summary .stat .v { font-size: calc(20px * var(--fs, 1)); overflow-wrap: anywhere; }
   .h1s-lbl { white-space: normal; }
 }

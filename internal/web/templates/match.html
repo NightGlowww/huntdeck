@@ -14,7 +14,7 @@
 <section class="panel">
   {{if .Results}}
   <div class="table-wrap">
-  <table class="cards">
+  <table class="cards match-table">
     <thead><tr><th>{{T "Program"}}</th><th class="shrink">{{T "Verdict"}}</th><th class="shrink">{{T "Type"}}</th><th>{{T "Matched rule"}}</th></tr></thead>
     <tbody>
     {{range .Results}}{{template "match-row" .}}{{end}}
@@ -40,7 +40,7 @@
   {{else if not .Results}}<p class="note-bar">{{T "No program lists"}} <code>{{.Host}}</code> {{T "itself"}}{{if .Past}} {{T "any more"}}{{end}}.
     {{with .HostWildcard}}<code>{{.}}</code> {{T "covers its subdomains, like"}} <code>www.{{$.Data.Host}}</code>{{T ", but not the bare domain."}}{{else}}{{T "These are its subdomains that are listed."}}{{end}}</p>{{end}}
   <div class="table-wrap">
-  <table class="cards">
+  <table class="cards match-table">
     <thead><tr><th>{{T "Program"}}</th><th class="shrink">{{T "Listed"}}</th><th class="shrink">{{T "Type"}}</th><th>{{T "Rule"}}</th></tr></thead>
     <tbody>
     {{range .Under}}{{template "match-row" .}}{{end}}
@@ -54,15 +54,15 @@
   <div class="panel-head"><h2>{{T "Previously listed"}} <span class="count">{{len .}}</span></h2>
     <span class="aside">{{T "scope programs have since removed, newest first"}}</span></div>
   <div class="table-wrap">
-  <table class="cards">
+  <table class="cards match-table">
     <thead><tr><th>{{T "Program"}}</th><th class="shrink">{{T "Was"}}</th><th class="shrink">{{T "Type"}}</th><th>{{T "Removed entry"}}</th><th class="shrink">{{T "Removed"}}</th></tr></thead>
     <tbody>
     {{range .}}
       <tr data-href="/programs/{{.Program.Platform}}/{{.Program.Handle}}">
         <td class="c-prog"><div class="prog">{{template "ptag" .Program.Platform}}<a class="name" href="/programs/{{.Program.Platform}}/{{.Program.Handle}}" title="{{.Program.Name}}">{{.Program.Name}}</a></div></td>
-        <td class="c-side shrink">{{if .InScope}}<span class="verdict in">{{T "in scope"}}</span>{{else}}<span class="verdict out">{{T "out of scope"}}</span>{{end}}</td>
-        <td class="shrink"><span class="chips">{{with .Via.Kind}}<span class="chip" title="{{T "The kind of rule that decided it"}}">{{.}}</span>{{end}}{{if .Program.Private}}<span class="chip private">{{T "private"}}</span>{{end}}{{if ne .Program.State "open"}}<span class="chip {{.Program.State}}">{{T .Program.State}}</span>{{end}}</span></td>
-        <td class="c-wide asset">{{template "asset" .Identifier}}</td>
+        <td class="c-side shrink" data-label="{{T "Was"}}">{{if .InScope}}<span class="verdict in">{{T "in scope"}}</span>{{else}}<span class="verdict out">{{T "out of scope"}}</span>{{end}}</td>
+        <td class="shrink" data-label="{{T "Type"}}"><span class="chips">{{with .Via.Kind}}<span class="chip" title="{{T "The kind of rule that decided it"}}">{{template "kind-name" .}}</span>{{end}}{{if .Program.Private}}<span class="chip private">{{T "private"}}</span>{{end}}{{if ne .Program.State "open"}}<span class="chip {{.Program.State}}">{{T .Program.State}}</span>{{end}}</span></td>
+        <td class="c-wide asset" data-label="{{T "Removed entry"}}">{{if hiddenName .Identifier}}{{template "asset" .Identifier}}{{else}}<div class="qtarget"><code class="mono small">{{.Identifier}}</code><button type="button" class="icon-btn qcopy" data-copy-text="{{.Identifier}}" title="{{T "Copy"}}: {{.Identifier}}" aria-label="{{T "Copy"}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg></button></div>{{end}}</td>
         <td class="shrink nowrap" title="{{datetime .RemovedAt}}" data-label="{{T "Removed"}}">{{.RemovedAt.Format "2006-01-02"}}</td>
       </tr>
     {{end}}
@@ -72,13 +72,33 @@
 </section>
 {{end}}
 <p class="note">{{T "Always read the program's policy before testing; some rules only exist in prose."}}</p>
+{{else}}
+<section class="panel match-empty">
+  <div class="empty-state">
+    <svg class="i big-i" aria-hidden="true"><use href="#i-search"/></svg>
+    <h2>{{T "Check a target against every stored program"}}</h2>
+    <p>{{T "Paste a hostname, wildcard, IP address or URL above to see matching in-scope and out-of-scope rules, subdomains and removed entries."}}</p>
+    <div class="match-examples">
+      <span class="muted small">{{T "Try an example"}}:</span>
+      <a class="chip match-ex" href="/match?q=api.example.com"><code>api.example.com</code></a>
+      <a class="chip match-ex" href="/match?q=*.example.com"><code>*.example.com</code></a>
+      <a class="chip match-ex" href="/match?q=203.0.113.7"><code>203.0.113.7</code></a>
+      <a class="chip match-ex" href="/match?q=https%3A%2F%2Fapp.example.com%2Flogin"><code>https://app.example.com/login</code></a>
+    </div>
+    <ul class="match-tips">
+      <li>{{T "Most specific rule wins"}}</li>
+      <li>{{T "Out-of-scope rules override wildcards"}}</li>
+      <li>{{T "Removed entries are checked separately"}}</li>
+    </ul>
+  </div>
+</section>
 {{end}}
 {{end}}{{end}}
 
 {{/* One program a scope check found: what decided or lists it. */}}
 {{define "match-row"}}<tr data-href="/programs/{{.Program.Platform}}/{{.Program.Handle}}">
   <td class="c-prog"><div class="prog">{{template "ptag" .Program.Platform}}<a class="name" href="/programs/{{.Program.Platform}}/{{.Program.Handle}}" title="{{.Program.Name}}">{{.Program.Name}}</a></div></td>
-  <td class="c-side shrink">{{if .InScope}}<span class="verdict in">{{T "in scope"}}</span>{{else}}<span class="verdict out">{{T "out of scope"}}</span>{{end}}</td>
-  <td class="shrink"><span class="chips">{{with .Via.Kind}}<span class="chip" title="{{T "The kind of rule that decided it"}}">{{.}}</span>{{end}}{{if .Program.Private}}<span class="chip private">{{T "private"}}</span>{{end}}{{if ne .Program.State "open"}}<span class="chip {{.Program.State}}">{{T .Program.State}}</span>{{end}}</span></td>
-  <td class="c-wide asset">{{.Via.Value}}</td>
+  <td class="c-side shrink" data-label="{{T "Verdict"}}">{{if .InScope}}<span class="verdict in">{{T "in scope"}}</span>{{else}}<span class="verdict out">{{T "out of scope"}}</span>{{end}}</td>
+  <td class="shrink" data-label="{{T "Type"}}"><span class="chips">{{with .Via.Kind}}<span class="chip" title="{{T "The kind of rule that decided it"}}">{{template "kind-name" .}}</span>{{end}}{{if .Program.Private}}<span class="chip private">{{T "private"}}</span>{{end}}{{if ne .Program.State "open"}}<span class="chip {{.Program.State}}">{{T .Program.State}}</span>{{end}}</span></td>
+  <td class="c-wide asset" data-label="{{T "Rule"}}"><div class="qtarget"><code class="mono small">{{.Via.Value}}</code><button type="button" class="icon-btn qcopy" data-copy-text="{{.Via.Value}}" title="{{T "Copy"}}: {{.Via.Value}}" aria-label="{{T "Copy"}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg></button></div></td>
 </tr>{{end}}

@@ -1,5 +1,6 @@
 {{/* Email › HuntMail › Setup (mailsetup.go): HuntMail's address and key,
    and setting it up on Cloudflare or updating it. */}}
+{{define "topbar-title"}}<nav class="trail" aria-label="{{T "Back to"}}"><a href="/email">{{T "Email"}}</a><span class="sep">/</span><span class="here">{{T "HuntMail"}}</span></nav>{{end}}
 {{define "content"}}{{with .Data}}
 <h1 class="m-heading">{{T "HuntMail"}}</h1>
 <nav class="seg rsubnav" aria-label="{{T "Email sections"}}"><a href="/email">{{T "Inbox"}}</a><a class="on" aria-current="page" href="/email/stats">{{T "HuntMail"}}</a></nav>

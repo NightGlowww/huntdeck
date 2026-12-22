@@ -1295,59 +1295,6 @@ mount((root, signal) => {
   };
 })();
 
-// The search box's tooltip says "? for every shortcut" and nothing answered it:
-// a promise in the interface with no feature behind it. This is the list, and it
-// only names keys that exist.
-(() => {
-	const rows = [
-		["/", t("Focus the search box")],
-		["Esc", t("Close a menu, the mobile navigation or a dialog")],
-		[t("g then a letter"), t("Open a page: h board, q queue, p programs, t targets, c changes, d disclosed, s settings, a API")],
-		["?", t("This list")],
-	];
-	const dlg = document.createElement("dialog");
-	dlg.className = "keyhelp";
-	dlg.innerHTML = "<h2>" + t("Keyboard") + "</h2><dl>" +
-		rows.map(([k, d]) => "<dt><kbd>" + k + "</kbd></dt><dd>" + d + "</dd>").join("") +
-		"</dl><form method=\"dialog\"><button class=\"button small\">" + t("Close") + "</button></form>";
-	document.body.append(dlg);
-	document.addEventListener("keydown", (e) => {
-		if (e.key !== "?" || e.ctrlKey || e.metaKey || e.altKey) return;
-		const tag = (document.activeElement && document.activeElement.tagName || "").toLowerCase();
-		if (tag === "input" || tag === "textarea" || tag === "select") return;
-		e.preventDefault();
-		if (!dlg.open) dlg.showModal();
-	});
-})();
-
-// g then a letter opens a page, as the keyboard section of the docs has said
-// for a while without the handler existing. The window is short enough that a
-// stray g while typing is not a navigation.
-(() => {
-	const pages = {
-		h: "/", q: "/queue", p: "/programs", t: "/targets",
-		c: "/changes", d: "/disclosed", s: "/settings", a: "/api",
-	};
-	let waiting = 0;
-	document.addEventListener("keydown", (e) => {
-		if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
-		const tag = (document.activeElement && document.activeElement.tagName || "").toLowerCase();
-		if (tag === "input" || tag === "textarea" || tag === "select") return;
-		if (document.querySelector("dialog[open]")) return;
-		if (e.key === "g") {
-			waiting = Date.now();
-			return;
-		}
-		if (!waiting || Date.now() - waiting > 800) return;
-		const to = pages[e.key.toLowerCase()];
-		waiting = 0;
-		if (!to) return;
-		e.preventDefault();
-		if (window.HuntDeck) window.HuntDeck.navigate(to);
-		else location.assign(to);
-	});
-})();
-
 // Settings › Display: the text size, kept in this browser and applied to the
 // shell (--fs-zoom), so every page scales without a second set of breakpoints.
 mount((root) => {

@@ -3900,6 +3900,14 @@
     "Self-service signup available": "支持自助注册",
     "Policy indicates researchers can register their own test accounts.": "项目政策表明研究者可以自行注册测试账号。",
     "Sandbox or API docs available": "提供沙盒或接口文档",
-    "Program exposes a sandbox, staging environment, or API documentation.": "项目提供沙盒、预发环境或接口文档。"
+    "Program exposes a sandbox, staging environment, or API documentation.": "项目提供沙盒、预发环境或接口文档。",
+    "%s in a HuntDeck of your own, with made-up data.": "你自己部署的 HuntDeck 中的「%s」页面（演示数据）。",
+    "Clear search": "清除搜索",
+    "Check a target against every stored program": "对照所有已存项目检查目标",
+    "Paste a hostname, wildcard, IP address or URL above to see matching in-scope and out-of-scope rules, subdomains and removed entries.": "在上方粘贴主机名、通配符、IP 地址或 URL，即可查看匹配的范围内/外规则、子域名及已移除记录。",
+    "Try an example": "试试示例",
+    "Most specific rule wins": "最具体的规则优先",
+    "Out-of-scope rules override wildcards": "范围外规则优先于通配符",
+    "Removed entries are checked separately": "已移除条目会单独列出"
   }
 }

@@ -168,7 +168,7 @@ func TestScopeCheckShowsRemovedScope(t *testing.T) {
 		}
 	}
 	_, body = e.do(c, http.MethodGet, "/match?q=app.evil.example", nil, nil)
-	if !strings.Contains(body, "lists <code>app.evil.example</code> any more") || !strings.Contains(body, "app.evil.example</td>") {
+	if !strings.Contains(body, "lists <code>app.evil.example</code> any more") || !strings.Contains(body, `data-copy-text="app.evil.example"`) || !strings.Contains(body, "app.evil.example</code>") {
 		t.Errorf("scope check of a removed program's host = %s", body)
 	}
 	if _, body = e.do(c, http.MethodGet, "/match?q=unrelated.example.org", nil, nil); strings.Contains(body, "Previously listed") || strings.Contains(body, "Under ") {
@@ -178,7 +178,7 @@ func TestScopeCheckShowsRemovedScope(t *testing.T) {
 	// shows the wildcard, then what's listed under the domain, live only.
 	_, body = e.do(c, http.MethodGet, "/match?q=ACME.example", nil, nil)
 	under := body[strings.Index(body, "Under acme.example"):]
-	wild, admin := strings.Index(under, `<td class="c-wide asset">*.acme.example</td>`), strings.Index(under, `<td class="c-wide asset">admin.acme.example</td>`)
+	wild, admin := strings.Index(under, `<code class="mono small">*.acme.example</code>`), strings.Index(under, `<code class="mono small">admin.acme.example</code>`)
 	if !strings.Contains(under, "No program lists <code>acme.example</code> itself") ||
 		!strings.Contains(under, "<code>*.acme.example</code> covers its subdomains, like <code>www.acme.example</code>, but not the bare domain.") ||
 		strings.Contains(body, `class="empty-state"`) || wild < 0 || admin < wild || strings.Contains(under, "https://api.acme.example/v2</td>") ||
@@ -190,7 +190,7 @@ func TestScopeCheckShowsRemovedScope(t *testing.T) {
 	_, body = e.do(c, http.MethodGet, "/match?q=ACME.ex", nil, nil)
 	if i := strings.Index(body, "Mentioning acme.ex"); i < 0 || strings.Contains(body, `class="empty-state"`) ||
 		!strings.Contains(body[i:], "No program lists <code>acme.ex</code> or anything under it") ||
-		strings.Index(body[i:], `<td class="asset">*.acme.example</td>`) > strings.Index(body[i:], `<td class="asset">admin.acme.example</td>`) {
+		strings.Index(body[i:], `<code class="mono small">*.acme.example</code>`) > strings.Index(body[i:], `<code class="mono small">admin.acme.example</code>`) {
 		t.Errorf("scope check of part of a host = %s", body)
 	}
 	if _, body = e.do(c, http.MethodGet, "/match?q=ac", nil, nil); strings.Contains(body, "Mentioning") || !strings.Contains(body, `class="empty-state"`) {

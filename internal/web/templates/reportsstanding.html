@@ -1,3 +1,4 @@
+{{define "topbar-title"}}<span class="tb-name">{{T "Standing"}}</span>{{end}}
 {{define "topbar-actions"}}{{if .Data.CanRefresh}}<form class="tb-form" method="post" action="/standing/refresh" data-busy="{{T "Syncing…"}}"><button type="submit" class="tb-btn" title="{{T "Fetch latest standing from configured platforms"}}"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg><span class="label">{{T "Refresh standing"}}</span></button></form>{{end}}<a class="tb-btn" href="/settings?tab=accounts" title="{{T "Manage platform credentials"}}"><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg><span class="label">{{T "Accounts"}}</span></a>{{end}}
 {{define "content"}}{{with .Data}}
 <h1 class="m-heading">{{T "Standing"}}</h1>

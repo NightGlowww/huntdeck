@@ -20,7 +20,7 @@
   </table>{{end}}
 </section>
 {{if .Prefix}}<section class="panel ptable" id="mail-list">
-  <div class="panel-head"><h2>{{T "Mail"}}</h2><span class="aside">{{if .CanNL}}<nav class="seg" aria-label="{{T "Newsletters"}}">{{range .NLSegments}}<a{{if .On}} class="on" aria-current="true"{{end}} href="{{.URL}}" title="{{.Title}}">{{.Label}}</a>{{end}}</nav>{{end}}<span>{{if .MoreURL}}{{TF "the latest %d" (len .Rows)}} · <a class="link" href="{{.MoreURL}}">{{T "all of it on the Email page"}}</a>{{else}}{{T "newest first"}}{{end}}</span></span></div>
+  <div class="panel-head"><h2>{{T "Mail"}}</h2><span class="aside">{{if .CanNL}}<nav class="seg" aria-label="{{T "Newsletters"}}">{{range .NLSegments}}<a{{if .On}} class="on" aria-current="true"{{end}} href="{{.URL}}" title="{{T .Title}}">{{T .Label}}</a>{{end}}</nav>{{end}}<span>{{if .MoreURL}}{{TF "the latest %d" (len .Rows)}} · <a class="link" href="{{.MoreURL}}">{{T "all of it on the Email page"}}</a>{{else}}{{T "newest first"}}{{end}}</span></span></div>
   {{if .Rows}}{{template "mail-table" .Table}}{{else if not .Problem}}<div class="empty-state small">{{if eq .NL "only"}}{{TF "No newsletters to %s-… addresses." .Prefix}}{{else if .CanNL}}{{if not .NL}}{{TF "No mail to %s-… addresses but newsletters, if any." .Prefix}}{{else}}{{TF "No mail to %s-… addresses." .Prefix}}{{end}}{{else}}{{TF "No mail yet to %s-… addresses." .Prefix}}{{end}}</div>{{end}}
 </section>{{end}}
 {{end}}{{end}}{{end}}

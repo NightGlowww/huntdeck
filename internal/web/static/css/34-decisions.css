@@ -85,7 +85,7 @@ html[lang="zh"] .qkind { font-family: var(--sans); letter-spacing: 0; text-trans
   .queue-lead { margin-bottom: 8px; }
   .queue-lead .lead { margin-bottom: 4px; font-size: calc(12.5px * var(--fs, 1)); line-height: 1.45; }
   .queue-hero { align-items: flex-start; flex-direction: column; gap: 13px; padding: 17px 16px 15px; }
-  .queue-hero .m-heading { font-size: 22px; }
+  .queue-hero-title { font-size: 22px; }
   .queue-hero-meta { justify-content: flex-start; }
   .lead-more > summary { min-height: 36px; }
   .ranking-evidence { margin: 8px 0 10px; padding: 6px 12px; }
@@ -111,6 +111,7 @@ html[lang="zh"] .qkind { font-family: var(--sans); letter-spacing: 0; text-trans
 table.qblocked th.c-prog { width: 240px; }
 table.qblocked th.c-why { width: 220px; }
 .qblocked .pn a.link { flex: 1 1 5em; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qblocked .qtarget { display: flex; align-items: flex-start; gap: 6px; max-width: 100%; min-width: 0; }
 table.qblocked td.c-target code { max-width: 100%; overflow-wrap: anywhere; }
 
 /* Explanations belong in the full-width reason area, never in the score cell. */

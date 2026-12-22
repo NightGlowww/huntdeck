@@ -60,7 +60,7 @@
   </div>
 </section>{{end}}
 {{with .Codes}}<section class="panel">
-  <div class="panel-head"><h2>{{plural (len .) "Code" "Codes"}}</h2><span class="aside">{{T "likeliest first"}}</span></div>
+  <div class="panel-head"><h2>{{T (plural (len .) "Code" "Codes")}}</h2><span class="aside">{{T "likeliest first"}}</span></div>
   <div class="panel-body mcodes">{{range .}}<span class="mcode-big"><code>{{.}}</code><button type="button" class="button secondary small" data-copy-text="{{.}}" aria-label="{{T "Copy the code"}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span class="label">{{T "Copy"}}</span></button></span>{{end}}</div>
 </section>{{end}}
 <section class="panel">
@@ -74,7 +74,7 @@
 {{with .LinkDetails}}{{$l := $.Links}}<details class="panel mlinks-fold"{{if $.LinksOpen}} open{{end}}>
   <summary class="panel-head"><h2>{{T "Links"}} <span class="count">{{len $l.Main}}</span></h2><span class="aside"><span class="mfold-show">{{T "show them"}}{{with $l.Other}} · {{TF "%d more of the sender's own" (len .)}}{{end}}</span><span class="mfold-hide">{{T "opening one is a click: it can use up a one-time link"}}</span><svg class="i chev-d" aria-hidden="true"><use href="#i-chev"/></svg></span></summary>
   <div class="mlinks-box">{{with $l.Main}}<table class="kv mlinks">{{range .}}{{template "mail-link" .}}{{end}}</table>{{end}}
-  {{with $l.Other}}<details class="mlinks-other"><summary>{{TF "%d more %s" (len .) (plural (len .) "link" "links")}} <span class="muted">({{$l.OtherKinds}})</span></summary>
+  {{with $l.Other}}<details class="mlinks-other"><summary>{{TF "%d more %s" (len .) (T (plural (len .) "link" "links"))}} <span class="muted">({{$l.OtherKinds}})</span></summary>
     <table class="kv mlinks">{{range .}}{{template "mail-link" .}}{{end}}</table></details>{{end}}</div>
 </details>{{end}}
 {{with .Attachments}}<section class="panel">

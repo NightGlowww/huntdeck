@@ -54,6 +54,7 @@ a.stat:hover { background: var(--surface-2); color: inherit; }
 .panel > :last-child { border-bottom-left-radius: inherit; border-bottom-right-radius: inherit; }
 details.panel > summary { list-style: none; cursor: pointer; transition: background-color .14s ease; }
 details.panel > summary:hover { background: color-mix(in srgb, var(--text) 2.5%, transparent); }
+details.panel > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: inherit; }
 details.panel > summary::-webkit-details-marker { display: none; }
 details.panel:not([open]) > summary { border-bottom: 0; border-radius: inherit; }
 details.panel .chev { transition: transform .15s; }
@@ -75,7 +76,7 @@ p.note { margin-top: 12px; color: var(--muted); font-size: calc(12.5px * var(--f
 .page-index a:hover, .page-index a:focus-visible { color: var(--accent); text-decoration: underline; }
 /* The top bar is sticky, so an anchored heading would land under it. */
 .page-index a:target,
-.mcard { scroll-margin-top: 64px; }
+.mcard { scroll-margin-top: 72px; }
 
 @media (min-width: 2000px) { .split { grid-template-columns: minmax(0, 1fr) 460px; } }
 @media (max-width: 1150px) { .split { grid-template-columns: minmax(0, 1fr); } .pair { grid-template-columns: minmax(0, 1fr); } }

@@ -29,7 +29,7 @@
       list.replaceChildren();
       if (!entries || entries.length === 0) {
         const empty = document.createElement("div");
-        empty.className = "empty-state";
+        empty.className = "empty-state small";
         empty.dataset.logsEmpty = "";
         empty.textContent = emptyText;
         list.appendChild(empty);

@@ -47,6 +47,11 @@ start) stay compatible within a major version.
   - Described the new report and analytics fields, value enums, `status=duplicate`, and `mode=reports`.
 - **Top Bar Responsive Layout (`02-shell.css`)**:
   - Narrow the search box first and drop button labels earlier so action buttons do not slide under the search bar on narrower windows.
+- **Full-Site UI & UX Polish (SEC-425)**:
+  - Unified global keyboard shortcuts in `keys.js` (`.kb-help`), removing the duplicate `.keyhelp` dialog from `app.js` and `02-shell.css`, resolving the `g s` conflict in favor of `/stats`, and adding `g q`, `g r`, `g e`, `g a`, and `g ,`.
+  - Added `.flash.note` info banner styling in `09-forms.css`; polished `/login` (`100dvh`, safe-area padding, focus/error states), global shell scrollbars, focus rings, sticky headers, and mobile tap targets.
+  - Added inline copy buttons on `/targets`, `/match`, and program Scope tabs; added a helpful empty/unqueried state with example patterns on `/match`; added `role="status" aria-live="polite"` on `/reports` active filter count; added sticky desktop sidebars on report details (`.rdetail > .rside`) and notification previews (`.fgrid > .cpreview`); added `data-busy` saving feedback on program notes; and added a clear-search link and severity left-accent borders on `/logs`.
+  - Tightened `tabular-nums` alignment, mobile tab scrolling, policy prose readability, and Mail split-pane/stepper/metadata responsiveness across `12-board.css`, `15-programs.css`, `18-program.css`, `20-lists.css`, `21-system.css`, `24-browser.css`, `25-accounts.css`, `27-mcp.css`, `28-logs.css`, `30-notes.css`, `32-reports.css`, `33-mail.css`, `34-credentials.css`, and `34-decisions.css`.
 
 ### Fixed
 
@@ -58,6 +63,11 @@ start) stay compatible within a major version.
   - Automatically select `"Verify with something else"` and authenticator TOTP when Bugcrowd's Okta login prompts for a passkey first, instead of timing out.
 - **GObugfree Report Sync, Scope Extraction & Rules Parsing (`platform/gobugfree`, `store`, `web`)**:
   - Fixed GObugfree report detail sync (timeline, comments, milestones, and opt-in write-ups via `/reports/{id}` with SSR HTML fallback), structured scope target extraction, rules of engagement classification, and synced-empty report UI handling.
+- **UI, Heading Hierarchy, Layout & i18n Fixes (SEC-425)**:
+  - Added the missing `.i` base class to the alert icon SVG on `error.html` so 404/500 pages render cleanly.
+  - Eliminated duplicate `<h1>` headings on `/queue`, `/stats`, `/reports`, `/reports/analytics`, `/standing`, `/email`, `/email/stats`, `/email/setup`, `/email/{id}`, and `/reports/{id}` by adding `.tb-name` / breadcrumb trails in `topbar-title`.
+  - Fixed untranslated labels in `match.html` (`.Via.Kind`), `partials/program-email.html` (`.NLSegments`), `partials/mail-message.html` (plurals), `queue.html` (`.qblocked` kind), and `owntour.html` (figcaption); fixed `ClearURL` reset links on list empty states when only `q` is set.
+  - Fixed the Settings › Polling grid squeeze at `900–1320px`, the missing space in `/queue`'s `Updated` badge, the `4px` vertical offset between `/programs` row action icons, and an invalid `<form>` nested inside `<p class="panel-foot">` on `report.html`.
 
 ### Security
 

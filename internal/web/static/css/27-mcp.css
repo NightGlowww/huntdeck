@@ -144,11 +144,11 @@
 .pojia-search input { flex: 1 1 180px; min-width: 0; }
 .pojia-answer { margin: 0; padding: 12px 14px; max-width: 860px; overflow-x: auto;
   border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2);
-  color: var(--text); font: calc(12.5px * var(--fs, 1))/1.7 var(--mono); white-space: pre-wrap; }
+  color: var(--text); font: calc(12.5px * var(--fs, 1))/1.7 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* The class list as a grid of chips: the key is the action, the label says
    what it is, the count says how much history sits behind it. */
-.pojia-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+.pojia-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 8px; }
 .pojia-chip { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; padding: 8px 12px;
   /* The bilingual label sits on its own line and truncates: a long English name */
   /* must not push the grid around or spill out of its card. */
@@ -322,7 +322,7 @@ a.scan-stat b { color: inherit; font-weight: 650; }
   .llm-usage-cta, .llm-usage-cta .button { width: 100%; min-height: 44px; }
   .llm-actions button, .llm-actions .acct-disconnect > summary { min-height: 44px; }
   .pojia-search input { flex: 1 1 100%; min-height: 44px; font-size: max(16px, calc(16px * var(--fs, 1))); }
-  .pojia-search button { width: 100%; min-height: 44px; }
+  .pojia-search :is(button, .button) { width: 100%; min-height: 44px; }
 }
 @media (max-width: 560px) {
   .mcp-tool-doc .table-wrap { overflow-x: visible; }

@@ -1,5 +1,5 @@
 {{/* The Email page: the user's HuntMail inbox (mail.go). */}}
-{{define "topbar-title"}}<h1>{{T "Email"}}</h1>{{if .Data.CanNL}}{{template "nl-toggle" .Data}}{{end}}{{end}}
+{{define "topbar-title"}}<span class="tb-name">{{T "Email"}}</span>{{if .Data.CanNL}}{{template "nl-toggle" .Data}}{{end}}{{end}}
 
 {{/* Mail, Newsletters or All, when HuntMail tells newsletters apart: in
      the title bar, or at the top of the page where that has no room. */}}

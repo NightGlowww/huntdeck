@@ -49,7 +49,7 @@
 .bwr .vnc-wrap { padding: 14px 18px 16px; border-bottom: 1px solid var(--border); background: var(--surface); }
 .bwr .vnc-wrap[hidden] { display: none; }
 .bwr .vnc {
-  position: relative; width: 100%; aspect-ratio: 16 / 9; max-height: calc(100vh - 260px); overflow: hidden;
+  position: relative; width: 100%; aspect-ratio: 16 / 9; max-height: calc(100vh - 260px); max-height: calc(100dvh - 260px); overflow: hidden;
   border: 1px solid var(--border-2); border-radius: var(--radius);
   background: var(--surface-3); box-shadow: var(--shadow-xs);
 }

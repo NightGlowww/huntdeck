@@ -1,3 +1,4 @@
+{{define "topbar-title"}}<span class="tb-name">{{T "Reports"}}</span>{{end}}
 {{define "topbar-actions"}}<a class="tb-btn" href="/reports/new" title="{{T "Add a report HuntDeck can't read from a platform"}}"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg><span class="label">{{T "Add a report"}}</span></a><a class="tb-btn" href="{{.Data.CSVURL}}" data-csv-cols="reports" title="{{T "These reports as a spreadsheet (CSV): every page, the columns shown"}}"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg><span class="label">CSV</span></a>{{template "colpick" .Data.Columns}}{{end}}
 {{define "content"}}{{with .Data}}
 <h1 class="m-heading">{{T "Reports"}}</h1>
@@ -29,7 +30,7 @@
   </div>
 {{end}}
   <div class="activef">
-    <span class="total">{{num .Pager.Total}} {{if and .OpenOnly (not .Pills)}}{{T (plural .Pager.Total "open report" "open reports")}}{{else}}{{T (plural .Pager.Total "report" "reports")}}{{end}}</span>
+    <span class="total" role="status" aria-live="polite">{{num .Pager.Total}} {{if and .OpenOnly (not .Pills)}}{{T (plural .Pager.Total "open report" "open reports")}}{{else}}{{T (plural .Pager.Total "report" "reports")}}{{end}}</span>
     {{if .Total}}<nav class="seg rstatus-segs" aria-label="{{T "Status"}}">{{range .StatusTabs}}<a href="{{.URL}}"{{if .On}} class="on" aria-current="true"{{end}} title="{{T .Title}}">{{T .Label}} <em>{{num .Count}}</em></a>{{end}}</nav>{{end}}
     {{if and .OpenOnly (gt .Total .Open)}}<a class="link rview-all" href="/reports?status=all">{{TF "View all %s reports →" (num .Total)}}</a>{{end}}
     {{template "pills" .}}

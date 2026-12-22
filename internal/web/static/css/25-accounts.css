@@ -326,6 +326,9 @@
   #platforms .c-wide .signin { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; white-space: normal; }
   #platforms .c-wide .signin a.link { white-space: nowrap; flex: none; }
 }
+@media (min-width: 960px) {
+  .acct-rail { max-height: calc(100dvh - 88px - var(--db-h)); overflow-y: auto; scrollbar-width: thin; }
+}
 @media (max-width: 959px) {
   .acct-workbench { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .acct-rail { position: relative; top: auto; z-index: auto; display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; overflow-x: auto;

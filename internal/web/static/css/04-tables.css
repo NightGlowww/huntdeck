@@ -1,5 +1,5 @@
 /* ---------- tables ---------- */
-.table-wrap { position: relative; overflow-x: auto; } /* relative: hidden labels (.sr-only) stay inside it, not widening the page */
+.table-wrap { position: relative; overflow-x: auto; scrollbar-width: thin; } /* relative: hidden labels (.sr-only) stay inside it, not widening the page */
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th, td { padding: 7px 12px; text-align: left; vertical-align: middle; }
 th:first-child, td:first-child { padding-left: 16px; }
@@ -18,8 +18,10 @@ td.shrink, th.shrink { width: 1%; white-space: nowrap; }
    cell sticky. */
 :where(td, dd):has(> :is(.zero, .none)[title]:only-child) { position: relative; }
 :where(td, dd) > :is(.zero, .none)[title]:only-child::after { content: ""; position: absolute; inset: 0; }
-th a.sort { display: inline-flex; align-items: center; gap: 4px; }
+th a.sort { display: inline-flex; align-items: center; gap: 4px; border-radius: 4px; }
 th a.sort:hover { color: var(--text); }
+th a.sort:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+tr[data-href]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 th a.sort.on { color: var(--accent); }
 th a.sort.on::after {
   content: ""; display: inline-block; width: 12px; height: 12px; flex: none; background-color: currentColor;
@@ -95,7 +97,7 @@ col.w-you { width: 112px; }
    off screen and nothing said what a column was. Bounded so the page does not
    become a 11000px strip. */
 .table-wrap.tall { max-height: calc(100vh - 16rem); overflow: auto; }
-.table-wrap.tall thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); box-shadow: inset 0 -1px 0 var(--border); }
+.table-wrap.tall thead th { position: sticky; top: 0; z-index: 1; background: var(--surface-2); box-shadow: inset 0 -1px 0 var(--border); }
 
 /* On a phone the header row is hidden and every row is a card, so the bounded
    box buys nothing and a nested scroll area traps the page scroll: the list

@@ -1,3 +1,4 @@
+{{define "topbar-title"}}<nav class="trail" aria-label="{{T "Back to"}}"><a href="/reports">{{T "Reports"}}</a><span class="sep">/</span><span class="here">{{T "Analytics"}}</span></nav>{{end}}
 {{define "topbar-actions"}}<a class="tb-btn" href="/reports" title="{{T "All your reports"}}"><svg class="i" aria-hidden="true"><use href="#i-flag"/></svg><span class="label">{{T "Reports"}}</span></a>{{if .Data.Total}}<button type="button" class="tb-btn" data-board-edit hidden><svg class="i" aria-hidden="true"><use href="#i-layout"/></svg><span class="label">{{T "Customize"}}</span></button>{{end}}{{end}}
 {{define "content"}}{{with .Data}}
 <h1 class="m-heading">{{T "Analytics"}}</h1>
@@ -14,10 +15,10 @@
     </div>
     <button class="button secondary small drp-submit" type="submit">{{T "Show"}}</button>
   </form>
-  <span class="muted small">{{T "Reports by when you submitted them, money by when it was awarded"}}{{if .Converted}}{{T ", in US dollars at each payment's award-day rate"}}{{end}} · {{if .RangeLabelKey}}{{T .RangeLabelKey}}{{else}}{{.RangeLabel}}{{end}}</span>
+  <span class="muted small arange-note">{{T "Reports by when you submitted them, money by when it was awarded"}}{{if .Converted}}{{T ", in US dollars at each payment's award-day rate"}}{{end}} · {{if .RangeLabelKey}}{{T .RangeLabelKey}}{{else}}{{.RangeLabel}}{{end}}</span>
 </div>
 {{if not .Total}}
-<section class="panel"><div class="empty-state">{{T "No reports yet. Once HuntDeck has read yours (or you've"}} <a class="link" href="/reports/new">{{T "added some"}}</a>{{T "), your numbers show here."}}</div></section>
+<section class="panel"><div class="empty-state"><svg class="i big-i" aria-hidden="true"><use href="#i-chart"/></svg><p>{{T "No reports yet. Once HuntDeck has read yours (or you've"}} <a class="link" href="/reports/new">{{T "added some"}}</a>{{T "), your numbers show here."}}</p></div></section>
 {{else}}
 {{template "board-editbar"}}
 <div class="board aboard" data-board="analytics" data-board-even>

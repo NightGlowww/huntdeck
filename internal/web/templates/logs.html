@@ -32,6 +32,7 @@
       {{if ne .Level "all"}}<input type="hidden" name="level" value="{{.Level}}">{{end}}
       <input type="search" name="q" value="{{.Query}}" placeholder="{{T "Filter logs: vulbox, yeswehack, EOF, proxy…"}}" aria-label="{{T "Search"}}">
       <button type="submit" class="button small">{{T "Search"}}</button>
+      {{if .Query}}<a class="button ghost small logs-clear-search" href="/logs{{if ne .Level "all"}}?level={{urlquery .Level}}{{end}}" title="{{T "Clear search"}}"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg><span>{{T "Clear search"}}</span></a>{{end}}
     </form>
   </div>
 
