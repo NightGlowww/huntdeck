@@ -5,10 +5,16 @@
 table.fixed.flist td.asset { white-space: nowrap; }
 .flist td.num { font-variant-numeric: tabular-nums; }
 .flist td.c-target { font: calc(12.5px * var(--fs, 1)) var(--mono); }
-.tlist th.c-open { width: 76px; }
-.tlist td.c-open { white-space: nowrap; overflow: visible; }
-.tlist td.c-open .icon-btn.qcopy { display: inline-grid; vertical-align: middle; }
-.tlist td.c-open .open-ext { display: inline-grid; vertical-align: middle; margin-left: 2px; }
+.tlist td.c-target .qtarget { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; vertical-align: middle; }
+.tlist td.c-target .tval { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (hover: hover) and (pointer: fine) {
+  .tlist td.c-target .qcopy { opacity: 0; transition: opacity .12s ease; }
+  .tlist tbody tr:hover td.c-target .qcopy,
+  .tlist tbody tr:focus-within td.c-target .qcopy,
+  .tlist td.c-target .qcopy.copied { opacity: .75; }
+  .tlist td.c-target .qcopy:hover,
+  .tlist td.c-target .qcopy:focus-visible { opacity: 1; }
+}
 .flist .c-open { padding-left: 4px; padding-right: 10px; text-align: center; }
 .flist th.c-open { width: 44px; }
 .flist .chips { flex-wrap: nowrap; }
@@ -146,6 +152,8 @@ tbody tr[data-href] { cursor: pointer; }
   table.fixed.flist.cards td.asset,
   table.fixed.flist.cards td.c-detail,
   table.fixed.flist.cards td.c-report { white-space: normal; overflow-wrap: anywhere; }
+  .tlist.cards td.c-target .tval { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
+  .tlist.cards td.c-target .qcopy { opacity: 1; }
   table.fixed.flist.cards td .view { margin-left: 0; margin-top: 4px; display: inline-flex; align-items: center; }
   .match-table td.c-wide[data-label] { display: block; flex-basis: 100%; min-width: 0; padding: 8px 0 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: transparent; }
   .match-table td.c-wide[data-label]::before { display: block; margin-bottom: 5px; }

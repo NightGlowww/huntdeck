@@ -8,6 +8,12 @@ start) stay compatible within a major version.
 
 ## [Unreleased]
 
+## [2.8.4] - 2026-12-22
+
+### Fixed
+
+- **Targets Action Column Overflow & Inline Copy (`/targets`, `targets.html`, `20-lists.css`)**: Moved the copy button from `td.c-open` into `td.c-target` beside each target value (hover/focus-reveal on desktop pointers, visible on touch screens) and removed the shadowed `.tlist th.c-open` / `td.c-open` rules so the rightmost column stays a clean centered `44px` `open-ext` link matching `/changes` and `/disclosed`.
+
 ## [2.8.3] - 2026-12-22
 
 ### Changed
@@ -978,7 +984,8 @@ The first public release.
   it begins with months of history for the public programs
   (`HUNTDECK_SEED_URL=off` to start empty).
 
-[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.8.3...HEAD
+[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.8.4...HEAD
+[2.8.4]: https://github.com/NightGlowww/huntdeck/compare/v2.8.3...v2.8.4
 [2.8.3]: https://github.com/NightGlowww/huntdeck/compare/v2.8.2...v2.8.3
 [2.8.2]: https://github.com/NightGlowww/huntdeck/compare/v2.8.1...v2.8.2
 [2.8.1]: https://github.com/NightGlowww/huntdeck/compare/v2.8.0...v2.8.1

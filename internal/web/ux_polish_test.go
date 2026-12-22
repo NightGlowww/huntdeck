@@ -114,4 +114,25 @@ func TestUXPolish(t *testing.T) {
 			}
 		}
 	})
+
+	t.Run("targets copy button sits in c-target and c-open stays single-icon", func(t *testing.T) {
+		tmpl, err := os.ReadFile("templates/targets.html")
+		if err != nil {
+			t.Fatal(err)
+		}
+		src := string(tmpl)
+		if !strings.Contains(src, `<td class="c-target asset"`) || !strings.Contains(src, `<div class="qtarget"><span class="tval">{{.Value}}</span><button type="button" class="icon-btn qcopy"`) {
+			t.Error("targets.html must place the inline qcopy button inside td.c-target .qtarget")
+		}
+		if !strings.Contains(src, `<td class="c-open">{{template "open-ext" .Program}}</td>`) {
+			t.Error("targets.html td.c-open must contain only the single open-ext link")
+		}
+		css, err := os.ReadFile("static/css/20-lists.css")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(css), ".tlist td.c-open") {
+			t.Error("20-lists.css must not override .tlist td.c-open (keep shared 44px .flist .c-open)")
+		}
+	})
 }
