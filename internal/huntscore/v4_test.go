@@ -113,7 +113,7 @@ func TestV4FloodedNewProgramSoftMaxAndSevereCrowdingDampener(t *testing.T) {
 	for _, pt := range s[1].Parts {
 		undampened += pt.Weight * pt.Score
 	}
-	want := round1(undampened * (0.70 + 0.30*(fc.Score/25.0)))
+	want := round1(undampened * (0.55 + 0.45*(fc.Score/35.0)))
 	if math.Abs(s[1].Score-want) > 0.11 {
 		t.Errorf("dampened score = %v, want ~%v (undampened %v)", s[1].Score, want, round1(undampened))
 	}

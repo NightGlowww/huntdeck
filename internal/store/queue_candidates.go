@@ -194,7 +194,7 @@ func (s *Store) eachQueueCandidate(ctx context.Context, now time.Time, visit fun
 	if err != nil {
 		return nil, err
 	}
-	programs, wildcardApexes, newRootTargets, err := s.queuePrograms(ctx, now, snapshot)
+	programs, wildcardRules, newRootTargets, err := s.queuePrograms(ctx, now, snapshot)
 	if err != nil {
 		return nil, fmt.Errorf("queue programs: %w", err)
 	}
@@ -239,8 +239,11 @@ func (s *Store) eachQueueCandidate(ctx context.Context, now time.Time, visit fun
 		}
 		candidate.PayoutUSD, candidate.TypicalPayoutUSD, candidate.PayoutKnown, candidate.BountyEligible, candidate.HighOnlyTiers, candidate.PayoutBasis = queueReward(p, in.Value, entries)
 		candidate.BountyKnown = true
-		candidate.NewRoot = newRootTargets[queueTargetKey{in.ProgramID, in.Kind, in.Value}]
-		candidate.CoveredByWildcard = isCoveredByWildcard(in.Kind, in.Apex, time.Time{}, wildcardApexes[in.ProgramID])
+		candidate.InternalNetwork = testability.IsInternalOrNonRoutable(in.Kind, in.Value)
+		candidate.ThirdPartySurface = testability.IsThirdPartyStoreOrRepoHost(in.Kind, in.Value)
+		candidate.CoveredByWildcard = isCoveredByWildcard(wildcardRules[in.ProgramID], in.Kind, in.Value, candidate.AddedAt)
+		candidate.NewRoot = newRootTargets[queueTargetKey{in.ProgramID, in.Kind, in.Value}] &&
+			qualifiesAsNewRoot(in.Kind, in.Value, in.Apex, candidate.CoveredByWildcard)
 		allShard := len(entries) > 0
 		anyRich := false
 		for _, e := range entries {
@@ -252,7 +255,7 @@ func (s *Store) eachQueueCandidate(ctx context.Context, now time.Time, visit fun
 			}
 		}
 		candidate.RegionalShard = allShard
-		candidate.RichBusinessSurface = anyRich && !allShard
+		candidate.RichBusinessSurface = anyRich && !allShard && !candidate.InternalNetwork && !candidate.ThirdPartySurface
 		candidate.Ready = huntqueue.IsReady(candidate.ScoringInputs(now))
 		if err := visit(candidate); err != nil {
 			return nil, err

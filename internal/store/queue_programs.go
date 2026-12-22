@@ -35,7 +35,7 @@ type queueProgram struct {
 
 // Read expensive aggregates once per program, not once per candidate target.
 // All time windows use the caller's cutoff, including same-day acceptance.
-func (s *Store) queuePrograms(ctx context.Context, now time.Time, reader queueReader) (map[int64]*queueProgram, map[int64]map[string]time.Time, map[queueTargetKey]bool, error) {
+func (s *Store) queuePrograms(ctx context.Context, now time.Time, reader queueReader) (map[int64]*queueProgram, map[int64][]wildcardRule, map[queueTargetKey]bool, error) {
 	researcherStats, err := readQueueResearcherStats(ctx, reader)
 	if err != nil {
 		return nil, nil, nil, err
@@ -48,7 +48,7 @@ func (s *Store) queuePrograms(ctx context.Context, now time.Time, reader queueRe
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	surfaceAggs, wildcardApexes, err := readScopeSurfaceAggs(ctx, reader)
+	surfaceAggs, wildcardRules, err := readScopeSurfaceAggs(ctx, reader)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -56,7 +56,7 @@ func (s *Store) queuePrograms(ctx context.Context, now time.Time, reader queueRe
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	newRootTargets, err := readQueueNewRootTargets(ctx, now.AddDate(0, 0, -90), reader)
+	newRootTargets, err := readQueueNewRootTargets(ctx, now.AddDate(0, 0, -90), wildcardRules, reader)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -319,7 +319,7 @@ func (s *Store) queuePrograms(ctx context.Context, now time.Time, reader queueRe
 		return nil, nil, nil, err
 	}
 	normalizeQueuePrograms(out)
-	return out, wildcardApexes, newRootTargets, nil
+	return out, wildcardRules, newRootTargets, nil
 }
 
 type queueMyReportAgg struct {
@@ -381,9 +381,9 @@ func readQueueHunterProfile(ctx context.Context, reader queueReader) (testabilit
 	return testability.ClassifyHunterReports(texts), nil
 }
 
-func readQueueNewRootTargets(ctx context.Context, since time.Time, reader queueReader) (map[queueTargetKey]bool, error) {
+func readQueueNewRootTargets(ctx context.Context, since time.Time, wildcardRules map[int64][]wildcardRule, reader queueReader) (map[queueTargetKey]bool, error) {
 	rows, err := reader.QueryContext(ctx, `
-		SELECT DISTINCT t.program_id, t.kind, t.value
+		SELECT DISTINCT t.program_id, t.kind, t.value, t.apex, e.added_at
 		FROM scope_entries e
 		JOIN programs p ON p.id = e.program_id
 		JOIN scope_targets t ON t.scope_entry_id = e.id
@@ -402,8 +402,13 @@ func readQueueNewRootTargets(ctx context.Context, since time.Time, reader queueR
 	out := map[queueTargetKey]bool{}
 	for rows.Next() {
 		var k queueTargetKey
-		if err := rows.Scan(&k.ProgramID, &k.Kind, &k.Value); err != nil {
+		var apex, addedStr string
+		if err := rows.Scan(&k.ProgramID, &k.Kind, &k.Value, &apex, &addedStr); err != nil {
 			return nil, fmt.Errorf("queue new root targets scan: %w", err)
+		}
+		covered := isCoveredByWildcard(wildcardRules[k.ProgramID], k.Kind, k.Value, parseQueueTS(addedStr))
+		if !qualifiesAsNewRoot(k.Kind, k.Value, apex, covered) {
+			continue
 		}
 		out[k] = true
 	}
@@ -471,18 +476,34 @@ func queueQuality(raw string, score, freshWeighted, fresh sql.NullFloat64) (floa
 	var detail HuntDetail
 	if json.Unmarshal([]byte(raw), &detail) == nil && len(detail.Parts) > 0 {
 		sum, weight, known := 0.0, 0.0, 0.0
+		var compKnown bool
+		var compScore float64
 		for _, part := range detail.Parts {
 			if part.Key == "fresh" || !finiteQueueValue(part.Weight) || !finiteQueueValue(part.Score) || part.Weight <= 0 {
 				continue
 			}
-			sum += part.Weight * max(0, min(100, part.Score))
+			clamped := max(0, min(100, part.Score))
+			sum += part.Weight * clamped
 			weight += part.Weight
 			if part.Known {
 				known += part.Weight
 			}
+			if part.Key == "competition" {
+				compKnown = part.Known
+				compScore = clamped
+			}
 		}
 		if weight > 0 {
-			return sum / weight, known == weight
+			isKnown := known >= 0.5*weight
+			q := sum / weight
+			if known > 0 && known < 0.5*weight {
+				alpha := known / (0.5 * weight)
+				q = alpha*q + (1-alpha)*40.0
+			}
+			if compKnown && compScore < 35 {
+				q *= 0.60 + 0.40*(compScore/35.0)
+			}
+			return q, isKnown
 		}
 	}
 	if score.Valid && finiteQueueValue(score.Float64) {
@@ -499,9 +520,11 @@ func queueQuality(raw string, score, freshWeighted, fresh sql.NullFloat64) (floa
 	return 45, false
 }
 
+const queueCohortPriorPeers = 4.0
+
 // A platform is a cohort of programs, never a cohort of target rows. Ties take
-// the middle rank; fewer than three observations give a neutral prior instead
-// of promoting the only observed program to a perfect score.
+// the middle rank; a single observation gives a neutral prior and small cohorts
+// shrink toward 0.5 with prior weight queueCohortPriorPeers.
 func normalizeQueuePrograms(programs map[int64]*queueProgram) {
 	type observation struct {
 		id    int64
@@ -520,8 +543,9 @@ func normalizeQueuePrograms(programs map[int64]*queueProgram) {
 				end++
 			}
 			rank := 0.5
-			if len(group) >= 3 {
-				rank = 1 - float64(start+end)/(2*float64(len(group)))
+			if len(group) >= 2 {
+				rawRank := 1 - float64(start+end)/(2*float64(len(group)))
+				rank = (float64(len(group))*rawRank + queueCohortPriorPeers*0.5) / (float64(len(group)) + queueCohortPriorPeers)
 			}
 			for _, obs := range group[start:end] {
 				assign(obs.id, rank, len(group))

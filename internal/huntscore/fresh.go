@@ -1,7 +1,9 @@
 package huntscore
 
 import (
+	"cmp"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -18,7 +20,33 @@ func fresh(p store.ScoreProgram, entries []store.ScoreEntry, raisedAt time.Time,
 	roots90 := map[string]bool{}
 	seenByApex := map[string]int{}
 	var newest *store.ScoreEntry
-	for i, e := range entries {
+	order := make([]int, len(entries))
+	for i := range entries {
+		order[i] = i
+	}
+	slices.SortFunc(order, func(a, b int) int {
+		ea, eb := entries[a], entries[b]
+		wa, wb := ea.AssetType == scope.AssetWildcard, eb.AssetType == scope.AssetWildcard
+		if wa != wb {
+			if wa {
+				return -1
+			}
+			return 1
+		}
+		za, zb := ea.AddedAt.IsZero(), eb.AddedAt.IsZero()
+		if za != zb {
+			if za {
+				return 1
+			}
+			return -1
+		}
+		if n := ea.AddedAt.Compare(eb.AddedAt); n != 0 {
+			return n
+		}
+		return cmp.Compare(ea.Identifier, eb.Identifier)
+	})
+	for _, idx := range order {
+		e := entries[idx]
 		age := now.Sub(e.AddedAt)
 		if e.AddedAt.IsZero() || age < 0 {
 			continue
@@ -31,18 +59,23 @@ func fresh(p store.ScoreProgram, entries []store.ScoreEntry, raisedAt time.Time,
 			w *= 0.4
 		}
 		w *= severityWeight(e.MaxSeverity)
-		if e.NewRoot {
+		apex := entryApex(e)
+		if apex != "" {
+			seenByApex[apex]++
+			if n := seenByApex[apex]; n > 1 {
+				w *= 1.0 / math.Sqrt(float64(n))
+			}
+		}
+		allowNewRoot := false
+		if e.InternalNetwork {
+			w *= 0.25
+		} else if e.ThirdPartySurface {
+			w *= 0.30
+		} else if e.CoveredByWildcard || e.RegionalShard {
+			w *= 0.25
+		} else if e.NewRoot {
 			w *= 1.5
-		} else {
-			if apex := entryApex(e); apex != "" {
-				seenByApex[apex]++
-				if n := seenByApex[apex]; n > 1 {
-					w *= 1.0 / math.Sqrt(float64(n))
-				}
-			}
-			if e.CoveredByWildcard || e.RegionalShard {
-				w *= 0.25
-			}
+			allowNewRoot = true
 		}
 		points += w
 		if age <= 7*24*time.Hour {
@@ -53,9 +86,9 @@ func fresh(p store.ScoreProgram, entries []store.ScoreEntry, raisedAt time.Time,
 			if e.AssetType == scope.AssetWildcard {
 				wild++
 			}
-			if e.NewRoot {
-				for _, apex := range novelRoots(e) {
-					roots[apex] = true
+			if allowNewRoot {
+				for _, root := range novelRoots(e) {
+					roots[root] = true
 				}
 			}
 		}
@@ -64,14 +97,14 @@ func fresh(p store.ScoreProgram, entries []store.ScoreEntry, raisedAt time.Time,
 			if e.AssetType == scope.AssetWildcard {
 				wild90++
 			}
-			if e.NewRoot {
-				for _, apex := range novelRoots(e) {
-					roots90[apex] = true
+			if allowNewRoot {
+				for _, root := range novelRoots(e) {
+					roots90[root] = true
 				}
 			}
 		}
-		if newest == nil && !scope.HiddenName(entries[i].Identifier) {
-			newest = &entries[i]
+		if !scope.HiddenName(e.Identifier) && (newest == nil || e.AddedAt.After(newest.AddedAt) || (e.AddedAt.Equal(newest.AddedAt) && e.Identifier < newest.Identifier)) {
+			newest = &entries[idx]
 		}
 	}
 	if month > 0 {

@@ -350,6 +350,74 @@ func TestQueueTagsV5Pills(t *testing.T) {
 	}
 }
 
+// TestQueueTagsV6Pills pins the compact pill and full tooltip of each
+// huntqueue-v6 reason in both EN and ZH.
+func TestQueueTagsV6Pills(t *testing.T) {
+	bundle, err := i18n.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	trFor := func(lang string) func(string, ...string) string {
+		return func(msg string, args ...string) string {
+			out := bundle.T(lang, msg)
+			for _, a := range args {
+				out = strings.Replace(out, "%s", a, 1)
+			}
+			return out
+		}
+	}
+	tests := []struct {
+		key              string
+		args             []string
+		class            string
+		enText, zhText   string
+		enTitle, zhTitle string
+	}{
+		{
+			"internal or private-network address: VPN or lab access required",
+			nil,
+			"tag-warn",
+			"Private net", "内网地址",
+			"internal or private-network address: VPN or lab access required",
+			"内网或私有网络地址：需 VPN 或实验环境访问",
+		},
+		{
+			"third-party store or repository listing: narrow host scope",
+			nil,
+			"tag-note",
+			"3rd-party listing", "第三方页面",
+			"third-party store or repository listing: narrow host scope",
+			"第三方商店或仓库页面：主机测试面受限",
+		},
+		{
+			"typical payout $%s despite $%s ceiling",
+			[]string{"53", "12,000"},
+			"tag-warn",
+			"~$53 typical", "常规 ~$53",
+			"typical payout $53 despite $12,000 ceiling",
+			"常规赏金约 $53（最高上限 $12,000）",
+		},
+	}
+	for _, tt := range tests {
+		reasons := []huntqueue.Reason{{Key: tt.key, Args: tt.args}}
+		for lang, w := range map[string][3]string{"en": {tt.class, tt.enText, tt.enTitle}, "zh": {tt.class, tt.zhText, tt.zhTitle}} {
+			tags := queueTags(reasons, trFor(lang))
+			if len(tags) != 1 {
+				t.Fatalf("%s %q: %d tags, want 1", lang, tt.key, len(tags))
+			}
+			if tags[0].Class != w[0] || tags[0].Text != w[1] || tags[0].Title != w[2] {
+				t.Errorf("%s %q = %+v, want class=%q text=%q title=%q", lang, tt.key, tags[0], w[0], w[1], w[2])
+			}
+			if strings.Contains(tags[0].Text, "%s") || strings.Contains(tags[0].Title, "%s") {
+				t.Errorf("%s %q leaked raw %%s placeholder: %+v", lang, tt.key, tags[0])
+			}
+		}
+	}
+	if got := queueTags([]huntqueue.Reason{{Key: "typical payout $%s despite $%s ceiling"}}, trFor("en")); len(got) != 0 {
+		t.Errorf("empty args for typical payout reason should be skipped safely, got %+v", got)
+	}
+}
+
 func TestQueueAndDashboardRenderTagsAndEvidence(t *testing.T) {
 	e := newTestEnv(t, func(*Deps) {})
 	if err := e.store.RefreshHuntQueue(context.Background(), time.Now()); err != nil {

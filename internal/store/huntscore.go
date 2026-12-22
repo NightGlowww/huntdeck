@@ -149,6 +149,8 @@ type ScoreEntry struct {
 	CoveredByWildcard   bool
 	RegionalShard       bool
 	RichBusinessSurface bool
+	InternalNetwork     bool
+	ThirdPartySurface   bool
 	Targets             []ScoreTarget
 }
 
@@ -182,7 +184,7 @@ type ScoreData struct {
 func (s *Store) ScoreData(ctx context.Context, since time.Time) (ScoreData, error) {
 	var d ScoreData
 	sinceTS := ts(since)
-	surfaceAggs, wildcardApexes, err := readScopeSurfaceAggs(ctx, s.db.R)
+	surfaceAggs, wildcardRules, err := readScopeSurfaceAggs(ctx, s.db.R)
 	if err != nil {
 		return d, err
 	}
@@ -304,10 +306,10 @@ func (s *Store) ScoreData(ctx context.Context, since time.Time) (ScoreData, erro
 	if err := rows.Err(); err != nil {
 		return d, err
 	}
-	if d.Recent, err = s.recentEntries(ctx, since, wildcardApexes); err != nil {
+	if d.Recent, err = s.recentEntries(ctx, since, wildcardRules); err != nil {
 		return d, err
 	}
-	if d.Joined, err = s.joinedEntries(ctx, since, wildcardApexes); err != nil {
+	if d.Joined, err = s.joinedEntries(ctx, since, wildcardRules); err != nil {
 		return d, err
 	}
 	d.Rewards, err = s.rewardsChanges(ctx, since)

@@ -35,8 +35,8 @@ func assertScoreMatchesExplain(t *testing.T, name string, in Inputs) Result {
 }
 
 func TestV5WeightsAndModelVersion(t *testing.T) {
-	if ModelVersion != "huntqueue-v5" {
-		t.Fatalf("ModelVersion = %q, want huntqueue-v5", ModelVersion)
+	if ModelVersion != "huntqueue-v6" {
+		t.Fatalf("ModelVersion = %q, want huntqueue-v6", ModelVersion)
 	}
 	if wReadiness != 0.22 || wDup != 0.20 || wQuality != 0.18 || wMoney != 0.14 || wFresh != 0.11 || wSurface != 0.09 || wSpeed != 0.06 {
 		t.Fatalf("unexpected v5 weights: readiness=%.2f dup=%.2f quality=%.2f money=%.2f fresh=%.2f surface=%.2f speed=%.2f",
@@ -496,6 +496,7 @@ func TestV5DuplicatesEffectiveScopeFortressAndLowYield(t *testing.T) {
 func TestV5HunterArchetypeFit(t *testing.T) {
 	// Bonus case: +6%, capped at 0.95.
 	fit := base()
+	fit.Kind = "domain"
 	fit.HunterPrefersAuthAPI = true
 	fit.SelfSignup = true
 	fit.SandboxOrAPIDocs = true
@@ -537,6 +538,7 @@ func TestV5HunterArchetypeFit(t *testing.T) {
 
 	// Bounds: high capped at 0.95, low floored at 0.45.
 	hiCap := base()
+	hiCap.Kind = "domain"
 	hiCap.HunterPrefersAuthAPI = true
 	hiCap.HeldCredAccounts = 2
 	hiCap.ValidReports = 1000

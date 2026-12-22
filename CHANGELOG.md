@@ -8,6 +8,37 @@ start) stay compatible within a major version.
 
 ## [Unreleased]
 
+## [2.9.0] - 2026-12-22
+
+### Added
+
+- **Internal, Third-Party & Multi-Tenant Surface Classifiers (`internal/testability`, SEC-430)**:
+  - `IsInternalOrNonRoutable` (RFC 1918/4193/6598/TEST-NET/loopback/link-local/multicast IPs & CIDRs and `.internal`/`.local`/`.corp`/`.lan`/`.home.arpa` suffixes, skipping `.example*` and `.test`), `IsThirdPartyStoreOrRepoHost`, and `IsSharedMultiTenantApex`.
+  - `InternalNetwork` and `ThirdPartySurface` fields across `store.ScoreEntry`, `store.QueueInput`, and `huntqueue.Inputs`, plus v6 compact queue pills (`Private net`, `3rd-party listing`, `~$%s typical`) and full Chinese translations in `internal/i18n/catalog/zh.json`.
+  - `## huntscore-v6 and huntqueue-v6` documentation in `docs/design/strengthening.md`, updated `docs/pipeline.md` failure-catalogue guards, and updated EN/ZH methodology pages.
+
+### Changed
+
+- **HuntScore v6 & TargetScore (`huntscore-v6`, SEC-430)**:
+  - Severe low-yield swamp tier (`<5%` yield at `>=30` total or `>=100` 90-day reports, or `<10%` at `>=400` 90-day reports, with `Accepted90d` fallback), flooring crowding at `90%` with a `-6` penalty, and widened overall crowding dampener to `Competition < 35` (`0.55–1.00`).
+  - USD-converted micro-average payout trap (`avgUSD <= $100` with `topUSD >= 20× avgUSD` -> `0.45×`, `"Micro-average payouts despite high headline cap"`) and a bounty-only low-payout dampener (`Payout < 25` -> `0.75–1.00`).
+  - Crowding-aware `TargetScore` (`Competition < 35` dampener in both `programValue` and final score), pause-aware (`0.40×` during temporary bounty pauses), and discounted internal/third-party/wildcard-covered targets without double-penalizing VDPs.
+- **HuntQueue v6 & Cohort Shrinkage (`huntqueue-v6`, SEC-430)**:
+  - Micro-typical payout skew blend (`(0.15×top + 0.85×typical) × 0.75` when `typical <= $150` and `top >= 40× typical`) with `"typical payout $%s despite $%s ceiling"` transparency reason while preserving `HandedOff` score invariance.
+  - Applied Bayesian small-cohort shrinkage (`priorPeers = 4.0`) in `normalizeQueuePrograms` for both speed and duplicate cohorts, and crowding-dampened `queueQuality` (`Competition < 35` -> `0.60–1.00`) requiring `>= 50%` component weight for `ProgramKnown` (continuously shrinking sparser scores toward `40`).
+  - Tightened `matchesHunterAuthAPIProfile` to web/API/mobile targets excluding auth-banned, internal, third-party, and paid-plan self-signup assets.
+  - Broadened `IsRegionalShard` to detect explicit cloud region DNS labels and infrastructure shard prefixes.
+
+### Fixed
+
+- **`IsReady` & `Assess.Ready` Contradiction (SEC-430)**:
+  - `testability.Assess.Ready` now equals `Verdict == VerdictGo` (no longer `true` on `VerdictVerifyFirst`).
+  - `huntqueue.IsReady` excludes `Fortress`, `LowAcceptanceYield`, `InternalNetwork`, and `ThirdPartySurface`, and no longer allows `SandboxOrAPIDocs`, `cidr`, or `ip` to bypass `!AccessKnown || NeedsAccessReview`.
+- **Same-Batch `NewRoot` Inflation & Coarse Wildcard Matching (SEC-430)**:
+  - Replaced coarse apex-only wildcard checks with exact strict-subdomain suffix matching (`readWildcardRules` / `isCoveredByWildcard`) across `scoreentries.go`, `queue_programs.go`, `queue_candidates.go`, and `views.go`, so `*.sub.example.com` only covers strict subdomains of `sub.example.com` and same-batch wildcards suppress redundant `NewRoot` flags.
+  - `huntscore.fresh` now sorts wildcards first and applies `1/sqrt(n)` per-apex decay to *all* entries sharing an apex including new roots, with strict precedence `InternalNetwork` > `ThirdPartySurface` > `CoveredByWildcard || RegionalShard` > `NewRoot`.
+  - Excluded internal, third-party store/repo, and shared multi-tenant PaaS apexes from `IsRichBusinessSurface` and `qualifiesAsNewRoot`.
+
 ## [2.8.4] - 2026-12-22
 
 ### Fixed
@@ -984,7 +1015,8 @@ The first public release.
   it begins with months of history for the public programs
   (`HUNTDECK_SEED_URL=off` to start empty).
 
-[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.8.4...HEAD
+[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.9.0...HEAD
+[2.9.0]: https://github.com/NightGlowww/huntdeck/compare/v2.8.4...v2.9.0
 [2.8.4]: https://github.com/NightGlowww/huntdeck/compare/v2.8.3...v2.8.4
 [2.8.3]: https://github.com/NightGlowww/huntdeck/compare/v2.8.2...v2.8.3
 [2.8.2]: https://github.com/NightGlowww/huntdeck/compare/v2.8.1...v2.8.2

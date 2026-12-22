@@ -137,7 +137,7 @@ func Assess(in ProgramInput) Assessment {
 	a.AccountAccess = classifyAccountAccess(in, a)
 	a.TwoAccountReady = classifyTwoAccountReady(a)
 	a.Verdict = classifyVerdict(in, a)
-	a.Ready = a.Verdict == VerdictGo || (a.Verdict == VerdictVerifyFirst && a.SandboxOrAPIDocs)
+	a.Ready = a.Verdict == VerdictGo
 
 	return a
 }

@@ -33,8 +33,8 @@ func TestHuntScorePartsAreAWeightedMean(t *testing.T) {
 		t.Skip("the fixture score has no parts")
 	}
 	sum, weights := 0.0, 0.0
-	var compScore float64
-	var compKnown bool
+	var compScore, payScore float64
+	var compKnown, payKnown bool
 	for _, p := range parts {
 		m, ok := p.(map[string]any)
 		if !ok {
@@ -46,6 +46,10 @@ func TestHuntScorePartsAreAWeightedMean(t *testing.T) {
 			compScore = v
 			compKnown, _ = m["known"].(bool)
 		}
+		if m["key"] == "payout" {
+			payScore = v
+			payKnown, _ = m["known"].(bool)
+		}
 		sum += v * w
 		weights += w
 	}
@@ -53,10 +57,14 @@ func TestHuntScorePartsAreAWeightedMean(t *testing.T) {
 		t.Fatalf("the weights add to %.3f, not 1", weights)
 	}
 	want := sum
-	if compKnown && compScore < 25 {
-		want *= 0.70 + 0.30*(compScore/25.0)
+	if compKnown && compScore < 35 {
+		want *= 0.55 + 0.45*(compScore/35.0)
 	}
-	if offersBounty, ok := payload["offers_bounty"].(bool); ok && !offersBounty {
+	offersBounty, hasOffersBounty := payload["offers_bounty"].(bool)
+	if (!hasOffersBounty || offersBounty) && payKnown && payScore < 25 {
+		want *= 0.75 + 0.25*(payScore/25.0)
+	}
+	if hasOffersBounty && !offersBounty {
 		want *= 0.75
 	}
 	if math.Abs(want-score) > 0.15 {

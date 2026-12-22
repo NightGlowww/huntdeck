@@ -439,7 +439,7 @@ func TestAssessDetectionRulesAndNegativeTraps(t *testing.T) {
 			},
 		},
 		{
-			name: "sandbox docs with unknown account is verify_first but ready",
+			name: "sandbox docs with unknown account is verify_first and not ready",
 			in: ProgramInput{
 				PolicyText: "OpenAPI and Swagger documentation live at docs.example.com.",
 			},
@@ -449,7 +449,7 @@ func TestAssessDetectionRulesAndNegativeTraps(t *testing.T) {
 				AccountAccess:    AccountUnknown,
 				TwoAccountReady:  TwoAccountUnverified,
 				Verdict:          VerdictVerifyFirst,
-				Ready:            true,
+				Ready:            false,
 			},
 		},
 		{

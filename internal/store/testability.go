@@ -5,10 +5,13 @@ import (
 	"database/sql"
 	"encoding/json"
 	"math"
+	"net"
+	"net/url"
 	"strings"
 	"time"
 
 	"github.com/mdpsec/huntdeck/internal/platform"
+	"github.com/mdpsec/huntdeck/internal/testability"
 )
 
 type profileTextFields struct {
@@ -115,20 +118,78 @@ func isSandboxOrAPIEntry(assetType, identifier, instruction string) bool {
 	return false
 }
 
-func isCoveredByWildcard(assetType, apex string, addedAt time.Time, wildcardApexes map[string]time.Time) bool {
-	if len(wildcardApexes) == 0 || apex == "" {
+type wildcardRule struct {
+	suffix  string
+	addedAt time.Time
+}
+
+func normalizeWildcardSuffix(value string) string {
+	s := strings.ToLower(strings.TrimSpace(value))
+	s = strings.TrimSuffix(s, ".")
+	for strings.HasPrefix(s, "*.") {
+		s = strings.TrimPrefix(s, "*.")
+	}
+	return strings.TrimSuffix(s, ".")
+}
+
+func normalizeHostForWildcard(value string) string {
+	s := strings.TrimSpace(value)
+	if s == "" {
+		return ""
+	}
+	if strings.Contains(s, "://") {
+		u, err := url.Parse(s)
+		if err != nil {
+			return ""
+		}
+		s = u.Hostname()
+	} else {
+		if i := strings.IndexAny(s, "/?#"); i >= 0 {
+			s = s[:i]
+		}
+		if i := strings.LastIndexByte(s, '@'); i >= 0 {
+			s = s[i+1:]
+		}
+		if h, _, err := net.SplitHostPort(s); err == nil {
+			s = h
+		} else {
+			s = strings.Trim(s, "[]")
+		}
+	}
+	s = strings.ToLower(strings.TrimSpace(s))
+	return strings.TrimSuffix(s, ".")
+}
+
+func isCoveredByWildcard(rules []wildcardRule, kind, value string, addedAt time.Time) bool {
+	if len(rules) == 0 {
 		return false
 	}
-	switch strings.ToLower(strings.TrimSpace(assetType)) {
+	switch strings.ToLower(strings.TrimSpace(kind)) {
 	case "domain", "url":
 	default:
 		return false
 	}
-	earliest, ok := wildcardApexes[apex]
-	if !ok {
+	h := normalizeHostForWildcard(value)
+	if h == "" {
 		return false
 	}
-	return earliest.IsZero() || addedAt.IsZero() || !addedAt.Before(earliest)
+	for _, rule := range rules {
+		if rule.suffix == "" || !strings.HasSuffix(h, "."+rule.suffix) {
+			continue
+		}
+		if rule.addedAt.IsZero() || addedAt.IsZero() || !addedAt.Before(rule.addedAt) {
+			return true
+		}
+	}
+	return false
+}
+
+func qualifiesAsNewRoot(kind, value, apex string, coveredByWildcard bool) bool {
+	return apex != "" &&
+		!coveredByWildcard &&
+		!testability.IsInternalOrNonRoutable(kind, value) &&
+		!testability.IsThirdPartyStoreOrRepoHost(kind, value) &&
+		!testability.IsSharedMultiTenantApex(apex)
 }
 
 type scopeSurfaceAgg struct {
@@ -146,7 +207,7 @@ type credStateAgg struct {
 	offered      bool
 }
 
-func readScopeSurfaceAggs(ctx context.Context, reader queueReader) (map[int64]scopeSurfaceAgg, map[int64]map[string]time.Time, error) {
+func readScopeSurfaceAggs(ctx context.Context, reader queueReader) (map[int64]scopeSurfaceAgg, map[int64][]wildcardRule, error) {
 	out := map[int64]scopeSurfaceAgg{}
 	rows, err := reader.QueryContext(ctx, `
 		SELECT program_id,
@@ -224,42 +285,66 @@ func readScopeSurfaceAggs(ctx context.Context, reader queueReader) (map[int64]sc
 		return nil, nil, err
 	}
 
-	wildcards, err := readWildcardApexes(ctx, reader)
+	wildcards, err := readWildcardRules(ctx, reader)
 	if err != nil {
 		return nil, nil, err
 	}
 	return out, wildcards, nil
 }
 
-func readWildcardApexes(ctx context.Context, reader queueReader) (map[int64]map[string]time.Time, error) {
+func readWildcardRules(ctx context.Context, reader queueReader) (map[int64][]wildcardRule, error) {
 	rows, err := reader.QueryContext(ctx, `
-		SELECT t.program_id, t.apex,
-			CASE WHEN MAX(CASE WHEN e.added_bound = 1 OR e.added_at IS NULL OR e.added_at = '' THEN 1 ELSE 0 END) = 1
+		SELECT t.program_id, t.value,
+			CASE WHEN e.added_bound = 1 OR e.added_at IS NULL OR e.added_at = ''
 				THEN ''
-				ELSE COALESCE(MIN(e.added_at), '')
+				ELSE e.added_at
 			END
 		FROM scope_targets t
 		JOIN scope_entries e ON e.id = t.scope_entry_id
 		WHERE e.in_scope = 1 AND e.removed_at IS NULL
-			AND t.kind = 'wildcard' AND t.apex <> ''
-		GROUP BY t.program_id, t.apex`)
+			AND t.kind = 'wildcard' AND t.value <> ''`)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = rows.Close() }()
-	out := map[int64]map[string]time.Time{}
+	type ruleKey struct {
+		pid    int64
+		suffix string
+	}
+	earliest := map[ruleKey]time.Time{}
+	order := map[int64][]string{}
 	for rows.Next() {
 		var pid int64
-		var apex, earliest string
-		if err := rows.Scan(&pid, &apex, &earliest); err != nil {
+		var rawValue, addedStr string
+		if err := rows.Scan(&pid, &rawValue, &addedStr); err != nil {
 			return nil, err
 		}
-		if out[pid] == nil {
-			out[pid] = map[string]time.Time{}
+		suffix := normalizeWildcardSuffix(rawValue)
+		if suffix == "" {
+			continue
 		}
-		out[pid][apex] = parseQueueTS(earliest)
+		addedAt := parseQueueTS(addedStr)
+		k := ruleKey{pid: pid, suffix: suffix}
+		cur, exists := earliest[k]
+		if !exists {
+			earliest[k] = addedAt
+			order[pid] = append(order[pid], suffix)
+		} else if !cur.IsZero() && (addedAt.IsZero() || addedAt.Before(cur)) {
+			earliest[k] = addedAt
+		}
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	out := make(map[int64][]wildcardRule, len(order))
+	for pid, suffixes := range order {
+		rules := make([]wildcardRule, 0, len(suffixes))
+		for _, suffix := range suffixes {
+			rules = append(rules, wildcardRule{suffix: suffix, addedAt: earliest[ruleKey{pid: pid, suffix: suffix}]})
+		}
+		out[pid] = rules
+	}
+	return out, nil
 }
 
 func readCredStateAggs(ctx context.Context, reader queueReader) (map[int64]credStateAgg, error) {

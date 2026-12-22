@@ -3908,6 +3908,17 @@
     "Try an example": "试试示例",
     "Most specific rule wins": "最具体的规则优先",
     "Out-of-scope rules override wildcards": "范围外规则优先于通配符",
-    "Removed entries are checked separately": "已移除条目会单独列出"
+    "Removed entries are checked separately": "已移除条目会单独列出",
+    "Micro-average payouts despite high headline cap": "最高赏金虚高，实际平均赏金极低",
+    "Covered by program wildcard": "已被项目通配符覆盖",
+    "Regional gateway shard": "区域网关分片",
+    "Internal or private-network address": "内网或私有网络地址",
+    "Third-party store or repository listing": "第三方应用商店或代码托管页面",
+    "internal or private-network address: VPN or lab access required": "内网或私有网络地址：需 VPN 或实验环境访问",
+    "Private net": "内网地址",
+    "third-party store or repository listing: narrow host scope": "第三方商店或仓库页面：主机测试面受限",
+    "3rd-party listing": "第三方页面",
+    "typical payout $%s despite $%s ceiling": "常规赏金约 $%s（最高上限 $%s）",
+    "~$%s typical": "常规 ~$%s"
   }
 }

@@ -213,6 +213,7 @@ func (s *Store) Program(ctx context.Context, platformName, handle string) (*Prog
 
 	distinctApexes := map[string]bool{}
 	wildcardApexes := map[string]bool{}
+	wildcardRuleMap := map[string]time.Time{}
 	rawInScope, webEntries, nonWebEntries := 0, 0, 0
 	hasSandboxOrAPIScope := false
 	knownOldApex := map[string]bool{}
@@ -245,6 +246,17 @@ func (s *Store) Program(ctx context.Context, platformName, handle string) (*Prog
 			hasSandboxOrAPIScope = true
 		}
 		for _, t := range e.Targets {
+			if t.Kind == scope.KindWildcard && t.Value != "" {
+				if suffix := normalizeWildcardSuffix(t.Value); suffix != "" {
+					var at time.Time
+					if e.AddedAt != nil && !e.AddedBound {
+						at = *e.AddedAt
+					}
+					if cur, ok := wildcardRuleMap[suffix]; !ok || (!cur.IsZero() && (at.IsZero() || at.Before(cur))) {
+						wildcardRuleMap[suffix] = at
+					}
+				}
+			}
 			if t.Apex == "" {
 				continue
 			}
@@ -255,6 +267,10 @@ func (s *Store) Program(ctx context.Context, platformName, handle string) (*Prog
 				wildcardApexes[t.Apex] = true
 			}
 		}
+	}
+	wildcardRules := make([]wildcardRule, 0, len(wildcardRuleMap))
+	for suffix, at := range wildcardRuleMap {
+		wildcardRules = append(wildcardRules, wildcardRule{suffix: suffix, addedAt: at})
 	}
 	d.EffectiveInScope = testability.EffectiveInScope(rawInScope, len(distinctApexes), len(wildcardApexes), webEntries, nonWebEntries)
 	cutoff90d := s.Now().AddDate(0, 0, -90)
@@ -268,7 +284,10 @@ func (s *Store) Program(ctx context.Context, platformName, handle string) (*Prog
 				continue
 			}
 			if !knownOldApex[t.Apex] && !earliestApex[t.Apex].Before(*e.AddedAt) {
-				newRootApexes[t.Apex] = true
+				covered := isCoveredByWildcard(wildcardRules, t.Kind, t.Value, *e.AddedAt)
+				if qualifiesAsNewRoot(t.Kind, t.Value, t.Apex, covered) {
+					newRootApexes[t.Apex] = true
+				}
 			}
 		}
 	}

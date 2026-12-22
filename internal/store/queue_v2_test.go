@@ -484,10 +484,10 @@ func TestQueueV3SurfaceOrderingAndTieBreaking(t *testing.T) {
 	q := newQueueTest(t)
 	now := q.s.Now()
 	q.seed(t, []queueSeed{
-		{"acme", "url", "https://www.example.com", 70, "", now},
-		{"acme", "ip", "192.0.2.10", 70, "", now},
-		{"acme", "domain", "api.example.com", 70, "", now},
-		{"acme", "cidr", "192.0.2.0/24", 70, "", now},
+		{"acme", "url", "https://www.example.org", 70, "", now},
+		{"acme", "ip", "8.8.8.10", 70, "", now},
+		{"acme", "domain", "api.example.net", 70, "", now},
+		{"acme", "cidr", "8.8.8.0/24", 70, "", now},
 		{"acme", "wildcard", "*.example.com", 70, "", now},
 	})
 	// Mobile app kinds live in scope_entries without scope_targets rows (CHECK constraint).

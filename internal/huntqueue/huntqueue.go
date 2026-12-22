@@ -31,7 +31,7 @@ const (
 )
 
 // ModelVersion identifies the evidence and normalization contract of this ranking.
-const ModelVersion = "huntqueue-v5"
+const ModelVersion = "huntqueue-v6"
 
 // PayoutCapUSD is where the money factor saturates: $10,000 scores 1.0.
 const PayoutCapUSD = 10000
@@ -127,6 +127,8 @@ type Inputs struct {
 	Fortress              bool
 	LowAcceptanceYield    bool
 	HunterPrefersAuthAPI  bool
+	InternalNetwork       bool
+	ThirdPartySurface     bool
 }
 
 // Reason is one line of why a target scored as it did: a message key and its
@@ -191,14 +193,24 @@ func IsReady(in Inputs) bool {
 		(in.ManualCouponOrRequest && in.HeldCredAccounts <= 0) ||
 		(in.PaidPlanRequired && in.HeldCredAccounts <= 0) ||
 		in.RegionalShard ||
+		in.Fortress ||
+		in.LowAcceptanceYield ||
+		in.InternalNetwork ||
+		in.ThirdPartySurface ||
 		hasUnmetSpecificAccessReqs(in) {
+		return false
+	}
+	if in.HeldCredAccounts > 0 || in.SelfSignup {
+		return true
+	}
+	if !in.AccessKnown || in.NeedsAccessReview {
 		return false
 	}
 	if in.AccountPolicyKnown {
 		kind := strings.ToLower(strings.TrimSpace(in.Kind))
-		return in.HeldCredAccounts > 0 || in.SelfSignup || in.SandboxOrAPIDocs || kind == "cidr" || kind == "ip"
+		return in.SandboxOrAPIDocs || kind == "cidr" || kind == "ip"
 	}
-	return in.AccessKnown && !in.NeedsAccessReview
+	return true
 }
 
 // money saturates at PayoutCapUSD and is 0.5 at $100.
@@ -254,7 +266,7 @@ func freshness(in Inputs) float64 {
 		days = 0
 	}
 	base := math.Pow(0.5, days/21)
-	if in.NewRoot {
+	if in.NewRoot && !in.CoveredByWildcard && !in.InternalNetwork && !in.ThirdPartySurface {
 		return clamp01(math.Min(1.0, base*1.20))
 	}
 	return clamp01(base)
@@ -395,6 +407,9 @@ func readiness(in Inputs) float64 {
 	if in.PaidPlanRequired && in.HeldCredAccounts <= 0 {
 		r *= 0.35
 	}
+	if in.InternalNetwork {
+		r *= 0.30
+	}
 	floor := 0.15
 	if in.AIAgentsBanned || in.TemporaryBountyPause || in.PhoneOrOTPRequired || in.PaidPlanRequired {
 		floor = 0.06
@@ -403,12 +418,22 @@ func readiness(in Inputs) float64 {
 }
 
 func matchesHunterAuthAPIProfile(in Inputs) bool {
-	return in.HunterPrefersAuthAPI &&
-		!in.NoAutomation && !in.AIAgentsBanned && !in.RegionalShard && !in.HighOnlyTiers &&
-		(in.HeldCredAccounts >= 2 ||
-			(in.SelfSignup && !in.PhoneOrOTPRequired && !in.ManualCouponOrRequest) ||
-			in.SandboxOrAPIDocs ||
-			in.RichBusinessSurface)
+	if !in.HunterPrefersAuthAPI ||
+		in.NoAutomation || in.AIAgentsBanned || in.AuthTestingBanned ||
+		in.RegionalShard || in.HighOnlyTiers ||
+		in.InternalNetwork || in.ThirdPartySurface {
+		return false
+	}
+	kind := strings.ToLower(strings.TrimSpace(in.Kind))
+	switch kind {
+	case "wildcard", "domain", "url", "api", "android", "ios":
+	default:
+		return false
+	}
+	return in.HeldCredAccounts >= 2 ||
+		(in.SelfSignup && !in.PhoneOrOTPRequired && !in.ManualCouponOrRequest && !in.PaidPlanRequired) ||
+		in.RichBusinessSurface ||
+		(in.SandboxOrAPIDocs && (in.HeldCredAccounts >= 1 || kind == "api"))
 }
 
 // personal is a multiplier that is constant until the hunter has a record
@@ -470,6 +495,12 @@ func reasons(in Inputs) []Reason {
 	}
 	if in.PaidPlanRequired && in.HeldCredAccounts <= 0 {
 		out = append(out, Reason{Key: "paid subscription required to test"})
+	}
+	if in.InternalNetwork {
+		out = append(out, Reason{Key: "internal or private-network address: VPN or lab access required"})
+	}
+	if in.ThirdPartySurface {
+		out = append(out, Reason{Key: "third-party store or repository listing: narrow host scope"})
 	}
 	hasUnmetReq := hasUnmetSpecificAccessReqs(in)
 	if in.ReqIDVerified && !in.IDVerifiedMet {
@@ -537,6 +568,13 @@ func reasons(in Inputs) []Reason {
 	default:
 		out = append(out, Reason{Key: "target reward is unknown"})
 	}
+	if in.BountyKnown && in.BountyEligible && in.PayoutKnown &&
+		in.PayoutUSD > 0 && in.TypicalPayoutUSD > 0 &&
+		!math.IsNaN(in.PayoutUSD) && !math.IsInf(in.PayoutUSD, 0) &&
+		!math.IsNaN(in.TypicalPayoutUSD) && !math.IsInf(in.TypicalPayoutUSD, 0) &&
+		in.PayoutUSD >= 15*in.TypicalPayoutUSD {
+		out = append(out, Reason{Key: "typical payout $%s despite $%s ceiling", Args: []string{moneyText(in.TypicalPayoutUSD), moneyText(in.PayoutUSD)}})
+	}
 	if in.HighOnlyTiers {
 		out = append(out, Reason{Key: "only high and critical severities pay bounties"})
 	}
@@ -580,7 +618,7 @@ func reasons(in Inputs) []Reason {
 		days := int(in.Now.Sub(in.AddedAt).Hours() / 24)
 		out = append(out, Reason{Key: "target added %s days ago", Args: []string{fmt.Sprint(max(days, 0))}})
 	}
-	if in.NewRoot {
+	if in.NewRoot && !in.CoveredByWildcard && !in.InternalNetwork && !in.ThirdPartySurface {
 		out = append(out, Reason{Key: "new root domain: edge or acquired surface"})
 	}
 	kind := strings.ToLower(strings.TrimSpace(in.Kind))
@@ -675,7 +713,9 @@ func Explain(in Inputs) (float64, []Factor) {
 func evaluate(in Inputs) (float64, []Factor) {
 	m := money(in.PayoutUSD)
 	if in.TypicalPayoutUSD > 0 && !math.IsNaN(in.TypicalPayoutUSD) && !math.IsInf(in.TypicalPayoutUSD, 0) {
-		if in.PayoutUSD >= 15*in.TypicalPayoutUSD {
+		if in.TypicalPayoutUSD <= 150 && in.PayoutUSD >= 40*in.TypicalPayoutUSD {
+			m = (0.15*m + 0.85*money(in.TypicalPayoutUSD)) * 0.75
+		} else if in.PayoutUSD >= 15*in.TypicalPayoutUSD {
 			m = 0.35*m + 0.65*money(in.TypicalPayoutUSD)
 		} else {
 			m = 0.50*m + 0.50*money(in.TypicalPayoutUSD)
@@ -715,13 +755,19 @@ func evaluate(in Inputs) (float64, []Factor) {
 		surf *= 0.45
 	} else if in.CoveredByWildcard && (kind == "domain" || kind == "url") {
 		surf *= 0.65
-	} else if in.RichBusinessSurface && kind != "wildcard" {
+	} else if in.RichBusinessSurface && kind != "wildcard" && !in.InternalNetwork && !in.ThirdPartySurface {
 		surf = math.Min(0.92, surf*1.15)
+	}
+	if in.ThirdPartySurface {
+		surf *= 0.45
+	}
+	if in.InternalNetwork {
+		surf *= 0.55
 	}
 	readinessKnown := in.AccessKnown || in.AccountPolicyKnown || in.NoAutomation || in.NeedsCreds ||
 		in.AIAgentsBanned || in.TemporaryBountyPause || in.PhoneOrOTPRequired ||
 		in.ManualCouponOrRequest || in.PaidPlanRequired || in.SelfSignup ||
-		in.SandboxOrAPIDocs || in.HeldCredAccounts > 0 ||
+		in.SandboxOrAPIDocs || in.HeldCredAccounts > 0 || in.InternalNetwork ||
 		hasSpecificAccessReqs(in) || in.StandardsExclusions > 0
 	factors := []Factor{
 		{Name: "quality", Value: clamp01(quality / 100), Weight: wQuality, Known: in.ProgramKnown},

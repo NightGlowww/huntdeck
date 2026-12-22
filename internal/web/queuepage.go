@@ -333,6 +333,14 @@ func queueTags(reasons []huntqueue.Reason, t func(string, ...string) string) []q
 			tags = append(tags, queueTag{Class: "tag-fresh", Text: t("New root"), Title: t(r.Key, r.Args...)})
 		case "regional gateway shard":
 			tags = append(tags, queueTag{Class: "tag-warn", Text: t("Regional shard"), Title: t(r.Key, r.Args...)})
+		case "internal or private-network address: VPN or lab access required":
+			tags = append(tags, queueTag{Class: "tag-warn", Text: t("Private net"), Title: t(r.Key, r.Args...)})
+		case "third-party store or repository listing: narrow host scope":
+			tags = append(tags, queueTag{Class: "tag-note", Text: t("3rd-party listing"), Title: t(r.Key, r.Args...)})
+		case "typical payout $%s despite $%s ceiling":
+			if len(r.Args) >= 1 {
+				tags = append(tags, queueTag{Class: "tag-warn", Text: t("~$%s typical", r.Args[:1]...), Title: t(r.Key, r.Args...)})
+			}
 		case "covered by program wildcard":
 			tags = append(tags, queueTag{Class: "tag-note", Text: t("Under wildcard"), Title: t(r.Key, r.Args...)})
 		case "mature heavily hunted program":

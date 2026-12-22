@@ -185,9 +185,12 @@ func Compute(d store.ScoreData, now time.Time, preset Preset) []store.HuntScore 
 			}
 		}
 		det.Score /= total
-		if det.Parts[1].Known && det.Parts[1].Score < 25 {
-			det.Score *= 0.70 + 0.30*(det.Parts[1].Score/25.0)
+		if det.Parts[1].Known && det.Parts[1].Score < 35 {
+			det.Score *= 0.55 + 0.45*(det.Parts[1].Score/35.0)
 			det.Parts[1].Reasons = append(det.Parts[1].Reasons, "Heavy crowding dampens overall HuntScore")
+		}
+		if p.OffersBounty && det.Parts[2].Known && det.Parts[2].Score < 25 {
+			det.Score *= 0.75 + 0.25*(det.Parts[2].Score/25.0)
 		}
 		if !p.OffersBounty {
 			det.Score *= vdpFactor

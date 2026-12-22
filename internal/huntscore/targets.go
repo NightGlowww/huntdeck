@@ -31,9 +31,9 @@ func ComputeTargets(d store.ScoreData, scores []store.HuntScore, now time.Time) 
 		if !ok || !scored || det.Gate != "" || e.AddedAt.IsZero() || e.AddedAt.After(now) {
 			continue
 		}
-		pv, pReason := programValue(det)
+		pv, pReason := programValue(det, p.OffersBounty)
 		for _, t := range e.Targets {
-			out = append(out, targetScore(p, e, t, pv, pReason, now))
+			out = append(out, targetScore(p, det, e, t, pv, pReason, now))
 		}
 	}
 	return out
@@ -43,7 +43,7 @@ func ComputeTargets(d store.ScoreData, scores []store.HuntScore, now time.Time) 
 // user for a joined entry), scaled by what it's worth (asset), how few
 // programs list it (unique) and its program's value apart from freshness,
 // which the target's own age stands in for.
-func targetScore(p store.ScoreProgram, e store.ScoreEntry, t store.ScoreTarget, programValue float64, programReason string, now time.Time) store.TargetScore {
+func targetScore(p store.ScoreProgram, det store.HuntDetail, e store.ScoreEntry, t store.ScoreTarget, programValue float64, programReason string, now time.Time) store.TargetScore {
 	age := max(0, now.Sub(e.AddedAt))
 	asset := targetWeight(t.Kind) * severityWeight(e.MaxSeverity) / 1.2
 	var reasons []string
@@ -64,16 +64,23 @@ func targetScore(p store.ScoreProgram, e store.ScoreEntry, t store.ScoreTarget, 
 	default:
 		reasons = append(reasons, "Bounty-eligible")
 	}
-	if e.NewRoot && (len(e.NewRoots) == 0 || slices.Contains(e.NewRoots, t.Apex)) {
-		asset *= 1.3
+	if e.InternalNetwork {
+		asset *= 0.30
+		reasons = append(reasons, "Internal or private-network address")
+	} else if e.ThirdPartySurface {
+		asset *= 0.35
+		reasons = append(reasons, "Third-party store or repository listing")
+	} else if e.RegionalShard {
+		asset *= 0.45
+		reasons = append(reasons, "Regional gateway shard")
+	} else if e.CoveredByWildcard {
+		asset *= 0.65
+		reasons = append(reasons, "Covered by program wildcard")
+	} else if e.NewRoot && (len(e.NewRoots) == 0 || slices.Contains(e.NewRoots, t.Apex)) {
+		asset = math.Min(1.0, asset*1.30)
 		reasons = append(reasons, "Root domain new to the program")
 	}
-	if e.RegionalShard {
-		asset *= 0.45
-	} else if !e.NewRoot && e.CoveredByWildcard {
-		asset *= 0.65
-	}
-	if e.RichBusinessSurface {
+	if e.RichBusinessSurface && !e.InternalNetwork && !e.ThirdPartySurface {
 		asset *= 1.15
 	}
 	unique := 1.0
@@ -88,17 +95,34 @@ func targetScore(p store.ScoreProgram, e store.ScoreEntry, t store.ScoreTarget, 
 		reasons = append(reasons, "Also listed by "+strconv.Itoa(t.Shared)+" other programs")
 	}
 	reasons = append(reasons, programReason)
-	score := 100 * decay(age, 28) * (0.35*math.Min(1, asset) + 0.25*unique + 0.40*programValue)
+	raw := decay(age, 28) * (0.35*math.Min(1, asset) + 0.25*unique + 0.40*programValue)
+	if comp := findPart(det, Competition); comp.Known && comp.Score < 35 {
+		raw *= 0.62 + 0.38*(comp.Score/35.0)
+	}
+	if p.TemporaryBountyPause {
+		raw *= 0.40
+	}
+	score := 100 * raw
 	if !p.OffersBounty {
 		score *= vdpFactor
 	}
+	score = math.Max(0, math.Min(100, round1(score)))
 	return store.TargetScore{ProgramID: p.ID, Kind: t.Kind, Value: t.Value, Apex: t.Apex, Bounty: p.OffersBounty && e.Bounty,
-		AddedAt: e.AddedAt, Joined: e.Joined, Score: round1(score), Reasons: reasons}
+		AddedAt: e.AddedAt, Joined: e.Joined, Score: score, Reasons: reasons}
+}
+
+func findPart(d store.HuntDetail, key string) store.HuntPart {
+	for _, p := range d.Parts {
+		if p.Key == key {
+			return p
+		}
+	}
+	return store.HuntPart{}
 }
 
 // programValue is a program's score without its Fresh part, 0–1, and a
 // reason saying so.
-func programValue(d store.HuntDetail) (float64, string) {
+func programValue(d store.HuntDetail, offersBounty bool) (float64, string) {
 	var sum, total float64
 	var parts []string
 	for _, p := range d.Parts {
@@ -112,7 +136,16 @@ func programValue(d store.HuntDetail) (float64, string) {
 	if total == 0 {
 		return 0, ""
 	}
-	return sum / total / 100, fmt.Sprintf("Program HuntScore %.0f (%s)", d.Score, strings.Join(parts, ", "))
+	pv := sum / total / 100
+	if comp := findPart(d, Competition); comp.Known && comp.Score < 35 {
+		pv *= 0.55 + 0.45*(comp.Score/35.0)
+	}
+	if offersBounty {
+		if pay := findPart(d, Payout); pay.Known && pay.Score < 25 {
+			pv *= 0.75 + 0.25*(pay.Score/25.0)
+		}
+	}
+	return pv, fmt.Sprintf("Program HuntScore %.0f (%s)", d.Score, strings.Join(parts, ", "))
 }
 
 var kindLabels = map[string]string{scope.KindWildcard: "Wildcard", scope.KindDomain: "Domain", scope.KindURL: "URL",

@@ -29,10 +29,11 @@ const listedPrivate = `(SELECT MIN(c.occurred_at) FROM changes c
 // their targets, marking those that brought a root domain the program had
 // never had in scope. Dates that are only an upper bound ("there by then")
 // don't count as recent: the entry may be much older.
-func (s *Store) recentEntries(ctx context.Context, since time.Time, wildcardApexes map[int64]map[string]time.Time) ([]ScoreEntry, error) {
+func (s *Store) recentEntries(ctx context.Context, since time.Time, wildcardRules map[int64][]wildcardRule) ([]ScoreEntry, error) {
 	newRoots := map[int64][]string{}
+	seenApex := map[int64]map[string]bool{}
 	rows, err := s.db.R.QueryContext(ctx, `
-		SELECT DISTINCT e.id, t.apex
+		SELECT DISTINCT e.id, e.program_id, t.kind, t.value, t.apex, e.added_at
 		FROM scope_entries e
 		JOIN programs p ON p.id = e.program_id
 		JOIN scope_targets t ON t.scope_entry_id = e.id
@@ -45,18 +46,29 @@ func (s *Store) recentEntries(ctx context.Context, since time.Time, wildcardApex
 		return nil, err
 	}
 	for rows.Next() {
-		var id int64
-		var apex string
-		if err := rows.Scan(&id, &apex); err != nil {
+		var id, pid int64
+		var kind, value, apex, addedAt string
+		if err := rows.Scan(&id, &pid, &kind, &value, &apex, &addedAt); err != nil {
 			_ = rows.Close()
 			return nil, err
 		}
+		covered := isCoveredByWildcard(wildcardRules[pid], kind, value, parseTS(addedAt))
+		if !qualifiesAsNewRoot(kind, value, apex, covered) {
+			continue
+		}
+		if seenApex[id] == nil {
+			seenApex[id] = map[string]bool{}
+		}
+		if seenApex[id][apex] {
+			continue
+		}
+		seenApex[id][apex] = true
 		newRoots[id] = append(newRoots[id], apex)
 	}
 	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 		return nil, err
 	}
-	rs, err := s.scoreEntries(ctx, `e.added_at >= ?1 AND e.added_bound = 0`, `e.added_at`, wildcardApexes, ts(since))
+	rs, err := s.scoreEntries(ctx, `e.added_at >= ?1 AND e.added_bound = 0`, `e.added_at`, wildcardRules, ts(since))
 	out := make([]ScoreEntry, len(rs))
 	for i, e := range rs {
 		e.NewRoots = newRoots[e.ID]
@@ -72,9 +84,9 @@ func (s *Store) recentEntries(ctx context.Context, since time.Time, wildcardApex
 // waiting) that were in scope by then, dated when they got access: a
 // program can be old and its scope still new to the user. Entries the
 // program added after that are recent ones instead.
-func (s *Store) joinedEntries(ctx context.Context, since time.Time, wildcardApexes map[int64]map[string]time.Time) ([]ScoreEntry, error) {
+func (s *Store) joinedEntries(ctx context.Context, since time.Time, wildcardRules map[int64][]wildcardRule) ([]ScoreEntry, error) {
 	rs, err := s.scoreEntries(ctx, `p.private = 1 AND p.invite_pending = 0 AND `+accessAt+` >= ?1
-		AND (e.added_at IS NULL OR e.added_bound = 1 OR e.added_at < `+accessAt+`)`, accessAt, wildcardApexes, ts(since))
+		AND (e.added_at IS NULL OR e.added_bound = 1 OR e.added_at < `+accessAt+`)`, accessAt, wildcardRules, ts(since))
 	out := make([]ScoreEntry, len(rs))
 	for i, e := range rs {
 		e.Joined = true
@@ -91,7 +103,7 @@ type scoreEntry struct {
 
 // scoreEntries returns the live in-scope entries matching cond (on scope
 // entry e of program p, with args), dated by added, with their targets.
-func (s *Store) scoreEntries(ctx context.Context, cond, added string, wildcardApexes map[int64]map[string]time.Time, args ...any) ([]scoreEntry, error) {
+func (s *Store) scoreEntries(ctx context.Context, cond, added string, wildcardRules map[int64][]wildcardRule, args ...any) ([]scoreEntry, error) {
 	// An app has no targets: it stands for itself, its identifier, with
 	// how many other programs list the same app.
 	//nolint:gosec // constant fragments; values are bound parameters
@@ -127,7 +139,9 @@ func (s *Store) scoreEntries(ctx context.Context, cond, added string, wildcardAp
 			sort.Strings(e.apexes)
 			e.Apex = e.apexes[0]
 		}
-		e.CoveredByWildcard = isCoveredByWildcard(e.AssetType, e.Apex, e.AddedAt, wildcardApexes[e.ProgramID])
+		e.InternalNetwork = testability.IsInternalOrNonRoutable(e.AssetType, e.Identifier)
+		e.ThirdPartySurface = testability.IsThirdPartyStoreOrRepoHost(e.AssetType, e.Identifier)
+		e.CoveredByWildcard = isCoveredByWildcard(wildcardRules[e.ProgramID], e.AssetType, e.Identifier, e.AddedAt)
 		e.RegionalShard = testability.IsRegionalShard(e.Identifier, instruction)
 		e.RichBusinessSurface = testability.IsRichBusinessSurface(e.AssetType, e.Identifier, instruction)
 		byID[e.ID] = len(out)

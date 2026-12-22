@@ -194,9 +194,21 @@ func competition(p store.ScoreProgram, r ranks, now time.Time) store.HuntPart {
 		part.Reasons = append(part.Reasons, platformLabel(p.Platform)+" doesn't share report volume")
 	}
 
+	accepted90 := p.Resolved90d
+	if accepted90 == nil {
+		accepted90 = p.Accepted90d
+	}
+	severeSwamp := (p.TotalReports != nil && *p.TotalReports >= 30 && p.AcceptedTotal != nil && *p.AcceptedTotal > 0 && float64(*p.AcceptedTotal)/float64(*p.TotalReports) < 0.05) ||
+		(p.Reports90d != nil && *p.Reports90d >= 100 && accepted90 != nil && *accepted90 > 0 && float64(*accepted90)/float64(*p.Reports90d) < 0.05) ||
+		(p.Reports90d != nil && *p.Reports90d >= 400 && accepted90 != nil && *accepted90 > 0 && float64(*accepted90)/float64(*p.Reports90d) < 0.10)
 	lowYield := (p.TotalReports != nil && *p.TotalReports >= 15 && p.AcceptedTotal != nil && float64(*p.AcceptedTotal)/float64(*p.TotalReports) < 0.12) ||
-		(p.Reports90d != nil && *p.Reports90d >= 50 && p.Resolved90d != nil && float64(*p.Resolved90d)/float64(*p.Reports90d) < 0.12)
-	if lowYield {
+		(p.Reports90d != nil && *p.Reports90d >= 50 && accepted90 != nil && float64(*accepted90)/float64(*p.Reports90d) < 0.12)
+	if severeSwamp {
+		effCrowd = math.Max(effCrowd, 0.90)
+		part.Known = true
+		part.Score = 100*(1-effCrowd) - 6
+		part.Reasons = append(part.Reasons, "Low acceptance yield suggests heavy duplicate or rejection rate")
+	} else if lowYield {
 		effCrowd = math.Max(effCrowd, 0.78)
 		part.Known = true
 		part.Score = 100 * (1 - effCrowd)
@@ -349,9 +361,14 @@ func payout(p store.ScoreProgram, r ranks, now time.Time) store.HuntPart {
 		part.Score *= 0.85
 		part.Reasons = append(part.Reasons, "Only high and critical severities pay bounties")
 	}
+	avgUSD, avgOK := store.USDValue(avgVal, metricCurrency("avg", p))
+	topUSD, topOK := store.USDValue(topVal, metricCurrency("top", p))
 	if p.TemporaryBountyPause || (hasTop && topVal > 0 && topVal <= 100 && strings.EqualFold(metricCurrency("top", p), "USD")) {
 		part.Score *= 0.25
 		part.Reasons = append(part.Reasons, "Bounty table capped at token amounts or temporarily paused")
+	} else if hasTop && hasAvg && avgOK && topOK && avgUSD > 0 && avgUSD <= 100 && topUSD >= 20*avgUSD {
+		part.Score *= 0.45
+		part.Reasons = append(part.Reasons, "Micro-average payouts despite high headline cap")
 	} else if hasTop && hasAvg && avgVal > 0 && avgVal <= 300 && topVal >= 40*avgVal {
 		part.Score *= 0.78
 		part.Reasons = append(part.Reasons, "High headline bounty, but low average payout")

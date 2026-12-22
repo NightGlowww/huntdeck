@@ -30,19 +30,21 @@ scanner". The score itself is unchanged: scanned is not worthless.
 - The stall is visible: `StalledFor` renders on /scan and in `doctor`
   (`TestStallFor`); a backlog stuck for two hours says so.
 
-### Ranking and live eligibility (v1.11–v5)
+### Ranking and live eligibility (v1.11–v6)
 
-HuntQueue (`huntqueue-v5`) evaluates the full eligible target stream before retaining program
+HuntQueue (`huntqueue-v6`) evaluates the full eligible target stream before retaining program
 representatives and additional high-priority targets. UI/API counts and rows
 recheck current program and scope eligibility, so a previously ranked target
 cannot stay actionable after it is ignored, paused or removed. `paying` remains
 a program filter; `bounty` separately requires current target-level eligibility;
 `ready` filters to Go-ready targets (`huntqueue.IsReady`) without unmet account,
-phone/OTP, coupon, paid-plan, regional-shard or automation/AI blockers. Targets on
+unknown/review-needed access, fortress, low-acceptance-yield, internal-network,
+third-party store/repo, phone/OTP, coupon, paid-plan, regional-shard or
+automation/AI blockers. Targets on
 programs whose policy forbids authenticated testing carry the `auth_testing_banned`
 gate (exempting `source` and `smart_contract`). The stored factor breakdown comes
 from the same Inputs and evaluation as the score. On boot, `serve.go` checks
-`LatestScoreRun` and triggers an immediate `huntscore-v5` / `huntqueue-v5` refresh
+`LatestScoreRun` and triggers an immediate `huntscore-v6` / `huntqueue-v6` refresh
 whenever the stored score model revision lags `huntscore.ModelVersion`.
 
 Guards include `TestQueueV2ImmediatelyRejectsStaleEligibility`, the queue v2 pagination/coverage and
@@ -189,9 +191,12 @@ finished task again (removing that skip turns it red).
 | Bugcrowd's sparse accepted count read as a quiet program | a crowded program with few public accepted reports scored as low competition | competition is a soft maximum over submissions, accepted volume, hunters and saturation, with a low-accepted floor + `TestV4CrowdedBugcrowdGiantVsQuietSmallProgram` |
 | advertised-ceiling illusion | a large top bounty with no payout history outranked programs that actually pay | observed payouts outweigh the ceiling; no-payout and high-only dampeners + `TestV4AdvertisedCeilingVsActivePayerAndConfidence`, `TestV4ZeroRewardedMatureCeilingAndHighOnlyTiers` |
 | queue blind spots (own history, Signal, ID, quota, speed and duplicate cohorts) | targets ranked on a partial view: reports counted twice or not at all, trial-report programs ranked as open, one-signal cohorts | merged personal history, researcher-stats gates and multi-signal cohorts + `TestQueueV4MyReportsMergeAndNoDoubleCount`, `TestQueueV4ResearcherStatsGatingSignalAndID`, `TestQueueV4MultiSignalDuplicatesAndStaleGuard`, `TestQueueV4MultiSourceSpeedCohorts` |
-| a new reason or pill with no Chinese entry | a Chinese queue row showed an English sentence | catalog keys for every static and `%s` reason and pill + `TestQueueReasonsAreTranslated`, `TestParameterisedQueueReasonsAreTranslated`, `TestHuntScoreStaticReasonsAreTranslated`, `TestQueueTagsV4Pills`, `TestQueueTagsV5Pills` |
-| unready or policy-blocked targets ranked at the top of the queue | targets banning authenticated testing, AI agents or automation, or requiring manual coupons/SMS OTP, crowded out testable SaaS/API targets | `internal/testability` Go/No-Go assessment, `auth_testing_banned` gate, `huntqueue-v5` / `huntscore-v5` testability-first weights and `ready` filter + `TestV5AuthBannedGateAndSourceException`, `TestV5IsReady`, `TestV5RealisticOrdering`, `TestQueueReadyFiltersBlockersAndNeverFallsBack` |
-| server kept serving v4 scores after upgrading to v5 | 30-minute ticker only checked `LatestScoreDay`, so a same-day upgrade waited until UTC midnight | `LatestScoreRun` check in `cmd/huntdeck/serve.go` refreshes when stored `model != huntscore.ModelVersion` + `TestLatestScoreRun` |
+| a new reason or pill with no Chinese entry | a Chinese queue row showed an English sentence | catalog keys for every static and `%s` reason and pill + `TestQueueReasonsAreTranslated`, `TestParameterisedQueueReasonsAreTranslated`, `TestHuntScoreStaticReasonsAreTranslated`, `TestQueueTagsV4Pills`, `TestQueueTagsV5Pills`, `TestQueueTagsV6Pills` |
+| unready or policy-blocked targets ranked at the top of the queue | targets banning authenticated testing, AI agents or automation, or requiring manual coupons/SMS OTP, crowded out testable SaaS/API targets | `internal/testability` Go/No-Go assessment, `auth_testing_banned` gate, `huntqueue-v6` / `huntscore-v6` testability-first weights and `ready` filter + `TestV5AuthBannedGateAndSourceException`, `TestV5IsReady`, `TestV5RealisticOrdering`, `TestQueueReadyFiltersBlockersAndNeverFallsBack` |
+| unknown/review-needed access bypassed `Ready to test` | `SandboxOrAPIDocs`, `cidr`, or `ip` bypassed `!AccessKnown \|\| NeedsAccessReview`, and `VerdictVerifyFirst` set `Ready = true` | strict `IsReady` access alignment + `Assess.Ready = Verdict == VerdictGo` + `TestV6IsReadyExclusions`, `TestAssessVerifyFirstNeverReady` |
+| same-batch wildcard subdomains inflated freshness as new roots | coarse apex matching and unsorted iteration let subdomains under a wildcard claim `NewRoot` credit without per-apex decay | wildcard-first deterministic order, `1/sqrt(n)` per-apex decay on all entries, exact suffix-based wildcard coverage + `TestV6ModelVersionAndFreshApexNewRootWildcardPrecedence` |
+| internal/private-network addresses and third-party store/repo listings ranked like testable targets | RFC 1918/non-routable hosts and store/repo URLs got `NewRoot`, `RichBusinessSurface`, and `Ready = true` | `IsInternalOrNonRoutable` / `IsThirdPartyStoreOrRepoHost` / `IsSharedMultiTenantApex` classifiers, readiness/surface penalties, `NewRoot` & `Ready` suppression + `TestIsInternalOrNonRoutable`, `TestIsThirdPartyStoreOrRepoHost`, `TestIsSharedMultiTenantApex`, `TestV6InternalAndThirdPartyPenaltiesAndNewRootSuppression` |
+| server kept serving stale model scores after an upgrade | 30-minute ticker only checked `LatestScoreDay`, so a same-day upgrade (e.g. v5 → v6) waited until UTC midnight | `LatestScoreRun` check in `cmd/huntdeck/serve.go` refreshes when stored `model != huntscore.ModelVersion` + `TestLatestScoreRun` |
 | GObugfree quick poll overwrote the saved policy | the listing's one-line summary replaced the full policy fetched with the scope detail | the listing leaves `Policy` empty so the store keeps the stored one (`COALESCE(NULLIF(excluded.policy, ''), policy)`) + `internal/platform/gobugfree` tests |
 | program-page scan button widened to the program's whole backlog | a form with a program name but no reviewed targets scanned everything the program had, or another program's targets | handler requires this program, `exact=1` and named targets before any call + `TestProgramScanRefusesAnythingButTheReviewedSelection` |
 | opening a program page woke the scanner | the head asked ScopeSentry for templates or nodes on every GET | `programScanView` reads only HuntDeck tables + `TestProgramScanHandsOverExactTargetsAndComesBack` (scanner request count is 0 after GETs) |

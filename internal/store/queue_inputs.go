@@ -54,6 +54,8 @@ type QueueInput struct {
 	Fortress              bool
 	LowAcceptanceYield    bool
 	HunterPrefersAuthAPI  bool
+	InternalNetwork       bool
+	ThirdPartySurface     bool
 	Ready                 bool
 }
 
@@ -82,5 +84,6 @@ func (in QueueInput) ScoringInputs(now time.Time) huntqueue.Inputs {
 		SandboxOrAPIDocs: in.SandboxOrAPIDocs, NewRoot: in.NewRoot, CoveredByWildcard: in.CoveredByWildcard,
 		RegionalShard: in.RegionalShard, RichBusinessSurface: in.RichBusinessSurface, EffectiveInScope: in.EffectiveInScope,
 		Fortress: in.Fortress, LowAcceptanceYield: in.LowAcceptanceYield, HunterPrefersAuthAPI: in.HunterPrefersAuthAPI,
+		InternalNetwork: in.InternalNetwork, ThirdPartySurface: in.ThirdPartySurface,
 	}
 }

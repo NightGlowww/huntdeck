@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"math"
 	"reflect"
 	"sync/atomic"
 	"testing"
@@ -109,8 +110,10 @@ func TestQueueRebuildRetriesChangedScoreSource(t *testing.T) {
 					quality = factor.Value
 				}
 			}
-			if quality != .1 || view.Coverage.Source == nil || view.Coverage.Source.Generation != source.Generation+1 || view.Coverage.Source.Preset != preset {
-				t.Fatalf("old-input factors stamped with new provenance: quality=%v source=%+v", quality, view.Coverage.Source)
+			// Competition=10 < 35 triggers v6 crowding dampener: 0.10 * (0.60 + 0.40*(10/35)).
+			wantQuality := .1 * (0.60 + 0.40*(10.0/35.0))
+			if math.Abs(quality-wantQuality) > 1e-9 || view.Coverage.Source == nil || view.Coverage.Source.Generation != source.Generation+1 || view.Coverage.Source.Preset != preset {
+				t.Fatalf("old-input factors stamped with new provenance: quality=%v want=%v source=%+v", quality, wantQuality, view.Coverage.Source)
 			}
 			eval, err := q.s.RankingEvaluationStatus(ctx, at.UTC().Truncate(24*time.Hour).Add(48*time.Hour), 24*time.Hour, RankingModels{HuntScore: evaluationScoreModel, HuntQueue: huntqueue.ModelVersion, Preset: preset})
 			if err != nil || eval.MatureCuts != 1 {

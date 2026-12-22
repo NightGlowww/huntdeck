@@ -22,8 +22,8 @@ func factorByName(factors []Factor, name string) (Factor, bool) {
 }
 
 func TestV4WeightsAndModelVersion(t *testing.T) {
-	if ModelVersion != "huntqueue-v5" {
-		t.Fatalf("ModelVersion = %q, want huntqueue-v5", ModelVersion)
+	if ModelVersion != "huntqueue-v6" {
+		t.Fatalf("ModelVersion = %q, want huntqueue-v6", ModelVersion)
 	}
 	sum := wQuality + wMoney + wDup + wSpeed + wFresh + wReadiness + wSurface
 	if math.Abs(sum-1.0) > 1e-12 {
