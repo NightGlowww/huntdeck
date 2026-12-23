@@ -112,11 +112,12 @@ func scanReconcileCmd(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	defer app.close()
-	if app.cfg.ScanURL == "" || app.cfg.ScanKey.Reveal() == "" {
+	runtimeCfg, _ := resolveOnePasswordForCLI(ctx, app.cfg, app.log)
+	if runtimeCfg.ScanURL == "" || runtimeCfg.ScanKey.Reveal() == "" {
 		fmt.Fprintln(stderr, "scan-reconcile: no scanner configured; set it in Settings > Accounts > Scan handoff")
 		return 1
 	}
-	client := &scopesentry.Client{BaseURL: app.cfg.ScanURL, Key: app.cfg.ScanKey.Reveal()}
+	client := &scopesentry.Client{BaseURL: runtimeCfg.ScanURL, Key: runtimeCfg.ScanKey.Reveal()}
 	sum, err := scanhandoff.Reconcile(ctx, app.store, client, *limit, time.Now())
 	if err != nil {
 		fmt.Fprintf(stderr, "scan-reconcile: %v\n", err)
@@ -252,21 +253,22 @@ func scanHandoffCmd(args []string, stdout, stderr io.Writer) int {
 	}
 	defer app.close()
 
-	if app.cfg.ScanURL == "" || app.cfg.ScanKey.Reveal() == "" {
+	runtimeCfg, _ := resolveOnePasswordForCLI(ctx, app.cfg, app.log)
+	if runtimeCfg.ScanURL == "" || runtimeCfg.ScanKey.Reveal() == "" {
 		fmt.Fprintln(stderr, "scan-handoff: no scanner configured; set it in Settings > Accounts > Scan handoff")
 		return 1
 	}
-	client := &scopesentry.Client{BaseURL: app.cfg.ScanURL, Key: app.cfg.ScanKey.Reveal()}
+	client := &scopesentry.Client{BaseURL: runtimeCfg.ScanURL, Key: runtimeCfg.ScanKey.Reveal()}
 	opt := scanhandoff.Options{Program: selection.Program, Targets: selection.Targets}
 	// The page's button attaches the decision model's second opinion; the
 	// command did not, so a batch the model would have blocked went out
 	// anyway. Same question either way: it is a batch that can take the
 	// scanner's host down.
-	if app.cfg.JevKey.Reveal() != "" {
+	if runtimeCfg.JevKey.Reveal() != "" {
 		opt.Opinion = scanhandoff.NewJevOpinion(&jev.Client{
-			BaseURL: app.cfg.JevURL, Key: app.cfg.JevKey.Reveal(), Model: app.cfg.JevModel,
-			Proxy: app.cfg.JevProxy, Provider: app.cfg.JevProvider,
-			AccountID: app.cfg.JevAccountID, WorkspaceID: app.cfg.JevWorkspaceID,
+			BaseURL: runtimeCfg.JevURL, Key: runtimeCfg.JevKey.Reveal(), Model: runtimeCfg.JevModel,
+			Proxy: runtimeCfg.JevProxy, Provider: runtimeCfg.JevProvider,
+			AccountID: runtimeCfg.JevAccountID, WorkspaceID: runtimeCfg.JevWorkspaceID,
 		})
 	}
 	// The operator ran this command and named the targets: that is the

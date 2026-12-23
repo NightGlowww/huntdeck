@@ -8,6 +8,23 @@ start) stay compatible within a major version.
 
 ## [Unreleased]
 
+## [2.13.0] - 2026-12-23
+
+### Added
+
+- **Full-Stack 1Password Core (`internal/onepassword`, SEC-447)**:
+  - `ItemSummary.Tags`, batched/deduplicated `BatchResolver`/`ResolveAll` (official SDK batch call and memoized Connect server lookup), and `Writer`/`CreateItem`/`UpdateItem`/`UpsertItem` preserving user-added custom fields, Passkeys, and extra websites with deterministic `huntdeck:` sync tags and `ErrWriteDenied` handling.
+  - Expanded `GroupKeywords`, `GroupBindableFields`, and `SuggestGroupBindings` across all 9 platforms, 6 integration groups, and 5 notification channel kinds with English/Chinese field labels and single-secret fallback.
+- **Integration & CLI `op://` Support (`internal/config`, `cmd/huntdeck`, SEC-447)**:
+  - `op://` secret references across `HUNTMAIL_URL`, `HUNTMAIL_API_KEY`, `HUNTDECK_PROXY`, `HUNTDECK_AI_KEY`, `HUNTDECK_POJIA_KEY`, `HUNTDECK_SCAN_KEY`, `HUNTDECK_JEV_KEY`, and `HUNTDECK_JEV_PROXY` with fail-closed semantics on `HUNTDECK_PROXY` and `HUNTDECK_JEV_PROXY`.
+  - Wired `runtimeCfg` before `loginBrowser` in `serve` and across `ai-check`, `ai-extract`, `audit-texts`, `triage`, `scan-handoff`, `scan-reconcile`, and `doctor` (which now audits all `app_settings` and `notify_channels` `op://` references read-only).
+- **Dynamic Notification Channel `op://` Secrets (`internal/notify`, `internal/web`, SEC-447)**:
+  - `Validate` vs `ValidateResolved`, masked `"1Password"` display, dynamic `Notifier.ResolveSecret` resolution right before sending/testing (rotation without restart), `1Password` badges, and `Bind from 1Password` picker on channel forms.
+- **Bidirectional Test Credentials, Auto-Discover, Migration, Verify All & Browser Badge (`internal/web`, SEC-447)**:
+  - `POST /programs/{platform}/{handle}/credentials/1password` idempotent upsert from a program's Credentials tab (`internal/web/programcreds_op.go`).
+  - `POST /settings/1password/verify`, `GET /settings/1password/discover`, `POST /settings/1password/bind-bulk`, and `POST /settings/1password/export-group` (verifies every new `op://` reference before replacing local values), manual per-field mapping in `onepassword.js`, `Bind from 1Password` on `/llm` and `/email/setup` / integration cards, and an `1Password extension` status chip on **Settings › Browser**.
+  - Full Chinese translations (`zh.json`, `js/zh.json`), accessible CSS rules, and updated `docs/configuration.md` / `docs/web-ui.md`.
+
 ## [2.12.0] - 2026-12-23
 
 ### Added
@@ -1143,3 +1160,4 @@ The first public release.
 [2.0.1]: https://github.com/NightGlowww/huntdeck/compare/v2.0.0...v2.0.1
 
 [2.0.2]: https://github.com/NightGlowww/huntdeck/compare/v2.0.1...v2.0.2
+[2.13.0]: https://github.com/NightGlowww/huntdeck/compare/v2.12.0...v2.13.0

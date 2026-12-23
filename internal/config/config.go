@@ -28,6 +28,7 @@ type Config struct {
 	LogLevel  slog.Level // HUNTDECK_LOG_LEVEL: debug, info, warn, error
 	LogFormat string     // HUNTDECK_LOG_FORMAT: text or json
 	Proxy     *url.URL   // HUNTDECK_PROXY, optional proxy for platform traffic and the login browser
+	ProxyRef  Secret     // HUNTDECK_PROXY when stored as an op:// reference (resolved at runtime)
 	// HUNTDECK_CHROME: the Chrome or Chromium for logins that need a browser
 	// (Intigriti's web login); found on PATH if unset. It runs windowed, on a
 	// virtual display without one, unless HUNTDECK_CHROME_HEADLESS is set.
@@ -446,9 +447,8 @@ func Load(src Source) (Config, error) {
 			}
 		}
 	}
-	if cfg.JevProxy != "" {
-		u, err := url.Parse(cfg.JevProxy)
-		if err != nil || (u.Scheme != "http" && u.Scheme != "https" && u.Scheme != "socks5") || u.Host == "" {
+	if cfg.JevProxy != "" && !onepassword.IsReference(cfg.JevProxy) {
+		if _, err := ParseProxyURL(cfg.JevProxy); err != nil {
 			r.errs = append(r.errs, errors.New("HUNTDECK_JEV_PROXY: use a valid HTTP(S) or SOCKS5 proxy address"))
 		}
 	}
@@ -507,11 +507,15 @@ func Load(src Source) (Config, error) {
 		r.errs = append(r.errs, fmt.Errorf("HUNTDECK_CHROME_TIMEZONE %q: not a time zone name like America/New_York", cfg.ChromeTimezone))
 	}
 	if p := r.get("HUNTDECK_PROXY", ""); p != "" {
-		u, err := url.Parse(p)
-		if err != nil || (u.Scheme != "http" && u.Scheme != "https" && u.Scheme != "socks5") || u.Host == "" {
-			r.errs = append(r.errs, errors.New("HUNTDECK_PROXY: must be a URL like http://127.0.0.1:8080 or socks5://host:port"))
+		if onepassword.IsReference(p) {
+			cfg.ProxyRef = Secret(strings.TrimSpace(p))
 		} else {
-			cfg.Proxy = u
+			u, err := ParseProxyURL(p)
+			if err != nil {
+				r.errs = append(r.errs, errors.New("HUNTDECK_PROXY: must be a URL like http://127.0.0.1:8080 or socks5://host:port"))
+			} else {
+				cfg.Proxy = u
+			}
 		}
 	}
 
@@ -630,8 +634,8 @@ func Load(src Source) (Config, error) {
 	if h := cfg.HuntMail; (h.URL == "") != (h.Key == "") {
 		r.errs = append(r.errs, errors.New("HUNTMAIL_URL and HUNTMAIL_API_KEY must be set together"))
 	}
-	if u := cfg.HuntMail.URL; u != "" {
-		if err := huntMailURL(u.Reveal()); err != nil {
+	if u := cfg.HuntMail.URL; u != "" && !onepassword.IsReference(u.Reveal()) {
+		if err := ValidateHuntMailURL(u.Reveal()); err != nil {
 			r.errs = append(r.errs, fmt.Errorf("HUNTMAIL_URL: %w", err))
 		}
 	}
@@ -797,7 +801,7 @@ func readOnlyConflicts(cfg Config) []error {
 		{cfg.Inspectiv.Enabled(), "Inspectiv credentials (INS_*)"},
 		{cfg.CyberBay.Enabled(), "CyberBay credentials (CB_*)"},
 		{cfg.VNC, "HUNTDECK_VNC"},
-		{cfg.Proxy != nil, "HUNTDECK_PROXY"},
+		{cfg.Proxy != nil || cfg.ProxyRef != "", "HUNTDECK_PROXY"},
 		{len(cfg.Sources.List) > 0, "HUNTDECK_SOURCES"},
 		{cfg.HuntMail.URL != "" || cfg.HuntMail.Key != "", "HUNTMAIL_URL and HUNTMAIL_API_KEY"},
 		{cfg.AIBaseURL != "" || cfg.AIKey != "", "AI policy extraction"},
@@ -814,9 +818,9 @@ func readOnlyConflicts(cfg Config) []error {
 	return out
 }
 
-// huntMailURL checks a HuntMail address without saying what it is: it
+// ValidateHuntMailURL checks a HuntMail address without saying what it is: it
 // holds a secret. https (http only for this machine), with a base path.
-func huntMailURL(raw string) error {
+func ValidateHuntMailURL(raw string) error {
 	u, err := url.Parse(strings.TrimRight(raw, "/"))
 	switch {
 	case err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "":
@@ -827,6 +831,16 @@ func huntMailURL(raw string) error {
 		return errors.New("needs its base path, the part after the host that HuntMail's setup printed")
 	}
 	return nil
+}
+
+// ParseProxyURL parses an HTTP(S) or SOCKS5 proxy address without echoing it
+// (it may hold embedded credentials).
+func ParseProxyURL(raw string) (*url.URL, error) {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https" && u.Scheme != "socks5") || u.Host == "" {
+		return nil, errors.New("must be a valid http, https or socks5 proxy URL")
+	}
+	return u, nil
 }
 
 // validDomain reports whether d looks like a domain name: labels of
@@ -1015,6 +1029,14 @@ func Check(cfg Config) error {
 		{"CB_PASSWORD", cfg.CyberBay.Password.Reveal()},
 		{"CB_TOTP_SECRET", cfg.CyberBay.TOTPSecret.Reveal()},
 		{"CB_TOKEN", cfg.CyberBay.Token.Reveal()},
+		{"HUNTMAIL_URL", cfg.HuntMail.URL.Reveal()},
+		{"HUNTMAIL_API_KEY", cfg.HuntMail.Key.Reveal()},
+		{"HUNTDECK_PROXY", cfg.ProxyRef.Reveal()},
+		{"HUNTDECK_AI_KEY", cfg.AIKey.Reveal()},
+		{"HUNTDECK_POJIA_KEY", cfg.PojiaKey.Reveal()},
+		{"HUNTDECK_SCAN_KEY", cfg.ScanKey.Reveal()},
+		{"HUNTDECK_JEV_KEY", cfg.JevKey.Reveal()},
+		{"HUNTDECK_JEV_PROXY", cfg.JevProxy},
 	} {
 		if !onepassword.IsReference(f.value) {
 			continue

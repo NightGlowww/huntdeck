@@ -21,6 +21,8 @@ import (
 
 	"github.com/mdpsec/huntdeck/internal/config"
 	"github.com/mdpsec/huntdeck/internal/jev"
+	"github.com/mdpsec/huntdeck/internal/notify"
+	"github.com/mdpsec/huntdeck/internal/onepassword"
 	"github.com/mdpsec/huntdeck/internal/overrides"
 	"github.com/mdpsec/huntdeck/internal/scanhandoff"
 	"github.com/mdpsec/huntdeck/internal/scopesentry"
@@ -95,16 +97,21 @@ func doctorCmd(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 
+	dbPath := filepath.Join(dir, "huntdeck.db")
 	if cfg, err := loadReadOnlyConfig(context.Background(), dir); err != nil {
 		warn("application configuration is unavailable; connection checks were not run")
 	} else {
-		doctorProxy(context.Background(), cfg.Proxy, ok, bad)
-		doctorOnePassword(context.Background(), cfg, ok, warn)
-		doctorAI(context.Background(), filepath.Join(dir, "huntdeck.db"), cfg, ok, warn)
+		doctorOnePassword(context.Background(), dbPath, cfg, ok, warn)
+		runtimeCfg, opErrs := resolveOnePasswordForCLI(context.Background(), cfg, nil)
+		if opErrs[config.GroupNetwork] != "" {
+			warn("proxy: 1Password reference failed (%s); skipping direct dial", opErrs[config.GroupNetwork])
+		} else {
+			doctorProxy(context.Background(), runtimeCfg.Proxy, ok, bad)
+		}
+		doctorAI(context.Background(), dbPath, runtimeCfg, ok, warn)
 	}
 
 	// The database: presence, schema version against this binary's migrations.
-	dbPath := filepath.Join(dir, "huntdeck.db")
 	//nolint:gosec // the path is the operator's data directory plus a constant name
 	if _, err := os.Stat(dbPath); os.IsNotExist(err) {
 		warn("no huntdeck.db yet: the next start creates and migrates one")
@@ -358,9 +365,17 @@ func doctorFreshness(ctx context.Context, path string, ok, warn, bad func(string
 	// The decision model is a dependency now: a scan handoff asks it, and so do
 	// the policy and triage commands. When it is unreachable those features
 	// degrade quietly, so the doctor says which it is.
-	checkDecisionModel(ctx, s, filepath.Dir(path), ok, warn)
-	checkScanner(ctx, s, filepath.Dir(path), ok, warn)
-	checkProxy(ctx, s, filepath.Dir(path), ok, warn)
+	// Resolve any op:// references once so checks see live keys and proxies.
+	var resolvedCfg *config.Config
+	var resolvedProxyErr string
+	if rawCfg, cerr := overrides.New(s, filepath.Dir(path), config.OSSource).Config(ctx); cerr == nil {
+		rc, opErrs := resolveOnePasswordForCLI(ctx, rawCfg, nil)
+		resolvedCfg = &rc
+		resolvedProxyErr = opErrs[config.GroupNetwork]
+	}
+	checkDecisionModel(ctx, s, filepath.Dir(path), resolvedCfg, ok, warn)
+	checkScanner(ctx, s, filepath.Dir(path), resolvedCfg, ok, warn)
+	checkProxy(ctx, s, filepath.Dir(path), resolvedCfg, resolvedProxyErr, ok, warn)
 	checkWebLogins(ctx, s, filepath.Dir(path), ok, warn)
 	checkPolls(ctx, s, ok, warn)
 	checkScanHandoff(ctx, s, ok, warn)
@@ -422,12 +437,13 @@ func doctorProxy(ctx context.Context, u *url.URL, ok, bad func(string, ...any)) 
 }
 
 // doctorOnePassword verifies connectivity to the configured 1Password Service
-// Account or Connect server without echoing tokens or secrets.
-func doctorOnePassword(ctx context.Context, cfg config.Config, ok, warn func(string, ...any)) {
+// Account or Connect server and validates every op:// reference in app_settings
+// and notify_channels without echoing tokens or secrets.
+func doctorOnePassword(ctx context.Context, dbPath string, cfg config.Config, ok, warn func(string, ...any)) {
 	if !cfg.OnePassword.Enabled() {
 		return
 	}
-	opCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	opCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	client, err := newOnePasswordClient(opCtx, cfg.OnePassword)
 	if err != nil {
@@ -441,6 +457,51 @@ func doctorOnePassword(ctx context.Context, cfg config.Config, ok, warn func(str
 		return
 	}
 	ok("1Password connected (%d vaults)", len(vaults))
+
+	refs := collectConfigOnePasswordRefs(cfg)
+	if d, derr := db.OpenReadOnly(opCtx, dbPath); derr == nil {
+		st := store.New(d, time.Now)
+		if chans, cerr := st.NotifyChannels(opCtx); cerr == nil {
+			for _, ch := range chans {
+				if ch.ConfigUnreadable {
+					continue
+				}
+				for _, nr := range notify.ParseConfig(ch.Config).OnePasswordRefs(ch.Kind) {
+					refs = append(refs, opNamedRef{
+						group: "notify/" + ch.Name,
+						field: nr.Field,
+						ref:   nr.Ref,
+					})
+				}
+			}
+		}
+		_ = d.Close()
+	}
+	if len(refs) == 0 {
+		return
+	}
+	all := make([]string, len(refs))
+	for i, r := range refs {
+		all[i] = r.ref
+	}
+	vals, errs := onepassword.ResolveAll(opCtx, client, all)
+	passed := 0
+	for _, r := range refs {
+		if rerr, failed := errs[r.ref]; failed {
+			warn("1Password reference %s.%s failed: %s", r.group, r.field, redactOnePasswordErr(rerr, cfg.OnePassword, r.ref))
+			continue
+		}
+		if _, exists := vals[r.ref]; !exists {
+			warn("1Password reference %s.%s failed: empty response", r.group, r.field)
+			continue
+		}
+		passed++
+	}
+	if passed == len(refs) {
+		ok("1Password references verified (%d/%d)", passed, len(refs))
+	} else {
+		warn("1Password references verified (%d/%d)", passed, len(refs))
+	}
 }
 
 // doctorAI says whether the optional model is set up and how many readings it has
@@ -468,14 +529,20 @@ func doctorAI(ctx context.Context, path string, cfg config.Config, ok, _ func(st
 // it is, whether it answers through whatever proxy it was given. It costs one
 // small call with a short timeout: a doctor that hangs is worse than one that
 // says "not checked".
-func checkDecisionModel(ctx context.Context, s *store.Store, dir string, ok, warn func(string, ...any)) {
-	// The key may live in Settings rather than the environment: load the same
-	// way the server does, or the doctor would report "not configured" on an
-	// instance that is configured.
-	cfg, err := overrides.New(s, dir, config.OSSource).Config(ctx)
-	if err != nil {
-		warn("decision model: the configuration could not be read (%v)", err)
-		return
+func checkDecisionModel(ctx context.Context, s *store.Store, dir string, resolved *config.Config, ok, warn func(string, ...any)) {
+	var cfg config.Config
+	if resolved != nil {
+		cfg = *resolved
+	} else {
+		// The key may live in Settings rather than the environment: load the same
+		// way the server does, or the doctor would report "not configured" on an
+		// instance that is configured.
+		var err error
+		cfg, err = overrides.New(s, dir, config.OSSource).Config(ctx)
+		if err != nil {
+			warn("decision model: the configuration could not be read (%v)", err)
+			return
+		}
 	}
 	if cfg.JevKey.Reveal() == "" {
 		ok("decision model: not configured (scan handoffs and the policy check run on their own checks)")
@@ -505,11 +572,17 @@ func checkDecisionModel(ctx context.Context, s *store.Store, dir string, ok, war
 // disabled on the other side: every handoff answered 403, the page showed a red
 // line, and the diagnostic tool reported a healthy instance. A dependency that
 // can be switched off remotely belongs in the doctor.
-func checkScanner(ctx context.Context, s *store.Store, dir string, ok, warn func(string, ...any)) {
-	cfg, err := overrides.New(s, dir, config.OSSource).Config(ctx)
-	if err != nil {
-		warn("scanner: the configuration could not be read (%v)", err)
-		return
+func checkScanner(ctx context.Context, s *store.Store, dir string, resolved *config.Config, ok, warn func(string, ...any)) {
+	var cfg config.Config
+	if resolved != nil {
+		cfg = *resolved
+	} else {
+		var err error
+		cfg, err = overrides.New(s, dir, config.OSSource).Config(ctx)
+		if err != nil {
+			warn("scanner: the configuration could not be read (%v)", err)
+			return
+		}
 	}
 	if cfg.ScanKey.Reveal() == "" || cfg.ScanURL == "" {
 		ok("scanner: not configured (no handoff is offered)")
@@ -576,14 +649,28 @@ func checkScanner(ctx context.Context, s *store.Store, dir string, ok, warn func
 // integrations, and the cause has been one dead proxy, one empty variable and one
 // node that answered later. Without this, the doctor said "no problems found"
 // while nothing could reach anything.
-func checkProxy(ctx context.Context, s *store.Store, dir string, ok, warn func(string, ...any)) {
-	cfg, err := overrides.New(s, dir, config.OSSource).Config(ctx)
-	if err != nil {
-		warn("proxy: the configuration could not be read (%v)", err)
+func checkProxy(ctx context.Context, s *store.Store, dir string, resolved *config.Config, proxyOPErr string, ok, warn func(string, ...any)) {
+	if proxyOPErr != "" {
+		warn("proxy: 1Password reference failed (%s)", proxyOPErr)
 		return
+	}
+	var cfg config.Config
+	if resolved != nil {
+		cfg = *resolved
+	} else {
+		var err error
+		cfg, err = overrides.New(s, dir, config.OSSource).Config(ctx)
+		if err != nil {
+			warn("proxy: the configuration could not be read (%v)", err)
+			return
+		}
 	}
 	if cfg.Proxy == nil {
 		ok("proxy: direct (no HUNTDECK_PROXY set)")
+		return
+	}
+	if cfg.Proxy.Host == unresolvedProxyHost {
+		warn("proxy: 1Password reference did not resolve; traffic fails closed")
 		return
 	}
 	// A request through the proxy, and one to a platform: the first says the

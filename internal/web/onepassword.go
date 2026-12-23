@@ -76,9 +76,24 @@ type onePasswordFieldView struct {
 }
 
 type onePasswordItemFieldsResponse struct {
-	ItemTitle   string                        `json:"item_title"`
-	Suggestions []onepassword.FieldSuggestion `json:"suggestions"`
-	Fields      []onePasswordFieldView        `json:"fields"`
+	ItemTitle    string                        `json:"item_title"`
+	TargetFields []string                      `json:"target_fields"`
+	Suggestions  []onepassword.FieldSuggestion `json:"suggestions"`
+	Fields       []onePasswordFieldView        `json:"fields"`
+}
+
+func (s *server) onePasswordConfigured(ctx context.Context) bool {
+	if s.ReadOnly {
+		return false
+	}
+	if s.OnePassword != nil {
+		return true
+	}
+	if s.Accounts == nil {
+		return false
+	}
+	cfg, err := s.Accounts.Config(ctx)
+	return err == nil && cfg.OnePassword.Enabled()
 }
 
 func onePasswordConfigEqual(a, b config.OnePassword) bool {
@@ -270,7 +285,10 @@ func (s *server) onePasswordItems(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	vaultID := strings.TrimSpace(r.URL.Query().Get("vault"))
-	platformName := strings.TrimSpace(r.URL.Query().Get("platform"))
+	groupName := strings.TrimSpace(r.URL.Query().Get("group"))
+	if groupName == "" {
+		groupName = strings.TrimSpace(r.URL.Query().Get("platform"))
+	}
 	query := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("q")))
 
 	ctx, cancel := context.WithTimeout(r.Context(), onePasswordItemsTimeout)
@@ -300,7 +318,7 @@ func (s *server) onePasswordItems(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusBadGateway, s.onePasswordErrorText(r, err, cfg.OnePassword.Token.Reveal(), cfg.OnePassword.Proxy.Reveal()))
 		return
 	}
-	keywords := onepassword.PlatformKeyword(platformName)
+	keywords := onepassword.GroupKeywords(groupName)
 	items := make([]onePasswordItemView, 0, len(rawItems))
 	for _, it := range rawItems {
 		if query != "" && !itemMatchesQuery(it, query) {
@@ -337,7 +355,10 @@ func (s *server) onePasswordItemFields(w http.ResponseWriter, r *http.Request) {
 	}
 	vaultID := strings.TrimSpace(r.URL.Query().Get("vault"))
 	itemID := strings.TrimSpace(r.URL.Query().Get("item"))
-	platformName := strings.TrimSpace(r.URL.Query().Get("platform"))
+	groupName := strings.TrimSpace(r.URL.Query().Get("group"))
+	if groupName == "" {
+		groupName = strings.TrimSpace(r.URL.Query().Get("platform"))
+	}
 	if vaultID == "" || itemID == "" {
 		writeJSONError(w, http.StatusBadRequest, s.translateOrRaw(r, "Choose a 1Password vault and item first."))
 		return
@@ -357,7 +378,11 @@ func (s *server) onePasswordItemFields(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusBadGateway, s.onePasswordErrorText(r, err, cfg.OnePassword.Token.Reveal(), cfg.OnePassword.Proxy.Reveal()))
 		return
 	}
-	suggestions := onepassword.SuggestPlatformBindings(vaultID, item, platformName)
+	targetFields := onepassword.GroupBindableFields(groupName)
+	if targetFields == nil {
+		targetFields = []string{}
+	}
+	suggestions := onepassword.SuggestGroupBindings(vaultID, item, groupName)
 	if suggestions == nil {
 		suggestions = []onepassword.FieldSuggestion{}
 	}
@@ -376,9 +401,10 @@ func (s *server) onePasswordItemFields(w http.ResponseWriter, r *http.Request) {
 		fields = append(fields, view)
 	}
 	writeJSON(w, http.StatusOK, onePasswordItemFieldsResponse{
-		ItemTitle:   item.Title,
-		Suggestions: suggestions,
-		Fields:      fields,
+		ItemTitle:    item.Title,
+		TargetFields: targetFields,
+		Suggestions:  suggestions,
+		Fields:       fields,
 	})
 }
 

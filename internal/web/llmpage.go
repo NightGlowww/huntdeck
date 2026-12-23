@@ -18,7 +18,12 @@ func (s *server) llmPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) renderLLM(w http.ResponseWriter, r *http.Request, status int, problem string) {
-	d := llmPageData{CanSave: s.Accounts != nil, BackURL: accountReturn(r)}
+	d := llmPageData{
+		CanSave:               s.Accounts != nil,
+		BackURL:               accountReturn(r),
+		OnePasswordConfigured: s.onePasswordConfigured(r.Context()),
+		OnePasswordError:      strings.TrimSpace(s.OnePasswordErrors[config.GroupAI]),
+	}
 	if s.Restart != nil {
 		if pending, runs := s.Restart.Pending(r.Context()); pending {
 			d.Restart = &restartState{Waiting: runs, Return: "/llm"}
@@ -43,6 +48,9 @@ func (s *server) renderLLM(w http.ResponseWriter, r *http.Request, status int, p
 			}
 			if f.Group == config.GroupAI {
 				d.Fields = append(d.Fields, fieldView(f, accountDraftFrom(r.Context())))
+				if f.Name == "HUNTDECK_AI_KEY" && f.Set && !f.Unreadable && !f.KeyUnavailable && !f.FromOnePassword {
+					d.HasLocalSecrets = true
+				}
 				d.KeyUnavailable = d.KeyUnavailable || f.KeyUnavailable
 				d.Unreadable = d.Unreadable || f.Unreadable
 			}
@@ -129,6 +137,9 @@ type llmPageData struct {
 	CheckAnswer                string
 	CheckMS                    string
 	CheckError                 string
+	OnePasswordConfigured      bool
+	HasLocalSecrets            bool
+	OnePasswordError           string
 }
 
 func llmCheckProblem(code string) string {

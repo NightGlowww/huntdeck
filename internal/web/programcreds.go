@@ -37,13 +37,16 @@ type credsView struct {
 	// Mail is HuntMail's mail from the program since HuntDeck asked for
 	// its test credentials (credsMail), when HuntMail is set up;
 	// MailProblem says why it couldn't be read.
-	Mail        mailTable
-	MailProblem string
+	Mail                  mailTable
+	MailProblem           string
+	OnePasswordConfigured bool
+	HasSavableCreds       bool
 }
 
 // credRow is one scope entry's test credentials.
 type credRow struct {
 	Scope                     string
+	ScopeID                   string
 	Status                    string
 	StatusLabel, StatusClass  string
 	StatusTitle               string
@@ -132,14 +135,19 @@ func (s *server) programCreds(ctx context.Context, p *store.ProgramDetail) (*cre
 	if err != nil && !errors.Is(err, testcreds.ErrSealed) {
 		return nil, err
 	}
-	out := &credsView{Supported: v.Supported, FetchedAt: v.FetchedAt, Error: v.Error}
+	out := &credsView{
+		Supported:             v.Supported,
+		FetchedAt:             v.FetchedAt,
+		Error:                 v.Error,
+		OnePasswordConfigured: s.onePasswordConfigured(ctx),
+	}
 	if errors.Is(err, testcreds.ErrSealed) {
 		out.Sealed = true
 		out.Error = "The stored values can't be decrypted (the data directory's key changed): Check now reads them again."
 	}
 	for _, c := range v.Credentials {
 		st := credStatuses[c.Status]
-		r := credRow{Scope: c.Scope, Status: c.Status, StatusLabel: st[0], StatusClass: st[1], StatusTitle: st[2],
+		r := credRow{Scope: c.Scope, ScopeID: c.ScopeID, Status: c.Status, StatusLabel: st[0], StatusClass: st[1], StatusTitle: st[2],
 			Available: c.Available, Details: c.Details, Inquiry: c.Inquiry, Instructions: c.Instructions,
 			ClaimedAt: c.ClaimedAt, ChangedAt: c.ChangedAt, GoneAt: c.GoneAt, ActionNote: c.ActionNote, ActionAt: c.ActionAt,
 			AskedWith: c.AskedWith, AskedAt: c.AskedAt, Held: c.Held, Revoked: c.Revoked, NotOffered: c.Status == testcreds.StatusNotOffered}
@@ -161,6 +169,9 @@ func (s *server) programCreds(ctx context.Context, p *store.ProgramDetail) (*cre
 		})
 		if out.Instructions == "" {
 			out.Instructions = c.Instructions
+		}
+		if r.Held && len(r.Values) > 0 {
+			out.HasSavableCreds = true
 		}
 		out.Rows = append(out.Rows, r)
 	}

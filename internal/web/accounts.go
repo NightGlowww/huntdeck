@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/mdpsec/huntdeck/internal/config"
+	"github.com/mdpsec/huntdeck/internal/onepassword"
 	"github.com/mdpsec/huntdeck/internal/overrides"
 	"github.com/mdpsec/huntdeck/internal/secretbox"
 	"github.com/mdpsec/huntdeck/internal/store"
@@ -63,10 +64,12 @@ type accountGroup struct {
 	SignIn            []signIn // how its credentials did, from Polling's row
 	// Aside is the box's heading note; MailStatus how HuntMail answered
 	// (its box only).
-	Aside            string
-	ExampleJSON      string
-	OnePasswordError string
-	MailStatus       *mailStatus
+	Aside               string
+	ExampleJSON         string
+	OnePasswordError    string
+	OnePasswordBindable bool
+	HasLocalSecrets     bool
+	MailStatus          *mailStatus
 }
 
 // mailStatus is how HuntMail answered just now, for its Accounts box.
@@ -162,7 +165,7 @@ func (s *server) accountsTab(ctx context.Context, rows []platformRow, tab string
 		if settingsTabOf(key) != tab {
 			continue
 		}
-		g := accountGroup{Key: key, Label: accountGroupLabel(key), Icon: accountGroupIcon(key), Aside: "", Platform: slices.Contains(accountPlatforms, key), HasNotes: noteFlags[key]}
+		g := accountGroup{Key: key, Label: accountGroupLabel(key), Icon: accountGroupIcon(key), Aside: "", Platform: slices.Contains(accountPlatforms, key), HasNotes: noteFlags[key], OnePasswordBindable: isOnePasswordBindableGroup(key)}
 		switch {
 		case g.Platform:
 			g.Label, g.Aside = platformLabel(key), "not set up"
@@ -182,12 +185,16 @@ func (s *server) accountsTab(ctx context.Context, rows []platformRow, tab string
 		case key == config.GroupSources:
 			g.ExampleJSON = customSourceExampleJSON
 		}
+		bindable := onepassword.GroupBindableFields(key)
 		for _, f := range fields {
 			if f.Group != key {
 				continue
 			}
 			g.Fields = append(g.Fields, fieldView(f, accountDraftFrom(ctx)))
 			g.Saved = g.Saved || f.From == overrides.FromSaved || f.Unreadable
+			if f.Set && !f.Unreadable && !f.KeyUnavailable && !f.FromOnePassword && slices.Contains(bindable, f.Name) {
+				g.HasLocalSecrets = true
+			}
 			d.Unreadable = d.Unreadable || f.Unreadable
 			d.KeyUnavailable = d.KeyUnavailable || f.KeyUnavailable
 		}
@@ -236,7 +243,7 @@ func (s *server) accountsTab(ctx context.Context, rows []platformRow, tab string
 			d.Saved++
 		}
 	}
-	if s.OnePassword != nil {
+	if s.onePasswordConfigured(ctx) {
 		d.OnePasswordConfigured = true
 	}
 	s.populateAccountGroupOTPs(ctx, d.Groups)

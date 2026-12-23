@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/mdpsec/huntdeck/internal/httpclient"
+	"github.com/mdpsec/huntdeck/internal/onepassword"
 	"github.com/mdpsec/huntdeck/internal/store"
 )
 
@@ -37,6 +38,9 @@ type Notifier struct {
 	TelegramAPI string
 	// Timezone is the default zone for digest times (see store.Timezone).
 	Timezone string
+	// ResolveSecret resolves op:// references in channel configs right before
+	// sending, so credential rotations take effect without restarting.
+	ResolveSecret func(ctx context.Context, ref string) (string, error)
 
 	pruned time.Time
 }
@@ -364,7 +368,10 @@ func (n *Notifier) deliver(ctx context.Context, c store.NotifyChannel, kind stri
 	if c.ConfigUnreadable {
 		return skip, &sendError{msg: "notification settings cannot be decrypted; restore the saved key or configure the channel again", permanent: true}
 	}
-	cfg := ParseConfig(c.Config)
+	cfg, err := n.resolveConfig(ctx, c.Kind, ParseConfig(c.Config))
+	if err != nil {
+		return skip, err
+	}
 	if c.Kind == store.NotifyWebhook {
 		body, err := webhookBody(kind, events, at, base)
 		if err != nil {
@@ -399,6 +406,54 @@ func (n *Notifier) deliver(ctx context.Context, c store.NotifyChannel, kind stri
 		}
 	}
 	return len(parts), nil
+}
+
+// resolveConfig resolves any op:// references in c right before delivery and
+// strictly validates the resolved configuration without ever echoing secret values.
+func (n *Notifier) resolveConfig(ctx context.Context, kind string, c Config) (Config, error) {
+	refs := c.OnePasswordRefs(kind)
+	if len(refs) == 0 {
+		return c, nil
+	}
+	if n.ResolveSecret == nil {
+		return Config{}, &sendError{msg: "1Password is not configured for this notification channel", permanent: true}
+	}
+	out := c
+	for _, nr := range refs {
+		rctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		val, err := n.ResolveSecret(rctx, nr.Ref)
+		cancel()
+		if err != nil {
+			msg := strings.ReplaceAll(err.Error(), nr.Ref, "[REDACTED]")
+			if strings.TrimSpace(msg) == "" {
+				msg = "lookup failed"
+			}
+			return Config{}, &sendError{msg: fmt.Sprintf("1Password lookup failed for %s: %s", nr.Field, truncate(msg, 120))}
+		}
+		val = strings.TrimSpace(val)
+		switch nr.Field {
+		case "url":
+			out.URL = val
+		case "token":
+			out.Token = val
+		case "secret":
+			out.Secret = val
+		case "device_key":
+			out.DeviceKey = val
+		case "send_key":
+			out.SendKey = val
+		}
+	}
+	if err := out.ValidateResolved(kind); err != nil {
+		return Config{}, &sendError{msg: "1Password reference returned an invalid value for this channel", permanent: true}
+	}
+	// Extra safety: never pass literal op:// strings through.
+	for _, nr := range out.OnePasswordRefs(kind) {
+		if onepassword.IsReference(nr.Ref) {
+			return Config{}, &sendError{msg: "1Password reference returned an invalid value for this channel", permanent: true}
+		}
+	}
+	return out, nil
 }
 
 // baseURL is HuntDeck's address for links in messages, or "".

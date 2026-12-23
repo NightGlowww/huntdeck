@@ -17,12 +17,18 @@ import (
 )
 
 type fakeOnePasswordClient struct {
-	mu     sync.Mutex
-	vaults []onepassword.Vault
-	items  map[string][]onepassword.ItemSummary
-	full   map[string]onepassword.Item
-	err    error
-	closed int
+	mu          sync.Mutex
+	vaults      []onepassword.Vault
+	items       map[string][]onepassword.ItemSummary
+	full        map[string]onepassword.Item
+	resolved    map[string]string
+	resolveErrs map[string]error
+	writeDenied bool
+	created     []onepassword.ItemWriteParams
+	updated     []onepassword.ItemWriteParams
+	nextID      int
+	err         error
+	closed      int
 }
 
 func (f *fakeOnePasswordClient) ListVaults(context.Context) ([]onepassword.Vault, error) {
@@ -52,8 +58,119 @@ func (f *fakeOnePasswordClient) GetItem(_ context.Context, vaultID, itemID strin
 	return f.full[vaultID+"/"+itemID], nil
 }
 
-func (f *fakeOnePasswordClient) Resolve(context.Context, string) (string, error) {
-	return "", errors.New("not implemented")
+func (f *fakeOnePasswordClient) Resolve(_ context.Context, ref string) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.resolveErrs != nil {
+		if err, ok := f.resolveErrs[ref]; ok {
+			return "", err
+		}
+	}
+	if f.resolved != nil {
+		if val, ok := f.resolved[ref]; ok {
+			return val, nil
+		}
+	}
+	return "", errors.New("not found")
+}
+
+func (f *fakeOnePasswordClient) ResolveAll(ctx context.Context, refs []string) (map[string]string, map[string]error) {
+	vals := map[string]string{}
+	errs := map[string]error{}
+	for _, r := range refs {
+		v, err := f.Resolve(ctx, r)
+		if err != nil {
+			errs[r] = err
+			continue
+		}
+		vals[r] = v
+	}
+	return vals, errs
+}
+
+func (f *fakeOnePasswordClient) CreateItem(_ context.Context, params onepassword.ItemWriteParams) (onepassword.Item, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.writeDenied {
+		return onepassword.Item{}, onepassword.ErrWriteDenied
+	}
+	f.nextID++
+	id := "created-" + string(rune('0'+f.nextID))
+	f.created = append(f.created, params)
+	fields := make([]onepassword.ItemField, 0, len(params.Fields))
+	if f.resolved == nil {
+		f.resolved = map[string]string{}
+	}
+	for i, wf := range params.Fields {
+		fid := wf.ID
+		if fid == "" {
+			fid = "f-" + string(rune('a'+i))
+		}
+		fields = append(fields, onepassword.ItemField{
+			ID:           fid,
+			Title:        wf.Title,
+			Label:        wf.Title,
+			SectionTitle: wf.SectionTitle,
+			Type:         wf.Type,
+			Purpose:      wf.Purpose,
+			Value:        wf.Value,
+		})
+		if _, skip := f.resolveErrs[onepassword.BuildReference(params.VaultID, id, fid)]; !skip {
+			f.resolved[onepassword.BuildReference(params.VaultID, id, fid)] = wf.Value
+		}
+	}
+	item := onepassword.Item{
+		ItemSummary: onepassword.ItemSummary{
+			ID:       id,
+			VaultID:  params.VaultID,
+			Title:    params.Title,
+			Category: params.Category,
+			URLs:     params.URLs,
+			Tags:     params.Tags,
+		},
+		Fields: fields,
+	}
+	if f.items == nil {
+		f.items = map[string][]onepassword.ItemSummary{}
+	}
+	if f.full == nil {
+		f.full = map[string]onepassword.Item{}
+	}
+	f.items[params.VaultID] = append(f.items[params.VaultID], item.ItemSummary)
+	f.full[params.VaultID+"/"+id] = item
+	return item, nil
+}
+
+func (f *fakeOnePasswordClient) UpdateItem(_ context.Context, vaultID, itemID string, params onepassword.ItemWriteParams) (onepassword.Item, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.writeDenied {
+		return onepassword.Item{}, onepassword.ErrWriteDenied
+	}
+	f.updated = append(f.updated, params)
+	item := f.full[vaultID+"/"+itemID]
+	item.Title = params.Title
+	if f.resolved == nil {
+		f.resolved = map[string]string{}
+	}
+	for i, wf := range params.Fields {
+		fid := wf.ID
+		if fid == "" {
+			fid = "f-" + string(rune('a'+i))
+		}
+		item.Fields = append(item.Fields, onepassword.ItemField{
+			ID:           fid,
+			Title:        wf.Title,
+			Label:        wf.Title,
+			SectionTitle: wf.SectionTitle,
+			Type:         wf.Type,
+			Purpose:      wf.Purpose,
+			Value:        wf.Value,
+		})
+		f.resolved[onepassword.BuildReference(vaultID, itemID, fid)] = wf.Value
+	}
+	f.full[vaultID+"/"+itemID] = item
+	return item, nil
 }
 
 func (f *fakeOnePasswordClient) Close() error {
@@ -107,7 +224,7 @@ func TestOnePasswordAccountsUIAndErrors(t *testing.T) {
 	if res.StatusCode != http.StatusOK {
 		t.Fatalf("GET configured /settings?tab=accounts = %d", res.StatusCode)
 	}
-	for _, want := range []string{`data-op-bind data-platform="hackerone"`, `data-op-sync`, `op-chip`, `Managed by 1Password · leave blank to keep`, `Review 1Password settings`, `#acct-onepassword`, `vault lookup failed for H1_TOKEN`} {
+	for _, want := range []string{`data-op-bind data-group="hackerone" data-platform="hackerone"`, `data-op-sync`, `op-chip`, `Managed by 1Password · leave blank to keep`, `Review 1Password settings`, `#acct-onepassword`, `vault lookup failed for H1_TOKEN`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("configured Accounts tab missing %q", want)
 		}

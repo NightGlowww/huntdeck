@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -100,19 +101,96 @@ func redactOnePasswordErr(err error, cfg config.OnePassword, refs ...string) str
 	return firstLine(msg)
 }
 
-// resolveOnePasswordPlatforms resolves any op:// secret references across all
-// nine platforms into a copy of cfg without mutating the original. If client
-// is nil or any reference for a platform fails to resolve, that platform's
-// credentials are cleared in the returned copy so buildPlatforms never sees
-// literal op:// strings or half-configured accounts; other platforms proceed.
-func resolveOnePasswordPlatforms(ctx context.Context, client onepassword.Client, cfg config.Config, log *slog.Logger) (config.Config, map[string]string) {
-	runtimeCfg := cfg
-	type opPlatform struct {
-		name   string
-		fields []opField
-		clear  func()
+// unresolvedProxyHost is assigned when HUNTDECK_PROXY is an op:// reference
+// that fails to resolve, ensuring traffic fails closed instead of bypassing the proxy.
+const unresolvedProxyHost = "1password-unresolved.invalid:1"
+
+type opNamedRef struct {
+	group string
+	field string
+	ref   string
+}
+
+// collectConfigOnePasswordRefs returns all op:// references configured across
+// platforms and integrations in cfg.
+func collectConfigOnePasswordRefs(cfg config.Config) []opNamedRef {
+	var out []opNamedRef
+	add := func(group, field, v string) {
+		if onepassword.IsReference(v) {
+			out = append(out, opNamedRef{group: group, field: field, ref: strings.TrimSpace(v)})
+		}
 	}
-	platforms := []opPlatform{
+	add(hackerone.Name, "H1_USERNAME", cfg.HackerOne.Username)
+	add(hackerone.Name, "H1_TOKEN", cfg.HackerOne.Token.Reveal())
+	add(hackerone.Name, "H1_EMAIL", cfg.HackerOne.Email)
+	add(hackerone.Name, "H1_PASSWORD", cfg.HackerOne.Password.Reveal())
+	add(hackerone.Name, "H1_TOTP_SECRET", cfg.HackerOne.TOTPSecret.Reveal())
+
+	add(bugcrowd.Name, "BC_EMAIL", cfg.Bugcrowd.Email)
+	add(bugcrowd.Name, "BC_PASSWORD", cfg.Bugcrowd.Password.Reveal())
+	add(bugcrowd.Name, "BC_TOTP_SECRET", cfg.Bugcrowd.TOTPSecret.Reveal())
+	add(bugcrowd.Name, "BC_SESSION", cfg.Bugcrowd.Session.Reveal())
+
+	add(intigriti.Name, "IT_TOKEN", cfg.Intigriti.Token.Reveal())
+	add(intigriti.Name, "IT_EMAIL", cfg.Intigriti.Email)
+	add(intigriti.Name, "IT_PASSWORD", cfg.Intigriti.Password.Reveal())
+	add(intigriti.Name, "IT_TOTP_SECRET", cfg.Intigriti.TOTPSecret.Reveal())
+
+	add(yeswehack.Name, "YWH_EMAIL", cfg.YesWeHack.Email)
+	add(yeswehack.Name, "YWH_PASSWORD", cfg.YesWeHack.Password.Reveal())
+	add(yeswehack.Name, "YWH_TOTP_SECRET", cfg.YesWeHack.TOTPSecret.Reveal())
+	add(yeswehack.Name, "YWH_TOKEN", cfg.YesWeHack.Token.Reveal())
+
+	add(vulbox.Name, "VB_ACCOUNT", cfg.VulBox.Account)
+	add(vulbox.Name, "VB_PASSWORD", cfg.VulBox.Password.Reveal())
+	add(vulbox.Name, "VB_TOTP_SECRET", cfg.VulBox.TOTPSecret.Reveal())
+	add(vulbox.Name, "VB_SESSION", cfg.VulBox.Session.Reveal())
+
+	add(issuehunt.Name, "IH_API_KEY", cfg.IssueHunt.APIKey.Reveal())
+
+	add(gobugfree.Name, "GBF_EMAIL", cfg.GObugfree.Email)
+	add(gobugfree.Name, "GBF_PASSWORD", cfg.GObugfree.Password.Reveal())
+	add(gobugfree.Name, "GBF_TOTP_SECRET", cfg.GObugfree.TOTPSecret.Reveal())
+	add(gobugfree.Name, "GBF_TOKEN", cfg.GObugfree.Token.Reveal())
+
+	add(inspectiv.Name, "INS_EMAIL", cfg.Inspectiv.Email)
+	add(inspectiv.Name, "INS_PASSWORD", cfg.Inspectiv.Password.Reveal())
+	add(inspectiv.Name, "INS_TOKEN", cfg.Inspectiv.Token.Reveal())
+
+	add(cyberbay.Name, "CB_EMAIL", cfg.CyberBay.Email)
+	add(cyberbay.Name, "CB_PASSWORD", cfg.CyberBay.Password.Reveal())
+	add(cyberbay.Name, "CB_TOTP_SECRET", cfg.CyberBay.TOTPSecret.Reveal())
+	add(cyberbay.Name, "CB_TOKEN", cfg.CyberBay.Token.Reveal())
+
+	add(config.GroupHuntMail, "HUNTMAIL_URL", cfg.HuntMail.URL.Reveal())
+	add(config.GroupHuntMail, "HUNTMAIL_API_KEY", cfg.HuntMail.Key.Reveal())
+	add(config.GroupNetwork, "HUNTDECK_PROXY", cfg.ProxyRef.Reveal())
+	add(config.GroupAI, "HUNTDECK_AI_KEY", cfg.AIKey.Reveal())
+	add(config.GroupPojia, "HUNTDECK_POJIA_KEY", cfg.PojiaKey.Reveal())
+	add(config.GroupScan, "HUNTDECK_SCAN_KEY", cfg.ScanKey.Reveal())
+	add(config.GroupJev, "HUNTDECK_JEV_KEY", cfg.JevKey.Reveal())
+	add(config.GroupJev, "HUNTDECK_JEV_PROXY", cfg.JevProxy)
+	return out
+}
+
+// resolveOnePasswordPlatforms resolves any op:// secret references across all
+// nine platforms and six integration groups into a copy of cfg.
+func resolveOnePasswordPlatforms(ctx context.Context, client onepassword.Client, cfg config.Config, log *slog.Logger) (config.Config, map[string]string) {
+	return resolveOnePasswordConfig(ctx, client, cfg, log)
+}
+
+// resolveOnePasswordConfig resolves any op:// secret references across all
+// nine platforms and six integration groups in one batched pass without
+// mutating cfg. Failures are isolated per group; proxy failures fail closed.
+func resolveOnePasswordConfig(ctx context.Context, client onepassword.Client, cfg config.Config, log *slog.Logger) (config.Config, map[string]string) {
+	runtimeCfg := cfg
+	type opGroup struct {
+		name     string
+		fields   []opField
+		validate func() error
+		clear    func()
+	}
+	groups := []opGroup{
 		{
 			name: hackerone.Name,
 			fields: []opField{
@@ -247,71 +325,194 @@ func resolveOnePasswordPlatforms(ctx context.Context, client onepassword.Client,
 				runtimeCfg.CyberBay.Token = ""
 			},
 		},
+		{
+			name: config.GroupHuntMail,
+			fields: []opField{
+				{secret: &runtimeCfg.HuntMail.URL},
+				{secret: &runtimeCfg.HuntMail.Key},
+			},
+			validate: func() error {
+				if runtimeCfg.HuntMail.URL == "" {
+					return nil
+				}
+				return config.ValidateHuntMailURL(runtimeCfg.HuntMail.URL.Reveal())
+			},
+			clear: func() {
+				runtimeCfg.HuntMail.URL = ""
+				runtimeCfg.HuntMail.Key = ""
+			},
+		},
+		{
+			name: config.GroupNetwork,
+			fields: []opField{
+				{secret: &runtimeCfg.ProxyRef},
+			},
+			validate: func() error {
+				raw := runtimeCfg.ProxyRef.Reveal()
+				if raw == "" {
+					return nil
+				}
+				u, err := config.ParseProxyURL(raw)
+				if err != nil {
+					return err
+				}
+				runtimeCfg.Proxy = u
+				runtimeCfg.ProxyRef = ""
+				return nil
+			},
+			clear: func() {
+				// Fail closed so traffic never silently leaks over direct egress.
+				runtimeCfg.Proxy = &url.URL{Scheme: "http", Host: unresolvedProxyHost}
+				runtimeCfg.ProxyRef = ""
+			},
+		},
+		{
+			name: config.GroupAI,
+			fields: []opField{
+				{secret: &runtimeCfg.AIKey},
+			},
+			clear: func() {
+				runtimeCfg.AIBaseURL = ""
+				runtimeCfg.AIModel = ""
+				runtimeCfg.AIKey = ""
+			},
+		},
+		{
+			name: config.GroupPojia,
+			fields: []opField{
+				{secret: &runtimeCfg.PojiaKey},
+			},
+			clear: func() {
+				runtimeCfg.PojiaKey = ""
+			},
+		},
+		{
+			name: config.GroupScan,
+			fields: []opField{
+				{secret: &runtimeCfg.ScanKey},
+			},
+			clear: func() {
+				runtimeCfg.ScanKey = ""
+			},
+		},
+		{
+			name: config.GroupJev,
+			fields: []opField{
+				{secret: &runtimeCfg.JevKey},
+				{str: &runtimeCfg.JevProxy},
+			},
+			validate: func() error {
+				if runtimeCfg.JevProxy == "" {
+					return nil
+				}
+				_, err := config.ParseProxyURL(runtimeCfg.JevProxy)
+				return err
+			},
+			clear: func() {
+				// Fail closed so decision requests never bypass a configured proxy.
+				runtimeCfg.JevKey = ""
+				runtimeCfg.JevProxy = ""
+			},
+		},
 	}
 
-	var rctx context.Context
-	var cancel context.CancelFunc
+	type pendingRef struct {
+		field opField
+		ref   string
+	}
+	pendingByGroup := make([][]pendingRef, len(groups))
+	var allRefs []string
+	for i, g := range groups {
+		for _, f := range g.fields {
+			v := f.value()
+			if onepassword.IsReference(v) {
+				ref := strings.TrimSpace(v)
+				pendingByGroup[i] = append(pendingByGroup[i], pendingRef{field: f, ref: ref})
+				allRefs = append(allRefs, ref)
+			}
+		}
+	}
+	if len(allRefs) == 0 {
+		return runtimeCfg, nil
+	}
+
 	var opErrors map[string]string
-	recordError := func(p opPlatform, msg string) {
-		p.clear()
+	recordError := func(g opGroup, msg string) {
+		g.clear()
 		if opErrors == nil {
 			opErrors = make(map[string]string)
 		}
-		opErrors[p.name] = msg
+		opErrors[g.name] = msg
 		if log != nil {
-			log.Warn("1Password credential resolution failed; platform disabled", "platform", p.name, "err", msg)
+			log.Warn("1Password credential resolution failed; group disabled", "group", g.name, "err", msg)
 		}
 	}
 
-	for _, p := range platforms {
-		var refs []struct {
-			field opField
-			ref   string
-		}
-		for _, f := range p.fields {
-			v := f.value()
-			if onepassword.IsReference(v) {
-				refs = append(refs, struct {
-					field opField
-					ref   string
-				}{field: f, ref: strings.TrimSpace(v)})
+	if client == nil {
+		for i, g := range groups {
+			if len(pendingByGroup[i]) > 0 {
+				recordError(g, "1Password client unavailable")
 			}
 		}
+		return runtimeCfg, opErrors
+	}
+
+	rctx, cancel := context.WithTimeout(ctx, onePasswordResolveTimeout)
+	defer cancel()
+	resolvedMap, errMap := onepassword.ResolveAll(rctx, client, allRefs)
+
+	for i, g := range groups {
+		refs := pendingByGroup[i]
 		if len(refs) == 0 {
 			continue
 		}
-		if client == nil {
-			recordError(p, "1Password client unavailable")
-			continue
-		}
-		if rctx == nil {
-			rctx, cancel = context.WithTimeout(ctx, onePasswordResolveTimeout)
-			defer cancel()
-		}
-		resolved := make([]string, len(refs))
 		var failMsg string
-		for i, item := range refs {
-			val, err := client.Resolve(rctx, item.ref)
-			if err != nil {
+		vals := make([]string, len(refs))
+		for j, item := range refs {
+			if err, failed := errMap[item.ref]; failed {
 				failMsg = redactOnePasswordErr(err, cfg.OnePassword, item.ref)
 				break
 			}
-			resolved[i] = val
+			val, ok := resolvedMap[item.ref]
+			if !ok {
+				failMsg = "1Password reference did not return a value"
+				break
+			}
+			vals[j] = val
 		}
 		if failMsg != "" {
-			recordError(p, failMsg)
+			recordError(g, failMsg)
 			continue
 		}
-		for i, item := range refs {
-			item.field.set(resolved[i])
+		for j, item := range refs {
+			item.field.set(vals[j])
+		}
+		if g.validate != nil {
+			if err := g.validate(); err != nil {
+				recordError(g, redactOnePasswordErr(err, cfg.OnePassword, vals...))
+			}
 		}
 	}
 	return runtimeCfg, opErrors
 }
 
+// resolveOnePasswordForCLI opens a temporary 1Password client only when cfg
+// actually contains op:// references, resolves them into a copy of cfg, and
+// closes the client immediately.
+func resolveOnePasswordForCLI(ctx context.Context, cfg config.Config, log *slog.Logger) (config.Config, map[string]string) {
+	if cfg.ReadOnly || len(collectConfigOnePasswordRefs(cfg)) == 0 {
+		return cfg, nil
+	}
+	runtimeCfg, client, opErrors := prepareOnePasswordRuntime(ctx, cfg, log)
+	if client != nil {
+		_ = client.Close()
+	}
+	return runtimeCfg, opErrors
+}
+
 // prepareOnePasswordRuntime opens a 1Password client and resolves op://
-// platform credentials for CLI commands. When 1Password is disabled or the
-// install is read-only it returns cfg immediately with zero network I/O.
+// credentials for CLI commands. When 1Password is disabled or the install is
+// read-only it returns cfg immediately with zero network I/O.
 func prepareOnePasswordRuntime(ctx context.Context, cfg config.Config, log *slog.Logger) (config.Config, onepassword.Client, map[string]string) {
 	if !cfg.OnePassword.Enabled() || cfg.ReadOnly {
 		return cfg, nil, nil
@@ -319,7 +520,7 @@ func prepareOnePasswordRuntime(ctx context.Context, cfg config.Config, log *slog
 	opCtx, cancel := context.WithTimeout(ctx, onePasswordResolveTimeout)
 	client, opErr := newOnePasswordClient(opCtx, cfg.OnePassword)
 	cancel()
-	runtimeCfg, opErrors := resolveOnePasswordPlatforms(ctx, client, cfg, log)
+	runtimeCfg, opErrors := resolveOnePasswordConfig(ctx, client, cfg, log)
 	if opErr != nil {
 		msg := redactOnePasswordErr(opErr, cfg.OnePassword)
 		if log != nil {

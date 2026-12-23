@@ -142,6 +142,7 @@
       <span class="bwr-zone-label">{{T "Browser status"}}</span>
       <span class="chip {{if .Running}}ok{{end}}" data-browser-state data-label-running="{{T "Running"}}" data-label-stopped="{{T "Stopped"}}">{{if .Running}}{{T "Running"}}{{else}}{{T "Stopped"}}{{end}}</span>
       <span class="bwr-state-hint muted small">{{TF "%d platform tabs" (len .Tabs)}}</span>
+      <a class="chip {{if .OnePasswordExt}}ok{{end}} bwr-op-chip" href="/settings?tab=application#acct-browser" title="{{T "Enable the pre-installed 1Password Chrome extension in Settings › Browser for autofill and Passkey sign-ins."}}">{{T "1Password extension"}}: {{if .OnePasswordExt}}{{T "on"}}{{else}}{{T "off"}}{{end}}</a>
     </div>
     <div class="bwr-actions">
       {{if .Live}}

@@ -4105,6 +4105,25 @@
     "The access password must be stored locally and cannot use a 1Password reference.": "访问密码必须保存在本地，不能使用 1Password 引用。",
     "Use a 1Password Service Account token (works in one container with any plan) or a self-hosted 1Password Connect server.": "使用 1Password 服务账户令牌（单容器即可运行，支持所有套餐），或自托管的 1Password Connect 服务器。",
     "Vault": "保险库",
-    "https://connect.example.com": "https://connect.example.com"
+    "https://connect.example.com": "https://connect.example.com",
+    "1Password extension": "1Password 扩展",
+    "1Password returned an empty value for this reference.": "1Password 对此引用返回了空值。",
+    "1Password vault": "1Password 保险库",
+    "Apply selected bindings": "应用所选绑定",
+    "Auto-discover & bind accounts": "自动发现并绑定账号",
+    "Copy this connection's saved local secrets into the selected 1Password vault and replace them with op:// references?": "确定将此连接保存在本地的密钥复制到所选 1Password 保险库，并替换为 op:// 引用吗？",
+    "Could not move local secrets to 1Password.": "无法将本地密钥迁移到 1Password。",
+    "Could not read stored test credentials.": "无法读取已保存的测试凭据。",
+    "Could not save test credentials to 1Password.": "无法将测试凭据保存到 1Password。",
+    "Could not verify the new 1Password references; local values were kept.": "无法验证新的 1Password 引用；已保留本地值。",
+    "Default vault": "默认保险库",
+    "Move local secrets to 1Password": "将本地密钥迁移到 1Password",
+    "No held test credentials were found for this scope.": "未找到此范围下已持有的测试凭据。",
+    "No local secrets to move for this connection.": "此连接没有可迁移的本地密钥。",
+    "Save to 1Password": "保存到 1Password",
+    "Scan vault": "扫描保险库",
+    "Select at least one binding to apply.": "请至少选择一项要应用的绑定。",
+    "This 1Password token does not have write permission for the selected vault. Grant write access on a dedicated vault and try again.": "此 1Password 令牌对所选保险库没有写入权限。请在专用保险库上授予写权限后重试。",
+    "Verify all bindings": "验证全部绑定"
   }
 }

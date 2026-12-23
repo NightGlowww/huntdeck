@@ -397,7 +397,7 @@ func TestLoginBrowserPropagates1PasswordExtension(t *testing.T) {
 func TestDoctorOnePassword(t *testing.T) {
 	t.Run("disabled is silent", func(t *testing.T) {
 		called := false
-		doctorOnePassword(context.Background(), config.Config{},
+		doctorOnePassword(context.Background(), "", config.Config{},
 			func(string, ...any) { called = true },
 			func(string, ...any) { called = true })
 		if called {
@@ -427,7 +427,7 @@ func TestDoctorOnePassword(t *testing.T) {
 			},
 		}
 		var oks, warns []string
-		doctorOnePassword(context.Background(), cfg,
+		doctorOnePassword(context.Background(), "", cfg,
 			func(f string, a ...any) { oks = append(oks, fmt.Sprintf(f, a...)) },
 			func(f string, a ...any) { warns = append(warns, fmt.Sprintf(f, a...)) })
 		if len(warns) != 0 || len(oks) != 1 {
@@ -453,7 +453,7 @@ func TestDoctorOnePassword(t *testing.T) {
 			},
 		}
 		var oks, warns []string
-		doctorOnePassword(context.Background(), cfg,
+		doctorOnePassword(context.Background(), "", cfg,
 			func(f string, a ...any) { oks = append(oks, fmt.Sprintf(f, a...)) },
 			func(f string, a ...any) { warns = append(warns, fmt.Sprintf(f, a...)) })
 		if len(oks) != 0 || len(warns) != 1 {
@@ -466,4 +466,76 @@ func TestDoctorOnePassword(t *testing.T) {
 			t.Fatalf("warn message leaked token: %q", warns[0])
 		}
 	})
+}
+
+func TestResolveOnePasswordIntegrationsAndFailClosedProxy(t *testing.T) {
+	cfg := config.Config{
+		HuntMail:  config.HuntMail{URL: "op://v1/hm/url", Key: "op://v1/hm/key"},
+		ProxyRef:  "op://v1/net/proxy",
+		AIBaseURL: "https://api.example.com/v1",
+		AIModel:   "gpt-test",
+		AIKey:     "op://v1/ai/key",
+		PojiaKey:  "op://v1/pj/key",
+		ScanURL:   "http://127.0.0.1:8082",
+		ScanKey:   "op://v1/sc/key",
+		JevKey:    "op://v1/jv/key",
+		JevProxy:  "op://v1/jv/proxy",
+	}
+	fake := &fakeOnePasswordClient{
+		refs: map[string]string{
+			"op://v1/hm/url":    "https://mail.example.workers.dev/secretpath",
+			"op://v1/hm/key":    "hm-secret-key",
+			"op://v1/net/proxy": "http://127.0.0.1:8080",
+			"op://v1/ai/key":    "ai-secret-key",
+			"op://v1/pj/key":    "pj-secret-key",
+			"op://v1/sc/key":    "sc-secret-key",
+			"op://v1/jv/key":    "jv-secret-key",
+			"op://v1/jv/proxy":  "http://127.0.0.1:8888",
+		},
+	}
+	got, opErrors := resolveOnePasswordConfig(context.Background(), fake, cfg, slog.New(slog.DiscardHandler))
+	if len(opErrors) != 0 {
+		t.Fatalf("unexpected opErrors: %v", opErrors)
+	}
+	if got.Proxy == nil || got.Proxy.Host != "127.0.0.1:8080" || got.ProxyRef != "" {
+		t.Errorf("resolved proxy = (%v, ref=%q)", got.Proxy, got.ProxyRef)
+	}
+	if got.HuntMail.URL.Reveal() != "https://mail.example.workers.dev/secretpath" || got.HuntMail.Key.Reveal() != "hm-secret-key" {
+		t.Errorf("resolved HuntMail unexpected")
+	}
+	if got.AIKey.Reveal() != "ai-secret-key" || got.PojiaKey.Reveal() != "pj-secret-key" || got.ScanKey.Reveal() != "sc-secret-key" {
+		t.Errorf("resolved integration keys unexpected")
+	}
+	if got.JevKey.Reveal() != "jv-secret-key" || got.JevProxy != "http://127.0.0.1:8888" {
+		t.Errorf("resolved Jev unexpected")
+	}
+
+	// Failing proxy ref must fail closed; failing Jev proxy must clear JevKey too; other groups survive.
+	fakeFail := &fakeOnePasswordClient{
+		refs: map[string]string{
+			"op://v1/hm/url": "https://mail.example.workers.dev/secretpath",
+			"op://v1/hm/key": "hm-secret-key",
+			"op://v1/ai/key": "ai-secret-key",
+			"op://v1/pj/key": "pj-secret-key",
+			"op://v1/sc/key": "sc-secret-key",
+			"op://v1/jv/key": "jv-secret-key",
+		},
+		errs: map[string]error{
+			"op://v1/net/proxy": fmt.Errorf("vault locked"),
+			"op://v1/jv/proxy":  fmt.Errorf("missing"),
+		},
+	}
+	gotFail, failErrs := resolveOnePasswordConfig(context.Background(), fakeFail, cfg, slog.New(slog.DiscardHandler))
+	if failErrs[config.GroupNetwork] == "" || failErrs[config.GroupJev] == "" {
+		t.Fatalf("expected network and jev errors, got %v", failErrs)
+	}
+	if gotFail.Proxy == nil || gotFail.Proxy.Host != unresolvedProxyHost {
+		t.Errorf("expected fail-closed proxy %q, got %v", unresolvedProxyHost, gotFail.Proxy)
+	}
+	if gotFail.JevKey != "" || gotFail.JevProxy != "" {
+		t.Errorf("expected Jev to fail closed, got key=%q proxy=%q", gotFail.JevKey, gotFail.JevProxy)
+	}
+	if gotFail.AIKey.Reveal() != "ai-secret-key" || gotFail.ScanKey.Reveal() != "sc-secret-key" {
+		t.Errorf("unrelated integrations should remain active")
+	}
 }

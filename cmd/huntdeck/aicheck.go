@@ -32,6 +32,7 @@ func aiCheckCmd(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "huntdeck ai-check: %v\n", err)
 		return 1
 	}
+	cfg, _ = resolveOnePasswordForCLI(ctx, cfg, nil)
 	client := &ai.Client{BaseURL: cfg.AIBaseURL, APIKey: cfg.AIKey.Reveal(), Model: cfg.AIModel}
 	if !client.Configured() {
 		fmt.Fprintln(stderr, "huntdeck ai-check: configure the optional model in Integrations > AI policy extraction")

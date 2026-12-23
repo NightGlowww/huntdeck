@@ -184,8 +184,10 @@ type Deps struct {
 	OnePassword onepassword.Client
 	// OnePasswordFactory builds a temporary 1Password client for connection tests.
 	OnePasswordFactory func(context.Context, config.OnePassword) (onepassword.Client, error)
-	// OnePasswordErrors holds per-platform redacted errors from startup op:// resolution.
+	// OnePasswordErrors holds per-platform/group redacted errors from startup op:// resolution.
 	OnePasswordErrors map[string]string
+	// Chrome1PasswordExt reports whether the 1Password Chrome extension is enabled.
+	Chrome1PasswordExt bool
 	// Progress says how far a poll running in this process has got; nil
 	// without polls (a read-only copy, tests).
 	Progress func(runID int64) (RunProgress, bool)
@@ -453,6 +455,10 @@ func NewHandler(d Deps) (http.Handler, error) {
 	mux.HandleFunc("GET /settings/1password/vaults", s.onePasswordVaults)
 	mux.HandleFunc("GET /settings/1password/items", s.onePasswordItems)
 	mux.HandleFunc("GET /settings/1password/item-fields", s.onePasswordItemFields)
+	mux.HandleFunc("POST /settings/1password/verify", s.onePasswordVerify)
+	mux.HandleFunc("GET /settings/1password/discover", s.onePasswordDiscover)
+	mux.HandleFunc("POST /settings/1password/bind-bulk", s.onePasswordBindBulk)
+	mux.HandleFunc("POST /settings/1password/export-group", s.onePasswordExportGroup)
 	mux.HandleFunc("GET /settings/notifications", s.notifications)
 	// The nav says "Notifications"; people type /notifications. It used to 404.
 	mux.HandleFunc("GET /notifications", func(w http.ResponseWriter, r *http.Request) {
@@ -473,6 +479,7 @@ func NewHandler(d Deps) (http.Handler, error) {
 	mux.HandleFunc("POST /programs/ignore", s.ignoreMany)
 	mux.HandleFunc("POST /programs/{platform}/{handle}/tags", s.setTags)
 	mux.HandleFunc("POST /programs/{platform}/{handle}/credentials/check", s.checkCreds)
+	mux.HandleFunc("POST /programs/{platform}/{handle}/credentials/1password", s.saveCredToOnePassword)
 	mux.HandleFunc("POST /programs/{platform}/{handle}/email/new", s.newMailAddress)
 	mux.HandleFunc("POST /programs/{platform}/{handle}/email/{id}/note", s.noteMailAddress)
 	mux.HandleFunc("POST /programs/{platform}/{handle}/email/{id}/forget", s.forgetMailAddress)

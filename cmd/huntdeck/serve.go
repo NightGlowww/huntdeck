@@ -234,36 +234,8 @@ func serveOnce(parent context.Context, stderr io.Writer) (code int, again bool) 
 	}
 	restart := newRestarter(ctx, restartNow, log, a.store)
 
-	// With VNC on, login browsers show on one display that noVNC (in the
-	// web UI) can watch; without it, or if it won't start, each login has
-	// a display of its own.
-	var vnc *web.VNC
-	display := ""
-	if a.cfg.VNC {
-		shared, err := browser.StartShared(ctx, vncPort)
-		if err != nil {
-			log.Warn("login browser display for VNC not started", "err", err)
-		} else {
-			defer shared.Close()
-			display = shared.Display
-			vnc = &web.VNC{Addr: shared.VNCAddr, Dir: a.cfg.NoVNCDir}
-			log.Info("login browser display ready to watch", "path", "/novnc/")
-		}
-	}
-	host := loginBrowser(a.cfg, display, log)
-	defer func() { _ = host.Close() }() // closed after the polls below, which may be using it
-	if vnc == nil && !a.cfg.ReadOnly && !a.cfg.VNCDisabled {
-		if _, err := os.Stat(filepath.Join(a.cfg.NoVNCDir, "vnc.html")); err == nil {
-			if viewer, err := browser.NewOnDemandVNC(vncPort, host.Display); err == nil {
-				defer viewer.Close()
-				vnc = &web.VNC{Dir: a.cfg.NoVNCDir, Attach: viewer.Attach}
-				log.Info("login browser live viewer ready (on-demand)", "path", "/settings?tab=browser")
-			} else {
-				log.Debug("on-demand login browser viewer unavailable", "err", err)
-			}
-		}
-	}
 	var opClient onepassword.Client
+	var opResolver func(context.Context, string) (string, error)
 	var opErrors map[string]string
 	runtimeCfg := a.cfg
 	if a.cfg.OnePassword.Enabled() && !a.cfg.ReadOnly {
@@ -273,9 +245,10 @@ func serveOnce(parent context.Context, stderr io.Writer) (code int, again bool) 
 		cancel()
 		if opClient != nil {
 			defer func() { _ = opClient.Close() }()
-			a.saved.SetOnePasswordResolver(onepassword.CachedResolver(opClient, 60*time.Second))
+			opResolver = onepassword.CachedResolver(opClient, 60*time.Second)
+			a.saved.SetOnePasswordResolver(opResolver)
 		}
-		runtimeCfg, opErrors = resolveOnePasswordPlatforms(ctx, opClient, a.cfg, log)
+		runtimeCfg, opErrors = resolveOnePasswordConfig(ctx, opClient, a.cfg, log)
 		if opErr != nil {
 			msg := redactOnePasswordErr(opErr, a.cfg.OnePassword)
 			log.Warn("1Password client unavailable", "err", msg)
@@ -285,7 +258,37 @@ func serveOnce(parent context.Context, stderr io.Writer) (code int, again bool) 
 			opErrors["onepassword"] = msg
 		}
 	} else if !a.cfg.ReadOnly {
-		runtimeCfg, opErrors = resolveOnePasswordPlatforms(ctx, nil, a.cfg, log)
+		runtimeCfg, opErrors = resolveOnePasswordConfig(ctx, nil, a.cfg, log)
+	}
+
+	// With VNC on, login browsers show on one display that noVNC (in the
+	// web UI) can watch; without it, or if it won't start, each login has
+	// a display of its own.
+	var vnc *web.VNC
+	display := ""
+	if runtimeCfg.VNC {
+		shared, err := browser.StartShared(ctx, vncPort)
+		if err != nil {
+			log.Warn("login browser display for VNC not started", "err", err)
+		} else {
+			defer shared.Close()
+			display = shared.Display
+			vnc = &web.VNC{Addr: shared.VNCAddr, Dir: runtimeCfg.NoVNCDir}
+			log.Info("login browser display ready to watch", "path", "/novnc/")
+		}
+	}
+	host := loginBrowser(runtimeCfg, display, log)
+	defer func() { _ = host.Close() }() // closed after the polls below, which may be using it
+	if vnc == nil && !runtimeCfg.ReadOnly && !runtimeCfg.VNCDisabled {
+		if _, err := os.Stat(filepath.Join(runtimeCfg.NoVNCDir, "vnc.html")); err == nil {
+			if viewer, err := browser.NewOnDemandVNC(vncPort, host.Display); err == nil {
+				defer viewer.Close()
+				vnc = &web.VNC{Dir: runtimeCfg.NoVNCDir, Attach: viewer.Attach}
+				log.Info("login browser live viewer ready (on-demand)", "path", "/settings?tab=browser")
+			} else {
+				log.Debug("on-demand login browser viewer unavailable", "err", err)
+			}
+		}
 	}
 	platforms, err := buildPlatforms(runtimeCfg, host)
 	if err != nil {
@@ -324,7 +327,10 @@ func serveOnce(parent context.Context, stderr io.Writer) (code int, again bool) 
 			return 1, false
 		}
 	}
-	notifier := notify.New(a.store, log, a.cfg.Timezone)
+	notifier := notify.New(a.store, log, runtimeCfg.Timezone)
+	if opResolver != nil && !a.cfg.ReadOnly {
+		notifier.ResolveSecret = opResolver
+	}
 	progress := func(id int64) (web.RunProgress, bool) { // Settings shows a running poll moving
 		p, ok := a.syncer.RunProgress(id)
 		return web.RunProgress(p), ok
@@ -360,7 +366,7 @@ func serveOnce(parent context.Context, stderr io.Writer) (code int, again bool) 
 		Version: version.Display(), AllowedHosts: a.cfg.AllowedHosts, Timezone: config.DefaultTimezone, Notify: notifier, VNC: vnc,
 		Language: a.cfg.Language, Password: a.cfg.Password.Reveal(),
 		TurnstileSitekey: a.cfg.TurnstileSitekey, ExchangeRates: a.cfg.ExchangeRates,
-		Browser: host, Accounts: a.saved, Restart: restart, ReadOnly: a.cfg.ReadOnly, AIBaseURL: a.cfg.AIBaseURL, AIModel: a.cfg.AIModel, AI: aiClient(a.cfg), PojiaURL: a.cfg.PojiaURL, PojiaKey: a.cfg.PojiaKey, ScanURL: a.cfg.ScanURL, ScanKey: a.cfg.ScanKey, ScanReadBatch: a.cfg.ScanReadBatch, JevURL: a.cfg.JevURL, JevKey: a.cfg.JevKey, JevModel: a.cfg.JevModel, JevProxy: a.cfg.JevProxy, JevProvider: a.cfg.JevProvider, JevAccountID: a.cfg.JevAccountID, JevWorkspaceID: a.cfg.JevWorkspaceID, FeedbackEmail: a.cfg.FeedbackEmail, ClientIPHeader: a.cfg.ClientIPHeader, PublicURL: a.cfg.PublicURL, XAccount: a.cfg.XAccount, RepoURL: a.cfg.RepoURL,
+		Browser: host, Accounts: a.saved, Restart: restart, ReadOnly: a.cfg.ReadOnly, Chrome1PasswordExt: runtimeCfg.Chrome1PasswordExt, AIBaseURL: runtimeCfg.AIBaseURL, AIModel: runtimeCfg.AIModel, AI: aiClient(runtimeCfg), PojiaURL: runtimeCfg.PojiaURL, PojiaKey: runtimeCfg.PojiaKey, ScanURL: runtimeCfg.ScanURL, ScanKey: runtimeCfg.ScanKey, ScanReadBatch: runtimeCfg.ScanReadBatch, JevURL: runtimeCfg.JevURL, JevKey: runtimeCfg.JevKey, JevModel: runtimeCfg.JevModel, JevProxy: runtimeCfg.JevProxy, JevProvider: runtimeCfg.JevProvider, JevAccountID: runtimeCfg.JevAccountID, JevWorkspaceID: runtimeCfg.JevWorkspaceID, FeedbackEmail: a.cfg.FeedbackEmail, ClientIPHeader: a.cfg.ClientIPHeader, PublicURL: a.cfg.PublicURL, XAccount: a.cfg.XAccount, RepoURL: a.cfg.RepoURL,
 		OnePassword: opClient, OnePasswordErrors: opErrors, OnePasswordFactory: newOnePasswordClient,
 		SignIn: func(ctx context.Context, name string) error {
 			c := poller.find(name)
@@ -376,7 +382,7 @@ func serveOnce(parent context.Context, stderr io.Writer) (code int, again bool) 
 			return platform.ErrNoWebLogin
 		},
 	}
-	if h := a.cfg.HuntMail; h.Enabled() && !a.cfg.ReadOnly {
+	if h := runtimeCfg.HuntMail; h.Enabled() && !a.cfg.ReadOnly {
 		// Straight to Cloudflare, not through HUNTDECK_PROXY: that's for the
 		// platforms' traffic.
 		mail, err := huntmail.New(huntmail.Options{URL: h.URL.Reveal(), Key: h.Key.Reveal()})
@@ -504,14 +510,14 @@ func serveOnce(parent context.Context, stderr io.Writer) (code int, again bool) 
 		// thirty: on the thirty-minute loop the backlog moved once every half hour,
 		// and a pass spent the scanner's rate budget re-reading the same few tasks.
 		// Eight a minute suits an MCP that allows about ten.
-		if a.cfg.ReadOnly || a.cfg.ScanKey.Reveal() == "" {
+		if a.cfg.ReadOnly || runtimeCfg.ScanKey.Reveal() == "" {
 			return
 		}
 		tick := time.NewTicker(time.Minute)
 		defer tick.Stop()
-		client := &scopesentry.Client{BaseURL: a.cfg.ScanURL, Key: a.cfg.ScanKey.Reveal()}
+		client := &scopesentry.Client{BaseURL: runtimeCfg.ScanURL, Key: runtimeCfg.ScanKey.Reveal()}
 		for {
-			if sum, err := scanhandoff.Reconcile(ctx, a.store, client, a.cfg.ScanReadBatch, a.store.Now()); err != nil {
+			if sum, err := scanhandoff.Reconcile(ctx, a.store, client, runtimeCfg.ScanReadBatch, a.store.Now()); err != nil {
 				if ctx.Err() == nil {
 					log.Warn("scan reconcile failed", "err", err)
 				}
@@ -558,8 +564,8 @@ func serveOnce(parent context.Context, stderr io.Writer) (code int, again bool) 
 			}
 			// The same clock hands new targets to the scanner, when the operator
 			// turned that on: off is the default and the honest one.
-			if a.cfg.ScanKey.Reveal() != "" {
-				client := &scopesentry.Client{BaseURL: a.cfg.ScanURL, Key: a.cfg.ScanKey.Reveal()}
+			if runtimeCfg.ScanKey.Reveal() != "" {
+				client := &scopesentry.Client{BaseURL: runtimeCfg.ScanURL, Key: runtimeCfg.ScanKey.Reveal()}
 				if sum, err := scanhandoff.Run(ctx, a.store, client, false); err != nil {
 					if ctx.Err() == nil {
 						log.Warn("scan handoff failed", "err", err)

@@ -45,7 +45,8 @@ func aiExtractCmd(args []string, stdout, stderr io.Writer) int {
 	}
 	defer app.close()
 
-	client := &ai.Client{BaseURL: app.cfg.AIBaseURL, APIKey: app.cfg.AIKey.Reveal(), Model: app.cfg.AIModel}
+	runtimeCfg, _ := resolveOnePasswordForCLI(ctx, app.cfg, app.log)
+	client := &ai.Client{BaseURL: runtimeCfg.AIBaseURL, APIKey: runtimeCfg.AIKey.Reveal(), Model: runtimeCfg.AIModel}
 	if !client.Configured() {
 		fmt.Fprintln(stderr, "huntdeck ai-extract: configure the optional model in Integrations > AI policy extraction")
 		return 2

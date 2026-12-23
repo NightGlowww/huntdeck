@@ -61,9 +61,24 @@
     <p class="acct-intro-alt muted small">{{T "Store platform secrets in 1Password and bind them by op:// reference."}} {{template "info-tip" (T "Service Account works in a single container with any 1Password plan. Connect uses a self-hosted 1Password Connect server inside your private network. Raw secrets are resolved in memory and never saved in HuntDeck's database.")}}</p>
     <div class="op-bar">
       <button type="button" class="secondary small" data-op-test{{if or readOnly $.KeyUnavailable}} disabled{{end}}>{{T "Test connection"}}</button>
-      {{if .Configured}}<form method="post" action="/settings/1password/sync" class="inline" data-op-sync-form><button type="submit" class="secondary small" data-op-sync{{if or readOnly $.KeyUnavailable}} disabled{{end}}>{{T "Sync from 1Password"}}</button></form>{{end}}
+      {{if .Configured}}<button type="button" class="secondary small" data-op-verify{{if or readOnly $.KeyUnavailable}} disabled{{end}}>{{T "Verify all bindings"}}</button><form method="post" action="/settings/1password/sync" class="inline" data-op-sync-form><button type="submit" class="secondary small" data-op-sync{{if or readOnly $.KeyUnavailable}} disabled{{end}}>{{T "Sync from 1Password"}}</button></form>{{end}}
     </div>
     <p class="op-status muted small" data-op-test-status role="status" aria-live="polite" hidden></p>
+    <div class="op-verify-results" data-op-verify-results hidden></div>
+    {{if and .Configured (not readOnly) (not $.KeyUnavailable)}}<details class="acct-sec acct-more acct-op op-discover" data-op-discover>
+      <summary><span>{{T "Auto-discover & bind accounts"}}</span><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></summary>
+      <div class="op-picker">
+        <div class="op-picker-row">
+          <label class="op-picker-field"><span class="muted small">{{T "Vault"}}</span><select data-op-discover-vault><option value="">{{T "Loading vaults…"}}</option></select></label>
+          <button type="button" class="secondary small" data-op-discover-scan>{{T "Scan vault"}}</button>
+        </div>
+        <div class="op-discover-list" data-op-discover-list hidden></div>
+        <div class="op-discover-actions" data-op-discover-actions hidden>
+          <button type="button" class="small" data-op-discover-apply>{{T "Apply selected bindings"}}</button>
+        </div>
+        <p class="op-status muted small" data-op-discover-status role="status" aria-live="polite" hidden></p>
+      </div>
+    </details>{{end}}
   </div>{{end}}
   {{if eq .Key "huntmail"}}<div class="acct-signin small">{{with .MailStatus}}{{if .OK}}<span class="chip ok">{{T "connected"}}</span>{{with .Version}} HuntMail {{.}} ·{{end}} {{num .Messages}} {{if eq .Messages 1}}{{T "message"}}{{else}}{{T "messages"}}{{end}}{{else}}<span class="chip failed">{{T "Needs attention"}}</span> {{T "Review the inbox address and API key, then try again."}}{{end}}{{else}}<span class="muted">{{T "Connect your HuntMail inbox to read mail in HuntDeck."}}</span>{{end}}</div>{{end}}
   {{if eq .Key "sources"}}<div class="acct-intro">
@@ -80,7 +95,7 @@
       {{if .TOTP}}<div class="acct-sec" data-totp-panel{{if eq .SavedMethod "public"}} hidden{{end}}>{{range .TOTP}}{{template "acct-field" .}}{{end}}</div>{{end}}
       {{if .Website}}<details class="acct-sec acct-more"{{if .WebsiteSet}} open{{end}}><summary><span>{{T "Website login for additional statistics"}}</span><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></summary><p class="muted small">{{T "Optional. Keep the API connection above and add a website login for information the API does not provide."}}</p>{{range .Website}}{{template "acct-field" .}}{{end}}{{if .WebsiteSet}}<button type="submit" class="ghost small" name="disconnect_website" value="1" formnovalidate>{{T "Remove website login"}}</button>{{end}}</details>{{end}}
       {{if .Advanced}}<details class="acct-sec acct-more"{{if .AdvancedOpen}} open{{end}}><summary><span>{{T "Sync preferences and request limits"}}</span><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></summary>{{range .Advanced}}{{template "acct-field" .}}{{end}}</details>{{end}}
-      {{if $.OnePasswordConfigured}}<details class="acct-sec acct-more acct-op" data-op-bind data-platform="{{.Key}}">
+      {{if $.OnePasswordConfigured}}<details class="acct-sec acct-more acct-op" data-op-bind data-group="{{.Key}}" data-platform="{{.Key}}">
         <summary><span>{{T "Bind from 1Password"}}</span><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></summary>
         <div class="op-picker">
           <div class="op-picker-row">
@@ -92,11 +107,28 @@
             <button type="button" class="secondary small" data-op-apply disabled>{{T "Apply bindings"}}</button>
           </div>
           <div class="op-preview" data-op-preview hidden></div>
+          {{if and .HasLocalSecrets (not readOnly)}}<div class="op-export-bar"><button type="button" class="ghost small" data-op-export-group data-group="{{.Key}}" data-confirm-msg="{{T "Copy this connection's saved local secrets into the selected 1Password vault and replace them with op:// references?"}}">{{T "Move local secrets to 1Password"}}</button></div>{{end}}
           <p class="op-status muted small" data-op-bind-status role="status" aria-live="polite" hidden></p>
         </div>
       </details>{{end}}
     {{else}}
       {{$primary := false}}{{$advanced := false}}{{$invalidAdvanced := false}}{{range .Fields}}{{if .AdvancedControl}}{{$advanced = true}}{{if .ErrorKey}}{{$invalidAdvanced = true}}{{end}}{{else}}{{$primary = true}}{{end}}{{end}}{{if $primary}}<div class="acct-sec">{{range .Fields}}{{if not .AdvancedControl}}{{template "acct-field" .}}{{end}}{{end}}</div>{{end}}{{if $advanced}}<details class="acct-sec acct-more"{{if $invalidAdvanced}} open{{end}}><summary><span>{{T "Advanced settings"}}</span><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></summary>{{range .Fields}}{{if .AdvancedControl}}{{template "acct-field" .}}{{end}}{{end}}</details>{{end}}
+      {{if and $.OnePasswordConfigured .OnePasswordBindable}}<details class="acct-sec acct-more acct-op" data-op-bind data-group="{{.Key}}">
+        <summary><span>{{T "Bind from 1Password"}}</span><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></summary>
+        <div class="op-picker">
+          <div class="op-picker-row">
+            <label class="op-picker-field"><span class="muted small">{{T "Vault"}}</span><select data-op-vault><option value="">{{T "Loading vaults…"}}</option></select></label>
+            <label class="op-picker-field"><span class="muted small">{{T "Filter items"}}</span><input type="search" data-op-search placeholder="{{T "Filter by name or site…"}}" autocomplete="off"></label>
+          </div>
+          <div class="op-picker-row">
+            <label class="op-picker-field op-picker-item"><span class="muted small">{{T "Item"}}</span><select data-op-item><option value="">{{T "Select an item…"}}</option></select></label>
+            <button type="button" class="secondary small" data-op-apply disabled>{{T "Apply bindings"}}</button>
+          </div>
+          <div class="op-preview" data-op-preview hidden></div>
+          {{if and .HasLocalSecrets (not readOnly)}}<div class="op-export-bar"><button type="button" class="ghost small" data-op-export-group data-group="{{.Key}}" data-confirm-msg="{{T "Copy this connection's saved local secrets into the selected 1Password vault and replace them with op:// references?"}}">{{T "Move local secrets to 1Password"}}</button></div>{{end}}
+          <p class="op-status muted small" data-op-bind-status role="status" aria-live="polite" hidden></p>
+        </div>
+      </details>{{end}}
       {{if and (eq .Key "sources") .ExampleJSON}}<details class="acct-sec acct-more src-schema">
         <summary><span>{{T "HuntDeck JSON format and rules"}}</span><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></summary>
         <ul class="src-rules muted small">

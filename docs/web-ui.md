@@ -216,6 +216,31 @@ programs you can hunt, scored by how new they are (halving about monthly),
 what they're worth (wildcards first; bounty eligibility, severity, a root
 domain new to the program), whether other programs list the same target, and
 their program's competition, payout and response.
+## 1Password workflows in Settings, Notifications & Programs
+
+When 1Password is configured in **Settings › Accounts › 1Password**:
+
+- **Verify all bindings**: Checks every `op://` reference across platforms,
+  integrations, and notification channels in one batched call and shows
+  per-reference pass/fail status without exposing secret values.
+- **Auto-discover & bind accounts**: Scans a vault for items matching HuntDeck
+  platforms and integration groups, lets you review proposed bindings, and
+  saves selected `op://` references atomically in one restart.
+- **Bind from 1Password (with manual field mapping)**: Available on all nine
+  platforms, integration cards (`HuntMail`, `Network`, `POJIA`, `Scan handoff`,
+  `Decision model`), `/llm`, and notification channel forms. Choose any vault
+  and item, tweak per-field mappings (pre-filled with auto-suggestions), and
+  apply immutable UUID `op://` references.
+- **Move local secrets to 1Password**: Copies a card's locally saved secrets
+  into the selected vault (with a two-click inline confirmation), verifies each
+  new `op://` reference resolves, and atomically replaces the local values.
+- **Save program test credentials**: On a program's **Credentials** tab, held
+  sets with values show **Save to 1Password** (plus an optional vault picker)
+  to idempotently upsert a Login item without echoing secrets.
+- **Browser extension badge**: **Settings › Browser** displays an
+  `1Password extension: on/off` badge linked directly to **Settings ›
+  Application › Login browser** for Passkey/WebAuthn sign-ins.
+
 ## Selecting rows, copying and bulk actions
 
 The Programs, Targets and Disclosed lists (and the hunt board's targets) have a

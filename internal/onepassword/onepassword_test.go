@@ -329,6 +329,293 @@ func TestSuggestPlatformBindingsAndKeywords(t *testing.T) {
 	}
 }
 
+func TestSuggestGroupBindingsAndChineseLabels(t *testing.T) {
+	cases := []struct {
+		group  string
+		fields []ItemField
+		want   map[string]string
+	}{
+		{
+			group: "huntmail",
+			fields: []ItemField{
+				{ID: "u1", Label: "Worker URL", Type: "URL", Value: "https://hm.example.workers.dev/path"},
+				{ID: "k1", Label: "API Key", Type: "CONCEALED", Value: "hm-key"},
+			},
+			want: map[string]string{"HUNTMAIL_URL": "op://v1/i1/u1", "HUNTMAIL_API_KEY": "op://v1/i1/k1"},
+		},
+		{
+			group: "network",
+			fields: []ItemField{
+				{ID: "p1", Label: "住宅代理", Type: "CONCEALED", Value: "http://u:p@127.0.0.1:8080"},
+			},
+			want: map[string]string{"HUNTDECK_PROXY": "op://v1/i1/p1"},
+		},
+		{
+			group: "ai",
+			fields: []ItemField{
+				{ID: "c1", Label: "credential", Type: "CONCEALED", Value: "sk-test"},
+			},
+			want: map[string]string{"HUNTDECK_AI_KEY": "op://v1/i1/c1"},
+		},
+		{
+			group: "pojia",
+			fields: []ItemField{
+				{ID: "c2", Label: "Secret Value", Type: "CONCEALED", Value: "pj-key"},
+			},
+			want: map[string]string{"HUNTDECK_POJIA_KEY": "op://v1/i1/c2"},
+		},
+		{
+			group: "scan",
+			fields: []ItemField{
+				{ID: "s1", Label: "MCP 密钥", Type: "CONCEALED", Value: "ssk_test"},
+			},
+			want: map[string]string{"HUNTDECK_SCAN_KEY": "op://v1/i1/s1"},
+		},
+		{
+			group: "jev",
+			fields: []ItemField{
+				{ID: "jk", Label: "API Token", Type: "CONCEALED", Value: "jev-key"},
+				{ID: "jp", Label: "Proxy", Type: "CONCEALED", Value: "http://127.0.0.1:8888"},
+			},
+			want: map[string]string{"HUNTDECK_JEV_KEY": "op://v1/i1/jk", "HUNTDECK_JEV_PROXY": "op://v1/i1/jp"},
+		},
+		{
+			group: "notify-discord",
+			fields: []ItemField{
+				{ID: "w1", Label: "Webhook URL", Type: "CONCEALED", Value: "https://discord.com/api/webhooks/1/abc"},
+			},
+			want: map[string]string{"url": "op://v1/i1/w1"},
+		},
+		{
+			group: "notify-telegram",
+			fields: []ItemField{
+				{ID: "t1", Label: "Bot Token", Type: "CONCEALED", Value: "123456:ABCDEF"},
+			},
+			want: map[string]string{"token": "op://v1/i1/t1"},
+		},
+		{
+			group: "notify-webhook",
+			fields: []ItemField{
+				{ID: "w2", Label: "Endpoint", Type: "URL", Value: "https://hooks.example.com/in"},
+				{ID: "hs", Label: "Signing Secret", Type: "CONCEALED", Value: "hmac-secret"},
+			},
+			want: map[string]string{"url": "op://v1/i1/w2", "secret": "op://v1/i1/hs"},
+		},
+		{
+			group: "notify-bark",
+			fields: []ItemField{
+				{ID: "b1", Label: "Device Key", Type: "CONCEALED", Value: "barkkey123"},
+			},
+			want: map[string]string{"device_key": "op://v1/i1/b1"},
+		},
+		{
+			group: "notify-serverchan",
+			fields: []ItemField{
+				{ID: "sc", Label: "SendKey", Type: "CONCEALED", Value: "SCT123456T"},
+			},
+			want: map[string]string{"send_key": "op://v1/i1/sc"},
+		},
+		{
+			group: "bugcrowd",
+			fields: []ItemField{
+				{ID: "cu", Label: "邮箱", Type: "STRING", Value: "u@example.com"},
+				{ID: "cp", Label: "密码", Type: "CONCEALED", Value: "pw"},
+				{ID: "co", Label: "动态码", Type: "STRING", Value: "JBSWY3DPEHPK3PXP"},
+			},
+			want: map[string]string{
+				"BC_EMAIL":       "op://v1/i1/cu",
+				"BC_PASSWORD":    "op://v1/i1/cp",
+				"BC_TOTP_SECRET": "op://v1/i1/co",
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		if kw := GroupKeywords(tc.group); len(kw) == 0 {
+			t.Errorf("GroupKeywords(%q) returned empty", tc.group)
+		}
+		if bf := GroupBindableFields(tc.group); len(bf) == 0 {
+			t.Errorf("GroupBindableFields(%q) returned empty", tc.group)
+		}
+		got := SuggestGroupBindings("v1", Item{
+			ItemSummary: ItemSummary{ID: "i1", VaultID: "v1", Title: tc.group},
+			Fields:      tc.fields,
+		}, tc.group)
+		gotMap := map[string]string{}
+		for _, s := range got {
+			gotMap[s.FieldName] = s.OpRef
+		}
+		for k, wantRef := range tc.want {
+			if gotMap[k] != wantRef {
+				t.Errorf("group %s field %s = %q, want %q (all=%+v)", tc.group, k, gotMap[k], wantRef, got)
+			}
+		}
+	}
+}
+
+func TestConnectResolveAllMemoizationAndWriteUpsert(t *testing.T) {
+	const token = "connect_rw_secret_token"
+	var (
+		vaultGets atomic.Int32
+		itemLists atomic.Int32
+		itemGets  atomic.Int32
+		denyWrite atomic.Bool
+		stored    map[string]any
+	)
+
+	stored = map[string]any{
+		"id":       "i1",
+		"title":    "Existing Item",
+		"category": "LOGIN",
+		"vault":    map[string]string{"id": "v1"},
+		"tags":     []string{"existing-tag"},
+		"urls":     []map[string]string{{"href": "https://existing.example.com"}},
+		"sections": []map[string]string{{"id": "sec_user", "label": "User Notes"}},
+		"fields": []map[string]any{
+			{"id": "username", "type": "STRING", "purpose": "USERNAME", "label": "username", "value": "old@example.com"},
+			{"id": "password", "type": "CONCEALED", "purpose": "PASSWORD", "label": "password", "value": "old-secret-pw"},
+			{"id": "custom_passkey", "type": "UNSUPPORTED", "label": "passkey", "value": "keep-passkey"},
+			{"id": "custom_note", "type": "STRING", "label": "my_custom", "value": "keep-me", "section": map[string]string{"id": "sec_user"}},
+		},
+	}
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer "+token {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		if r.Method != http.MethodGet && denyWrite.Load() {
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = w.Write([]byte(`{"message":"read-only vault"}`))
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/v1/vaults":
+			vaultGets.Add(1)
+			_, _ = w.Write([]byte(`[{"id":"v1","name":"HuntDeck"}]`))
+		case r.Method == http.MethodGet && r.URL.Path == "/v1/vaults/v1/items":
+			itemLists.Add(1)
+			_ = json.NewEncoder(w).Encode([]map[string]any{stored})
+		case r.Method == http.MethodGet && r.URL.Path == "/v1/vaults/v1/items/i1":
+			itemGets.Add(1)
+			_ = json.NewEncoder(w).Encode(stored)
+		case r.Method == http.MethodPost && r.URL.Path == "/v1/vaults/v1/items":
+			var body map[string]any
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			body["id"] = "i2"
+			stored = body
+			_ = json.NewEncoder(w).Encode(body)
+		case r.Method == http.MethodPut && r.URL.Path == "/v1/vaults/v1/items/i1":
+			var body map[string]any
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			stored = body
+			_ = json.NewEncoder(w).Encode(body)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	client, err := New(context.Background(), Options{
+		Provider:   ProviderConnect,
+		Token:      token,
+		URL:        srv.URL,
+		HTTPClient: srv.Client(),
+	})
+	if err != nil {
+		t.Fatalf("New connect: %v", err)
+	}
+	ctx := context.Background()
+
+	// ResolveAll deduplicates refs and fetches vaults/items/item only once.
+	vals, errs := ResolveAll(ctx, client, []string{
+		"op://v1/i1/username",
+		"op://v1/i1/password",
+		"op://v1/i1/username",
+		"op://v1/i1/missing",
+	})
+	if vals["op://v1/i1/username"] != "old@example.com" || vals["op://v1/i1/password"] != "old-secret-pw" {
+		t.Fatalf("unexpected resolved values: %+v", vals)
+	}
+	if _, ok := errs["op://v1/i1/missing"]; !ok {
+		t.Fatalf("expected error for missing field, got %+v", errs)
+	}
+	if vaultGets.Load() != 1 || itemLists.Load() != 1 || itemGets.Load() != 1 {
+		t.Errorf("expected memoized calls (1,1,1), got (%d,%d,%d)", vaultGets.Load(), itemLists.Load(), itemGets.Load())
+	}
+
+	// UpsertItem creates when syncTag absent.
+	tag := SyncTag("cred", "hackerone|acme|scope1")
+	if !strings.HasPrefix(tag, "huntdeck:cred:") {
+		t.Fatalf("unexpected sync tag: %q", tag)
+	}
+	created, wasCreated, err := UpsertItem(ctx, client, ItemWriteParams{
+		VaultID: "v1",
+		Title:   "Acme Test Creds",
+		Tags:    []string{"huntdeck"},
+		URLs:    []string{"https://app.example.com"},
+		Fields: []ItemWriteField{
+			{Purpose: "USERNAME", Title: "username", Type: "text", Value: "tester@example.com"},
+			{Purpose: "PASSWORD", Title: "password", Type: "concealed", Value: "brand-new-secret"},
+		},
+	}, tag)
+	if err != nil || !wasCreated || created.ID != "i2" {
+		t.Fatalf("UpsertItem create = (%+v, created=%v, err=%v)", created, wasCreated, err)
+	}
+
+	// Now put the tag on i1 and verify UpdateItem preserves user custom field & passkey.
+	stored["id"] = "i1"
+	stored["tags"] = []string{"existing-tag", tag}
+	stored["fields"] = []map[string]any{
+		{"id": "username", "type": "STRING", "purpose": "USERNAME", "label": "username", "value": "old@example.com"},
+		{"id": "password", "type": "CONCEALED", "purpose": "PASSWORD", "label": "password", "value": "old-secret-pw"},
+		{"id": "custom_passkey", "type": "UNSUPPORTED", "label": "passkey", "value": "keep-passkey"},
+		{"id": "custom_note", "type": "STRING", "label": "my_custom", "value": "keep-me"},
+	}
+	updated, wasCreated, err := UpsertItem(ctx, client, ItemWriteParams{
+		VaultID: "v1",
+		Title:   "Acme Test Creds Updated",
+		URLs:    []string{"https://api.example.com"},
+		Fields: []ItemWriteField{
+			{Purpose: "PASSWORD", Title: "password", Type: "concealed", Value: "rotated-secret"},
+			{SectionTitle: "Test Credentials", Title: "role", Type: "text", Value: "admin"},
+		},
+	}, tag)
+	if err != nil || wasCreated {
+		t.Fatalf("UpsertItem update = (%+v, created=%v, err=%v)", updated, wasCreated, err)
+	}
+	gotFields := map[string]string{}
+	for _, f := range updated.Fields {
+		gotFields[f.ID] = f.Value
+	}
+	if gotFields["password"] != "rotated-secret" || gotFields["custom_passkey"] != "keep-passkey" || gotFields["custom_note"] != "keep-me" {
+		t.Errorf("UpdateItem did not preserve fields properly: %+v", gotFields)
+	}
+
+	// Write denied returns ErrWriteDenied and redacts secrets.
+	denyWrite.Store(true)
+	_, _, err = UpsertItem(ctx, client, ItemWriteParams{
+		VaultID: "v1",
+		Title:   "Should Fail",
+		Fields: []ItemWriteField{
+			{Purpose: "PASSWORD", Title: "password", Type: "concealed", Value: "top-secret-pw"},
+		},
+	}, SyncTag("cred", "other"))
+	if !IsWriteDenied(err) {
+		t.Fatalf("expected ErrWriteDenied, got %v", err)
+	}
+	if strings.Contains(err.Error(), "top-secret-pw") || strings.Contains(err.Error(), token) {
+		t.Errorf("ErrWriteDenied leaked secret: %v", err)
+	}
+}
+
 type fakeClient struct {
 	calls  atomic.Int32
 	val    string

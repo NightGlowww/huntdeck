@@ -341,6 +341,36 @@ and Business plans inside HuntDeck's single container without an extra daemon.
 Only encrypted `op://` references are saved in SQLite — never plaintext
 platform passwords, TOTP secrets, or tokens.
 
+In addition to all nine platforms, `op://` references work across every
+integration and notification channel secret field:
+
+- **Integrations**: `HUNTMAIL_URL`, `HUNTMAIL_API_KEY`, `HUNTDECK_PROXY`,
+  `HUNTDECK_AI_KEY`, `HUNTDECK_POJIA_KEY`, `HUNTDECK_SCAN_KEY`,
+  `HUNTDECK_JEV_KEY`, and `HUNTDECK_JEV_PROXY`.
+- **Notifications**: Discord webhook URL, Telegram bot token, Webhook URL and
+  signing secret, Bark device key, and ServerChan SendKey. Notification secrets
+  are resolved dynamically right before sending so rotations take effect without
+  restarting.
+- **Fail-closed proxies**: If `HUNTDECK_PROXY` or `HUNTDECK_JEV_PROXY` fails to
+  resolve from 1Password, HuntDeck refuses to silently bypass the proxy over
+  direct egress (`HUNTDECK_PROXY` points to `1password-unresolved.invalid:1`;
+  `HUNTDECK_JEV_KEY` and `HUNTDECK_JEV_PROXY` are both cleared).
+- **CLI parity & doctor**: `ai-check`, `ai-extract`, `audit-texts`, `triage`,
+  `scan-handoff`, `scan-reconcile`, and `doctor` resolve `op://` references at
+  runtime. `huntdeck doctor` verifies every `op://` reference in both
+  `app_settings` and `notify_channels` without printing secret values.
+
+### Writable vault for test credentials & local secret migration
+
+To save held program test credentials to 1Password or migrate locally stored
+secrets into 1Password via **Move local secrets to 1Password**, grant your
+Service Account or Connect token write permission on a **dedicated** vault.
+Updates match deterministically via a `huntdeck:…` tag and preserve custom
+fields, Passkeys, and extra websites on existing items. Migration verifies
+every newly written `op://` reference resolves cleanly before replacing any
+local value in SQLite. If the token is read-only, HuntDeck leaves existing
+local values intact and reports HTTP 403.
+
 ### 1Password Connect Server
 
 If you already operate a self-hosted 1Password Connect HTTP server, switch

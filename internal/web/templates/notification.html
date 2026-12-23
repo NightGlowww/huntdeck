@@ -12,12 +12,12 @@
     <div class="panel-body profile-form">
       <label class="wide"><span>{{T "Name"}}</span><input type="text" name="name" value="{{.Name}}" maxlength="60" required placeholder="{{T "e.g. Phone"}}"></label>
       {{if eq .Kind "discord"}}
-      <label class="wide"><span>{{T "Webhook URL"}}{{template "info-tip" (T "In Discord: channel settings › Integrations › Webhooks › New Webhook › Copy Webhook URL.")}}</span><input type="password" name="url" autocomplete="off" spellcheck="false" maxlength="300" {{if .HasCredential}}placeholder="{{T "saved; paste a new one to replace it"}}"{{else}}{{if not .ID}}required {{end}}placeholder="{{T "https://discord.com/api/webhooks/…"}}"{{end}}></label>
+      <label class="wide"><span>{{T "Webhook URL"}}{{if .PrimaryFromOnePassword}} <span class="chip ok op-chip">1Password</span>{{end}}{{template "info-tip" (T "In Discord: channel settings › Integrations › Webhooks › New Webhook › Copy Webhook URL.")}}</span><input type="password" name="url" autocomplete="off" spellcheck="false" maxlength="300" {{if .PrimaryFromOnePassword}}placeholder="{{T "Managed by 1Password · leave blank to keep"}}"{{else if .HasCredential}}placeholder="{{T "saved; paste a new one to replace it"}}"{{else}}{{if not .ID}}required {{end}}placeholder="{{T "https://discord.com/api/webhooks/…"}}"{{end}}></label>
       {{else if eq .Kind "telegram"}}
-      <label class="wide"><span>{{T "Bot token"}}{{template "info-tip" (T "Message @BotFather, send /newbot, copy the token, then send your bot any message.")}}</span><input type="password" name="token" autocomplete="off" spellcheck="false" maxlength="200" {{if .HasCredential}}placeholder="{{T "saved; paste a new one to replace it"}}"{{else}}{{if not .ID}}required {{end}}placeholder="123456:ABC…"{{end}}></label>
+      <label class="wide"><span>{{T "Bot token"}}{{if .PrimaryFromOnePassword}} <span class="chip ok op-chip">1Password</span>{{end}}{{template "info-tip" (T "Message @BotFather, send /newbot, copy the token, then send your bot any message.")}}</span><input type="password" name="token" autocomplete="off" spellcheck="false" maxlength="200" {{if .PrimaryFromOnePassword}}placeholder="{{T "Managed by 1Password · leave blank to keep"}}"{{else if .HasCredential}}placeholder="{{T "saved; paste a new one to replace it"}}"{{else}}{{if not .ID}}required {{end}}placeholder="123456:ABC…"{{end}}></label>
       <label class="wide"><span>{{T "Chat ID"}}{{template "info-tip" (T "Your user ID (ask @userinfobot), a group ID (negative), or @channelname.")}}</span><input type="text" name="chat_id" value="{{.ChatID}}" maxlength="40" required placeholder="{{T "e.g. 123456789"}}"></label>
       {{else if eq .Kind "bark"}}
-      <label class="wide"><span>{{T "Device key"}}{{template "info-tip" (T "The key segment from the push address Bark shows: https://api.day.app/<key>/…")}}</span><input type="password" name="device_key" autocomplete="off" spellcheck="false" maxlength="120" {{if .HasCredential}}placeholder="{{T "saved; paste a new one to replace it"}}"{{else}}{{if not .ID}}required {{end}}placeholder="aBcDeF123456"{{end}}></label>
+      <label class="wide"><span>{{T "Device key"}}{{if .PrimaryFromOnePassword}} <span class="chip ok op-chip">1Password</span>{{end}}{{template "info-tip" (T "The key segment from the push address Bark shows: https://api.day.app/<key>/…")}}</span><input type="password" name="device_key" autocomplete="off" spellcheck="false" maxlength="120" {{if .PrimaryFromOnePassword}}placeholder="{{T "Managed by 1Password · leave blank to keep"}}"{{else if .HasCredential}}placeholder="{{T "saved; paste a new one to replace it"}}"{{else}}{{if not .ID}}required {{end}}placeholder="aBcDeF123456"{{end}}></label>
       <label class="wide"><span>{{T "Group"}}</span><input type="text" name="group" value="{{.Group}}" autocomplete="off" spellcheck="false" maxlength="40" placeholder="{{T "optional; HuntDeck"}}"></label>
       <label class="wide"><span>{{T "Sound"}}</span><input type="text" name="sound" value="{{.Sound}}" autocomplete="off" spellcheck="false" maxlength="40" placeholder="{{T "optional; the phone's default"}}"></label>
       <label class="wide"><span>{{T "Interruption level"}}</span><select name="level">
@@ -28,14 +28,29 @@
       </select></label>
       <label class="wide"><span>{{T "Server"}}{{template "info-tip" (T "Leave blank for Bark cloud, or enter your own bark-server URL.")}}</span><input type="text" name="server" autocomplete="off" spellcheck="false" maxlength="200" placeholder="{{T "optional; https://api.day.app"}}"></label>
       {{else if eq .Kind "serverchan"}}
-      <label class="wide"><span>{{T "SendKey"}}{{template "info-tip" (T "Copy the SendKey from sct.ftqq.com. Messages arrive in WeChat.")}}</span><input type="password" name="send_key" autocomplete="off" spellcheck="false" maxlength="120" {{if .HasCredential}}placeholder="{{T "saved; paste a new one to replace it"}}"{{else}}{{if not .ID}}required {{end}}placeholder="SCT123456T…"{{end}}></label>
+      <label class="wide"><span>{{T "SendKey"}}{{if .PrimaryFromOnePassword}} <span class="chip ok op-chip">1Password</span>{{end}}{{template "info-tip" (T "Copy the SendKey from sct.ftqq.com. Messages arrive in WeChat.")}}</span><input type="password" name="send_key" autocomplete="off" spellcheck="false" maxlength="120" {{if .PrimaryFromOnePassword}}placeholder="{{T "Managed by 1Password · leave blank to keep"}}"{{else if .HasCredential}}placeholder="{{T "saved; paste a new one to replace it"}}"{{else}}{{if not .ID}}required {{end}}placeholder="SCT123456T…"{{end}}></label>
       <label class="wide"><span>{{T "Server"}}</span><input type="text" name="server" autocomplete="off" spellcheck="false" maxlength="200" placeholder="{{T "optional; https://sctapi.ftqq.com"}}"></label>
       {{else}}
-      <label class="wide"><span>{{T "URL"}}{{template "info-tip" (T "Receives a JSON POST per message.")}}</span><input type="password" name="url" autocomplete="off" spellcheck="false" maxlength="500" {{if .HasCredential}}placeholder="{{T "saved; enter a new one to replace it"}}"{{else}}{{if not .ID}}required {{end}}placeholder="{{T "https://example.com/hooks/huntdeck"}}"{{end}}></label>
-      <label class="wide"><span>{{T "Signing secret"}}{{template "info-tip" (T "Signs each request with X-HuntDeck-Signature: sha256=… (HMAC of body).")}}</span><input type="password" name="secret" autocomplete="off" maxlength="200" placeholder="{{if .HasSecret}}{{T "saved; enter a new one to replace it"}}{{else}}{{T "optional"}}{{end}}"></label>
+      <label class="wide"><span>{{T "URL"}}{{if .PrimaryFromOnePassword}} <span class="chip ok op-chip">1Password</span>{{end}}{{template "info-tip" (T "Receives a JSON POST per message.")}}</span><input type="password" name="url" autocomplete="off" spellcheck="false" maxlength="500" {{if .PrimaryFromOnePassword}}placeholder="{{T "Managed by 1Password · leave blank to keep"}}"{{else if .HasCredential}}placeholder="{{T "saved; enter a new one to replace it"}}"{{else}}{{if not .ID}}required {{end}}placeholder="{{T "https://example.com/hooks/huntdeck"}}"{{end}}></label>
+      <label class="wide"><span>{{T "Signing secret"}}{{if .SecretFromOnePassword}} <span class="chip ok op-chip">1Password</span>{{end}}{{template "info-tip" (T "Signs each request with X-HuntDeck-Signature: sha256=… (HMAC of body).")}}</span><input type="password" name="secret" autocomplete="off" maxlength="200" placeholder="{{if .SecretFromOnePassword}}{{T "Managed by 1Password · leave blank to keep"}}{{else if .HasSecret}}{{T "saved; enter a new one to replace it"}}{{else}}{{T "optional"}}{{end}}"></label>
       {{if .HasSecret}}<label class="check"><input type="checkbox" name="clear_secret" value="1"> {{T "Remove the secret"}}</label>{{end}}
       {{end}}
       {{if or .HasCredential .ConfigUnreadable}}<label class="check"><input type="checkbox" name="clear_credentials" value="1"{{if .ClearCredentials}} checked{{end}}> {{T "Clear saved credentials and disable this channel"}}</label>{{end}}
+      {{if and .OnePasswordConfigured (not readOnly)}}<details class="wide acct-sec acct-more acct-op" data-op-bind data-group="notify-{{.Kind}}">
+        <summary><span>{{T "Bind from 1Password"}}</span><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></summary>
+        <div class="op-picker">
+          <div class="op-picker-row">
+            <label class="op-picker-field"><span class="muted small">{{T "Vault"}}</span><select data-op-vault><option value="">{{T "Loading vaults…"}}</option></select></label>
+            <label class="op-picker-field"><span class="muted small">{{T "Filter items"}}</span><input type="search" data-op-search placeholder="{{T "Filter by name or site…"}}" autocomplete="off"></label>
+          </div>
+          <div class="op-picker-row">
+            <label class="op-picker-field op-picker-item"><span class="muted small">{{T "Item"}}</span><select data-op-item><option value="">{{T "Select an item…"}}</option></select></label>
+            <button type="button" class="secondary small" data-op-apply disabled>{{T "Apply bindings"}}</button>
+          </div>
+          <div class="op-preview" data-op-preview hidden></div>
+          <p class="op-status muted small" data-op-bind-status role="status" aria-live="polite" hidden></p>
+        </div>
+      </details>{{end}}
     </div>
   </section>
 
@@ -91,4 +106,5 @@
 </div>
 {{if .ID}}<form method="post" action="/settings/notifications/{{.ID}}/delete" id="delete-channel" data-busy="{{T "Clearing…"}}"></form>{{end}}
 <script src="{{static "channel.js"}}" defer></script>
+<script src="{{static "onepassword.js"}}" defer></script>
 {{end}}{{end}}

@@ -42,10 +42,11 @@ type ClipboardBrowser interface {
 
 // browserData is the Browser tab.
 type browserData struct {
-	Live    bool // VNC is on: the screen shows on the page
-	Running bool
-	Tabs    []browserTabRow
-	OTPs    []browserOTPRow
+	Live           bool // VNC is on: the screen shows on the page
+	Running        bool
+	OnePasswordExt bool // HUNTDECK_CHROME_1PASSWORD_EXT is enabled
+	Tabs           []browserTabRow
+	OTPs           []browserOTPRow
 }
 
 type browserOTPRow struct {
@@ -71,7 +72,7 @@ func (s *server) browserTab(rows []platformRow) *browserData {
 	var tabs []string
 	switch {
 	case s.hasBrowser():
-		d, tabs = &browserData{Live: s.VNC != nil, Running: s.Browser.Running()}, s.Browser.Tabs()
+		d, tabs = &browserData{Live: s.VNC != nil, Running: s.Browser.Running(), OnePasswordExt: s.Chrome1PasswordExt}, s.Browser.Tabs()
 	case s.ReadOnly: // a tour: every platform has its tab there, none running
 		d = &browserData{}
 		for _, r := range rows {

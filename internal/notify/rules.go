@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mdpsec/huntdeck/internal/onepassword"
 	"github.com/mdpsec/huntdeck/internal/scope"
 	"github.com/mdpsec/huntdeck/internal/store"
 )
@@ -131,15 +132,79 @@ var (
 	telegramChat   = regexp.MustCompile(`^(?:-?[0-9]+|@[A-Za-z0-9_]{4,})$`)
 )
 
-// Validate checks a config for a channel kind; errors are safe to show.
-func (c Config) Validate(kind string) error {
+// NamedRef identifies one notification secret field bound to a 1Password op:// reference.
+type NamedRef struct {
+	Field string
+	Ref   string
+}
+
+// OnePasswordRefs returns every op:// reference configured on kind's secret fields.
+func (c Config) OnePasswordRefs(kind string) []NamedRef {
+	var out []NamedRef
+	add := func(field, val string) {
+		if onepassword.IsReference(val) {
+			out = append(out, NamedRef{Field: field, Ref: strings.TrimSpace(val)})
+		}
+	}
 	switch kind {
 	case store.NotifyDiscord:
+		add("url", c.URL)
+	case store.NotifyTelegram:
+		add("token", c.Token)
+	case store.NotifyWebhook:
+		add("url", c.URL)
+		add("secret", c.Secret)
+	case store.NotifyBark:
+		add("device_key", c.DeviceKey)
+	case store.NotifyServerChan:
+		add("send_key", c.SendKey)
+	}
+	return out
+}
+
+// HasOnePasswordRefs reports whether any secret field for kind uses an op:// reference.
+func (c Config) HasOnePasswordRefs(kind string) bool {
+	return len(c.OnePasswordRefs(kind)) > 0
+}
+
+// Validate checks a config for a channel kind while allowing valid op:// secret
+// references. Call ValidateResolved after resolving op:// references before sending.
+func (c Config) Validate(kind string) error {
+	return c.validate(kind, true)
+}
+
+// ValidateResolved checks a config strictly after op:// references have been resolved.
+func (c Config) ValidateResolved(kind string) error {
+	return c.validate(kind, false)
+}
+
+func (c Config) validate(kind string, allowOP bool) error {
+	checkOP := func(label, v string) (bool, error) {
+		if !onepassword.IsReference(v) {
+			return false, nil
+		}
+		if !allowOP {
+			return true, fmt.Errorf("the %s resolved to an unresolved 1Password reference", label)
+		}
+		if _, err := onepassword.ParseReference(v); err != nil {
+			return true, fmt.Errorf("the %s has an invalid 1Password op:// reference", label)
+		}
+		return true, nil
+	}
+	switch kind {
+	case store.NotifyDiscord:
+		if isOP, err := checkOP("Discord webhook URL", c.URL); isOP {
+			return err
+		}
 		if !discordWebhook.MatchString(c.URL) {
 			return errors.New("the Discord webhook URL should look like https://discord.com/api/webhooks/123/abc (channel settings › Integrations › Webhooks › Copy Webhook URL)")
 		}
 	case store.NotifyTelegram:
-		if !telegramToken.MatchString(c.Token) {
+		if isOP, err := checkOP("Telegram bot token", c.Token); isOP {
+			if err != nil {
+				return err
+			}
+		} else if !telegramToken.MatchString(c.Token) {
 			return errors.New("the Telegram bot token should look like 123456:ABC-… (from @BotFather)")
 		}
 		if !telegramChat.MatchString(c.ChatID) {
@@ -149,7 +214,11 @@ func (c Config) Validate(kind string) error {
 		if err := checkServer(c.Server); err != nil {
 			return err
 		}
-		if !barkDeviceKey.MatchString(c.DeviceKey) {
+		if isOP, err := checkOP("Bark device key", c.DeviceKey); isOP {
+			if err != nil {
+				return err
+			}
+		} else if !barkDeviceKey.MatchString(c.DeviceKey) {
 			return errors.New("the Bark device key is the last part of the push address (https://api.day.app/<key>/…)")
 		}
 		if len([]rune(c.Group)) > 40 {
@@ -165,13 +234,28 @@ func (c Config) Validate(kind string) error {
 		if err := checkServer(c.Server); err != nil {
 			return err
 		}
-		if !serverChanKey.MatchString(c.SendKey) {
+		if isOP, err := checkOP("ServerChan SendKey", c.SendKey); isOP {
+			if err != nil {
+				return err
+			}
+		} else if !serverChanKey.MatchString(c.SendKey) {
 			return errors.New("the ServerChan SendKey looks like SCT123456T… (from sct.ftqq.com)")
 		}
 	case store.NotifyWebhook:
-		u, err := url.Parse(c.URL)
-		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil {
-			return errors.New("the webhook URL should be an http or https URL")
+		if isOP, err := checkOP("webhook URL", c.URL); isOP {
+			if err != nil {
+				return err
+			}
+		} else {
+			u, err := url.Parse(c.URL)
+			if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil {
+				return errors.New("the webhook URL should be an http or https URL")
+			}
+		}
+		if c.Secret != "" {
+			if _, err := checkOP("webhook signing secret", c.Secret); err != nil {
+				return err
+			}
 		}
 	default:
 		return fmt.Errorf("unknown channel kind %q", kind)
@@ -183,16 +267,31 @@ func (c Config) Validate(kind string) error {
 func (c Config) Masked(kind string) string {
 	switch kind {
 	case store.NotifyTelegram:
+		if onepassword.IsReference(c.Token) {
+			return "chat " + c.ChatID + " · 1Password"
+		}
 		return "chat " + c.ChatID
 	case store.NotifyDiscord:
+		if onepassword.IsReference(c.URL) {
+			return "1Password"
+		}
 		if i := strings.LastIndex(c.URL, "/"); i > 0 {
 			return c.URL[:i] + "/…"
 		}
 	case store.NotifyBark:
+		if onepassword.IsReference(c.DeviceKey) {
+			return "1Password"
+		}
 		return "device …" + tail(c.DeviceKey)
 	case store.NotifyServerChan:
+		if onepassword.IsReference(c.SendKey) {
+			return "1Password"
+		}
 		return "SendKey …" + tail(c.SendKey)
 	case store.NotifyWebhook:
+		if onepassword.IsReference(c.URL) {
+			return "1Password"
+		}
 		if u, err := url.Parse(c.URL); err == nil {
 			return u.Scheme + "://" + u.Host + "/…"
 		}

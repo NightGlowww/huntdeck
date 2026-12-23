@@ -16,10 +16,27 @@
 <section class="panel llm-config">
   <div class="panel-head"><h2>{{T "Endpoint and key"}}</h2></div>
   <div class="panel-body">
+    {{with .OnePasswordError}}<p class="op-error small" role="alert">{{.}}</p>{{end}}
     <form id="llm-save" method="post" action="/settings/accounts" autocomplete="off" data-config-form{{if .KeyUnavailable}} data-config-locked{{end}}>
       <input type="hidden" name="group" value="ai">
       {{if .BackURL}}<input type="hidden" name="from" value="{{.BackURL}}">{{end}}
       <fieldset class="acct-sec"{{if or (not .CanSave) .KeyUnavailable}} disabled{{end}}>{{range .Fields}}{{template "acct-field" .}}{{end}}</fieldset>
+      {{if and .OnePasswordConfigured (not .KeyUnavailable)}}<details class="acct-sec acct-more acct-op" data-op-bind data-group="ai">
+        <summary><span>{{T "Bind from 1Password"}}</span><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></summary>
+        <div class="op-picker">
+          <div class="op-picker-row">
+            <label class="op-picker-field"><span class="muted small">{{T "Vault"}}</span><select data-op-vault><option value="">{{T "Loading vaults…"}}</option></select></label>
+            <label class="op-picker-field"><span class="muted small">{{T "Filter items"}}</span><input type="search" data-op-search placeholder="{{T "Filter by name or site…"}}" autocomplete="off"></label>
+          </div>
+          <div class="op-picker-row">
+            <label class="op-picker-field op-picker-item"><span class="muted small">{{T "Item"}}</span><select data-op-item><option value="">{{T "Select an item…"}}</option></select></label>
+            <button type="button" class="secondary small" data-op-apply disabled>{{T "Apply bindings"}}</button>
+          </div>
+          <div class="op-preview" data-op-preview hidden></div>
+          {{if and .HasLocalSecrets (not readOnly)}}<div class="op-export-bar"><button type="button" class="ghost small" data-op-export-group data-group="ai" data-confirm-msg="{{T "Copy this connection's saved local secrets into the selected 1Password vault and replace them with op:// references?"}}">{{T "Move local secrets to 1Password"}}</button></div>{{end}}
+          <p class="op-status muted small" data-op-bind-status role="status" aria-live="polite" hidden></p>
+        </div>
+      </details>{{end}}
       {{template "configuration-feedback" .}}
       <div class="llm-actions">
         <button type="submit" class="small"{{if or (not .CanSave) .KeyUnavailable}} disabled{{end}}>{{T "Save settings"}}</button>
@@ -33,4 +50,5 @@
     <form id="llm-test" method="post" action="/llm/test" data-busy="{{T "Testing…"}}" data-stay-busy></form>
   </div>
 </section>
-<script src="{{static "restart.js"}}" defer></script></div>{{end}}{{end}}
+<script src="{{static "restart.js"}}" defer></script>
+<script src="{{static "onepassword.js"}}" defer></script></div>{{end}}{{end}}

@@ -66,6 +66,7 @@ func auditTextsCmd(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "huntdeck audit-texts: %v\n", err)
 		return 1
 	}
+	cfg, _ = resolveOnePasswordForCLI(ctx, cfg, nil)
 	if cfg.JevKey.Reveal() == "" {
 		fmt.Fprintln(stderr, "huntdeck audit-texts: no decision model configured: set HUNTDECK_JEV_KEY (Settings > Accounts > Decision model)")
 		return 1

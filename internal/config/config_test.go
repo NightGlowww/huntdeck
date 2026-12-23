@@ -662,4 +662,48 @@ func TestOnePasswordConfigAndCheck(t *testing.T) {
 	}, nil)); err == nil || !strings.Contains(err.Error(), "HUNTDECK_CHROME_1PASSWORD_EXT") {
 		t.Errorf("ReadOnly + Chrome 1Password ext: got %v", err)
 	}
+
+	// All 8 integration fields accept op:// references when 1Password is configured.
+	cfg, err = Load(source(map[string]string{
+		"HUNTDECK_1PASSWORD_TOKEN": "ops_fake_token",
+		"HUNTMAIL_URL":             "op://v1/hm/url",
+		"HUNTMAIL_API_KEY":         "op://v1/hm/key",
+		"HUNTDECK_PROXY":           "op://v1/net/proxy",
+		"HUNTDECK_AI_BASE_URL":     "https://api.example.com/v1",
+		"HUNTDECK_AI_MODEL":        "gpt-test",
+		"HUNTDECK_AI_KEY":          "op://v1/ai/key",
+		"HUNTDECK_POJIA_KEY":       "op://v1/pj/key",
+		"HUNTDECK_SCAN_URL":        "http://127.0.0.1:8082",
+		"HUNTDECK_SCAN_KEY":        "op://v1/sc/key",
+		"HUNTDECK_JEV_KEY":         "op://v1/jv/key",
+		"HUNTDECK_JEV_PROXY":       "op://v1/jv/proxy",
+	}, nil))
+	if err != nil {
+		t.Fatalf("Load integration op:// refs: %v", err)
+	}
+	if cfg.Proxy != nil || cfg.ProxyRef.Reveal() != "op://v1/net/proxy" {
+		t.Errorf("expected Proxy=nil and ProxyRef set, got Proxy=%v ProxyRef=%q", cfg.Proxy, cfg.ProxyRef.Reveal())
+	}
+	if err := Check(cfg); err != nil {
+		t.Errorf("Check valid integration op:// refs: %v", err)
+	}
+
+	// Integration op:// ref without 1Password configured rejected.
+	cfg, err = Load(source(map[string]string{
+		"HUNTDECK_PROXY": "op://v1/net/proxy",
+	}, nil))
+	if err != nil {
+		t.Fatalf("Load proxy op:// without 1p: %v", err)
+	}
+	if err := Check(cfg); err == nil || !strings.Contains(err.Error(), "HUNTDECK_PROXY") || !strings.Contains(err.Error(), "requires 1Password") {
+		t.Errorf("Check proxy op:// without 1p: got %v", err)
+	}
+
+	// ReadOnly rejects HUNTDECK_PROXY as an op:// ref too.
+	if _, err := Load(source(map[string]string{
+		"HUNTDECK_READ_ONLY": "true",
+		"HUNTDECK_PROXY":     "op://v1/net/proxy",
+	}, nil)); err == nil || !strings.Contains(err.Error(), "HUNTDECK_PROXY") {
+		t.Errorf("ReadOnly + ProxyRef: got %v", err)
+	}
 }
