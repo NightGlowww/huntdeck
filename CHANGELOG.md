@@ -8,6 +8,13 @@ start) stay compatible within a major version.
 
 ## [Unreleased]
 
+## [2.13.1] - 2026-12-23
+
+### Fixed
+
+- **i18n Catalog (`internal/i18n/catalog/zh.json`, SEC-447)**:
+  - Added missing Chinese entries for `Test Credentials`, `username`, and `password` flagged by `TestGoBuiltLabelsAreTranslated` on `programcreds_op.go`.
+
 ## [2.13.0] - 2026-12-23
 
 ### Added
@@ -1161,3 +1168,4 @@ The first public release.
 
 [2.0.2]: https://github.com/NightGlowww/huntdeck/compare/v2.0.1...v2.0.2
 [2.13.0]: https://github.com/NightGlowww/huntdeck/compare/v2.12.0...v2.13.0
+[2.13.1]: https://github.com/NightGlowww/huntdeck/compare/v2.13.0...v2.13.1

@@ -4124,6 +4124,9 @@
     "Scan vault": "扫描保险库",
     "Select at least one binding to apply.": "请至少选择一项要应用的绑定。",
     "This 1Password token does not have write permission for the selected vault. Grant write access on a dedicated vault and try again.": "此 1Password 令牌对所选保险库没有写入权限。请在专用保险库上授予写权限后重试。",
-    "Verify all bindings": "验证全部绑定"
+    "Verify all bindings": "验证全部绑定",
+    "Test Credentials": "测试凭据",
+    "username": "用户名",
+    "password": "密码"
   }
 }
