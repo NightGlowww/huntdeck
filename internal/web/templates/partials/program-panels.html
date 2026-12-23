@@ -43,7 +43,7 @@
    program added by hand shows it only when its notes say something. */}}
 {{define "program-before"}}{{$p := .P}}{{if or .Before .SignalCheck (ne $p.Platform "independent")}}
 <section class="panel before" id="before-test">
-  <div class="panel-head"><h2>{{T "Before you test"}}</h2>{{if and (not .Before) (not .SignalCheck)}}<span class="aside">{{if $p.Requirements.Known}}{{T "No additional rules recorded; check the current policy."}}{{else}}{{T "not checked yet"}}{{end}}</span>{{end}}</div>
+  <div class="panel-head"><h2>{{T "Before you test"}}{{if .Before}}{{template "info-tip" (T "Policy rules are quoted verbatim; other facts come from the platform.")}}{{end}}</h2>{{if and (not .Before) (not .SignalCheck)}}<span class="aside">{{if $p.Requirements.Known}}{{T "No additional rules recorded; check the current policy."}}{{else}}{{T "not checked yet"}}{{end}}</span>{{end}}</div>
   {{with .SignalCheck}}
   <div class="{{if .Meets}}before-signal-ok{{else}}before-signal-warn{{end}}">
     <svg class="i" aria-hidden="true"><use href="#{{if .Meets}}i-check{{else}}i-alert{{end}}"/></svg>
@@ -62,11 +62,10 @@
   {{end}}
   </ul>
   {{end}}
-  {{if .Before}}<p class="panel-foot faint small">{{T "Where the program's policy states a rule it is quoted; the rest comes from what the platform publishes."}}</p>{{end}}
   {{if .AIRules}}<div class="ai-rules">
     <h3 class="ai-head">{{T "A model read these from the same policy"}} <span class="faint small">{{TF "(%s, %s)" .AIModel (.AIAt | ago)}}</span></h3>
     <ul>{{range .AIRules}}<li><b>{{.Title}}</b>{{with .Detail}} <span>{{.}}</span>{{end}}</li>{{end}}</ul>
-    <p class="faint small">{{T "A paraphrase, not a quote: check it against the policy above before relying on it."}}</p>
+    <p class="faint small">{{T "AI summary — verify against the policy."}}</p>
   </div>{{end}}
 
 </section>{{end}}

@@ -3,9 +3,9 @@
   <form class="toolbar match-form" method="get" action="/match">
     <label class="search big grow"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg>
       <input type="search" name="q" value="{{.Query}}" placeholder="app.example.com, 203.0.113.7 {{T "or"}} https://…" aria-label="{{T "Host"}}" autofocus spellcheck="false"></label>
-    <button type="submit">{{T "Check"}}</button>{{if .Query}}
-    <a class="button ghost" href="/match">{{T "Reset"}}</a>{{end}}
-    <span class="muted small">{{T "Is it in scope, and for which programs? The most specific rule wins."}}</span>
+    <button type="submit">{{T "Check scope"}}</button>{{if .Query}}
+    <a class="button ghost" href="/match">{{T "Clear"}}</a>{{end}}
+    {{template "info-tip" (T "Most specific rule wins. Out-of-scope rules override wildcards. Removed entries are checked separately.")}}
   </form>
 </section>
 
@@ -77,7 +77,6 @@
   <div class="empty-state">
     <svg class="i big-i" aria-hidden="true"><use href="#i-search"/></svg>
     <h2>{{T "Check a target against every stored program"}}</h2>
-    <p>{{T "Paste a hostname, wildcard, IP address or URL above to see matching in-scope and out-of-scope rules, subdomains and removed entries."}}</p>
     <div class="match-examples">
       <span class="muted small">{{T "Try an example"}}:</span>
       <a class="chip match-ex" href="/match?q=api.example.com"><code>api.example.com</code></a>
@@ -85,11 +84,6 @@
       <a class="chip match-ex" href="/match?q=203.0.113.7"><code>203.0.113.7</code></a>
       <a class="chip match-ex" href="/match?q=https%3A%2F%2Fapp.example.com%2Flogin"><code>https://app.example.com/login</code></a>
     </div>
-    <ul class="match-tips">
-      <li>{{T "Most specific rule wins"}}</li>
-      <li>{{T "Out-of-scope rules override wildcards"}}</li>
-      <li>{{T "Removed entries are checked separately"}}</li>
-    </ul>
   </div>
 </section>
 {{end}}

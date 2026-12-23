@@ -13,7 +13,7 @@ func TestOnePerProgramExplainsItself(t *testing.T) {
 	e := newTestEnv(t, func(d *Deps) {})
 	_, plain := e.do(e.client(), "GET", "/targets?kind=all", nil, nil)
 	_, one := e.do(e.client(), "GET", "/targets?kind=all&one=1", nil, nil)
-	want := "one row per program: open a row for the rest of its targets"
+	want := "one per program"
 	if !strings.Contains(one, want) {
 		t.Errorf("the filtered view does not explain itself")
 	}

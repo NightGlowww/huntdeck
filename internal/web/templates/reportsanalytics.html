@@ -13,9 +13,9 @@
       <input type="text" name="to" value="{{.To}}" placeholder="{{T "End date"}}" aria-label="{{T "End date"}}" autocomplete="off" inputmode="numeric" maxlength="10">
       <button type="button" class="drp-clear" aria-label="{{T "Clear"}}" title="{{T "Clear"}}"{{if and (not .From) (not .To)}} hidden{{end}}><svg class="i" aria-hidden="true"><use href="#i-close"/></svg></button>
     </div>
-    <button class="button secondary small drp-submit" type="submit">{{T "Show"}}</button>
+    <button class="button secondary small drp-submit" type="submit">{{T "Apply range"}}</button>
   </form>
-  <span class="muted small arange-note">{{T "Reports by when you submitted them, money by when it was awarded"}}{{if .Converted}}{{T ", in US dollars at each payment's award-day rate"}}{{end}} · {{if .RangeLabelKey}}{{T .RangeLabelKey}}{{else}}{{.RangeLabel}}{{end}}</span>
+  <span class="muted small arange-note">{{if .RangeLabelKey}}{{T .RangeLabelKey}}{{else}}{{.RangeLabel}}{{end}}{{if .Converted}} · {{T "USD at award-day rate"}}{{end}}{{template "info-tip" (T "Reports are counted by submission date; earnings by award date (converted to USD on award date when mixed currencies exist).")}}</span>
 </div>
 {{if not .Total}}
 <section class="panel"><div class="empty-state"><svg class="i big-i" aria-hidden="true"><use href="#i-chart"/></svg><p>{{T "No reports yet. Once HuntDeck has read yours (or you've"}} <a class="link" href="/reports/new">{{T "added some"}}</a>{{T "), your numbers show here."}}</p></div></section>
@@ -39,11 +39,11 @@
   <div class="panel-body">{{template "bar-chart" .Outcomes}}</div>
 </section>
 <section class="panel bx" data-box="money" data-place="6 6" data-place-wide="4 4" data-title="{{T "Earned per month"}}">
-  <div class="panel-head"><h2>{{T "Earned per month"}}{{with .Main}} · {{.}}{{end}}</h2><span class="aside">{{T "by the month it was awarded"}}</span></div>
+  <div class="panel-head"><h2>{{T "Earned per month"}}{{with .Main}} · {{.}}{{end}}</h2></div>
   <div class="panel-body">{{if .HasMoney}}{{template "bar-chart" .Money}}{{else}}<div class="empty-state small">{{T "Nothing awarded in this range."}}</div>{{end}}</div>
 </section>
 <section class="panel bx" data-box="cumulative" data-place="0 12" data-place-wide="8 4" data-title="{{T "Earned in all"}}">
-  <div class="panel-head"><h2>{{T "Earned in all"}}{{with .Main}} · {{.}}{{end}}</h2><span class="aside">{{T "over the range"}}{{if gt (len .Earned) 1}}{{T "; other currencies in the tiles"}}{{end}}</span></div>
+  <div class="panel-head"><h2>{{T "Earned in all"}}{{with .Main}} · {{.}}{{end}}</h2></div>
   <div class="panel-body">{{if .HasMoney}}{{template "line-chart" .Cumulative}}{{else}}<div class="empty-state small">{{T "Nothing awarded in this range."}}</div>{{end}}</div>
 </section>
 <section class="panel bx" data-box="severity" data-place="0 6" data-place-wide="0 6" data-title="{{T "By severity"}}">
@@ -56,7 +56,7 @@
   </table></div>
 </section>
 <section class="panel bx" data-box="agreement" data-place="6 6" data-place-wide="6 6" data-title="{{T "Triage and your severity"}}">
-  <div class="panel-head"><h2>{{T "Triage and your severity"}}</h2><span class="aside">{{T "decided reports"}}</span></div>
+  <div class="panel-head"><h2>{{T "Triage and your severity"}}{{template "info-tip" (T "Reports closed as informative count as lowered to None. Bugcrowd priority changes count as changed unless you enter the submitted severity.")}}</h2></div>
   {{with .Agreement}}{{$k := .Total}}<div class="panel-body">
     {{with $.Data.AgreeBar}}<svg class="agree" viewBox="0 0 100 6" preserveAspectRatio="none" role="img" aria-label="{{T "How triage treated your severities"}}">{{range .}}<rect class="{{.Class}}" x="{{.X}}" y="0" width="{{.W}}" height="6"><title>{{TF "%s: %s" (T .LabelKey) (num .Count)}}</title></rect>{{end}}</svg>{{end}}
     <table class="kv">
@@ -67,7 +67,6 @@
       <tr><th title="{{T "Closed as not applicable, out of scope or spam: not a rating, whatever severity it shows"}}"><span class="sw a-na"></span>{{T "Not comparable (NA/OOS)"}}</th><td class="num{{if not .NotRated}} zero{{end}}">{{num .NotRated}}</td><td class="num {{if not .NotRated}}zero{{else}}muted{{end}}">{{$.Data.Share .NotRated $k}}</td></tr>
       {{if .Unknown}}<tr><th title="{{T "No severity submitted, or none rated"}}"><span class="sw a-unrated"></span>{{T "Not comparable (unrated)"}}</th><td class="num">{{num .Unknown}}</td><td class="num muted">{{$.Data.Share .Unknown $k}}</td></tr>{{end}}
     </table>
-    <p class="note">{{T "A report closed as informative counts as lowered to None, whatever severity it still shows."}}{{if .Changed}} {{T "Bugcrowd says triage changed a priority, never from what: those count as changed unless you enter what you submitted."}}{{end}}</p>
   </div>{{end}}
 </section>
 <section class="panel bx" data-box="platforms" data-place="0 12" data-place-wide="0 6" data-title="{{T "Platforms"}}">
@@ -81,7 +80,7 @@
   </table></div>
 </section>
 <section class="panel bx" data-box="times" data-place="0 12" data-place-wide="6 6" data-title="{{T "Your times against the programs'"}}">
-  <div class="panel-head"><h2>{{T "Your times against the programs'"}}</h2><span class="aside">{{T "your average from submission · theirs as the platform publishes it"}}</span></div>
+  <div class="panel-head"><h2>{{T "Your times against the programs'"}}{{template "info-tip" (T "Green is 20%+ faster than the program's published average; red is slower. Published averages cover recent months; yours cover the selected range.")}}</h2></div>
   <div class="table-wrap"><table class="atable times">
     <thead><tr><th class="c-prog">{{T "All programs"}}</th><th class="num">{{T "First response"}}</th><th class="num">{{T "Triage"}}</th><th class="num">{{T "Bounty"}}</th><th class="num">{{T "Resolution"}}</th></tr></thead>
     <tbody>
@@ -93,7 +92,6 @@
         {{template "atime" (list ($.Data.Hours .Yours.Resolution) ($.Data.Published .Theirs.Resolution) ($.Data.Versus .Yours.Resolution .Theirs.Resolution) (T "Resolution"))}}</tr>{{end}}
     </tbody>
   </table></div>
-  <p class="panel-foot">{{T "Green: quicker for you than the program's published average by a fifth or more; red: slower. Programs publish averages over recent months; yours cover the range shown."}}</p>
 </section>
 <section class="panel bx" data-box="programs" data-place="0 12" data-place-wide="0 6" data-title="{{T "Top programs"}}">
   <div class="panel-head"><h2>{{T "Top programs"}}</h2><span class="aside">{{TF "by earnings in %s, then valid reports" (or .Main "—")}}</span></div>
@@ -104,7 +102,7 @@
   </table></div>
 </section>
 <section class="panel bx" data-box="originals" data-place="0 12" data-place-wide="6 6" data-title="{{T "Duplicates and their originals"}}">
-  <div class="panel-head"><h2>{{T "Duplicates and their originals"}}</h2><span class="aside">{{T "the original's severity against the one you submitted"}}</span></div>
+  <div class="panel-head"><h2>{{T "Duplicates and their originals"}}{{template "info-tip" (T "HackerOne reports the original's severity. Bugcrowd compares VRT default priorities where known.")}}</h2></div>
   {{with .Originals}}{{if .All.Duplicates}}<div class="table-wrap"><table class="atable originals">
     <thead><tr><th>{{T "Duplicates"}}</th><th class="num">{{T "All"}}</th><th class="num" title="{{T "The original is rated lower than you submitted yours"}}">{{T "Original lower"}}</th><th class="num" title="{{T "Rated the same as you submitted yours"}}">{{T "Same"}}</th><th class="num" title="{{T "Rated higher than you submitted yours"}}">{{T "Higher"}}</th><th class="num" title="{{T "The original is rated None"}}">{{T "None"}}</th><th class="num" title="{{T "The original is unrated (N/A)"}}">{{T "N/A"}}</th><th class="num" title="{{T "Either severity isn't known: the platform doesn't show the original's, or what you submitted isn't known"}}">{{T "Not known"}}</th><th class="num" title="{{T "Median time between the original's submission and yours"}}">{{T "Behind"}}</th></tr></thead>
     <tbody>
@@ -114,7 +112,6 @@
       {{range .Severities}}<tr><td class="c-orig-lbl">{{if .Key}}<span class="sev {{.Key}}">{{T .Key}}</span>{{else}}<span class="muted">{{T "Not known"}}</span>{{end}}</td>{{template "aorig" ($.Data.OrigRow .)}}</tr>{{end}}
     </tbody>
   </table></div>
-  <p class="panel-foot">{{T "HackerOne shows the original's severity. Bugcrowd doesn't, so it's the default priority of the original's bug type (VRT), which triage moves your report to as it marks it a duplicate (where that varies, the priority triage set on yours); there, what you submitted is the default priority of the VRT entry you chose where that's known, else the severity you submitted as. A duplicate of your own report compares with that report."}}</p>
   {{else}}<div class="empty-state small">{{T "No duplicates in this range."}}</div>{{end}}{{end}}
 </section>
 </div>

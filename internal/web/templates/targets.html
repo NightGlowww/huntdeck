@@ -15,7 +15,7 @@
 <section class="panel ptable">
   <div class="activef">
     <span class="total" role="status" aria-live="polite">{{num .Pager.Total}} {{T (lower (kindLabel .KindParam))}}</span>
-    <span class="what">{{if .Best}}{{TF "best new: in scope, added %s, on programs you can hunt" .AddedText}}{{else if eq .KindParam "root"}}{{T "of in-scope wildcards, domains and URLs: a root domain itself is often not in scope"}}{{else if .Filter.OutOfScope}}{{T "out of scope"}}{{else}}{{T "in scope"}}{{end}}{{if .Filter.OnePerProgram}} · {{T "one row per program: open a row for the rest of its targets"}}{{end}}</span>
+    <span class="what">{{if .Best}}{{TF "best new: in scope, added %s, on programs you can hunt" .AddedText}}{{else if eq .KindParam "root"}}{{T "of in-scope wildcards, domains and URLs: a root domain itself is often not in scope"}}{{else if .Filter.OutOfScope}}{{T "out of scope"}}{{else}}{{T "in scope"}}{{end}}{{if .Filter.OnePerProgram}} · {{T "one per program"}}{{end}}</span>
     {{template "pills" .}}
     <span class="quick">
       <a class="qv{{if eq .Filter.Order "new"}} on{{end}}" href="{{.SortURL ""}}" title="{{T "Most recently added first; ones without a date last"}}"{{if eq .Filter.Order "new"}} aria-current="true"{{end}}>{{T "Newest"}}</a>
@@ -54,8 +54,7 @@
   </div>
   {{template "pager" .Pager}}
   <div class="selbar" data-selbar hidden><span data-selcount role="status" aria-live="polite"></span>
-    <button type="button" class="button secondary small" data-copy-list="#targets-list" data-checked><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span class="label">{{T "Copy selected"}}</span></button>
-    <span class="grow"></span><span class="muted small">{{T "The ticks copy as plain text, one per line."}}</span></div>
+    <button type="button" class="button secondary small" data-copy-list="#targets-list" data-checked><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span class="label">{{T "Copy selected"}}</span></button></div>
 {{else if .Pager.Beyond}}
   {{template "past-end" .Pager}}
 {{else}}

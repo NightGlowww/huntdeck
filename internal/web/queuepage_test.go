@@ -505,7 +505,6 @@ func TestQueueAndDashboardRenderTagsAndEvidence(t *testing.T) {
 		t.Fatalf("GET /: %d", res.StatusCode)
 	}
 	for _, want := range []string{
-		`Top targets to start today, one per program`,
 		`Open full queue`,
 		`class="qs-prog"`,
 		`class="qkind"`,
@@ -529,7 +528,6 @@ func TestQueueAndDashboardRenderTagsAndEvidence(t *testing.T) {
 		t.Fatalf("GET / (zh): %d", res.StatusCode)
 	}
 	for _, want := range []string{
-		`今日最值得先挖的目标，每个项目精选 1 个`,
 		`打开完整队列`,
 		`class="qtags"`,
 		`class="qtag `,
@@ -550,8 +548,6 @@ func TestQueueAndDashboardRenderTagsAndEvidence(t *testing.T) {
 		t.Fatalf("GET /queue: %d", res.StatusCode)
 	}
 	for _, want := range []string{
-		`Today&#39;s hunt list`,
-		`Start with the targets most worth your attention today.`,
 		`Curated mode`,
 		`View all targets`,
 		`Ranking overview`,
@@ -562,7 +558,8 @@ func TestQueueAndDashboardRenderTagsAndEvidence(t *testing.T) {
 		`class="qkind"`,
 		`class="qtags"`,
 		`class="qtag `,
-		`Missing disclosure counts do not imply low competition`,
+		`data-info-tip`,
+		`missing disclosure counts do not imply low competition`,
 	} {
 		if !strings.Contains(queueEN, want) {
 			t.Errorf("EN /queue missing %q", want)
@@ -585,7 +582,7 @@ func TestQueueAndDashboardRenderTagsAndEvidence(t *testing.T) {
 		`结果验证`,
 		`class="qtags"`,
 		`class="qtag `,
-		`缺少披露记录不代表竞争少`,
+		`披露数量缺失不代表竞争度低`,
 	} {
 		if !strings.Contains(queueZH, want) {
 			t.Errorf("ZH /queue missing %q", want)

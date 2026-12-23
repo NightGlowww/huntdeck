@@ -36,8 +36,8 @@
 {{template "configuration-apply" .Restart}}
 {{if .KeyUnavailable}}<p class="flash err">{{T "Saved configuration storage is unavailable. Restore the data backup before changing these settings."}} <button type="button" class="linkish" data-config-reload>{{T "Reload settings"}}</button></p>{{else if .Unreadable}}<p class="flash err">{{T "Some connections need to be configured again because their saved credentials could not be read. Open the marked fields below to reconnect them."}}</p>{{end}}
 {{if eq .Tab "accounts"}}<section class="integration-status-strip account-status" aria-label="{{T "Connection settings"}}">
-  <div class="stat-total"><span class="status-top"><span class="status-label">{{T "Connections and services"}}</span><svg class="i status-icon" aria-hidden="true"><use href="#i-layers"/></svg></span><div class="status-val"><b>{{.Total}}</b><span class="status-hint">{{T "available to configure"}}</span></div></div>
-  <div class="stat-ok"><span class="status-top"><span class="status-label">{{T "Configured"}}</span><svg class="i status-icon" aria-hidden="true"><use href="#i-check"/></svg></span><div class="status-val"><b>{{.Configured}}</b><span class="status-hint">{{T "saved connection details"}}</span></div></div>
+  <div class="stat-total"><span class="status-top"><span class="status-label">{{T "Connections and services"}}</span><svg class="i status-icon" aria-hidden="true"><use href="#i-layers"/></svg></span><div class="status-val"><b>{{.Total}}</b></div></div>
+  <div class="stat-ok"><span class="status-top"><span class="status-label">{{T "Configured"}}</span><svg class="i status-icon" aria-hidden="true"><use href="#i-check"/></svg></span><div class="status-val"><b>{{.Configured}}</b></div></div>
   <div class="{{if .Attention}}stat-warn{{else}}stat-clear{{end}}"><span class="status-top"><span class="status-label">{{T "Needs attention"}}</span><svg class="i status-icon" aria-hidden="true"><use href="#i-alert"/></svg></span><div class="status-val"><b>{{.Attention}}</b><span class="status-hint">{{if .Attention}}{{T "review the marked connections below"}}{{else}}{{T "No connection problems reported"}}{{end}}</span></div></div>
 </section>{{end}}
 {{if or (eq .Tab "accounts") (eq .Tab "application")}}<div class="acct-workbench" data-acct-workbench>
@@ -56,8 +56,7 @@
   <div class="acct-signin signins" data-config-signin{{if not .SignIn}} hidden{{end}}>{{range .SignIn}}{{template "signin" .}}{{end}}</div>
   {{if eq .Key "huntmail"}}<div class="acct-signin small">{{with .MailStatus}}{{if .OK}}<span class="chip ok">{{T "connected"}}</span>{{with .Version}} HuntMail {{.}} ·{{end}} {{num .Messages}} {{if eq .Messages 1}}{{T "message"}}{{else}}{{T "messages"}}{{end}}{{else}}<span class="chip failed">{{T "Needs attention"}}</span> {{T "Review the inbox address and API key, then try again."}}{{end}}{{else}}<span class="muted">{{T "Connect your HuntMail inbox to read mail in HuntDeck."}}</span>{{end}}</div>{{end}}
   {{if eq .Key "sources"}}<div class="acct-intro">
-    <p class="acct-intro-text">{{T "Poll platforms HuntDeck has no built-in client for by pointing to a JSON feed (an HTTP(S) URL or a container file path such as /data/sources/acme.json). Programs and scope flow into Changes, Targets and HuntQueue like any built-in platform."}}</p>
-    <p class="acct-intro-alt muted small">{{T "Only maintaining a few programs by hand?"}} <a class="link" href="/programs/independent/new">{{T "Add a program manually"}}</a></p>
+    <p class="acct-intro-alt muted small">{{T "Poll custom JSON feeds."}} {{template "info-tip" (T "Point to an HTTP(S) URL or a container file path such as /data/sources/acme.json. Programs and scope flow into Changes, Targets and HuntQueue.")}} <a class="link" href="/programs/independent/new">{{T "Add a program manually"}}</a></p>
   </div>{{end}}
   <form method="post" action="/settings/accounts" class="acct-form" id="config-{{.Key}}" autocomplete="off" data-config-form{{if $.KeyUnavailable}} data-config-locked{{end}}>
     <fieldset class="acct-fields"{{if $.KeyUnavailable}} disabled{{end}}>
@@ -99,7 +98,7 @@
       <div class="acct-notes-actions">
         <button type="button" class="small" data-acct-notes-save>{{T "Save notes"}}</button>
         <button type="button" class="secondary small" data-acct-notes-copy data-label-idle="{{T "Copy"}}" data-label-copied="{{T "Copied"}}">{{T "Copy"}}</button>
-        <button type="button" class="ghost small" data-acct-notes-clear>{{T "Clear"}}</button>
+        <button type="button" class="ghost small" data-acct-notes-clear>{{T "Clear notes"}}</button>
         <span class="acct-notes-status muted small" data-acct-notes-status role="status" aria-live="polite" data-msg-loading="{{T "Loading encrypted notes…"}}" data-msg-saving="{{T "Saving…"}}" data-msg-saved="{{T "Encrypted and saved."}}" data-msg-cleared="{{T "Cleared."}}" data-msg-error="{{T "Could not update notes."}}"></span>
       </div>
     </div>
@@ -110,7 +109,6 @@
 {{end}}
 </div>
 {{if or (eq .Tab "accounts") (eq .Tab "application")}}</div>{{end}}
-<p class="acct-foot muted small">{{T "Sensitive information is encrypted and will not be shown again. Leave a saved secret blank to keep it, enter a new value to replace it, or mark it for removal and save."}}</p>
 <script src="{{static "restart.js"}}" defer></script>
 <script src="{{static "otp.js"}}" defer></script>
 <script src="{{static "totp-tools.js"}}" defer></script>

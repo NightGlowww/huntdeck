@@ -1,13 +1,13 @@
 {{define "topbar-title"}}<nav class="trail" aria-label="{{T "Back to"}}"><a href="/system">{{T "System"}}</a><span class="sep">/</span><span class="here">{{T .Title}}</span></nav>{{end}}
 
 {{define "content"}}{{with .Data}}
-<header class="page-workbench-head"><div><span class="workbench-kicker">{{T "System"}}</span><h1>{{T "Logs"}}</h1><p>{{T "Live runtime logs, login traces, proxy errors and poll events."}}</p></div><a class="button secondary small" href="/system">{{T "System workbench"}}</a></header>
+<header class="page-workbench-head"><div><h1>{{T "Logs"}}</h1></div><a class="button secondary small" href="/system">{{T "System workbench"}}</a></header>
 
 <section class="integration-status-strip logs-status" aria-label="{{T "Log summary"}}" data-logs-summary>
-  <div><span class="status-label">{{T "Total records"}}</span><b data-log-count="total">{{.Counts.Total}}</b><span class="status-hint">{{T "in memory (secrets redacted)"}}</span></div>
-  <div><span class="status-label">{{T "Errors"}}</span><b data-log-count="error">{{.Counts.Error}}</b><span class="status-hint">{{T "failed requests or logins"}}</span></div>
-  <div><span class="status-label">{{T "Warnings"}}</span><b data-log-count="warn">{{.Counts.Warn}}</b><span class="status-hint">{{T "retries or degraded states"}}</span></div>
-  <div><span class="status-label">{{T "Info"}}</span><b data-log-count="info">{{.Counts.Info}}</b><span class="status-hint">{{T "polls, logins and startup"}}</span></div>
+  <div><span class="status-label">{{T "Total records"}}{{template "info-tip" (T "Stored in memory only; secrets are redacted.")}}</span><b data-log-count="total">{{.Counts.Total}}</b></div>
+  <div><span class="status-label">{{T "Errors"}}</span><b data-log-count="error">{{.Counts.Error}}</b></div>
+  <div><span class="status-label">{{T "Warnings"}}</span><b data-log-count="warn">{{.Counts.Warn}}</b></div>
+  <div><span class="status-label">{{T "Info"}}</span><b data-log-count="info">{{.Counts.Info}}</b></div>
 </section>
 
 <section class="panel" id="runtime-logs" data-logs-root data-level="{{.Level}}" data-query="{{.Query}}" data-head="{{.Head}}" data-empty-text="{{T "No log entries match the current filter."}}">
@@ -15,9 +15,9 @@
     <h2>{{T "Runtime log stream"}}</h2>
     <div class="logs-actions">
       <label class="toggle toggle-sm logs-auto"><input type="checkbox" data-logs-auto checked><span>{{T "Auto-refresh"}}</span></label>
-      <a class="button secondary small{{if eq .Counts.Total 0}} disabled{{end}}" href="{{.ExportURL}}" download="huntdeck.log" data-no-pjax data-logs-export{{if eq .Counts.Total 0}} aria-disabled="true" tabindex="-1"{{end}}>{{T "Export"}}</a>
+      <a class="button secondary small{{if eq .Counts.Total 0}} disabled{{end}}" href="{{.ExportURL}}" download="huntdeck.log" data-no-pjax data-logs-export{{if eq .Counts.Total 0}} aria-disabled="true" tabindex="-1"{{end}}>{{T "Export logs"}}</a>
       <form method="post" action="{{.ClearURL}}" data-busy="{{T "Clearing…"}}">
-        <button type="submit" class="button secondary small" data-logs-clear{{if eq .Counts.Total 0}} disabled{{end}} data-confirm="{{T "Clear all runtime log entries from memory?"}}">{{T "Clear"}}</button>
+        <button type="submit" class="button secondary small" data-logs-clear{{if eq .Counts.Total 0}} disabled{{end}} data-confirm="{{T "Clear all runtime log entries from memory?"}}">{{T "Clear logs"}}</button>
       </form>
     </div>
   </div>
@@ -31,7 +31,7 @@
     <form class="logs-search" method="get" action="/logs">
       {{if ne .Level "all"}}<input type="hidden" name="level" value="{{.Level}}">{{end}}
       <input type="search" name="q" value="{{.Query}}" placeholder="{{T "Filter logs: vulbox, yeswehack, EOF, proxy…"}}" aria-label="{{T "Search"}}">
-      <button type="submit" class="button small">{{T "Search"}}</button>
+      <button type="submit" class="button small">{{T "Filter logs"}}</button>
       {{if .Query}}<a class="button ghost small logs-clear-search" href="/logs{{if ne .Level "all"}}?level={{urlquery .Level}}{{end}}" title="{{T "Clear search"}}"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg><span>{{T "Clear search"}}</span></a>{{end}}
     </form>
   </div>

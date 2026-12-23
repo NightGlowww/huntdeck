@@ -55,8 +55,8 @@
     <li><span class="tchart flat"><svg viewBox="0 0 20 10" aria-hidden="true"><path class="line rest" d="M1 7 L19 3"/></svg></span> {{T "This month so far"}}</li>
     <li><span class="zero">—</span> {{T "The platform doesn't share this"}}</li>
     <li><b>≈</b> {{T "Estimated, at least in part"}}</li>
+    <li><a class="link" href="/methodology#stats">{{T "Methodology"}}</a>{{template "info-tip" (T "Days to resolve is green when quicker. Monthly lines compare the last 3 months against the 3 before; 90-day totals compare today against 90 days earlier.")}}</li>
   </ul>
-  <p>{{T "Days to resolve is green when it gets quicker. Monthly numbers compare their last three months with the three before; open programs and assets, this month with a year ago; 90-day totals, today with 90 days earlier. Lines start with the first day or month HuntDeck has, so some are short. Hover a line for each point, and see"}} <a class="link" href="/methodology#stats">{{T "Methodology"}}</a> {{T "for where each number comes from and how the estimates are made."}}</p>
 </div>{{end}}
 
 {{define "ov-swatch"}}<span class="tchart {{.}}"><svg viewBox="0 0 20 10" aria-hidden="true"><path class="line" d="M1 {{if eq . "bad"}}3 L19 7{{else if eq . "good"}}7 L19 3{{else}}5 L19 5{{end}}"/></svg></span>{{end}}

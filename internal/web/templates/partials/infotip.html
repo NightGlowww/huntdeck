@@ -1,0 +1,2 @@
+{{/* On-demand info icon with pointer-, keyboard- and touch-accessible tooltip. */}}
+{{define "info-tip"}}<span class="info-tip"><button type="button" class="info-tip-btn" data-info-tip aria-expanded="false" aria-label="{{T "More information"}}" title="{{.}}"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg></button><span class="info-tip-pop" role="tooltip" hidden>{{.}}</span></span>{{end}}

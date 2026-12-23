@@ -223,6 +223,13 @@
     for (const el of document.querySelectorAll(".drp-pop, .focus-tip")) {
       el.remove();
     }
+    for (const pop of document.querySelectorAll(".info-tip-pop:not([hidden])")) {
+      pop.hidden = true;
+    }
+    for (const btn of document.querySelectorAll('[data-info-tip][aria-expanded="true"]')) {
+      btn.setAttribute("aria-expanded", "false");
+      btn.removeAttribute("aria-describedby");
+    }
   }
 
   function safeMount(fn, root, signal) {

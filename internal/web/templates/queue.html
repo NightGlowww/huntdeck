@@ -4,9 +4,7 @@
 <div class="queue-lead">
   <div class="queue-hero">
     <div class="queue-hero-copy">
-      <span class="queue-hero-eyebrow">{{T "Today's hunt list"}}</span>
-      <h1 class="queue-hero-title">{{T "Hunt queue"}}</h1>
-      <p class="lead">{{T "Start with the targets most worth your attention today."}}</p>
+      <div class="queue-hero-title-row"><h1 class="queue-hero-title">{{T "Hunt queue"}}</h1>{{template "info-tip" (T "Known currencies use approximate USD conversion for ranking; missing disclosure counts do not imply low competition.")}}</div>
     </div>
     <div class="queue-hero-meta">
       {{if .DefaultDiverse}}<span class="queue-hero-badge">{{T "Curated shortlist"}}</span>{{end}}
@@ -27,7 +25,7 @@
 </div>
 {{if .DefaultDiverse}}
 <div class="queue-mode-banner" role="status">
-  <div class="queue-mode-copy"><span class="queue-mode-icon"><svg class="i" aria-hidden="true"><use href="#i-compass"/></svg></span><div><strong>{{T "Curated mode"}}</strong><span>{{T "Show one top target per program to keep the first screen diverse."}}</span></div></div>
+  <div class="queue-mode-copy"><span class="queue-mode-icon"><svg class="i" aria-hidden="true"><use href="#i-compass"/></svg></span><div><strong>{{T "Curated mode"}}</strong>{{template "info-tip" (T "One top target per program.")}}</div></div>
   <a class="link queue-mode-all" href="/queue?one=0">{{T "View all targets"}}<svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
 </div>
 {{end}}
@@ -91,7 +89,7 @@
 {{else}}
 {{if .IgnoredWindow}}<p class="board-status warn">{{TF "The window %s was ignored: say a number of days, like 7d." .IgnoredWindow}}</p>{{end}}
 {{if .BelowFloorUnknown}}<p class="board-status muted">{{T "How many targets the floor left out could not be read."}}</p>{{else if .BelowFloor}}<p class="board-status muted">{{TF "Another %s target(s) scored under the floor and are not listed." (num .BelowFloor)}}</p>{{end}}
-<p class="board-status">{{T "Built"}} <span data-ago data-at="{{iso .ComputedAt}}">{{ago .ComputedAt}}</span> · {{T "Known currencies use a fixed approximate conversion for ranking. Unknown currencies and missing payout evidence are not treated as dollars."}} · {{T "Missing disclosure counts do not imply low competition; check each program's disclosure history."}}{{if .Stale}} · <span class="warn">{{T "older than expected: is HuntDeck still running?"}}</span>{{end}}</p>
+{{if .Stale}}<p class="board-status warn">{{T "Queue is older than expected: is HuntDeck still running?"}}</p>{{end}}
 
 {{with .Filter.Program}}<div class="note-bar decision-selection queue-selection"><span>{{T "Selected program"}}: <code>{{.}}</code></span><a class="link" href="{{$.Data.ProgramClearURL}}">{{T "Clear program selection"}}</a></div>{{end}}
 {{if .Chips}}
@@ -144,7 +142,7 @@
   {{end}}
 </section>
 
-{{if not .Gated}}<p class="board-status muted small">{{if .GatedUnknown}}{{T "How many targets are blocked could not be read just now."}}{{else}}{{T "No known blockers are listed for this selection. Entry requirements and current program rules still need review."}}{{end}}</p>{{end}}
+{{if .GatedUnknown}}<p class="board-status muted small">{{T "How many targets are blocked could not be read just now."}}</p>{{end}}
 {{if .Gated}}
 <section class="panel queue-panel">
   <div class="panel-head"><h2>{{T "Blocked"}}</h2><span class="sub">{{if .GatedUnknown}}{{T "Blocked count unavailable"}}{{else}}{{TF "%d cannot be started today, showing %d" .GatedTotal (len .Gated)}}{{end}}{{range .GatedBy}} · <span class="chip" title="{{T "blocked by this gate"}}">{{T (printf "gate %s" .Gate)}} {{num .Count}}</span>{{end}}</span></div>

@@ -34,7 +34,7 @@ func TestEarningsInUSD(t *testing.T) {
 			}
 			c := e.client()
 			_, body := e.do(c, "GET", "/reports/analytics", nil, nil)
-			if got := strings.Contains(body, "in US dollars at each payment"); got != on {
+			if got := strings.Contains(body, "USD at award-day rate"); got != on {
 				t.Errorf("analytics says converted: %v", got)
 			}
 			if got := strings.Contains(body, "€1,000") || strings.Contains(body, "€1k"); got == on {

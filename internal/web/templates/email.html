@@ -13,12 +13,9 @@
 <section class="panel">
   <div class="panel-head"><h2 class="nocaps">{{T "Set up HuntMail"}}</h2><span class="aside">{{T "not set up"}}</span></div>
   <div class="panel-body mail-intro">
-    <p>{{T "Email shows your"}} <a class="link" href="https://github.com/mdpsec/huntmail" target="_blank" rel="noopener noreferrer">HuntMail</a> {{T "inbox: a catch-all on a spare domain of yours that runs on your own Cloudflare account (the free plan is enough). Every address on the domain works, so each signup can have its own."}}</p>
-    <p>{{T "Once it's set up, each program gets an"}} <b>{{T "Email"}}</b> {{T "tab: make an address for it in one click, and its mail lists there and here, with the codes and links ready to copy."}}</p>
-    {{if .CanSetUp}}<p>{{T "HuntDeck sets it up for you: all it needs is a domain on Cloudflare and an API token."}}</p>
-    <p class="mail-intro-acts"><a class="button small" href="/email/setup#msetup-form">{{T "Set up HuntMail"}}</a></p>
-    <p class="muted small">{{T "Already running HuntMail? Enter its address and API key in"}} <a class="link" href="/email/setup">{{T "HuntMail › Setup"}}</a>{{T "."}}</p>
-    {{else}}<p>{{T "Set HuntMail up with its own setup, then enter the address and API key it printed in"}} <a class="link" href="/email/setup">{{T "HuntMail › Setup"}}</a>{{T "."}}</p>{{end}}
+    <p>{{T "Connect"}} <a class="link" href="https://github.com/mdpsec/huntmail" target="_blank" rel="noopener noreferrer">HuntMail</a> {{T "to read catch-all mail inside HuntDeck."}}</p>
+    {{if .CanSetUp}}<p class="mail-intro-acts"><a class="button small" href="/email/setup#msetup-form">{{T "Set up HuntMail"}}</a> <a class="link" href="/email/setup">{{T "Enter existing credentials"}}</a></p>
+    {{else}}<p class="mail-intro-acts"><a class="button small" href="/email/setup">{{T "Enter existing credentials"}}</a></p>{{end}}
   </div>
 </section>
 {{else}}
@@ -37,9 +34,10 @@
     {{with .To}}<input type="hidden" name="to" value="{{.}}">{{end}}
     {{if ne .Size 30}}<input type="hidden" name="n" value="{{.Size}}">{{end}}
     {{with .NL}}<input type="hidden" name="nl" value="{{.}}">{{end}}
-    <button type="submit" class="small">{{T "Show"}}</button>
+    <button type="submit" class="small">{{T "Filter mail"}}</button>
     {{with .To}}<a class="pill" href="{{$.Data.FilterOn "to" ""}}" title="{{T "Show every address"}}">{{TF "to %s" .}} <span aria-hidden="true">×</span></a>{{end}}
-    <span class="what">{{T "newest first"}}{{with .Total}} · {{num .}} {{if eq $.Data.NL "only"}}{{if eq . 1}}{{T "newsletter"}}{{else}}{{T "newsletters"}}{{end}}{{else}}{{if eq . 1}}{{T "message"}}{{else}}{{T "messages"}}{{end}}{{end}}{{end}}</span>
+    {{with .Total}}<span class="what">{{num .}} {{if eq $.Data.NL "only"}}{{if eq . 1}}{{T "newsletter"}}{{else}}{{T "newsletters"}}{{end}}{{else}}{{if eq . 1}}{{T "message"}}{{else}}{{T "messages"}}{{end}}{{end}}</span>{{end}}
+    {{template "info-tip" (T "Mail is rendered as plain text. Open a message to view links or the original HuntMail view.")}}
     <a class="button secondary small mrefresh" href="{{.Here}}" title="{{T "Ask HuntMail for new mail: the page doesn't check by itself, so it costs nothing until you do"}}"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg> {{T "Refresh"}}</a>
   </form>
   {{with .Problem}}<div class="empty-state small err" role="alert"><svg class="i big-i" aria-hidden="true"><use href="#i-alert"/></svg><p>{{.}}</p></div>{{end}}
@@ -57,7 +55,6 @@
 </section>
 <aside class="mpane" data-mail-pane aria-label="{{T "The message"}}" aria-live="polite">{{template "mail-pane" .Open}}</aside>
 </div>
-<p class="mail-foot muted small">{{T "Mail is shown as text: anyone can send to your domain and write anything. Open a message for its links and HuntMail's own view."}}</p>
 <script src="{{static "mailpane.js"}}" defer></script>
 {{end}}
 {{end}}{{end}}

@@ -1,17 +1,15 @@
 {{define "topbar-title"}}<nav class="trail" aria-label="{{T "Back to"}}"><a href="/integrations">{{T "Integrations"}}</a><span class="sep">/</span><span class="here">{{T .Title}}</span></nav>{{end}}
 {{define "content"}}{{with .Data}}
-<header class="page-workbench-head"><div><span class="workbench-kicker">{{T "Integrations"}}</span><h1>{{T "POJIA"}}</h1><p>{{T "Search disclosed reports and discovery paths."}}</p></div><a class="button secondary small" href="/integrations">{{T "Integrations workbench"}}</a></header>
+<header class="page-workbench-head"><div><h1>{{T "POJIA"}}</h1></div><a class="button secondary small" href="/integrations">{{T "Integrations workbench"}}</a></header>
 {{if .Off}}
 <section class="panel integration-empty">
   <div class="panel-head"><h2>{{T "Research index"}}</h2><span class="aside">{{T "not configured"}}</span></div>
   <div class="panel-body">
-    <div class="integration-empty-hero"><span class="workbench-icon"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg></span><div><h3>{{T "Connect POJIA to search disclosed reports"}}</h3><p>{{T "Use discovery paths, payloads, CVEs and similar reports as a research workspace."}}</p></div></div>
-    <div class="integration-empty-grid"><div><b>{{T "Search"}}</b><span>{{T "keywords, CVEs and programs"}}</span></div><div><b>{{T "Explore"}}</b><span>{{T "classes and payloads"}}</span></div><div><b>{{T "Review"}}</b><span>{{T "report detail and fixes"}}</span></div></div>
+    <div class="integration-empty-hero"><span class="workbench-icon"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg></span><div><h3>{{T "Connect POJIA to search disclosed reports"}}</h3></div></div>
     <p><a class="button small" href="/settings?tab=accounts#acct-pojia">{{T "Configure POJIA"}}</a></p>
   </div>
 </section>
 {{else}}
-<p class="lead">{{T "Search how bugs were actually found: disclosed reports with their discovery paths, payloads and fixes, from POJIA's index."}}</p>
 
 <section class="panel">
   <div class="panel-head"><h2>{{T "Search reports"}}</h2></div>
@@ -20,8 +18,8 @@
       <input type="text" name="q" value="{{.Query}}" placeholder="{{T "keywords, a CVE id, or #report id"}}" aria-label="{{T "keywords, a CVE id, or #report id"}}">
       <input type="text" name="class" value="{{.Class}}" placeholder="{{T "class, e.g. xss, sqli, ssrf"}}" aria-label="{{T "class, e.g. xss, sqli, ssrf"}}">
       <input type="text" name="program" value="{{.Program}}" placeholder="{{T "program handle"}}" aria-label="{{T "program handle"}}">
-      <button type="submit">{{T "Search"}}</button>{{if or .Query .Class .Program .Similar .CVE}}
-      <a class="button ghost" href="/pojia">{{T "Reset"}}</a>{{end}}
+      <button type="submit">{{T "Search reports"}}</button>{{if or .Query .Class .Program .Similar .CVE}}
+      <a class="button ghost" href="/pojia">{{T "Clear filters"}}</a>{{end}}
     </form>
     <form method="get" action="/pojia" class="pojia-search">
       <input type="text" name="similar" value="{{.Similar}}" placeholder="{{T "or describe a feature: historically similar reports come back"}}" aria-label="{{T "or describe a feature: historically similar reports come back"}}">
@@ -37,7 +35,7 @@
 
 {{if .SimilarAnswer}}
 <section class="panel">
-  <div class="panel-head"><h2>{{T "Similar reports"}}</h2><span class="aside">{{T "described features, matched to history"}}</span></div>
+  <div class="panel-head"><h2>{{T "Similar reports"}}</h2></div>
   <div class="panel-body">{{if .SimilarRows}}<ul class="pojia-results">{{range .SimilarRows}}<li><span class="chip sev {{.Severity}}">{{T .Severity}}</span> <a class="link" href="/pojia/report?id={{.ID}}">{{.Title}}</a> <span class="muted small">{{.Program}} · {{.Class}}</span>{{if .URL}} <a class="muted small pojia-ext" href="{{.URL}}" target="_blank" rel="noopener noreferrer" aria-label="{{T "Open on the platform"}}" title="{{T "Open on the platform"}}"><svg class="i" aria-hidden="true"><use href="#i-external"/></svg></a>{{end}}</li>{{end}}</ul>{{else}}<pre class="pojia-answer">{{pojiaLinks .SimilarAnswer}}</pre>{{end}}</div>
 </section>
 {{end}}
@@ -50,7 +48,7 @@
 {{end}}
 
 <section class="panel">
-  <div class="panel-head"><h2>{{T "Vulnerability classes"}}</h2><span class="aside">{{T "click one to search it"}}</span></div>
+  <div class="panel-head"><h2>{{T "Vulnerability classes"}}</h2></div>
   <div class="panel-body">
     {{if .ClassEntries}}<div class="pojia-grid pojia-classes-grid">{{range .ClassEntries}}<a class="pojia-chip" href="/pojia?class={{.Key}}"><b>{{.Key}}</b><span class="count">{{num .Count}}</span><span class="lbl" title="{{.Label}}">{{beforeParen .Label}}</span></a>{{end}}</div>
     {{else if .Classes}}<pre class="pojia-answer pojia-classes">{{pojiaClasses .Classes}}</pre>{{else}}<div class="empty-state small">{{T "POJIA could not be reached; try again in a moment."}}</div>{{end}}

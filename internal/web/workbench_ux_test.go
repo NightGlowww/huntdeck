@@ -85,27 +85,25 @@ func TestWorkbenchUX(t *testing.T) {
 		}
 	})
 
-	t.Run("27-mcp.css does not truncate llm-hero description", func(t *testing.T) {
-		cssBytes, err := os.ReadFile("static/css/27-mcp.css")
-		if err != nil {
-			t.Fatal(err)
+	t.Run("llm hero uses streamlined heading and on-demand info-tip", func(t *testing.T) {
+		e := newTestEnv(t)
+		res, body := e.do(e.client(), http.MethodGet, "/llm", nil, nil)
+		if res.StatusCode != http.StatusOK {
+			t.Fatalf("/llm: status %d", res.StatusCode)
 		}
-		rules := parseCSS(string(cssBytes), "27-mcp.css")
-		found := false
-		for _, r := range rules {
-			if r.sel != ".llm-hero p" {
-				continue
-			}
-			found = true
-			if r.props["text-overflow"] == "ellipsis" || r.props["white-space"] == "nowrap" {
-				t.Errorf(".llm-hero p still truncates with %v", r.props)
-			}
-			if r.media == "" && r.props["max-width"] != "72ch" {
-				t.Errorf(".llm-hero p max-width = %q, want 72ch", r.props["max-width"])
-			}
+		_, afterHero, ok := strings.Cut(body, `<header class="llm-hero">`)
+		if !ok {
+			t.Fatal("/llm: missing .llm-hero")
 		}
-		if !found {
-			t.Fatal("missing .llm-hero p rule in 27-mcp.css")
+		hero, _, ok := strings.Cut(afterHero, `</header>`)
+		if !ok {
+			t.Fatal("/llm: unclosed .llm-hero")
+		}
+		if !strings.Contains(hero, `data-info-tip`) {
+			t.Error("/llm hero is missing on-demand info-tip")
+		}
+		if strings.Contains(hero, `llm-eyebrow`) {
+			t.Error("/llm hero still renders redundant .llm-eyebrow kicker")
 		}
 	})
 
@@ -208,7 +206,7 @@ func TestWorkbenchUX(t *testing.T) {
 		}
 
 		_, llmBody := e.do(c, http.MethodGet, "/llm", nil, nil)
-		for _, want := range []string{`class="llm-title-row"`, `class="panel-body llm-usage"`} {
+		for _, want := range []string{`class="llm-title-row"`, `data-info-tip`, `href="/settings"`} {
 			if !strings.Contains(llmBody, want) {
 				t.Errorf("/llm missing %q", want)
 			}

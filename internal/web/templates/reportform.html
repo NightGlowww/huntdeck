@@ -4,7 +4,7 @@
 <h1 class="m-heading">{{T .Heading}}</h1>
 <form method="post" action="{{.Action}}" class="channel-form own-form" data-busy="{{T "Saving…"}}">
   <section class="panel">
-    <div class="panel-head"><h2>{{T "Report"}}</h2><span class="aside">{{if .Manual}}{{T "one HuntDeck can't read from a platform; it counts in Analytics like the others"}}{{else}}{{T "what you change here stays as you set it: syncs won't overwrite it"}}{{end}}</span></div>
+    <div class="panel-head"><h2>{{T "Report"}}{{if .Manual}}{{template "info-tip" (T "Manual reports count in Analytics alongside synced reports.")}}{{else}}{{template "info-tip" (T "Changes saved here are preserved across syncs.")}}{{end}}</h2></div>
     <div class="panel-body profile-form rform-fields">
       <label class="wide"><span>{{T "Title"}}</span><input type="text" name="title" value="{{.Title}}" maxlength="500" required></label>
       {{if .Manual}}<label><span>{{T "Platform"}}</span><select name="platform">{{range .Platforms}}<option value="{{.}}"{{if eq . $.Data.Platform}} selected{{end}}>{{if eq . "other"}}{{T "Other"}}{{else}}{{platformLabel .}}{{end}}</option>{{end}}</select></label>{{end}}
@@ -18,12 +18,12 @@
       <label><span>{{T "State"}}</span><select name="state">{{range .States}}<option value="{{.Key}}"{{if eq .Key $.Data.State}} selected{{end}}>{{T .Label}}</option>{{end}}</select></label>
       <label><span>{{T "Submitted"}}</span><input type="date" name="submitted" value="{{.Submitted}}" required></label>
       {{if .Manual}}<label><span>{{T "Closed"}}</span><input type="date" name="closed" value="{{.Closed}}" title="{{T "The closing date should be a date on or after the submission."}}"></label>{{end}}
-      <label><span>{{T "Submitted as"}}</span><select name="submitted_severity"><option value="">{{T "Not known"}}</option>{{range .Severities}}<option value="{{.Key}}"{{if eq .Key $.Data.SubmittedSeverity}} selected{{end}}>{{T .Label}}</option>{{end}}</select><span class="muted small">{{T "The severity you submitted it as"}}</span></label>
+      <label><span>{{T "Submitted as"}}</span><select name="submitted_severity"><option value="">{{T "Not known"}}</option>{{range .Severities}}<option value="{{.Key}}"{{if eq .Key $.Data.SubmittedSeverity}} selected{{end}}>{{T .Label}}</option>{{end}}</select></label>
       <label><span>{{T "Severity now"}}</span><select name="severity"><option value="">{{T "Unrated"}}</option>{{range .Severities}}<option value="{{.Key}}"{{if eq .Key $.Data.Severity}} selected{{end}}>{{T .Label}}</option>{{end}}</select></label>
     </div>
   </section>
   <section class="panel">
-    <div class="panel-head"><h2>{{T "Earned"}}</h2><span class="aside">{{if .Manual}}{{T "in the currency paid; leave an amount blank to skip the row"}}{{else}}{{T "payments the platform doesn't show, such as a make-it-right payment, in the currency paid; syncs keep them"}}{{end}}</span></div>
+    <div class="panel-head"><h2>{{T "Earned"}}{{if .Manual}}{{template "info-tip" (T "Enter amounts in the currency paid; blank rows are skipped.")}}{{else}}{{template "info-tip" (T "Extra payments not shown by the platform. Preserved across syncs.")}}{{end}}</h2></div>
     {{if .PlatformPayments}}<table class="kv rpay-kv rpays-platform">
       {{range .PlatformPayments}}<tr><th>{{T .Kind}}</th><td class="num"><span title="{{moneyFull .Amount .Currency}}">{{money .Amount .Currency}}</span></td><td class="muted rpay-meta">{{date .AwardedAt}} · {{TF "from %s" (platformLabel $.Data.Platform)}}</td></tr>{{end}}
     </table>{{end}}
@@ -37,7 +37,7 @@
     </div>
   </section>
   <div class="actbar">
-    <button type="submit" class="act-save">{{if .ID}}{{T "Save"}}{{else}}{{T "Add report"}}{{end}}</button>
+    <button type="submit" class="act-save">{{if .ID}}{{T "Save report"}}{{else}}{{T "Add report"}}{{end}}</button>
     <a class="button ghost act-cancel" href="{{if .ID}}/reports/{{.ID}}{{else}}/reports{{end}}">{{T "Cancel"}}</a>
   </div>
 </form>

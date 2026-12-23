@@ -1,7 +1,7 @@
 {{define "topbar-title"}}<nav class="trail" aria-label="{{T "Back to"}}"><a href="/integrations">{{T "Integrations"}}</a><span class="sep">/</span><span class="here">{{T .Title}}</span></nav>{{end}}
 {{define "content"}}{{with .Data}}
 <header class="integration-page-head">
-  <div><span class="workbench-kicker">{{T "Integrations"}}</span><h1>{{T "MCP server"}}</h1><p>{{T "Connect desktop agents over HTTP or stdio."}}</p></div>
+  <div><h1>{{T "MCP server"}}</h1></div>
   <a class="button secondary small" href="/integrations">{{T "Integrations workbench"}}</a>
 </header>
 
@@ -27,9 +27,7 @@
     <section class="panel mcp-hero-panel" id="quickstart">
       <div class="mcp-hero-head">
         <div>
-          <span class="mcp-hero-kicker">{{T "Quickstart"}}</span>
           <h2>{{T "Client configuration"}}</h2>
-          <p class="mcp-hero-sub">{{T "Add this HTTP connection to your MCP client. Use a separate key for each client."}}</p>
         </div>
         <form method="post" action="/mcp/token" class="mcp-mint-form" data-busy="{{T "Saving…"}}">
           <button type="submit"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>{{T "Create connection key"}}</button>
@@ -147,10 +145,10 @@ huntdeck-mcp</code></pre>
               <td class="c-side">{{if .RevokedAt}}<span class="chip failed">{{T "revoked"}}</span>{{else}}<span class="chip ok">{{T "live"}}</span>{{end}}</td>
               <td class="credential-actions"><div>
                 {{if not .RevokedAt}}<form method="post" action="/mcp/revoke" data-busy="{{T "Saving…"}}" data-confirm="{{T "Revoke this key? The client using it gets 401 from now on."}}">
-                  <input type="hidden" name="id" value="{{.ID}}"><button type="submit" class="small secondary danger" aria-label="{{T "Revoke"}} {{.Name}} #{{.ID}}">{{T "Revoke"}}</button>
+                  <input type="hidden" name="id" value="{{.ID}}"><button type="submit" class="small secondary danger" aria-label="{{T "Revoke"}} {{.Name}} #{{.ID}}">{{T "Revoke key"}}</button>
                 </form>{{end}}
                 <form method="post" action="/mcp/delete" data-busy="{{T "Saving…"}}" data-confirm="{{if .RevokedAt}}{{T "Delete this key from the list?"}}{{else}}{{T "Delete this active key? Clients using it will lose access immediately."}}{{end}}">
-                  <input type="hidden" name="id" value="{{.ID}}"><button type="submit" class="small ghost danger" aria-label="{{T "Delete"}} {{.Name}} #{{.ID}}">{{T "Delete"}}</button>
+                  <input type="hidden" name="id" value="{{.ID}}"><button type="submit" class="small ghost danger" aria-label="{{T "Delete"}} {{.Name}} #{{.ID}}">{{T "Delete key"}}</button>
                 </form>
               </div></td>
             </tr>{{end}}</tbody>
@@ -171,7 +169,6 @@ huntdeck-mcp</code></pre>
           </div>
           <pre class="mcp-console-code"><code id="mcp-cmd">HUNTDECK_URL={{.Base}} HUNTDECK_TOKEN={{if .NewToken}}{{.NewToken}}{{else}}mcp_…{{end}} huntdeck-mcp</code></pre>
         </div>
-        <p class="muted small mcp-stdio-note">{{T "The same server as a stdio process, for a terminal agent that spawns commands; a client in another app uses the HTTP shape above."}}</p>
       </div>
     </details>
 
@@ -179,10 +176,9 @@ huntdeck-mcp</code></pre>
       <div class="mcp-tools-header">
         <div>
           <div class="mcp-tools-title-row">
-            <h2>{{T "Tools"}}</h2>
+            <h2>{{T "Tools"}}{{template "info-tip" (T "Generated directly from the server's tools/list registry. Read-only clients omit write tools.")}}</h2>
             <span class="credential-count">{{len .Tools}}</span>
           </div>
-          <p class="muted small">{{T "This list comes from the same registry the server answers tools/list from, so it cannot list a tool that does not exist or miss one that does. Read-only clients leave out the tools marked as changing data."}}</p>
         </div>
         <button type="button" class="button secondary small" data-mcp-toggle-all data-state="collapsed" hidden>{{T "Expand all"}}</button>
       </div>

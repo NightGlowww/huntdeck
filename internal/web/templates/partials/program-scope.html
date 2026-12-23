@@ -10,8 +10,9 @@
       <form class="scope-search" method="get" role="search">
         {{range $s.Hidden}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
         <label class="search sm"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg>
-          <input type="search" name="q" value="{{$s.Query}}" placeholder="{{T "Filter assets and notes"}}" aria-label="{{T "Filter assets and notes"}}" aria-describedby="scope-filter-help" data-filter-rows="#scope-rows"></label>
+          <input type="search" name="q" value="{{$s.Query}}" placeholder="{{T "Filter assets and notes"}}" aria-label="{{T "Filter assets and notes"}}" data-filter-rows="#scope-rows"></label>
       </form>
+      {{template "info-tip" (T "Filters loaded rows live; press Enter to search all matches.")}}
       <span class="grow"></span>
       {{with $s.Same}}<span class="muted small">{{scopeSame .}}</span>{{end}}
       <button type="button" class="link small" data-copy-url="{{$s.CopyURL}}" data-scope-query-link title="{{T "These rows as plain text, one per line"}}">{{T "Copy targets"}}</button>
@@ -22,7 +23,6 @@
     </div>
     {{with $s.Types}}<div class="chipbar">{{range .}}<a class="fchip{{if .On}} on{{end}}" href="{{.URL}}"{{if .On}} aria-current="true"{{end}}>{{T .Label}} <em>{{num .Count}}</em></a>{{end}}</div>{{end}}
     {{with $s.SinceLinks}}<div class="chipbar" aria-label="{{T "Added in the last"}}"><span class="chipbar-label">{{T "Added"}}</span>{{range .}}<a class="fchip{{if .On}} on{{end}}" href="{{.URL}}"{{if .On}} aria-current="true"{{end}}>{{T .Label}} <em>{{num .Count}}</em></a>{{end}}</div>{{end}}
-    <p class="note-bar small" id="scope-filter-help">{{T "Previewing loaded rows; press Enter to search all. Copy and download include all matches."}}</p>
     {{if eq $s.Show "removed"}}{{if eq $p.Platform "hackerone"}}<div class="note-bar">{{T "Including removals before HuntDeck tracked the program, from HackerOne's scope history."}}</div>{{end}}{{end}}
     {{if $s.Rows}}
     <div class="scope-scroll">

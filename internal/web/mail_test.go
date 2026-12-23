@@ -506,10 +506,10 @@ func TestEmailNewsletters(t *testing.T) {
 		path, filter string
 		has, hasNot  []string
 	}{
-		{"/email", huntmail.NewslettersHide, []string{`href="/email/m1"`, `class="on" aria-current="true" href="/email"`, "Mail <em>2</em>", "Newsletters <em>2</em>", "All <em>4</em>", "· 2 messages"},
+		{"/email", huntmail.NewslettersHide, []string{`href="/email/m1"`, `class="on" aria-current="true" href="/email"`, "Mail <em>2</em>", "Newsletters <em>2</em>", "All <em>4</em>", "2 messages"},
 			[]string{`href="/email/n1"`, `name="nl"`}},
-		{"/email?nl=show", "", []string{`href="/email/m1"`, `href="/email/n1"`, `class="chip mnl"`, `name="nl" value="show"`, "· 4 messages"}, nil},
-		{"/email?nl=only", huntmail.NewslettersOnly, []string{`href="/email/n2"`, "· 2 newsletters", `href="/email?nl=only" title`}, []string{`href="/email/m1"`, `class="chip mnl"`}},
+		{"/email?nl=show", "", []string{`href="/email/m1"`, `href="/email/n1"`, `class="chip mnl"`, `name="nl" value="show"`, "4 messages"}, nil},
+		{"/email?nl=only", huntmail.NewslettersOnly, []string{`href="/email/n2"`, "2 newsletters", `href="/email?nl=only" title`}, []string{`href="/email/m1"`, `class="chip mnl"`}},
 		{"/email?nl=bogus", huntmail.NewslettersHide, []string{`class="on" aria-current="true" href="/email"`}, []string{`href="/email/n1"`}},
 	} {
 		_, body := e.do(c, "GET", tc.path, nil, nil)

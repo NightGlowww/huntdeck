@@ -126,11 +126,11 @@ func TestSettingsUX(t *testing.T) {
 		if res.StatusCode != http.StatusOK {
 			t.Fatalf("GET /settings?tab=reports: %d", res.StatusCode)
 		}
-		if !strings.Contains(body, " <b>gone quiet</b> ") {
-			t.Error("settings?tab=reports lacks spaces around <b>gone quiet</b>")
+		if !strings.Contains(body, `data-info-tip`) || !strings.Contains(body, `gone_quiet`) {
+			t.Error("settings?tab=reports missing on-demand info-tip documenting gone_quiet")
 		}
-		if !strings.Contains(body, " <code>gone_quiet</code> ") {
-			t.Error("settings?tab=reports lacks spaces around <code>gone_quiet</code>")
+		if !strings.Contains(body, `Save threshold`) || !strings.Contains(body, `Save sync settings`) {
+			t.Error("settings?tab=reports missing action+object button labels")
 		}
 	})
 

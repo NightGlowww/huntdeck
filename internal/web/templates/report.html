@@ -19,11 +19,11 @@
   </div>
   <div class="actions">
     {{if .CanSync}}<form method="post" action="/reports/{{.ID}}/sync" data-busy="{{T "Syncing…"}}"><button class="button secondary small" type="submit"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg><span>{{T "Sync replies"}}</span></button></form>{{end}}
-    {{if .Snoozed}}<form method="post" action="/reports/{{.ID}}/snooze"><input type="hidden" name="days" value="0"><button class="button secondary small" type="submit">{{T "Wake"}}</button></form>
+    {{if .Snoozed}}<form method="post" action="/reports/{{.ID}}/snooze"><input type="hidden" name="days" value="0"><button class="button secondary small" type="submit">{{T "Unsnooze report"}}</button></form>
     {{else}}<form method="post" action="/reports/{{.ID}}/snooze" title="{{T "Leave it out of Needs you and Gone quiet for a week"}}"><input type="hidden" name="days" value="7"><button class="button secondary small" type="submit">{{T "Snooze a week"}}</button></form>
     <form method="post" action="/reports/{{.ID}}/snooze"><input type="hidden" name="days" value="30"><button class="button secondary small" type="submit">{{T "Snooze a month"}}</button></form>{{end}}
     <form method="post" action="/reports/{{.ID}}/mute" title="{{if .Muted}}{{T "Show it in Needs you and Gone quiet again, and notify about it"}}{{else}}{{T "No notifications about it, and never in Needs you or Gone quiet"}}{{end}}"><input type="hidden" name="muted" value="{{if .Muted}}0{{else}}1{{end}}"><button class="button secondary small" type="submit">{{if .Muted}}{{T "Unmute"}}{{else}}{{T "Mute"}}{{end}}</button></form>
-    <a class="button small" href="/reports/{{.ID}}/edit">{{T "Edit"}}</a>
+    <a class="button small" href="/reports/{{.ID}}/edit">{{T "Edit report"}}</a>
   </div>
 </div>
 
@@ -88,8 +88,8 @@
 <section class="panel rwriteup is-empty">
   <div class="rwriteup-off">
     {{if not .SyncBodyEnabled}}
-    <div class="rwriteup-off-text"><b>{{T "Report write-ups aren't synced by default."}}</b> <span class="muted">{{T "Enable opt-in write-up sync to view your submitted description, proof of concept and impact alongside the timeline."}}</span></div>
-    <a class="button secondary small" href="/settings?tab=reports#report-content">{{T "Enable in Settings › Reports"}}</a>
+    <div class="rwriteup-off-text"><b>{{T "Write-up sync is off."}}</b></div>
+    <a class="button secondary small" href="/settings?tab=reports#report-content">{{T "Enable write-up sync"}}</a>
     {{else}}
     {{with .BodySyncedAt}}
     <div class="rwriteup-off-text"><b>{{T "Report content"}}</b> <span class="muted">{{TF "Synced %s" (ago .)}} · —</span></div>

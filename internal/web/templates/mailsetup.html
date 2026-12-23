@@ -45,22 +45,17 @@
 {{end}}
 </div>
 {{if .CanSetUp}}<section class="panel msetup-about">
-  <div class="panel-head"><h2>{{T "What it does"}}</h2><span class="aside">HuntMail {{.Version}}{{with .Running}} · {{TF "yours runs %s" .}}{{end}}</span></div>
+  <div class="panel-head"><h2>{{T "Required Cloudflare API token permissions"}}</h2><span class="aside">HuntMail {{.Version}}{{with .Running}} · {{TF "yours runs %s" .}}{{end}}</span></div>
   <div class="panel-body msetup-intro">
-    <div class="msetup-about-copy">
-      <p>{{T "HuntMail is a catch-all inbox that runs on your own Cloudflare account: every address on your domain works, so each signup can have its own, and HuntDeck shows the mail on the Email page and each program's Email tab. The free plan is enough. Use a domain you don't get other mail on."}}</p>
-      <p>{{T "HuntDeck sets it up with Cloudflare's API: a D1 database, the HuntMail Worker on your workers.dev address, its private address and API key (saved here, encrypted), and the domain's Email Routing, with its catch-all pointed at HuntMail. Run it again to add a domain or to update HuntMail; it keeps your settings and key."}}</p>
-      <p>{{T "It needs an API token: in Cloudflare,"}} <a class="link" href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noopener noreferrer">{{T "My Profile › API Tokens"}}</a> {{T "› Create Token › Create Custom Token, with:"}}</p>
-    </div>
     <div class="msetup-perms-card">
       <div class="msetup-perms-head">
         <svg class="i" aria-hidden="true"><use href="#i-key"/></svg>
-        <h3>{{T "Cloudflare API token"}}</h3>
+        <h3><a class="link" href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noopener noreferrer">{{T "My Profile › API Tokens"}}</a></h3>
       </div>
       <table class="kv msetup-perms">
         {{range .Permissions}}<tr><th><span class="chip">{{index . 0}}</span></th><td><code>{{index . 1}}</code></td></tr>{{end}}
       </table>
-      <p class="msetup-perms-note muted small">{{T "Zone Resources: your domain. Account Resources: your account. HuntDeck uses the token for this run only and doesn't keep it; you can delete it in Cloudflare afterwards."}}</p>
+      <p class="msetup-perms-note muted small">{{T "Used for this run only and not stored."}}</p>
     </div>
   </div>
 </section>

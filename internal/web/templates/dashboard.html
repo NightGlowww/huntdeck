@@ -8,10 +8,9 @@
     <svg class="i big-i" aria-hidden="true"><use href="#i-logo"/></svg>
     <h2>{{T "No programs yet"}}</h2>
     {{if .Platforms}}
-    <p>{{T "The first full poll starts a few seconds after HuntDeck starts. Refresh soon, or start one from"}} <a class="link" href="/settings">{{T "Settings"}}</a>.</p>
+    <p>{{T "First poll starts shortly."}} <a class="link" href="/settings">{{T "Settings"}}</a></p>
     {{else}}
-    <p>{{T "Choose a platform and connect your account to start collecting programs."}}</p>
-    <a class="button" href="/settings?tab=accounts">{{T "Connect your first platform"}}</a>
+    <a class="button" href="/settings?tab=accounts">{{T "Connect platform"}}</a>
     {{end}}
   </div>
 </section>
@@ -22,7 +21,7 @@
 {{if .QueueErr}}<section class="panel queue-strip"><div class="panel-head"><h2>{{T "Hunt queue"}}</h2></div><p class="empty-state">{{T "The queue could not be read just now; it is rebuilt every half hour."}}</p></section>{{end}}
 {{if .Queue}}
 <section class="panel queue-strip">
-  <div class="panel-head"><h2>{{T "Hunt queue"}}</h2><span class="sub">{{T "Top targets to start today, one per program"}} · <a class="link" href="/queue?one=1">{{T "Open full queue"}} →</a></span></div>
+  <div class="panel-head"><h2>{{T "Hunt queue"}}</h2><span class="aside"><a class="link" href="/queue?one=1">{{T "Open full queue"}} →</a></span></div>
   <ol class="qstrip">
   {{range .Queue}}
     <li>
@@ -49,7 +48,7 @@
   </section>
 
   <section class="panel bx" id="fresh" data-box="fresh" data-place="0 9" data-place-wide="0 6" data-title="{{T "Fresh attack surface"}}">
-    <div class="panel-head"><h2>{{T "Fresh attack surface"}}</h2><span class="sub">{{if .Filter.AppsOnly}}{{TF "apps added or new to you in the last %s" .Filter.Added}}{{else}}{{TF "targets added or new to you in the last %s" .Filter.Added}}{{end}} · {{template "board-order" .Filter}}</span>
+    <div class="panel-head"><h2>{{T "Fresh attack surface"}}</h2>
       <span class="aside">
         {{template "myviews" .Filter.Views}}
         {{if .Targets}}<button type="button" class="button secondary small" data-copy-list="#fresh" title="{{T "Copy the targets shown"}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span class="label">{{T "Copy"}}</span></button>{{end}}
@@ -90,13 +89,12 @@
       <button type="button" class="button secondary small" data-copy-list="#fresh" data-checked><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span class="label">{{T "Copy selected"}}</span></button>
       <span class="grow"></span><span class="muted">{{num .TargetTotal}} {{plural .TargetTotal "target matches this filter" "targets match this filter"}}</span></div>
     {{else}}
-    <div class="empty-state small">{{TF "No scored targets were added, or became yours to hunt, in the last %s with these filters." .Filter.Added}}
-      {{T "Targets are scored after each poll; entries whose added date isn't known don't show here."}}</div>
+    <div class="empty-state small">{{TF "No scored targets added in the last %s." .Filter.Added}}</div>
     {{end}}
   </section>
 
   <section class="panel bx" data-box="diffs" data-place="0 9" data-place-wide="6 4" data-title="{{T "Scope diffs"}}">
-    <div class="panel-head"><h2>{{T "Scope diffs"}}</h2><span class="sub">{{T "last 7 days, one card per program"}}</span>
+    <div class="panel-head"><h2>{{T "Scope diffs"}}<span class="count">7d</span></h2>
       <span class="aside"><a href="/changes?since=7d&amp;group=scope">{{T "Scope only"}}</a><a href="/changes?since=7d">{{T "All changes"}}<svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg></a></span></div>
     {{if or .Diffs .Status.Reopened .Status.Paused .Status.FlipFloppers}}
     <div class="diffs">
@@ -121,7 +119,7 @@
     </div>
     {{if gt .DiffPrograms 4}}<a class="more-link" href="/changes?since=7d">{{TF "%s programs changed this week: all changes" (num .DiffPrograms)}}<svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>{{end}}
     {{else}}
-    <div class="empty-state small"><p><b>{{T "Quiet this week."}}</b> {{T "Each platform's first import is the baseline. New programs, new scope and bounty changes show up here from the next polls."}}</p></div>
+    <div class="empty-state small"><p>{{T "No scope diffs this week."}}</p></div>
     {{end}}
   </section>
 
@@ -147,11 +145,11 @@
         </div></li>{{end}}
     </ul>{{end}}
     <a class="more-link" href="/invites">{{T "All invites"}}<svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
-    {{else}}<div class="empty-state small">{{T "No invites yet: private programs you're invited to show here, waiting ones first."}}</div>{{end}}{{end}}
+    {{else}}<div class="empty-state small">{{T "No invites yet."}}</div>{{end}}{{end}}
   </section>
 
   <section class="panel bx" data-box="picks" data-place="9 3" data-place-wide="10 2" data-title="{{T "Top picks"}}">
-    <div class="panel-head"><h2>{{T "Top picks"}}</h2><span class="sub">{{T "highest HuntScore among open programs"}}</span></div>
+    <div class="panel-head"><h2>{{T "Top picks"}}</h2></div>
     {{if .TopHunts}}
     <ul class="picks">
       {{range $i, $p := .TopHunts}}{{with $p}}
@@ -165,7 +163,7 @@
       {{end}}{{end}}
     </ul>
     <a class="more-link" href="/programs?sort=huntscore">{{T "All programs by HuntScore"}}<svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
-    {{else}}<div class="empty-state small">{{T "Programs are scored after each poll; picks appear after the next one."}}</div>{{end}}
+    {{else}}<div class="empty-state small">{{T "No scored programs yet."}}</div>{{end}}
   </section>
 </div>
 <script src="{{static "board.js"}}"></script>

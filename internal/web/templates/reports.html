@@ -34,7 +34,7 @@
     {{if .Total}}<nav class="seg rstatus-segs" aria-label="{{T "Status"}}">{{range .StatusTabs}}<a href="{{.URL}}"{{if .On}} class="on" aria-current="true"{{end}} title="{{T .Title}}">{{T .Label}} <em>{{num .Count}}</em></a>{{end}}</nav>{{end}}
     {{if and .OpenOnly (gt .Total .Open)}}<a class="link rview-all" href="/reports?status=all">{{TF "View all %s reports →" (num .Total)}}</a>{{end}}
     {{template "pills" .}}
-    {{- if .CanUpdate}}<form class="quick" method="post" action="/reports/update" data-busy="{{T "Updating…"}}">{{range .UpdateParams}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}<button class="button secondary small mrefresh" type="submit" title="{{T "Check the platforms for changes to the reports in this view now, rather than at the next poll: each platform's list is read, and only the reports that changed are read again"}}"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg><span>{{T "Update all"}}</span></button></form>{{end}}
+    {{- if .CanUpdate}}<form class="quick" method="post" action="/reports/update" data-busy="{{T "Updating…"}}">{{range .UpdateParams}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}<button class="button secondary small mrefresh" type="submit" title="{{T "Check the platforms for changes to the reports in this view now, rather than at the next poll: each platform's list is read, and only the reports that changed are read again"}}"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg><span>{{T "Sync reports"}}</span></button></form>{{end}}
   </div>
 {{if .Rows}}
   <div class="table-wrap">
@@ -81,7 +81,7 @@
 {{else if .Total}}
   <div class="empty-state"><svg class="i big-i" aria-hidden="true"><use href="#i-search"/></svg><p>{{T "No reports match these filters."}} <a class="link" href="{{.ClearURL}}">{{T "Clear filters"}}</a></p></div>
 {{else}}
-  <div class="empty-state"><svg class="i big-i" aria-hidden="true"><use href="#i-flag"/></svg><p>{{T "No reports yet. HuntDeck reads your reports from HackerOne (its API token), Bugcrowd (a login or session), Intigriti (its web login) and YesWeHack (a login or token) as it polls; for others,"}} <a class="link" href="/reports/new">{{T "add one by hand"}}</a>.</p></div>
+  <div class="empty-state"><svg class="i big-i" aria-hidden="true"><use href="#i-flag"/></svg><p>{{T "No reports yet."}} <a class="link" href="/reports/new">{{T "Add a report"}}</a></p></div>
 {{end}}
 </section>
 </div>

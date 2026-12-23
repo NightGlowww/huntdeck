@@ -49,15 +49,14 @@ func (s *server) systemPage(w http.ResponseWriter, r *http.Request) {
 		browserStatus = "Available"
 	}
 	d := workbenchData{
-		Title:       "System workbench",
-		Description: "Configure the runtime, credentials and operating preferences from one place.",
+		Title: "System workbench",
 		Cards: []workbenchCard{
-			{Title: "Polling", Description: "Platforms, schedules, sign-in state and recent runs.", URL: "/settings", Action: "Open polling", ActionURL: "/settings", Status: pollingStatus, Icon: "refresh"},
-			{Title: "Accounts", Description: "Encrypted credentials and environment overrides.", URL: "/settings?tab=accounts", Action: "Manage accounts", ActionURL: "/settings?tab=accounts", Status: accountsStatus, Icon: "key"},
-			{Title: "Browser", Description: "Website sessions, login tabs and the optional live view.", URL: "/settings?tab=browser", Action: "Open browser", ActionURL: "/settings?tab=browser", Status: browserStatus, Icon: "browser"},
-			{Title: "Notifications", Description: "Delivery channels, events and recent deliveries.", URL: "/settings/notifications", Action: "Manage notifications", ActionURL: "/settings/notifications", Status: "Ready", Icon: "bell"},
-			{Title: "Interface", Description: "Timezone, text size, theme and browser preferences.", URL: "/settings?tab=display", Action: "Customize interface", ActionURL: "/settings?tab=display", Status: "Ready", Icon: "palette"},
-			{Title: "Scoring", Description: "HuntScore weighting and the ranking strategy.", URL: "/settings?tab=you", Action: "Tune scoring", ActionURL: "/settings?tab=you", Status: "Ready", Icon: "gauge"},
+			{Title: "Polling", Description: "Schedules, sign-in state and runs.", URL: "/settings", Action: "Open polling", ActionURL: "/settings", Status: pollingStatus, Icon: "refresh"},
+			{Title: "Accounts", Description: "Platform credentials and connections.", URL: "/settings?tab=accounts", Action: "Manage accounts", ActionURL: "/settings?tab=accounts", Status: accountsStatus, Icon: "key"},
+			{Title: "Browser", Description: "Web sessions and login tabs.", URL: "/settings?tab=browser", Action: "Open browser", ActionURL: "/settings?tab=browser", Status: browserStatus, Icon: "browser"},
+			{Title: "Notifications", Description: "Channels, events and deliveries.", URL: "/settings/notifications", Action: "Manage notifications", ActionURL: "/settings/notifications", Status: "Ready", Icon: "bell"},
+			{Title: "Interface", Description: "Time zone, text size and theme.", URL: "/settings?tab=display", Action: "Customize interface", ActionURL: "/settings?tab=display", Status: "Ready", Icon: "palette"},
+			{Title: "Scoring", Description: "HuntScore weighting preset.", URL: "/settings?tab=you", Action: "Tune scoring", ActionURL: "/settings?tab=you", Status: "Ready", Icon: "gauge"},
 		},
 	}
 	if !s.ReadOnly && s.Logs != nil {
@@ -66,11 +65,11 @@ func (s *server) systemPage(w http.ResponseWriter, r *http.Request) {
 			logsStatus = "Review"
 		}
 		d.Cards = append(d.Cards, workbenchCard{
-			Title: "Logs", Description: "Live runtime logs, login traces, proxy errors and poll events.",
+			Title: "Logs", Description: "Runtime logs and error traces.",
 			URL: "/logs", Action: "Open logs", ActionURL: "/logs", Status: logsStatus, Icon: "terminal",
 		})
 	}
-	d.Metrics = []workbenchMetric{{Label: "Platforms", Value: strconv.Itoa(len(s.Platforms)), Hint: "configured sources"}, {Label: "Programs", Value: strconv.Itoa(programs), Hint: "stored programs"}, {Label: "Open", Value: strconv.Itoa(open), Hint: "accepting reports"}}
+	d.Metrics = []workbenchMetric{{Label: "Platforms", Value: strconv.Itoa(len(s.Platforms))}, {Label: "Programs", Value: strconv.Itoa(programs)}, {Label: "Open", Value: strconv.Itoa(open), Hint: "accepting reports"}}
 	if len(s.Platforms) == 0 {
 		d.Notices = append(d.Notices, workbenchNotice{Tone: "warn", Title: "No platform is configured", Description: "Add an account before scheduling polls.", URL: "/settings?tab=accounts", Action: "Open accounts"})
 	}
@@ -91,19 +90,15 @@ func (s *server) integrationsPage(w http.ResponseWriter, r *http.Request) {
 		aiStatus = "Ready"
 	}
 	d := workbenchData{
-		Title:       "Integrations workbench",
-		Description: "Connect HuntDeck to scripts, agents, scanners and research services.",
+		Title: "Integrations workbench",
 		Cards: []workbenchCard{
-			{Title: "API", Description: "Read data, export scope and test authenticated requests.", URL: "/api", Action: "Open API", ActionURL: "/api", Status: "Ready", Icon: "code"},
-			{Title: "MCP", Description: "Connect desktop agents over HTTP or stdio.", URL: "/mcp", Action: "Open MCP", ActionURL: "/mcp", Status: "Ready", Icon: "plug"},
-			{Title: "POJIA", Description: "Search disclosed reports and discovery paths.", URL: "/pojia", Action: "Open POJIA", ActionURL: "/pojia", Status: pojiaStatus, Icon: "bug"},
-			{Title: "Scan handoff", Description: "Send new targets to ScopeSentry with task history.", URL: "/scan", Action: "Open scanner", ActionURL: "/scan", Status: scanStatus, Icon: "radar"},
-			{Title: "AI policy extraction", Description: "Read policy text once and cache the rules it states.", URL: "/llm", Action: "Open model", ActionURL: "/llm", Status: aiStatus, Icon: "spark"},
+			{Title: "API", Description: "REST endpoints, tokens and scope exports.", URL: "/api", Action: "Open API", ActionURL: "/api", Status: "Ready", Icon: "code"},
+			{Title: "MCP", Description: "Agent connections over HTTP or stdio.", URL: "/mcp", Action: "Open MCP", ActionURL: "/mcp", Status: "Ready", Icon: "plug"},
+			{Title: "POJIA", Description: "Disclosed reports and discovery paths.", URL: "/pojia", Action: "Open POJIA", ActionURL: "/pojia", Status: pojiaStatus, Icon: "bug"},
+			{Title: "Scan handoff", Description: "ScopeSentry tasks and queue history.", URL: "/scan", Action: "Open scanner", ActionURL: "/scan", Status: scanStatus, Icon: "radar"},
+			{Title: "AI policy extraction", Description: "Cached rule summaries from policies.", URL: "/llm", Action: "Open model", ActionURL: "/llm", Status: aiStatus, Icon: "spark"},
 		},
 	}
-	d.Metrics = []workbenchMetric{{Label: "MCP tools", Value: strconv.Itoa(len(mcpserver.Catalog())), Hint: "available to clients"}, {Label: "POJIA", Value: pojiaStatus, Hint: "research index"}, {Label: "Scanner", Value: scanStatus, Hint: "handoff connection"}}
-	if scanStatus == "Not configured" {
-		d.Notices = append(d.Notices, workbenchNotice{Tone: "info", Title: "Scanner handoff is optional", Description: "Configure ScopeSentry when you want new targets sent automatically.", URL: "/scan", Action: "Review scanner"})
-	}
+	d.Metrics = []workbenchMetric{{Label: "MCP tools", Value: strconv.Itoa(len(mcpserver.Catalog()))}, {Label: "POJIA", Value: pojiaStatus}, {Label: "Scanner", Value: scanStatus}}
 	s.render(w, r, http.StatusOK, "workbench", pageData{Title: d.Title, Nav: "integrations", Data: d})
 }

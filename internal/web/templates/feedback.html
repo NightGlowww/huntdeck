@@ -10,7 +10,7 @@
       <a class="button secondary" href="{{.Mailto}}"><svg class="i" aria-hidden="true"><use href="#i-mail"/></svg><span class="label">{{T "Mail app"}}</span></a>
     </div>
   </div>
-  <p class="panel-foot">{{T "Each opens a new message with the subject"}}{{if .Page}} {{T "and the page you came from"}} <code>{{.Page}}</code>{{T ","}}{{end}} {{T "filled in. Or copy the address into any mail you use. HuntDeck sends nothing itself."}}</p>
+  {{if .Page}}<p class="panel-foot">{{T "Page"}}: <code>{{.Page}}</code></p>{{end}}
 </section>
 {{end}}{{with repoURL}}
 <p class="lead fb-follow">{{T "Bugs and ideas for HuntDeck itself can also go to its"}} <a class="link" href="{{.}}/issues" target="_blank" rel="noopener noreferrer">{{T "issues on GitHub"}}</a>.</p>

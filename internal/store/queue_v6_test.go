@@ -3,7 +3,6 @@ package store
 import (
 	"database/sql"
 	"encoding/json"
-	"fmt"
 	"math"
 	"testing"
 	"time"
@@ -388,7 +387,7 @@ func TestV6BootModelMismatchDetected(t *testing.T) {
 	if model == "huntscore-v8" {
 		t.Fatalf("expected stale v5 model %q to mismatch huntscore-v8", model)
 	}
-	if fmt.Sprintf("%s", evaluationScoreModel) != "huntscore-v8" {
+	if evaluationScoreModel != "huntscore-v8" {
 		t.Fatalf("evaluationScoreModel = %q, want huntscore-v8", evaluationScoreModel)
 	}
 }

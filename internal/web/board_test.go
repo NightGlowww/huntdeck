@@ -156,10 +156,10 @@ func TestHuntBoard(t *testing.T) {
 	if a, b, p, tp := strings.Index(body, `<th class="c-prog" data-col-fixed>`), strings.Index(body, `<th class="c-score num">`), strings.Index(body, `<th class="c-pay">`), strings.Index(body, `<th class="c-ptotal">`); a < 0 || a >= b || b >= p || p >= tp {
 		t.Errorf("fresh targets' columns out of order: program %d, score %d, bounty %d, total paid %d", a, b, p, tp)
 	}
-	for _, want := range []string{`class="topbar"`, `id="omni"`, `<table class="fixed surface" data-cols="board-targets">`, `data-colpick="board-targets"`, `<input type="checkbox" value="score"> Target score</label>`, `<b class="score">`, `<td class="c-target asset" title="*.new.evil.example"><div class="tv-row"><div class="tv">*.new.evil.example</div>`, `<a class="sort on" href="/?bounty=0&amp;kind=wildcard&amp;rev=1" title="Newest first">Added</a>`, `href="/?bounty=0&amp;kind=wildcard&amp;sort=score"`, `href="/?bounty=0&amp;kind=wildcard&amp;sort=bounty"`, "newest first</span>",
+	for _, want := range []string{`class="topbar"`, `id="omni"`, `<table class="fixed surface" data-cols="board-targets">`, `data-colpick="board-targets"`, `<input type="checkbox" value="score"> Target score</label>`, `<b class="score">`, `<td class="c-target asset" title="*.new.evil.example"><div class="tv-row"><div class="tv">*.new.evil.example</div>`, `<a class="sort on" href="/?bounty=0&amp;kind=wildcard&amp;rev=1" title="Newest first">Added</a>`, `href="/?bounty=0&amp;kind=wildcard&amp;sort=score"`, `href="/?bounty=0&amp;kind=wildcard&amp;sort=bounty"`,
 		`data-copy-text="*.new.evil.example"`, `<th class="c-pay"`, `<td class="c-pay" title="Not bounty-eligible"><div class="pay"><span class="none" title="Pays no bounties">—</span>`,
 		`<td class="c-ptotal"><span class="zero" title="Pays no bounties">—</span></td>`,
-		`<a class="fchip" href="/?bounty=0">All</a>`, `<a class="fchip on" href="/?bounty=0" aria-current="true" title="Show or hide wildcards; pick several to combine them">Wildcards</a>`, `<a class="fchip" href="/?bounty=0&amp;kind=wildcard%2Curl"`, "<h2>Scope diffs</h2>", "&lt;script&gt;"} {
+		`<a class="fchip" href="/?bounty=0">All</a>`, `<a class="fchip on" href="/?bounty=0" aria-current="true" title="Show or hide wildcards; pick several to combine them">Wildcards</a>`, `<a class="fchip" href="/?bounty=0&amp;kind=wildcard%2Curl"`, `<h2>Scope diffs<span class="count">7d</span></h2>`, "&lt;script&gt;"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("hunt board lacks %q", want)
 		}
@@ -280,7 +280,7 @@ func TestHuntBoardNewToYou(t *testing.T) {
 	}
 	for _, want := range []string{`<a class="name" href="/programs/fake/initech" title="Initech">Initech</a> <span class="chip private">private</span>`,
 		`<span class="chip joined" title="New to you: in scope when you got access to this private program`, `>joined `,
-		`<a class="more" href="/programs/fake/initech?tab=scope"`, `+2 more →</a>`, `<div class="prog-under"><div class="pn">`, "added or new to you in the last 14d"} {
+		`<a class="more" href="/programs/fake/initech?tab=scope"`, `+2 more →</a>`, `<div class="prog-under"><div class="pn">`, `>14d</a>`} {
 		if !strings.Contains(fresh, want) {
 			t.Errorf("fresh attack surface lacks %q", want)
 		}

@@ -203,7 +203,7 @@ func TestChineseDashboard(t *testing.T) {
 	if res.StatusCode != http.StatusOK {
 		t.Fatalf("GET / = %d", res.StatusCode)
 	}
-	for _, want := range []string{"狩猎面板", "最新攻击面", "在架项目", "私有邀请", "全部平台", "精选推荐"} {
+	for _, want := range []string{"狩猎面板", "最新攻击面", "开放项目", "私有邀请", "全部平台", "精选推荐"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("the Chinese dashboard lacks %q", want)
 		}
@@ -320,7 +320,7 @@ func TestChineseSettingsAndNotifications(t *testing.T) {
 		t.Error("the Chinese Settings page still shows English labels")
 	}
 	_, notes := e.do(e.client(), "GET", "/settings/notifications", nil, h)
-	for _, want := range []string{"渠道", "消息里的链接", "消息示例", "添加 Discord"} {
+	for _, want := range []string{"渠道", "消息里的链接", "消息示例", "暂无通知渠道"} {
 		if !strings.Contains(notes, want) {
 			t.Errorf("the Chinese Notifications page lacks %q", want)
 		}
@@ -619,7 +619,7 @@ func TestChineseFeedbackAndDashboardHints(t *testing.T) {
 		t.Errorf("the feedback page isn't in Chinese: %d %.200s", res.StatusCode, fb)
 	}
 	_, dash := e.do(e.client(), "GET", "/", nil, h)
-	for _, want := range []string{"拖动卡片左上角的手柄", "适应内容", "近 7 天内"} {
+	for _, want := range []string{"拖动手柄移动", "完成布局", "近 7 天内"} {
 		if !strings.Contains(dash, want) {
 			t.Errorf("the dashboard lacks %q", want)
 		}

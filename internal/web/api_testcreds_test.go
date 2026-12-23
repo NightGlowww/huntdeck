@@ -281,7 +281,7 @@ func TestCredentialsTabChinese(t *testing.T) {
 	if res.StatusCode != http.StatusOK {
 		t.Fatalf("status %d", res.StatusCode)
 	}
-	for _, want := range []string{"测试凭据", "立即检查", "已有", "已领取一组凭据", "最近操作"} {
+	for _, want := range []string{"测试凭据", "检查凭据", "已有", "已领取一组凭据", "最近操作"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("zh credentials tab lacks %q", want)
 		}

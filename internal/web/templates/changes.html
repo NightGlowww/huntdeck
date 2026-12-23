@@ -45,7 +45,7 @@
 {{else}}
   <div class="empty-state">
     <svg class="i big-i" aria-hidden="true"><use href="#i-activity"/></svg>
-    <p>{{T "No changes match these filters. A platform's first import is a baseline, so changes appear from the next poll onwards."}}</p>
+    <p>{{T "No changes match these filters."}}</p>
     {{if hasFilters .Pills}}<div class="empty-actions"><a class="button secondary small" href="{{.ClearURL}}">{{T "Clear filters"}}</a></div>{{end}}
   </div>
 {{end}}

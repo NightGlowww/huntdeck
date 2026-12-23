@@ -5,7 +5,6 @@
 <section class="panel ptable">
   <div class="activef">
     <span class="total" role="status" aria-live="polite">{{num .Pager.Total}} {{plural .Pager.Total "report" "reports"}}</span>
-    <span class="what">{{T "made public on the programs HuntDeck tracks"}}</span>
     {{template "pills" .}}
     <span class="quick">
       <a class="qv{{if eq .Filter.Sort "new"}} on{{end}}" href="{{.SortURL "new"}}"{{if eq .Filter.Sort "new"}} aria-current="true"{{end}}>{{T "Newest"}}</a>
@@ -49,8 +48,7 @@
   </div>
   {{template "pager" .Pager}}
   <div class="selbar" data-selbar hidden><span data-selcount role="status" aria-live="polite"></span>
-    <button type="button" class="button secondary small" data-copy-list="#disclosed-list" data-checked><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span class="label">{{T "Copy selected links"}}</span></button>
-    <span class="grow"></span><span class="muted small">{{T "The ticks copy as links, one per line."}}</span></div>
+    <button type="button" class="button secondary small" data-copy-list="#disclosed-list" data-checked><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span class="label">{{T "Copy selected links"}}</span></button></div>
 {{else if .Pager.Beyond}}
   {{template "past-end" .Pager}}
 {{else}}

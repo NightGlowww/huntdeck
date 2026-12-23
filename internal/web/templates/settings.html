@@ -1,7 +1,7 @@
 {{define "topbar-title"}}<nav class="trail" aria-label="{{T "Back to"}}"><a href="/system">{{T "System"}}</a><span class="sep">/</span><span class="here">{{T .Title}}</span></nav>{{end}}
 
 {{define "content"}}{{with .Data}}
-<header class="page-workbench-head"><div><span class="workbench-kicker">{{T "System"}}</span><h1>{{T "Settings"}}</h1><p>{{T "Platform connections, feature settings and preferences."}}</p></div><a class="button secondary small" href="/system">{{T "System workbench"}}</a></header>
+<header class="page-workbench-head"><div><h1>{{T "Settings"}}</h1></div><a class="button secondary small" href="/system">{{T "System workbench"}}</a></header>
 {{if .BackURL}}<p><a class="link" href="{{.BackURL}}">{{T "Back to the selected workflow"}}</a></p>{{end}}
 <nav class="ptabs settings-tabs" aria-label="{{T "Settings sections"}}">
   {{range .Tabs}}<a href="{{.URL}}"{{if .On}} class="on" aria-current="page"{{end}}>{{T .Label}}{{with .Count}} <span class="count">{{.}}</span>{{end}}</a>{{end}}
@@ -43,7 +43,7 @@
           </div>
         </div>
         <div class="sched-acts">
-          {{if $p.Enabled}}<form method="post" action="/settings/poll" class="inline sched-poll-group" data-busy="{{T "Polling…"}}"><input type="hidden" name="platform" value="{{$p.Name}}"><button name="mode" value="quick" type="submit" class="secondary small" title="{{T "Quick poll now"}}"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg><span class="bl">{{T "Quick"}}</span></button><button name="mode" value="full" type="submit" class="secondary small">{{T "Full"}}</button></form>{{else}}<span class="zero" title="{{T "Not configured"}}">—</span>{{end}}
+          {{if $p.Enabled}}<form method="post" action="/settings/poll" class="inline sched-poll-group" data-busy="{{T "Polling…"}}"><input type="hidden" name="platform" value="{{$p.Name}}"><button name="mode" value="quick" type="submit" class="secondary small" aria-label="{{TF "Quick poll %s" (platformLabel $p.Name)}}" title="{{T "Quick poll now"}}"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg><span class="bl">{{T "Quick"}}</span></button><button name="mode" value="full" type="submit" class="secondary small" aria-label="{{TF "Full poll %s" (platformLabel $p.Name)}}">{{T "Full"}}</button></form>{{else}}<span class="zero" title="{{T "Not configured"}}">—</span>{{end}}
         </div>
       </div>
       {{if or $p.Reports $p.Web $p.Terms}}
@@ -76,7 +76,7 @@
     </article>
     {{end}}
   </div>
-  <div class="savebar"><span class="muted small">{{T "Change any interval or switch, then"}}</span><button type="submit" form="sched" class="small">{{T "Save intervals"}}</button></div>
+  <div class="savebar"><button type="submit" form="sched" class="small">{{T "Save intervals"}}</button></div>
   {{else}}
   <div class="empty-state">
     <h2>{{T "No platforms configured"}}</h2>
@@ -93,14 +93,12 @@
 {{if .Runs}}
 {{with .DemoSeed}}{{template "demo-seed" .}}{{end}}
 <section class="panel" id="optional">
-  <div class="panel-head"><h2>{{T "Optional capabilities"}}</h2><span class="aside">{{T "off unless you set them up"}}</span></div>
+  <div class="panel-head"><h2>{{T "Optional capabilities"}}</h2></div>
   <div class="panel-body">
     <p class="cap">{{T "AI policy extraction"}}
       {{if .AI.On}}<span class="chip ok">{{T "on"}}</span> {{TF "%s, %d cached reading(s)" .AI.Model .AI.Readings}}
-      {{else}}<span class="chip">{{T "off"}}</span> {{T "the program page shows only the rules quoted from the policy"}}{{end}}</p>
-    <p class="muted small">{{T "Configure a model on the Model page, then extract policies here. Each policy is read once until it changes."}} <a class="link" href="/llm">{{T "Model page"}}</a></p>
+      {{else}}<span class="chip">{{T "off"}}</span>{{end}} <a class="link" href="/llm">{{T "Configure model"}}</a></p>
     {{if .AI.On}}<form method="post" action="/settings/ai/extract" class="inline" data-busy="{{T "Reading…"}}" data-stay-busy><button type="submit" class="small">{{T "Read three policies now"}}</button></form>{{end}}
-
   </div>
 </section>
 
@@ -138,7 +136,7 @@
 
 {{else if eq .Tab "browser"}}{{with .Browser}}
 <section class="panel bwr" id="browser">
-  <div class="panel-head"><h2>{{T "Browser"}}</h2><span class="aside"><span>{{T "one Chrome for every website login, a tab per platform; its profile remembers each login"}}</span></span></div>
+  <div class="panel-head"><h2>{{T "Browser"}}{{template "info-tip" (T "One Chrome instance shared across website logins, one tab per platform; sessions are persisted.")}}</h2></div>
   <div class="bwr-controls">
     <div class="bwr-state-wrap">
       <span class="bwr-zone-label">{{T "Browser status"}}</span>
@@ -180,7 +178,6 @@
     <div class="bwr-otp-strip">
       <div class="bwr-zone-head">
         <span class="bwr-zone-label"><svg class="i" aria-hidden="true"><use href="#i-shield"/></svg><span>{{T "2FA codes"}}</span></span>
-        <span class="bwr-zone-hint muted small">{{T "Click a code to copy, or fill it into the focused browser input."}}</span>
       </div>
       <div class="bwr-otp-list">
         {{range .OTPs}}
@@ -216,7 +213,6 @@
   <div class="bwr-platforms-sec">
     <div class="bwr-section-head">
       <span class="bwr-zone-label">{{T "Platform tabs"}}</span>
-      <span class="muted small">{{T "Bring a platform's tab forward or trigger an immediate sign-in"}}</span>
     </div>
     <div class="bwr-platform-list">
       {{range .Tabs}}
@@ -240,7 +236,6 @@
     </div>
   </div>
   {{if .Live}}
-  <p class="panel-foot muted small">{{T "Live screen viewing is off by default. Click Watch screen whenever you want to inspect the browser or finish a login, and Hide screen when done."}}</p>
   <script type="module" src="{{static "vncview.js"}}"></script>
   {{else}}
   <p class="bwr-note muted">{{T "Live browser viewing is unavailable. Check the login browser settings or use the official image, which includes the viewer."}}</p>
@@ -251,7 +246,7 @@
 
 {{else if eq .Tab "you"}}
 <section class="panel" id="huntscore">
-  <div class="panel-head"><h2>{{T "HuntScore weighting"}}</h2><span class="aside">{{T "how much each part counts towards a program's HuntScore"}}</span></div>
+  <div class="panel-head"><h2>{{T "HuntScore weighting"}}</h2></div>
   <form method="post" action="/settings/huntscore" class="panel-body profile-form" data-busy="{{T "Saving…"}}">
     <fieldset><legend>{{T "Weighting"}}</legend>
       {{range huntPresets}}<label class="check" title="{{huntWeights .}}"><input type="radio" name="preset" value="{{.Key}}"{{if eq .Key $.Data.HuntPreset}} checked{{end}}> {{T .Label}}</label>{{end}}</fieldset>
@@ -260,13 +255,13 @@
   <ul class="presets muted small">
     {{range huntPresets}}<li><b>{{T .Label}}</b>: {{huntWeights .}}</li>{{end}}
   </ul>
-  <p class="panel-foot">{{T "Saving rescores every program at once."}} <a class="link" href="/methodology#huntscore">{{T "How HuntScore is scored"}}</a></p>
+  <p class="panel-foot"><a class="link" href="/methodology#huntscore">{{T "How HuntScore is scored"}}</a></p>
 </section>
 
 {{else if eq .Tab "reports"}}
 <div class="stack">
 <section class="panel" id="quiet">
-  <div class="panel-head"><h2>{{T "Gone quiet"}}</h2><span class="aside">{{T "when an undecided report is flagged"}}</span></div>
+  <div class="panel-head"><h2>{{T "Gone quiet"}}{{template "info-tip" (T "New or triaged reports with no reply for this many days are marked gone quiet in Reports and the API (gone_quiet). Accepted, snoozed, muted, and manual reports are excluded.")}}</h2></div>
   <form method="post" action="/settings/reports" class="panel-body zone-form" data-busy="{{T "Saving…"}}">
     <div class="zone-field">
       <label for="quiet-days"><span>{{T "Days without a word from the program"}}</span></label>
@@ -274,41 +269,39 @@
       <span class="muted small">{{if .QuietSet}}{{T "Default: 14."}}{{else}}{{T "The default."}}{{end}}</span>
     </div>
     <div class="zone-actions">
-      <button type="submit" class="small">{{T "Save"}}</button>
+      <button type="submit" class="small">{{T "Save threshold"}}</button>
       {{if .QuietSet}}<button type="submit" name="reset" value="1" class="small secondary" formnovalidate>{{T "Reset to 14"}}</button>{{end}}
     </div>
   </form>
-  <p class="panel-foot">{{T "A report that's still new or triaged is"}} <b>{{T "gone quiet"}}</b> {{T "once the program has said nothing for this many days (counting from submission if it never has): the Reports tile, the Gone quiet view and filter, its quiet mark, and the API's"}} <code>{{T "gone_quiet"}}</code> {{T "follow it. Accepted reports waiting for a fix, and ones you snoozed, muted or added by hand, are never flagged."}}</p>
 </section>
 
 <section class="panel" id="report-content">
-  <div class="panel-head"><h2>{{T "Report sync & content"}}</h2><span class="aside">{{T "what HuntDeck pulls from platform reports"}}</span></div>
+  <div class="panel-head"><h2>{{T "Report sync & content"}}{{template "info-tip" (T "Enabling write-up sync resets sync markers so existing reports pull content on the next sync without duplicate notifications.")}}</h2></div>
   <form method="post" action="/settings/reports/content" class="panel-body zone-form" data-busy="{{T "Saving…"}}">
     <div class="report-sync-opts">
       <label class="report-sync-opt">
         <input type="checkbox" name="sync_comments" value="1"{{if .ReportSyncComments}} checked{{end}}>
-        <span><b>{{T "Sync replies & comments"}}</b><span class="muted small report-sync-hint">{{T "Timeline replies from programs, triage and yourself (recommended on)."}}</span></span>
+        <span><b>{{T "Sync replies & comments"}}</b></span>
       </label>
       <label class="report-sync-opt">
         <input type="checkbox" name="sync_body" value="1"{{if .ReportSyncBody}} checked{{end}}>
-        <span><b>{{T "Sync report write-up (description, PoC, impact)"}}</b><span class="muted small report-sync-hint">{{T "Opt-in: pulls your submitted report description, proof of concept and impact on the next sync. Stored only in your local SQLite database and never exported in seeds. Platform internal notes are never synced."}}</span></span>
+        <span><b>{{T "Sync report write-up (description, PoC, impact)"}}</b><span class="muted small report-sync-hint">{{T "Stored locally in SQLite; excluded from seeds. Internal notes are never synced."}}</span></span>
       </label>
     </div>
     <div class="zone-actions">
-      <button type="submit" class="small">{{T "Save"}}</button>
+      <button type="submit" class="small">{{T "Save sync settings"}}</button>
     </div>
   </form>
   <form method="post" action="/settings/reports/clear-bodies" class="panel-body zone-form report-clear-row" data-busy="{{T "Clearing…"}}" data-confirm="{{T "Remove all stored report write-ups (description, PoC, impact) from the database? Your reports and timeline replies stay."}}">
     <button type="submit" class="button secondary danger small">{{T "Clear stored write-ups"}}</button>
   </form>
-  <p class="panel-foot">{{T "Enabling write-up sync resets sync markers so existing reports pull their content on the next sync without duplicate notifications."}}</p>
 </section>
 </div>
 
 {{else}}
 <div class="pair2">
 <section class="panel" id="timezone">
-  <div class="panel-head"><h2>{{T "Time zone"}}</h2><span class="aside">{{T "dates and times show in it"}}</span></div>
+  <div class="panel-head"><h2>{{T "Time zone"}}{{template "info-tip" (T "Data is stored in UTC and daily charts use UTC days. Notification digests use this time zone.")}}</h2></div>
   <form method="post" action="/settings/timezone" class="panel-body zone-form" data-busy="{{T "Saving…"}}">
     <div class="zone-field">
       <label for="timezone-input"><span>{{T "Time zone"}}</span></label>
@@ -322,12 +315,11 @@
     </div>
   </form>
   <script src="{{static "combo.js"}}" defer></script>
-  <p class="panel-foot">{{T "Data is stored in UTC, and daily charts use UTC days. Notification digests go out at their time in this zone."}}</p>
 </section>
 
 {{template "settings-textsize" .}}
 <section class="panel" id="theme" data-palettes hidden>
-  <div class="panel-head"><h2>{{T "Theme"}}</h2><span class="aside">{{T "colours for this browser"}}</span></div>
+  <div class="panel-head"><h2>{{T "Theme"}}</h2></div>
   <div class="palettes" role="radiogroup" aria-label="{{T "Theme"}}">
     {{range palettes}}
     <label class="palette" data-palette="{{.Key}}">
@@ -344,7 +336,6 @@
     </label>
     {{end}}
   </div>
-  <p class="panel-foot">{{T "Light or dark, and these colours too, are also in the Theme menu in the top bar."}}</p>
 </section>
 </div>
 
@@ -355,7 +346,7 @@
 
 {{define "settings-textsize"}}
 <section class="panel" id="textsize">
-  <div class="panel-head"><h2>{{T "Text size"}}</h2><span class="aside">{{T "for this browser"}}</span></div>
+  <div class="panel-head"><h2>{{T "Text size"}}{{template "info-tip" (T "Applies to this browser only.")}}</h2></div>
   <div class="panel-body">
     <div class="seg" role="radiogroup" aria-label="{{T "Text size"}}" data-fs-group>
       <button type="button" role="radio" aria-checked="false" data-fs="sm">{{T "Small"}}</button>
@@ -363,7 +354,6 @@
       <button type="button" role="radio" aria-checked="false" data-fs="lg">{{T "Large"}}</button>
       <button type="button" role="radio" aria-checked="false" data-fs="xl">{{T "Largest"}}</button>
     </div>
-    <p class="muted small">{{T "Everything scales together — text, controls and columns — and the layout reflows to fit. This browser only."}}</p>
   </div>
 </section>
 {{end}}

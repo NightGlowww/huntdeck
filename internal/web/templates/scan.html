@@ -1,6 +1,6 @@
 {{define "topbar-title"}}<nav class="trail" aria-label="{{T "Back to"}}"><a href="/integrations">{{T "Integrations"}}</a><span class="sep">/</span><span class="here">{{T .Title}}</span></nav>{{end}}
 {{define "content"}}{{with .Data}}
-<header class="page-workbench-head"><div><span class="workbench-kicker">{{T "Integrations"}}</span><h1>{{T "Scan handoff"}}</h1><p>{{T "Send new targets to ScopeSentry with task history."}}</p></div><a class="button secondary small" href="/integrations">{{T "Integrations workbench"}}</a></header>
+<header class="page-workbench-head"><div><h1>{{T "Scan handoff"}}{{template "info-tip" (T "Each new in-scope target is handed to ScopeSentry once and recorded so re-polls do not queue it again.")}}</h1></div><a class="button secondary small" href="/integrations">{{T "Integrations workbench"}}</a></header>
 {{if .SelectionActive}}
 <section class="panel scan-selection" id="scan-selection">
   <div class="panel-head"><h2>{{T "Selected handoff"}}</h2><a class="link" href="{{.BackURL}}">{{T "Back to selection"}}</a></div>
@@ -67,17 +67,14 @@
 <section class="panel integration-empty">
   <div class="panel-head"><h2>{{T "Connect a scanner"}}</h2><span class="aside">{{T "not connected"}}</span></div>
   <div class="panel-body">
-    <div class="integration-empty-hero"><span class="workbench-icon"><svg class="i" aria-hidden="true"><use href="#i-radar"/></svg></span><div><h3>{{T "Scanner handoff is not configured"}}</h3><p>{{T "New in-scope targets can be handed to ScopeSentry once its connection is ready."}}</p></div></div>
-    <div class="integration-empty-grid"><div><b>{{T "Data flow"}}</b><span>{{T "polls → waiting targets → scan tasks"}}</span></div><div><b>{{T "Required"}}</b><span>{{T "endpoint + ssk_ key"}}</span></div><div><b>{{T "Safety"}}</b><span>{{T "one handoff per target"}}</span></div></div>
-    <p class="muted small">{{T "The key needs task:write, task:read, node:read, template:read, project:read and project:write."}}</p>
+    <div class="integration-empty-hero"><span class="workbench-icon"><svg class="i" aria-hidden="true"><use href="#i-radar"/></svg></span><div><h3>{{T "Scanner handoff is not configured"}}</h3><p class="muted small">{{T "Required key scopes: task:write, task:read, node:read, template:read, project:read, project:write."}}</p></div></div>
     <p><a class="button small" href="{{.ConnectionSettingsURL}}">{{T "Open the scanner settings"}}</a></p>
   </div>
 </section>
 {{else}}
-<p class="lead">{{T "Targets HuntDeck finds, scanned by ScopeSentry: each new in-scope target is handed over once, as a scan task, and recorded so a re-poll does not queue it again."}}</p>
 
 <section class="panel" id="scan-config">
-  <div class="panel-head"><h2>{{T "Handoff"}}</h2><span class="aside">{{T "off unless you turn it on"}}</span></div>
+  <div class="panel-head"><h2>{{T "Handoff"}}{{template "info-tip" (T "Give the scanner its own host: a scan is the heaviest task either side runs.")}}</h2></div>
   <div class="panel-body">
     <form method="post" action="/scan/save" class="scan-form" data-busy="{{T "Saving…"}}">
       <input type="hidden" name="return_context" value="{{.SettingsReturnContext}}">
@@ -107,7 +104,6 @@
       <label class="scan-row"><span>{{T "Targets per task"}}</span>
         <span class="scan-control-stack">
           <input type="number" name="per_task" min="1" max="500" value="{{.Config.PerTask}}">
-          <span class="muted small">{{T "one scan task per batch"}}</span>
         </span></label>
       <label class="scan-row"><span>{{T "Max queue per node"}}</span>
         <span class="scan-control-stack">
@@ -121,13 +117,12 @@
         </select></label>
       <label class="scan-row"><span>{{T "Kinds"}}</span>
         <input type="text" name="kinds" value="{{join .Config.Kinds ","}}" placeholder="{{T "wildcard, domain, url, ip, cidr (empty: every kind)"}}"></label>
-      <div class="scan-form-foot"><button type="submit" class="small">{{T "Save"}}</button></div>
+      <div class="scan-form-foot"><button type="submit" class="small">{{T "Save handoff settings"}}</button></div>
     </form>
   </div>
-  <div class="panel-foot scan-config-foot">
-    <p class="muted small">{{T "Give the scanner its own host: a scan is the heaviest thing either side runs. Stopping a task in the scanner records the stop but does not kill the node's run, so a scan started on a shared host outlives its task."}}</p>
-    {{if .Waiting}}<p class="muted small">{{TF "The scanner runs one task per node at a time and caps each node queue at %d tasks; a handoff every minute or so keeps the queue flowing." .EffectiveMaxQueue}}</p>{{end}}
-  </div>
+  {{if .Waiting}}<div class="panel-foot scan-config-foot">
+    <p class="muted small">{{TF "One task per node at a time; node queue cap: %d." .EffectiveMaxQueue}}</p>
+  </div>{{end}}
 </section>
 
 {{end}}
@@ -150,8 +145,8 @@
     </div>
     <div class="actions">
       <span class="muted small">{{TF "showing %d" (len .RecentOrder)}}</span>
-      {{with index .ScanCounts "queued"}}{{if gt . 0}}<form method="post" action="/scan/clear-queued" data-busy="{{T "Stopping…"}}"><input type="hidden" name="state" value="{{$.Data.StateFilter}}"><button type="submit" class="small secondary danger" data-confirm="{{TF "Stop up to 20 of the %d queued tasks on ScopeSentry?" .}}">{{T "Clear queued tasks"}}</button></form>{{end}}{{end}}
-      <form method="post" action="/scan/read" data-busy="{{T "Asking the scanner…"}}"><button type="submit" class="small secondary" title="{{TF "Asks the scanner about the next %d tasks: about ten calls a minute is all it allows" .ReadBatch}}">{{T "Read their state now"}}</button></form>
+      {{with index .ScanCounts "queued"}}{{if gt . 0}}<form method="post" action="/scan/clear-queued" data-busy="{{T "Stopping…"}}"><input type="hidden" name="state" value="{{$.Data.StateFilter}}"><button type="submit" class="small secondary danger" data-confirm="{{TF "Stop up to 20 of the %d queued tasks on ScopeSentry? Stopping records the stop but may not kill an already running job." .}}">{{T "Clear queued tasks"}}</button></form>{{end}}{{end}}
+      <form method="post" action="/scan/read" data-busy="{{T "Asking the scanner…"}}"><button type="submit" class="small secondary" title="{{TF "Asks the scanner about the next %d tasks: about ten calls a minute is all it allows" .ReadBatch}}">{{T "Refresh task states"}}</button></form>
     </div>
   </div>
 {{if .RecentOrder}}
@@ -159,10 +154,10 @@
 {{range .RecentOrder}}{{$b := index $d.Recent .}}{{$st := index $d.RecentState $b.TaskID}}<tr><td class="c-check">{{if ne $st.State "done"}}<input type="checkbox" class="pick" name="task" value="{{$b.TaskID}}" aria-label="{{T "hand this target over again"}}">{{end}}</td><td class="c-name mono small"><div class="scan-task-id"><code>{{$b.TaskID}}</code><button type="button" class="icon-btn qcopy" data-copy-text="{{$b.TaskID}}" title="{{T "Copy"}}: {{$b.TaskID}}" aria-label="{{T "Copy"}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg></button></div></td><td data-label="{{T "Platform"}}">{{template "ptag" $b.Platform}}</td><td data-label="{{T "Project"}}">{{if $b.ProjectName}}<span class="chip" title="{{$b.ProjectID}}">{{$b.ProjectName}}</span>{{else if $b.ProjectID}}<code class="small muted">{{$b.ProjectID}}</code>{{else}}<span class="zero">—</span>{{end}}</td><td class="c-wide small"><div class="scan-targets">{{range $i, $t := $b.Targets}}{{if lt $i 3}}<code class="scan-target-pill">{{$t}}</code>{{end}}{{end}}{{with len $b.Targets}}{{if gt . 3}}<span class="chip scan-target-more">+{{sub . 3}}</span>{{end}}{{end}}</div></td><td class="c-side">{{template "taskstate" $st}}</td><td class="small muted" data-label="{{T "When"}}" title="{{$b.At}}">{{agoOf $b.At}}</td></tr>{{end}}
 </tbody></table></div>
 <div class="panel-foot scan-retry-foot">
-  <button type="submit" class="small" data-need-selection>{{T "Hand the chosen ones over again"}}</button>
+  <button type="submit" class="small" data-need-selection>{{T "Retry selected tasks"}}</button>
   <button type="submit" formaction="/scan/start" class="small secondary" data-need-selection>{{T "Start chosen tasks"}}</button>
-  <button type="submit" formaction="/scan/stop" class="small secondary danger" data-need-selection data-confirm="{{T "Stop the selected queued or running tasks on ScopeSentry?"}}">{{T "Stop chosen tasks"}}</button>
-  <span class="muted small">{{T "Retry applies to failed, paused, or missing tasks; start resumes paused tasks; stop pauses queued or running tasks on ScopeSentry."}}</span>
+  <button type="submit" formaction="/scan/stop" class="small secondary danger" data-need-selection data-confirm="{{T "Stop the selected queued or running tasks on ScopeSentry? Stopping records the stop but may not kill an already running job."}}">{{T "Stop chosen tasks"}}</button>
+  {{template "info-tip" (T "Retry applies to failed, paused, or missing tasks; start resumes paused tasks; stop pauses queued or running tasks on ScopeSentry.")}}
 </div></form>
 {{else}}
 <div class="empty-state small"><p>{{T "No scan tasks match this state filter."}} <a class="link" href="/scan#scan">{{T "Show all tasks"}}</a></p></div>
@@ -204,7 +199,8 @@
         {{range .Waiting}}<input type="hidden" name="target" value="{{.Target}}">{{end}}
         <input type="hidden" name="from" value="{{.BackURL}}">
         {{if .Projects}}<label class="scan-project-pick"><span>{{T "Target project"}}</span><select name="project_id"><option value="">{{T "Auto-match or create per program"}}</option>{{range .Projects}}<option value="{{.ID}}">{{.Name}}{{with .Tag}} ({{.}}){{end}}</option>{{end}}</select></label>{{end}}
-        <button type="submit" class="small"{{if .BelowFloor}} disabled{{end}} data-confirm="{{TF "Create scan tasks for these %d targets now?" (len .Waiting)}}">{{T "Hand them over now"}}</button>
+        <button type="submit" class="small"{{if .BelowFloor}} disabled{{end}} data-confirm="{{TF "Create scan tasks for these %d targets now?" (len .Waiting)}}">{{T "Hand over targets"}}</button>
+        {{template "info-tip" (T "Only the previewed targets are submitted; eligibility is rechecked before creating tasks.")}}
       </form>
       {{else}}<p><a class="link" href="#scan-config">{{T "Choose a template and node before handing targets over."}}</a></p>{{end}}{{end}}
       <div class="scan-queue-actions">
@@ -224,7 +220,6 @@
         {{end}}
       </div>
     </div>
-    {{if not .Off}}{{if and .Config.TemplateID .Config.NodeName}}<p class="muted small scan-preview-note">{{T "Only the previewed targets are submitted; eligibility is checked again before creating tasks."}}</p>{{end}}{{end}}
     {{else}}
     <div class="empty-state small"><p>{{if .SelectionActive}}{{T "No selected targets are available to hand over."}} {{T "They may be unavailable, already handed over, or excluded by the program's current rules."}}{{else}}{{T "No currently eligible targets are waiting."}}{{end}}</p>
       {{if or (gt .SkippedCount 0) (not .SelectionActive)}}<div class="empty-actions">

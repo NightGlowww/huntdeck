@@ -1350,12 +1350,102 @@ mount((root) => {
 	};
 	document.addEventListener("focusin", (e) => {
 		const el = e.target;
+		if (el instanceof Element && el.matches("[data-info-tip]")) { hide(); return; }
 		if (el instanceof Element && el.hasAttribute("title")) show(el);
 		else hide();
 	});
 	document.addEventListener("focusout", hide);
 	document.addEventListener("keydown", (e) => { if (e.key === "Escape") hide(); });
 	addEventListener("scroll", hide, { passive: true });
+})();
+
+// On-demand info tooltips (.info-tip): pointer hover, keyboard focus, or tap
+// to pin open; Escape, scroll, resize or clicking outside closes cleanly.
+(() => {
+	let seq = 0;
+	let open = null;
+	let closeTimer = 0;
+	const cancelClose = () => { if (closeTimer) { clearTimeout(closeTimer); closeTimer = 0; } };
+	const close = (returnFocus) => {
+		cancelClose();
+		if (!open) return;
+		const { btn, pop } = open;
+		open = null;
+		pop.hidden = true;
+		btn.setAttribute("aria-expanded", "false");
+		btn.removeAttribute("aria-describedby");
+		if (returnFocus && btn.isConnected) btn.focus();
+	};
+	const position = (btn, pop) => {
+		const r = btn.getBoundingClientRect();
+		const w = pop.offsetWidth;
+		const h = pop.offsetHeight;
+		const left = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), innerWidth - w - 8);
+		let top = r.bottom + 8;
+		if (top + h > innerHeight - 8) top = Math.max(8, r.top - h - 8);
+		pop.style.left = left + "px";
+		pop.style.top = top + "px";
+	};
+	const show = (btn, pinned) => {
+		const wrap = btn.closest(".info-tip");
+		const pop = wrap?.querySelector(".info-tip-pop");
+		if (!pop) return;
+		cancelClose();
+		if (open && open.btn === btn) {
+			if (pinned) open.pinned = true;
+			position(btn, pop);
+			return;
+		}
+		close(false);
+		if (!pop.id) pop.id = "itip-" + (++seq);
+		if (btn.hasAttribute("title")) btn.removeAttribute("title");
+		btn.setAttribute("aria-describedby", pop.id);
+		btn.setAttribute("aria-expanded", "true");
+		pop.hidden = false;
+		open = { btn, pop, wrap, pinned: !!pinned };
+		position(btn, pop);
+	};
+	document.addEventListener("pointerenter", (e) => {
+		if (e.pointerType === "touch") return;
+		const btn = e.target instanceof Element ? e.target.closest("[data-info-tip]") : null;
+		if (btn) show(btn, false);
+	}, true);
+	document.addEventListener("pointerleave", (e) => {
+		if (e.pointerType === "touch" || !open || open.pinned) return;
+		const t = e.target instanceof Element ? e.target : null;
+		if (t && open.wrap.contains(t)) {
+			const rel = e.relatedTarget instanceof Element ? e.relatedTarget : null;
+			if (rel && open.wrap.contains(rel)) return;
+			cancelClose();
+			closeTimer = setTimeout(() => close(false), 120);
+		}
+	}, true);
+	document.addEventListener("click", (e) => {
+		const btn = e.target instanceof Element ? e.target.closest("[data-info-tip]") : null;
+		if (btn) {
+			e.preventDefault();
+			e.stopPropagation();
+			if (open && open.btn === btn && open.pinned) close(false);
+			else show(btn, true);
+			return;
+		}
+		if (open && !(e.target instanceof Element && open.wrap.contains(e.target))) close(false);
+	});
+	document.addEventListener("focusin", (e) => {
+		const btn = e.target instanceof Element ? e.target.closest("[data-info-tip]") : null;
+		if (btn) show(btn, open?.btn === btn && open.pinned);
+	});
+	document.addEventListener("focusout", (e) => {
+		if (!open) return;
+		const next = e.relatedTarget instanceof Element ? e.relatedTarget : null;
+		if (next && open.wrap.contains(next)) return;
+		if (!open.pinned) close(false);
+	});
+	document.addEventListener("keydown", (e) => {
+		if (e.key === "Escape" && open) { e.preventDefault(); close(true); }
+	});
+	addEventListener("scroll", () => close(false), { passive: true });
+	addEventListener("resize", () => close(false), { passive: true });
 })();
 
 // The sidebar's fold button: icons only, or icons and names; remembered

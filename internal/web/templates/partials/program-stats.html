@@ -15,7 +15,7 @@
 {{/* The platform's own numbers over every day HuntDeck has saved them. */}}
 {{define "program-history"}}{{with .History}}
 <section class="panel" id="history">
-  <div class="panel-head"><h2>{{T "Over time"}}</h2><span class="aside">{{TF "from %s's stats, saved daily · hover for each day" (platformLabel $.P.Platform)}}</span></div>
+  <div class="panel-head"><h2>{{T "Over time"}}{{template "info-tip" (TF "From %s daily snapshots; hover any line for values." (platformLabel $.P.Platform))}}</h2></div>
   <div class="chart-grid">
   {{range .}}
     <div class="cg"><h3 title="{{T .Hint}}">{{T .Title}}</h3>{{template "line-chart" .Chart}}</div>
@@ -27,7 +27,7 @@
 {{define "program-resolved"}}{{$p := .P}}
 {{with .Resolved}}{{if or .Total .HistoryFetch}}
 <section class="panel" id="resolved">
-  <div class="panel-head"><h2>{{T "Resolved reports"}} <span class="count">{{num .Total}}</span></h2>
+  <div class="panel-head"><h2>{{T "Resolved reports"}} <span class="count">{{num .Total}}</span>{{template "info-tip" (T "Hacktivity lists resolved reports only; duplicates, N/A and open reports are excluded.")}}</h2>
     <span class="aside">{{TF "undisclosed ones on %s Hacktivity" (platformLabel $p.Platform)}}{{with .First}}{{TF " · since %s" (date .)}}{{end}}</span></div>
   {{if .Total}}
   <div class="resolved-body">
@@ -43,7 +43,6 @@
       <div><dt>{{T "Latest resolved"}}</dt><dd>{{with .Last}}<span title="{{datetime .}}">{{ago .}}</span>{{else}}<span class="zero">{{T "none yet"}}</span>{{end}}</dd></div>
       {{template "platform-count" $}}
     </dl>
-    <p class="note small">{{T "Hacktivity lists resolved reports only: duplicates, N/A and open reports never appear, and some programs hide it. Disclosed reports are under Disclosed: Hacktivity doesn't keep their resolution dates. A bounty awarded after the fix dates a report by then instead of exactly."}}</p>
     </div>
     <div class="bars chart-grid">
       <div class="cg"><h3>{{T "Resolved per month"}}<span class="muted">· {{template "month-open" .Chart}}</span></h3>{{template "line-chart" .Chart}}</div>
@@ -62,7 +61,7 @@
 {{define "program-accepted"}}{{$p := .P}}
 {{with .Accepted}}{{if or .Total .Since .SyncedAt}}
 <section class="panel" id="accepted">
-  <div class="panel-head"><h2>{{T "Accepted reports"}} <span class="count">{{num .Total}}</span></h2>
+  <div class="panel-head"><h2>{{T "Accepted reports"}} <span class="count">{{num .Total}}</span>{{template "info-tip" (T "CrowdStream covers six months of accepted reports only; duplicates, N/A and rejected reports are excluded.")}}</h2>
     <span class="aside">{{TF "undisclosed ones on %s CrowdStream" (platformLabel $p.Platform)}}{{with .Since}} · {{TF "complete since %s" (date .)}}{{end}}{{with .SyncedAt}} · {{T "re-read"}} <span title="{{datetime .}}">{{ago .}}</span>{{end}}</span></div>
   {{if .Total}}
   <div class="resolved-body">
@@ -77,7 +76,6 @@
       {{template "platform-count" $}}
       {{if $p.OffersBounty}}<div><dt title="{{T "Bounties shown on CrowdStream for reports accepted in the last 90 days; many aren't shown"}}">{{T "Bounties · 90 days"}}</dt><dd>{{if .Bounties90d}}<span title="{{TF "%s shown on CrowdStream" (moneyFull .Bounties90d $p.Currency)}}">{{money .Bounties90d $p.Currency}}</span>{{else}}<span class="zero" title="{{T "No bounties shown in the last 90 days"}}">{{money 0.0 $p.Currency}}</span>{{end}}</dd></div>{{end}}
     </dl>
-    <p class="note small">{{T "CrowdStream lists accepted reports only: duplicates, N/A and rejected ones never appear. It shows six months, so months before HuntDeck first read it have no data, and a report resolved more than six months after it was accepted is missed. Resolutions are picked up when HuntDeck re-reads the program, weekly."}}</p>
     </div>
     <div class="bars chart-grid">
       <div class="cg"><h3>{{T "Accepted per month"}} <span class="muted">· {{T "hover for priorities"}} · {{template "month-open" .Accepted}}</span></h3>{{template "line-chart" .Accepted}}</div>

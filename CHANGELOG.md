@@ -8,6 +8,22 @@ start) stay compatible within a major version.
 
 ## [Unreleased]
 
+## [2.11.0] - 2026-12-23
+
+### Added
+
+- **Accessible On-Demand `info-tip` Component (`internal/web/templates/partials/infotip.html`, `internal/web/static/css/03-page.css`, `internal/web/static/app.js`, `internal/web/static/pjax.js`, SEC-444)**:
+  - Reusable accessible `info` icon + popover tooltip supporting mouse hover/click, keyboard focus/`Escape`, touch hit-targets, `aria-expanded`/`aria-describedby` wiring, viewport clamping, and PJAX cleanup, plus `TestUIHierarchyAndCopy` (`internal/web/copy_hierarchy_test.go`) verifying EN/ZH accessibility and copy hygiene.
+
+### Changed
+
+- **Full-Site UI Hierarchy, Copy Reduction & Explicit Action Labels (SEC-444)**:
+  - Redundant secondary kickers, subtitles, slogans, and helper paragraphs trimmed across hunting views, workbenches, settings, notifications, logs, integrations, email, reports, and program detail pages.
+  - Optional context moved into on-demand `info-tip` popovers while keeping required context (currency conversion notices, local storage scope, and destructive `data-confirm` warnings) directly visible.
+  - Primary and secondary buttons rewritten to explicit action + object wording (e.g., `Save threshold`, `Save sync settings`, `Clear logs`, `Check scope`, `Save report`, `Send test`, `Save handoff settings`).
+  - Vertical spacing above empty-state CTAs restored with `.integration-empty-hero + p` in `internal/web/static/css/33-workbench.css` after dropping redundant empty-state grids.
+  - Chinese catalog expanded with 126 new translations in `internal/i18n/catalog/zh.json`.
+
 ## [2.10.3] - 2026-12-23
 
 ### Changed
@@ -1088,7 +1104,8 @@ The first public release.
   it begins with months of history for the public programs
   (`HUNTDECK_SEED_URL=off` to start empty).
 
-[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.10.3...HEAD
+[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.11.0...HEAD
+[2.11.0]: https://github.com/NightGlowww/huntdeck/compare/v2.10.3...v2.11.0
 [2.10.3]: https://github.com/NightGlowww/huntdeck/compare/v2.10.2...v2.10.3
 [2.10.2]: https://github.com/NightGlowww/huntdeck/compare/v2.10.1...v2.10.2
 [2.10.1]: https://github.com/NightGlowww/huntdeck/compare/v2.10.0...v2.10.1

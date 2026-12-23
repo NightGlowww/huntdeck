@@ -2,7 +2,6 @@
 {{define "content"}}{{with .Data}}
 <header class="integration-page-head api-page-head">
   <div>
-    <span class="workbench-kicker">{{T "Integrations"}}</span>
     <div class="api-title-row">
       <h1>{{T "API"}}</h1>
       {{if .Version}}<span class="api-ver-pill">v{{.Version}}</span>{{end}}
@@ -11,7 +10,6 @@
         {{if .ReadOnly}}{{T "Public read-only"}}{{else if .Password}}{{T "Password protected"}}{{else}}{{T "Open on this private network"}}{{end}}
       </span>
     </div>
-    <p>{{T "Read data, export scope and test authenticated requests."}}</p>
   </div>
   <a class="button secondary small" href="/integrations">{{T "Integrations workbench"}}</a>
 </header>
@@ -110,13 +108,13 @@
           <td class="c-side">{{if .Revoked}}<span class="chip failed">{{T "revoked"}}</span>{{else}}<span class="chip ok">{{T "live"}}</span>{{end}}</td>
           <td class="credential-actions"><div>
             {{if .Revoked}}<form method="post" action="/api/tokens/delete" data-busy="{{T "Saving…"}}" data-confirm="{{TF "Delete the token %s and its history? This cannot be undone." .Name}}">
-              <input type="hidden" name="id" value="{{.ID}}"><button type="submit" class="small ghost danger" aria-label="{{T "Delete"}} {{.Name}} #{{.ID}}">{{T "Delete"}}</button>
+              <input type="hidden" name="id" value="{{.ID}}"><button type="submit" class="small ghost danger" aria-label="{{T "Delete"}} {{.Name}} #{{.ID}}">{{T "Delete token"}}</button>
             </form>{{else}}
             <form method="post" action="/api/tokens/rotate" data-busy="{{T "Saving…"}}" data-confirm="{{TF "Rotate %s? The current value stops working immediately; the new one is shown once." .Name}}">
-              <input type="hidden" name="id" value="{{.ID}}"><button type="submit" class="small secondary" aria-label="{{T "Rotate"}} {{.Name}} #{{.ID}}">{{T "Rotate"}}</button>
+              <input type="hidden" name="id" value="{{.ID}}"><button type="submit" class="small secondary" aria-label="{{T "Rotate"}} {{.Name}} #{{.ID}}">{{T "Rotate token"}}</button>
             </form>
             <form method="post" action="/api/tokens/revoke" data-busy="{{T "Saving…"}}" data-confirm="{{T "Revoke this key? The client using it gets 401 from now on."}}">
-              <input type="hidden" name="id" value="{{.ID}}"><button type="submit" class="small ghost danger" aria-label="{{T "Revoke"}} {{.Name}} #{{.ID}}">{{T "Revoke"}}</button>
+              <input type="hidden" name="id" value="{{.ID}}"><button type="submit" class="small ghost danger" aria-label="{{T "Revoke"}} {{.Name}} #{{.ID}}">{{T "Revoke token"}}</button>
             </form>{{end}}
           </div></td>
         </tr>{{end}}</tbody>
@@ -177,7 +175,7 @@
       {{if .Live}}<form class="try" data-try hidden>
         <span class="try-method">{{.Method}}</span>
         <input type="text" name="path" value="{{.Try}}" spellcheck="false" autocomplete="off" aria-label="{{T "Request to send"}}">
-        <button type="submit" class="small">{{T "Send"}}</button>
+        <button type="submit" class="small">{{T "Send request"}}</button>
       </form>{{end}}
     </div>
     {{if or .Sample .Live}}

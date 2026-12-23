@@ -114,11 +114,11 @@ func TestReportsPages(t *testing.T) {
 		t.Errorf("missing report: %d", res.StatusCode)
 	}
 
-	// Empty state mentions all four platforms including YesWeHack.
+	// Empty state offers a direct link to add a manual report.
 	empty := newTestEnv(t)
 	_, emptyBody := empty.do(empty.client(), "GET", "/reports", nil, nil)
-	if !strings.Contains(emptyBody, "YesWeHack") {
-		t.Error("empty /reports state does not mention YesWeHack")
+	if !strings.Contains(emptyBody, `href="/reports/new"`) || !strings.Contains(emptyBody, "No reports yet.") {
+		t.Error("empty /reports state does not show concise empty state with add-report link")
 	}
 }
 
@@ -185,7 +185,7 @@ func TestReportActions(t *testing.T) {
 	if _, body := e.do(c, "GET", "/reports/"+id, nil, nil); !strings.Contains(body, "added by you") {
 		t.Error("the report page doesn't say the payment was added by hand")
 	}
-	if _, body := e.do(c, "GET", "/reports/"+id+"/edit", nil, nil); !strings.Contains(body, "make-it-right") || !strings.Contains(body, `value="4500"`) {
+	if _, body := e.do(c, "GET", "/reports/"+id+"/edit", nil, nil); !strings.Contains(body, "data-info-tip") || !strings.Contains(body, `value="4500"`) {
 		t.Error("the edit form doesn't offer the hand-added payment back")
 	}
 

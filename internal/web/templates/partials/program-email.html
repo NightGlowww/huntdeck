@@ -3,7 +3,7 @@
 {{define "program-email"}}{{with .Data}}{{$p := .P}}{{with .Mail}}
 {{with .Problem}}<p class="flash err">{{.}}</p>{{end}}
 <section class="panel" id="mail-addresses">
-  <div class="panel-head"><h2>{{T "Addresses"}}</h2><span class="aside">{{if .Prefix}}{{TF "everything to %s-… is this program's" .Prefix}}{{else}}{{T "one per signup: the random part keeps other senders out"}}{{end}}</span></div>
+  <div class="panel-head"><h2>{{T "Addresses"}}{{template "info-tip" (T "One generated address per signup keeps senders isolated.")}}</h2>{{if .Prefix}}<span class="aside">{{TF "everything to %s-… is this program's" .Prefix}}</span>{{end}}</div>
   {{if .Domains}}<form method="post" action="/programs/{{$p.Platform}}/{{$p.Handle}}/email/new" class="panel-body profile-form mnew" data-busy="{{T "Saving…"}}">
     {{if gt (len .Domains) 1}}<label><span>{{T "Domain"}}</span><select name="domain">{{range .Domains}}<option value="{{.}}">{{.}}</option>{{end}}</select></label>{{else}}<input type="hidden" name="domain" value="{{index .Domains 0}}">{{end}}
     <label class="wide"><span>{{T "What it's for"}}</span><input type="text" name="note" maxlength="120" placeholder="{{T "optional, such as: admin account, second user"}}"></label>
@@ -13,9 +13,9 @@
   {{if .Addresses}}<table class="kv maddrs">
     {{range .Addresses}}<tr{{if eq .ID $.Data.Mail.Made}} class="made"{{end}}>
       <th class="mono"><code>{{.Address}}</code><button type="button" class="icon-btn" data-copy-text="{{.Address}}" title="{{TF "Copy %s" .Address}}" aria-label="{{T "Copy the address"}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg></button>{{if eq .ID $.Data.Mail.Made}} <span class="chip ok">{{T "new"}}</span>{{end}}</th>
-      <td><form method="post" action="/programs/{{$p.Platform}}/{{$p.Handle}}/email/{{.ID}}/note" class="mnote" data-busy="{{T "Saving…"}}"><input type="text" name="note" value="{{.Note}}" maxlength="120" placeholder="{{T "what it's for"}}" aria-label="{{TF "What %s is for" .Address}}"><button type="submit" class="secondary small">{{T "Save"}}</button></form></td>
+      <td><form method="post" action="/programs/{{$p.Platform}}/{{$p.Handle}}/email/{{.ID}}/note" class="mnote" data-busy="{{T "Saving…"}}"><input type="text" name="note" value="{{.Note}}" maxlength="120" placeholder="{{T "what it's for"}}" aria-label="{{TF "What %s is for" .Address}}"><button type="submit" class="secondary small">{{T "Save note"}}</button></form></td>
       <td class="muted small nowrap" title="{{datetime .CreatedAt}}">{{T "made"}} {{ago .CreatedAt}}</td>
-      <td class="acts"><form method="post" action="/programs/{{$p.Platform}}/{{$p.Handle}}/email/{{.ID}}/forget" data-confirm="{{TF "Forget %s? Its mail stays in HuntMail and still shows here." .Address}}"><button type="submit" class="secondary small" title="{{T "Take it off this list"}}">{{T "Forget"}}</button></form></td>
+      <td class="acts"><form method="post" action="/programs/{{$p.Platform}}/{{$p.Handle}}/email/{{.ID}}/forget" data-confirm="{{TF "Forget %s? Its mail stays in HuntMail and still shows here." .Address}}"><button type="submit" class="secondary small" title="{{T "Take it off this list"}}">{{T "Remove address"}}</button></form></td>
     </tr>{{end}}
   </table>{{end}}
 </section>

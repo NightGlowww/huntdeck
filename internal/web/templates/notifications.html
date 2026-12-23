@@ -1,7 +1,7 @@
 {{define "topbar-title"}}<nav class="trail" aria-label="{{T "Back to"}}"><a href="/system">{{T "System"}}</a><span class="sep">/</span><span class="here">{{T .Title}}</span></nav>{{end}}
 
 {{define "content"}}{{with .Data}}
-<header class="page-workbench-head"><div><span class="workbench-kicker">{{T "System"}}</span><h1>{{T "Notifications"}}</h1><p>{{T "Deliver operational events through channels you control."}}</p></div><a class="button secondary small" href="/system">{{T "System workbench"}}</a></header>
+<header class="page-workbench-head"><div><h1>{{T "Notifications"}}</h1></div><a class="button secondary small" href="/system">{{T "System workbench"}}</a></header>
 <section class="integration-status-strip notification-status" aria-label="{{T "Notification status"}}">
   <div><span class="status-label">{{T "Channels"}}</span><b>{{len .Channels}}</b><span class="status-hint">{{.EnabledChannels}} {{T "enabled"}}</span></div>
   <div><span class="status-label">{{T "Waiting"}}</span><b>{{.Waiting}}</b><span class="status-hint">{{T "queued deliveries"}}</span></div>
@@ -10,7 +10,7 @@
 <div class="ngrid">
 <div class="stack">
 <section class="panel" id="channels">
-  <div class="panel-head"><h2>{{T "Channels"}}{{with .Channels}} <span class="count">{{len .}}</span>{{end}}</h2>
+  <div class="panel-head"><h2>{{T "Channels"}}{{with .Channels}} <span class="count">{{len .}}</span>{{end}}{{template "info-tip" (T "New channels send invites, new programs, added scope, reopened programs, raised bounties and platform errors. Ignored programs never notify; flapping pause/reopen events notify once a pause lasts a day.")}}</h2>
     <span class="actions"><details class="channel-add"><summary class="button small">{{T "Add channel"}}<svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></summary><div class="menu">
       <a href="/settings/notifications/new?kind=discord">{{T "Discord"}}</a>
       <a href="/settings/notifications/new?kind=telegram">{{T "Telegram"}}</a>
@@ -33,24 +33,24 @@
         <div>{{if .Queued}}<span class="chip">{{TF "%d queued" .Queued}}</span> {{end}}{{if .Pending}}<span class="chip">{{TF "%d for digest" .Pending}}</span> {{end}}{{with .LastError}}<span class="chip unmet" title="{{T .}}">{{T "last error"}}</span> {{end}}{{with .LastSentAt}}<span title="{{datetime .}}">{{T "last sent"}} {{ago .}}</span>{{else}}{{T "never sent"}}{{end}}</div>
       </div>
       <span class="nacts">
-        <form method="post" action="/settings/notifications/{{.ID}}/test" class="inline" data-busy="{{T "Sending…"}}"><button type="submit" class="small secondary"{{if .NeedsCredentials}} disabled title="{{T "Needs connection details"}}"{{end}}>{{T "Test"}}</button></form>
-        <a class="button small secondary" href="/settings/notifications/{{.ID}}">{{T "Edit"}}</a>
+        <form method="post" action="/settings/notifications/{{.ID}}/test" class="inline" data-busy="{{T "Sending…"}}"><button type="submit" class="small secondary" aria-label="{{TF "Send test to %s" .Name}}"{{if .NeedsCredentials}} disabled title="{{T "Needs connection details"}}"{{end}}>{{T "Send test"}}</button></form>
+        <a class="button small secondary" href="/settings/notifications/{{.ID}}" aria-label="{{TF "Edit %s" .Name}}">{{T "Edit"}}</a>
       </span>
     </div>
     {{end}}
   </div>
   {{else}}
-  <div class="empty-state small">{{T "No channels yet. Add Discord, Telegram, Bark, ServerChan or a webhook above."}}</div>
+  <div class="empty-state small">{{T "No channels yet."}}</div>
   {{end}}
-  <p class="panel-foot">{{T "A new channel sends invites, new programs, scope added, reopened programs, raised bounties and platform problems; its form adds more and filters by program. Ignored programs never notify, and programs that pause and reopen again and again are sent once a pause has lasted a day."}} {{if readOnly}}{{TF "Digest times are set in %s, as the server sends them; other dates and times here show in your own time zone." .Timezone}}{{else}}{{TF "Digest times are in %s." .Timezone}}{{end}}</p>
+  <p class="panel-foot">{{if readOnly}}{{TF "Digest times are set in %s, as the server sends them; other dates and times here show in your own time zone." .Timezone}}{{else}}{{TF "Digest times are in %s." .Timezone}}{{end}}</p>
 </section>
 
 <section class="panel" id="address">
-  <div class="panel-head"><h2>{{T "Links in messages"}}</h2><span class="aside">{{T "messages link to programs here; without an address they link to the platform"}}</span></div>
+  <div class="panel-head"><h2>{{T "Links in messages"}}{{template "info-tip" (T "Messages link to programs on this address; if empty, they link to the platform directly.")}}</h2></div>
   <form method="post" action="/settings/notifications/address" class="panel-body profile-form" data-busy="{{T "Saving…"}}">
     <label><span>{{T "HuntDeck address"}}</span>
       <input type="url" name="base_url" value="{{.BaseURL}}" placeholder="{{.Suggested}}" class="zone" autocomplete="off" spellcheck="false" maxlength="200">
-      <span class="muted small">{{T "How you open HuntDeck, e.g. your tailnet name."}} {{if not .BaseURL}}{{T "This browser uses"}} {{.Suggested}}.{{end}}</span></label>
+    </label>
     <button type="submit" class="small">{{T "Save address"}}</button>
   </form>
 </section>
@@ -100,7 +100,7 @@
   <div class="panel-body msgs">
     {{range .Examples.Cards}}{{template "message" .}}{{else}}<p class="muted">{{T "Nothing has changed in the last week, so there's nothing to show yet."}}</p>{{end}}
   </div>
-  {{with .Examples}}{{if .Events}}<p class="panel-foot">{{TF "%s %s across every program in the last week." (num .Events) (plural .Events "event" "events")}} {{T "Each channel's form previews what its choices would have sent."}}</p>{{end}}{{end}}
+  {{with .Examples}}{{if .Events}}<p class="panel-foot">{{TF "%s %s across every program in the last week." (num .Events) (plural .Events "event" "events")}}</p>{{end}}{{end}}
 </aside>
 </div>
 {{end}}{{end}}

@@ -31,8 +31,8 @@ func TestUpdateAllReports(t *testing.T) {
 	}
 	c := e.client()
 	_, body := e.do(c, "GET", "/reports", nil, nil)
-	if !strings.Contains(body, `action="/reports/update"`) || !strings.Contains(body, "Update all") {
-		t.Fatal("no Update all button")
+	if !strings.Contains(body, `action="/reports/update"`) || !strings.Contains(body, "Sync reports") {
+		t.Fatal("no Sync reports button")
 	}
 
 	// The default view (open): HackerOne only.
