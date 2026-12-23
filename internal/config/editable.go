@@ -54,6 +54,9 @@ const (
 	// GroupJev is the decision model: a typed, calibrated judgement asked
 	// before a consequential action, never in place of the deterministic checks.
 	GroupJev = "jev"
+	// GroupOnePassword connects a 1Password Service Account or Connect server
+	// so platform credentials can be stored as immutable op:// references.
+	GroupOnePassword = "onepassword"
 )
 
 // credentialFields are the original account and integration fields.
@@ -201,6 +204,18 @@ var credentialFields = []Field{
 		Help: "Only for the bailian provider: the workspace id sent with each request."},
 	{Name: "HUNTDECK_JEV_PROXY", Group: GroupJev, Label: "Proxy", Kind: KindSecret,
 		Help: "An HTTP proxy the call leaves through, for a host whose direct egress TypeSafe refuses by region."},
+
+	{Name: "HUNTDECK_1PASSWORD_PROVIDER", Group: GroupOnePassword, Label: "Connection mode", Kind: KindText,
+		Default: "service_account",
+		Help:    "Use a 1Password Service Account token (works in one container with any plan) or a self-hosted 1Password Connect server."},
+	{Name: "HUNTDECK_1PASSWORD_TOKEN", Group: GroupOnePassword, Label: "Access token", Kind: KindSecret,
+		Help: "A read-only 1Password Service Account token (ops_…) scoped to your HuntDeck vault, or a 1Password Connect bearer token."},
+	{Name: "HUNTDECK_1PASSWORD_URL", Group: GroupOnePassword, Label: "Connect server address", Kind: KindText,
+		Help: "For 1Password Connect only, such as http://127.0.0.1:8081 or https://connect.example.com."},
+	{Name: "HUNTDECK_1PASSWORD_VAULT", Group: GroupOnePassword, Label: "Default vault", Kind: KindText,
+		Help: "Optional vault name or ID to pre-select when binding platform accounts."},
+	{Name: "HUNTDECK_1PASSWORD_PROXY", Group: GroupOnePassword, Label: "Proxy", Kind: KindSecret,
+		Help: "Optional HTTP(S) or SOCKS5 proxy for 1Password Connect requests."},
 }
 
 // EditableField returns the editable field called name.

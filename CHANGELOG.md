@@ -8,6 +8,18 @@ start) stay compatible within a major version.
 
 ## [Unreleased]
 
+## [2.12.0] - 2026-12-23
+
+### Added
+
+- **1Password Credential Broker (`internal/onepassword`, `internal/config`, `internal/overrides`, SEC-446)**:
+  - Official pure-Go Service Account SDK (`service_account`, default) and optional self-hosted Connect Server (`connect`) provider with `op://` reference parsing (`op://<vault>/<item>[/<section>]/<field>[?attribute=otp]`), encrypted-only `op://` storage, and runtime resolution with per-platform failure isolation.
+  - `HUNTDECK_1PASSWORD_PROVIDER`, `HUNTDECK_1PASSWORD_TOKEN`, `HUNTDECK_1PASSWORD_URL`, `HUNTDECK_1PASSWORD_VAULT`, `HUNTDECK_1PASSWORD_PROXY`, and `HUNTDECK_CHROME_1PASSWORD_EXT` application settings (documented in `docs/configuration.md`), keeping `HUNTDECK_PASSWORD` self-contained and refusing 1Password integration and browser extensions in read-only mode.
+- **Settings › Accounts `1Password` Card, Picker & Diagnostics (SEC-446)**:
+  - `1Password` connection card, `Bind from 1Password` metadata-only picker writing `op://` UUID references (never returning secret values), connection test and vault sync routes, and a `huntdeck doctor` 1Password check.
+- **Opt-In 1Password Chrome Extension Policy (`Dockerfile`, `Dockerfile.prod`, `internal/browser`, `internal/weblogin`, SEC-446)**:
+  - Baked read-only Chrome/Chromium managed policies for the official 1Password extension (`aeblfdkhhhdcdjpifhhbdiojplfjncoa`), kept inactive (`--disable-extensions`) until enabled in **Settings › Application › Login browser** for autofill and Passkey sign-ins.
+
 ## [2.11.0] - 2026-12-23
 
 ### Added
@@ -1104,7 +1116,8 @@ The first public release.
   it begins with months of history for the public programs
   (`HUNTDECK_SEED_URL=off` to start empty).
 
-[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.11.0...HEAD
+[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.12.0...HEAD
+[2.12.0]: https://github.com/NightGlowww/huntdeck/compare/v2.11.0...v2.12.0
 [2.11.0]: https://github.com/NightGlowww/huntdeck/compare/v2.10.3...v2.11.0
 [2.10.3]: https://github.com/NightGlowww/huntdeck/compare/v2.10.2...v2.10.3
 [2.10.2]: https://github.com/NightGlowww/huntdeck/compare/v2.10.1...v2.10.2

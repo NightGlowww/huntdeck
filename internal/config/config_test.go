@@ -542,3 +542,124 @@ func TestTurnstileSitekeyShapes(t *testing.T) {
 		}
 	}
 }
+
+func TestOnePasswordConfigAndCheck(t *testing.T) {
+	// Default: disabled, provider defaults to service_account.
+	cfg, err := Load(source(nil, nil))
+	if err != nil {
+		t.Fatalf("Load defaults: %v", err)
+	}
+	if cfg.OnePassword.Enabled() || cfg.OnePassword.Provider != "service_account" || cfg.Chrome1PasswordExt {
+		t.Fatalf("unexpected defaults: op=%+v ext=%v", cfg.OnePassword, cfg.Chrome1PasswordExt)
+	}
+
+	// Valid Service Account with op:// references across platforms.
+	cfg, err = Load(source(map[string]string{
+		"HUNTDECK_1PASSWORD_TOKEN":      "ops_fake_token_value",
+		"HUNTDECK_1PASSWORD_VAULT":      "Hunting",
+		"HUNTDECK_CHROME_1PASSWORD_EXT": "true",
+		"H1_USERNAME":                   "op://v1/i1/username",
+		"H1_TOKEN":                      "op://v1/i1/token",
+		"CB_TOTP_SECRET":                "op://v1/i2/otp?attribute=otp",
+		"CB_EMAIL":                      "op://v1/i2/email",
+		"CB_PASSWORD":                   "op://v1/i2/password",
+	}, nil))
+	if err != nil {
+		t.Fatalf("Load service account: %v", err)
+	}
+	if !cfg.OnePassword.Enabled() || !cfg.Chrome1PasswordExt {
+		t.Fatalf("expected enabled op and chrome ext")
+	}
+	if err := Check(cfg); err != nil {
+		t.Fatalf("Check valid service account + op:// refs: %v", err)
+	}
+
+	// Valid Connect configuration.
+	cfg, err = Load(source(map[string]string{
+		"HUNTDECK_1PASSWORD_PROVIDER": "connect",
+		"HUNTDECK_1PASSWORD_TOKEN":    "connect_fake_token",
+		"HUNTDECK_1PASSWORD_URL":      "http://127.0.0.1:8081",
+		"HUNTDECK_1PASSWORD_PROXY":    "socks5://127.0.0.1:1080",
+	}, nil))
+	if err != nil {
+		t.Fatalf("Load connect: %v", err)
+	}
+	if err := Check(cfg); err != nil {
+		t.Fatalf("Check valid connect: %v", err)
+	}
+
+	// Connect pairing error: token without URL, URL without token.
+	for _, env := range []map[string]string{
+		{"HUNTDECK_1PASSWORD_PROVIDER": "connect", "HUNTDECK_1PASSWORD_TOKEN": "tok"},
+		{"HUNTDECK_1PASSWORD_PROVIDER": "connect", "HUNTDECK_1PASSWORD_URL": "http://127.0.0.1:8081"},
+	} {
+		cfg, err = Load(source(env, nil))
+		if err != nil {
+			t.Fatalf("Load pairing case %+v: %v", env, err)
+		}
+		err = Check(cfg)
+		if err == nil || !strings.Contains(err.Error(), "must be set together for 1Password Connect") {
+			t.Errorf("Check pairing %+v: got %v", env, err)
+		}
+	}
+
+	// Invalid provider, URL with userinfo, invalid proxy.
+	if _, err := Load(source(map[string]string{"HUNTDECK_1PASSWORD_PROVIDER": "invalid"}, nil)); err == nil {
+		t.Error("expected error for invalid provider")
+	}
+	if _, err := Load(source(map[string]string{"HUNTDECK_1PASSWORD_URL": "https://user:pass@connect.example.com"}, nil)); err == nil || strings.Contains(err.Error(), "pass") {
+		t.Errorf("expected redacted error for URL userinfo, got %v", err)
+	}
+	if _, err := Load(source(map[string]string{"HUNTDECK_1PASSWORD_PROXY": "ftp://proxy.example.com"}, nil)); err == nil {
+		t.Error("expected error for invalid proxy scheme")
+	}
+
+	// HUNTDECK_PASSWORD rejects op:// references.
+	cfg, err = Load(source(map[string]string{
+		"HUNTDECK_1PASSWORD_TOKEN": "ops_fake_token",
+		"HUNTDECK_PASSWORD":        "op://v1/i1/password",
+	}, nil))
+	if err != nil {
+		t.Fatalf("Load password op://: %v", err)
+	}
+	if err := Check(cfg); err == nil || !strings.Contains(err.Error(), "HUNTDECK_PASSWORD cannot use a 1Password op:// reference") {
+		t.Errorf("Check HUNTDECK_PASSWORD op://: got %v", err)
+	}
+
+	// Invalid op:// syntax rejected.
+	cfg, err = Load(source(map[string]string{
+		"HUNTDECK_1PASSWORD_TOKEN": "ops_fake_token",
+		"IH_API_KEY":               "op://only-two/segments",
+	}, nil))
+	if err != nil {
+		t.Fatalf("Load invalid op://: %v", err)
+	}
+	if err := Check(cfg); err == nil || !strings.Contains(err.Error(), "IH_API_KEY") {
+		t.Errorf("Check invalid op://: got %v", err)
+	}
+
+	// op:// reference without 1Password configured rejected.
+	cfg, err = Load(source(map[string]string{
+		"IH_API_KEY": "op://v1/i1/apikey",
+	}, nil))
+	if err != nil {
+		t.Fatalf("Load op:// without 1p: %v", err)
+	}
+	if err := Check(cfg); err == nil || !strings.Contains(err.Error(), "requires 1Password to be configured") {
+		t.Errorf("Check op:// without 1p: got %v", err)
+	}
+
+	// ReadOnly conflicts reject 1Password and Chrome 1Password extension.
+	if _, err := Load(source(map[string]string{
+		"HUNTDECK_READ_ONLY":       "true",
+		"HUNTDECK_1PASSWORD_TOKEN": "ops_fake_token",
+	}, nil)); err == nil || !strings.Contains(err.Error(), "1Password integration") {
+		t.Errorf("ReadOnly + 1Password: got %v", err)
+	}
+	if _, err := Load(source(map[string]string{
+		"HUNTDECK_READ_ONLY":            "true",
+		"HUNTDECK_CHROME_1PASSWORD_EXT": "true",
+	}, nil)); err == nil || !strings.Contains(err.Error(), "HUNTDECK_CHROME_1PASSWORD_EXT") {
+		t.Errorf("ReadOnly + Chrome 1Password ext: got %v", err)
+	}
+}

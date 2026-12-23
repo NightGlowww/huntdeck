@@ -23,6 +23,12 @@ RUN if ! (command -v fc-list >/dev/null 2>&1 && fc-list :lang=zh | grep -q .); t
       && rm -rf /var/lib/apt/lists/* \
       && fc-cache -f; \
     fi
+RUN mkdir -p /etc/opt/chrome/policies/managed /etc/chromium/policies/managed \
+ && printf '{"ExtensionSettings":{"aeblfdkhhhdcdjpifhhbdiojplfjncoa":{"installation_mode":"force_installed","update_url":"https://clients2.google.com/service/update2/crx"}}}\n' \
+      > /etc/opt/chrome/policies/managed/1password.json \
+ && cp /etc/opt/chrome/policies/managed/1password.json /etc/chromium/policies/managed/1password.json \
+ && chown root:root /etc/opt/chrome/policies/managed/1password.json /etc/chromium/policies/managed/1password.json \
+ && chmod 0644 /etc/opt/chrome/policies/managed/1password.json /etc/chromium/policies/managed/1password.json
 COPY huntdeck /huntdeck
 COPY huntdeck-mcp /huntdeck-mcp
 RUN chmod 755 /huntdeck /huntdeck-mcp

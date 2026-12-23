@@ -124,7 +124,7 @@
         }
       };
       if (method) { updateMethod(); method.addEventListener("change", updateMethod, { signal }); }
-      const provider = form.elements.namedItem("HUNTDECK_DECISION_PROVIDER");
+      const provider = form.elements.namedItem("HUNTDECK_DECISION_PROVIDER") || form.elements.namedItem("HUNTDECK_1PASSWORD_PROVIDER");
       const updateProvider = () => {
         for (const field of form.querySelectorAll("[data-configuration-provider]")) {
           field.hidden = field.dataset.configurationProvider !== provider?.value;
@@ -267,7 +267,8 @@
           required: feedback.dataset.msgRequired, method: feedback.dataset.msgMethod, field: feedback.dataset.msgField, number: feedback.dataset.msgNumber,
           totp: feedback.dataset.msgTotp, password: feedback.dataset.msgPassword,
           password_match: feedback.dataset.msgPasswordMatch, pair: feedback.dataset.msgPair,
-          timezone: feedback.dataset.msgTimezone, url: feedback.dataset.msgUrl
+          timezone: feedback.dataset.msgTimezone, url: feedback.dataset.msgUrl,
+          op_ref: feedback.dataset.msgOpRef, op_password: feedback.dataset.msgOpPassword
         };
         form.querySelectorAll(".acct-field.invalid").forEach(field => field.classList.remove("invalid"));
         form.querySelectorAll("[aria-invalid]").forEach(field => field.removeAttribute("aria-invalid"));

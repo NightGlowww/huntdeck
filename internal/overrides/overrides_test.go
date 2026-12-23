@@ -248,3 +248,32 @@ func mustField(t *testing.T, name string) config.Field {
 	}
 	return f
 }
+
+func TestFieldStateFromOnePassword(t *testing.T) {
+	ctx := context.Background()
+	s, _, _ := newSaved(t, nil)
+	if err := s.Save(ctx, map[string]*string{
+		"HUNTDECK_1PASSWORD_TOKEN": ptr("ops_fake_token"),
+		"IH_API_KEY":               ptr("op://v1/i1/api-key"),
+		"BC_EMAIL":                 ptr("hunter@example.com"),
+		"BC_PASSWORD":              ptr("op://v1/i2/password"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	fs, err := s.Fields(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ih := field(t, fs, "IH_API_KEY")
+	if !ih.Set || !ih.FromOnePassword || ih.Value != "" {
+		t.Errorf("IH_API_KEY state = %+v, want Set=true FromOnePassword=true Value=\"\"", ih)
+	}
+	bcEmail := field(t, fs, "BC_EMAIL")
+	if !bcEmail.Set || bcEmail.FromOnePassword {
+		t.Errorf("BC_EMAIL state = %+v, want Set=true FromOnePassword=false", bcEmail)
+	}
+	bcPW := field(t, fs, "BC_PASSWORD")
+	if !bcPW.Set || !bcPW.FromOnePassword || bcPW.Value != "" {
+		t.Errorf("BC_PASSWORD state = %+v, want Set=true FromOnePassword=true Value=\"\"", bcPW)
+	}
+}

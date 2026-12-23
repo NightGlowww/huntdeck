@@ -23,6 +23,7 @@ var applicationFields = []Field{
 	{Name: "HUNTDECK_LANGUAGE", Group: GroupDisplay, Label: "Language", Kind: KindText, Default: "auto"},
 	{Name: "HUNTDECK_EXCHANGE_RATES", Group: GroupDisplay, Label: "Convert earnings to USD", Kind: KindBool, Default: "true"},
 	{Name: "HUNTDECK_CHROME_HEADLESS", Group: GroupBrowser, Label: "Headless login browser", Kind: KindBool},
+	{Name: "HUNTDECK_CHROME_1PASSWORD_EXT", Group: GroupBrowser, Label: "1Password browser extension", Kind: KindBool, Help: "Enable the pre-installed 1Password Chrome extension in Settings › Browser for autofill and Passkey sign-ins."},
 	{Name: "HUNTDECK_VNC", Group: GroupBrowser, Label: "Live browser viewer", Kind: KindText},
 	{Name: "HUNTDECK_SOURCES", Group: GroupSources, Label: "Custom sources", Kind: KindText},
 	{Name: "HUNTDECK_SOURCES_INTERVAL", Group: GroupSources, Label: "Source refresh interval", Kind: KindText, Default: "1h"},

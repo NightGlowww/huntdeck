@@ -58,8 +58,18 @@ func intigritiCmd(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "huntdeck intigriti: %v\n", err)
 		return 1
 	}
-	host := loginBrowser(cfg, "", slog.New(slog.DiscardHandler))
-	ps, err := buildPlatforms(cfg, host)
+	// A browser login may have to run: four pages, a slow proxy, a challenge. The
+	// login itself allows four minutes (weblogin.LoginBudget), so this must outlast
+	// it - at sixty seconds the command reported `context deadline exceeded` for
+	// every call while the proxy was answering in 200ms.
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	runtimeCfg, opClient, _ := prepareOnePasswordRuntime(ctx, cfg, slog.New(slog.DiscardHandler))
+	if opClient != nil {
+		defer func() { _ = opClient.Close() }()
+	}
+	host := loginBrowser(runtimeCfg, "", slog.New(slog.DiscardHandler))
+	ps, err := buildPlatforms(runtimeCfg, host)
 	if err != nil {
 		fmt.Fprintf(stderr, "huntdeck intigriti: %v\n", err)
 		return 1
@@ -74,12 +84,6 @@ func intigritiCmd(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "huntdeck intigriti: not configured: set IT_TOKEN (and IT_EMAIL for the web-only figures)")
 		return 1
 	}
-	// A browser login may have to run: four pages, a slow proxy, a challenge. The
-	// login itself allows four minutes (weblogin.LoginBudget), so this must outlast
-	// it - at sixty seconds the command reported `context deadline exceeded` for
-	// every call while the proxy was answering in 200ms.
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-	defer cancel()
 
 	out := struct {
 		Account           *intigriti.Account      `json:"account,omitempty"`

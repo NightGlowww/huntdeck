@@ -25,6 +25,7 @@ import (
 	"github.com/mdpsec/huntdeck/internal/huntscore"
 	"github.com/mdpsec/huntdeck/internal/logging"
 	"github.com/mdpsec/huntdeck/internal/notify"
+	"github.com/mdpsec/huntdeck/internal/onepassword"
 	"github.com/mdpsec/huntdeck/internal/overrides"
 	"github.com/mdpsec/huntdeck/internal/platform"
 	"github.com/mdpsec/huntdeck/internal/platform/bugcrowd"
@@ -262,7 +263,31 @@ func serveOnce(parent context.Context, stderr io.Writer) (code int, again bool) 
 			}
 		}
 	}
-	platforms, err := buildPlatforms(a.cfg, host)
+	var opClient onepassword.Client
+	var opErrors map[string]string
+	runtimeCfg := a.cfg
+	if a.cfg.OnePassword.Enabled() && !a.cfg.ReadOnly {
+		opCtx, cancel := context.WithTimeout(ctx, onePasswordResolveTimeout)
+		var opErr error
+		opClient, opErr = newOnePasswordClient(opCtx, a.cfg.OnePassword)
+		cancel()
+		if opClient != nil {
+			defer func() { _ = opClient.Close() }()
+			a.saved.SetOnePasswordResolver(onepassword.CachedResolver(opClient, 60*time.Second))
+		}
+		runtimeCfg, opErrors = resolveOnePasswordPlatforms(ctx, opClient, a.cfg, log)
+		if opErr != nil {
+			msg := redactOnePasswordErr(opErr, a.cfg.OnePassword)
+			log.Warn("1Password client unavailable", "err", msg)
+			if opErrors == nil {
+				opErrors = make(map[string]string)
+			}
+			opErrors["onepassword"] = msg
+		}
+	} else if !a.cfg.ReadOnly {
+		runtimeCfg, opErrors = resolveOnePasswordPlatforms(ctx, nil, a.cfg, log)
+	}
+	platforms, err := buildPlatforms(runtimeCfg, host)
 	if err != nil {
 		log.Error("cannot configure platforms", "err", err)
 		return 1, false
@@ -336,6 +361,7 @@ func serveOnce(parent context.Context, stderr io.Writer) (code int, again bool) 
 		Language: a.cfg.Language, Password: a.cfg.Password.Reveal(),
 		TurnstileSitekey: a.cfg.TurnstileSitekey, ExchangeRates: a.cfg.ExchangeRates,
 		Browser: host, Accounts: a.saved, Restart: restart, ReadOnly: a.cfg.ReadOnly, AIBaseURL: a.cfg.AIBaseURL, AIModel: a.cfg.AIModel, AI: aiClient(a.cfg), PojiaURL: a.cfg.PojiaURL, PojiaKey: a.cfg.PojiaKey, ScanURL: a.cfg.ScanURL, ScanKey: a.cfg.ScanKey, ScanReadBatch: a.cfg.ScanReadBatch, JevURL: a.cfg.JevURL, JevKey: a.cfg.JevKey, JevModel: a.cfg.JevModel, JevProxy: a.cfg.JevProxy, JevProvider: a.cfg.JevProvider, JevAccountID: a.cfg.JevAccountID, JevWorkspaceID: a.cfg.JevWorkspaceID, FeedbackEmail: a.cfg.FeedbackEmail, ClientIPHeader: a.cfg.ClientIPHeader, PublicURL: a.cfg.PublicURL, XAccount: a.cfg.XAccount, RepoURL: a.cfg.RepoURL,
+		OnePassword: opClient, OnePasswordErrors: opErrors, OnePasswordFactory: newOnePasswordClient,
 		SignIn: func(ctx context.Context, name string) error {
 			c := poller.find(name)
 			if c == nil {
@@ -420,6 +446,7 @@ func serveOnce(parent context.Context, stderr io.Writer) (code int, again bool) 
 	}
 	if a.cfg.ReadOnly {
 		deps.Accounts, deps.Restart, deps.Browser = nil, nil, nil
+		deps.OnePassword, deps.OnePasswordErrors, deps.OnePasswordFactory = nil, nil, nil
 		log.Info("read-only: nothing can be changed, Settings and invites aren't served, nothing is polled")
 	}
 	handler, err := web.NewHandler(deps)

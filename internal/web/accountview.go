@@ -189,6 +189,20 @@ func connectionConfigured(group string, fields []accountField) bool {
 		return set["HUNTDECK_JEV_KEY"]
 	case config.GroupHuntMail:
 		return set["HUNTMAIL_URL"] && set["HUNTMAIL_API_KEY"]
+	case config.GroupOnePassword:
+		provider := ""
+		for _, f := range fields {
+			if f.Name == "HUNTDECK_1PASSWORD_PROVIDER" {
+				provider = strings.TrimSpace(f.Value)
+				if provider == "" {
+					provider = f.Default
+				}
+			}
+		}
+		if provider == "connect" {
+			return set["HUNTDECK_1PASSWORD_TOKEN"] && set["HUNTDECK_1PASSWORD_URL"]
+		}
+		return set["HUNTDECK_1PASSWORD_TOKEN"]
 	case config.GroupAccess:
 		return set["HUNTDECK_PASSWORD"]
 	}
@@ -293,6 +307,10 @@ func validationDraft(r *http.Request, fields []overrides.FieldState, group strin
 		}
 		key := "Check this setting and try again."
 		switch {
+		case f.Name == "HUNTDECK_PASSWORD" && strings.Contains(detail, "op://"):
+			key = "The access password must be stored locally and cannot use a 1Password reference."
+		case strings.Contains(detail, "op://") || strings.Contains(detail, "requires 1Password") || strings.Contains(detail, "secret reference"):
+			key = "Enter a valid 1Password op:// reference and configure 1Password first."
 		case strings.HasSuffix(f.Name, "_TOTP_SECRET"):
 			key = "Enter the authenticator setup key, not a six-digit code."
 		case f.Name == "HUNTDECK_PASSWORD":
@@ -344,6 +362,8 @@ func accountGroupIcon(group string) string {
 		return "server"
 	case config.GroupHuntMail:
 		return "inbox"
+	case config.GroupOnePassword:
+		return "key"
 	case config.GroupNetwork:
 		return "globe"
 	case config.GroupPojia:
@@ -361,6 +381,8 @@ func accountGroupIcon(group string) string {
 
 func accountGroupLabel(group string) string {
 	switch group {
+	case config.GroupOnePassword:
+		return "1Password"
 	case config.GroupNetwork:
 		return "Network and login browser"
 	case "security", "access":
@@ -388,6 +410,10 @@ func fieldErrorCode(key string) string {
 		return "totp"
 	case "Use at least eight characters for the access password.":
 		return "password"
+	case "The access password must be stored locally and cannot use a 1Password reference.":
+		return "op_password"
+	case "Enter a valid 1Password op:// reference and configure 1Password first.":
+		return "op_ref"
 	case "The access passwords do not match.":
 		return "password_match"
 	case "Enter a number within the range shown below.":

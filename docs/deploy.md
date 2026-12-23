@@ -11,8 +11,12 @@ docker compose up -d --build
 ```
 
 The default image name is `huntdeck:local`. It contains this fork's code, Chrome
-or Chromium, and the optional browser viewer. The upstream published image is a
-different distribution and does not include this fork's changes.
+or Chromium, and the optional browser viewer. Both `Dockerfile` and
+`Dockerfile.prod` also bake read-only Chrome/Chromium managed policies for the
+official 1Password extension (`aeblfdkhhhdcdjpifhhbdiojplfjncoa`), inactive
+until enabled in **Settings › Application › Login browser**. The upstream
+published image is a different distribution and does not include this fork's
+changes.
 
 ## 2. Adjust a source build
 

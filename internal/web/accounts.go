@@ -31,12 +31,13 @@ type Restarter interface {
 
 // accountsData is the Accounts tab.
 type accountsData struct {
-	Groups         []accountGroup
-	BackURL        string
-	Restart        *restartState // a restart waiting to apply saved settings
-	KeyUnavailable bool
-	Unreadable     bool   // saved values can't be decrypted
-	Tab            string // "accounts", or "email" for HuntMail's box on its Setup tab
+	Groups                []accountGroup
+	BackURL               string
+	Restart               *restartState // a restart waiting to apply saved settings
+	KeyUnavailable        bool
+	Unreadable            bool   // saved values can't be decrypted
+	OnePasswordConfigured bool   // 1Password broker is configured for op:// bindings
+	Tab                   string // "accounts", or "email" for HuntMail's box on its Setup tab
 	// The status strip: how many groups there are, how many are ready, and how many carry saved values.
 	Configured, Saved, Total, Attention int
 }
@@ -62,9 +63,10 @@ type accountGroup struct {
 	SignIn            []signIn // how its credentials did, from Polling's row
 	// Aside is the box's heading note; MailStatus how HuntMail answered
 	// (its box only).
-	Aside       string
-	ExampleJSON string
-	MailStatus  *mailStatus
+	Aside            string
+	ExampleJSON      string
+	OnePasswordError string
+	MailStatus       *mailStatus
 }
 
 // mailStatus is how HuntMail answered just now, for its Accounts box.
@@ -83,7 +85,7 @@ type restartState struct {
 
 // accountGroups are the groups' keys in order, platforms first.
 var accountGroups = []string{config.GroupHackerOne, config.GroupBugcrowd, config.GroupIntigriti, config.GroupYesWeHack, config.GroupVulBox, config.GroupIssueHunt, config.GroupGObugfree, config.GroupInspectiv, config.GroupCyberBay,
-	config.GroupHuntMail, config.GroupNetwork, config.GroupPojia, config.GroupScan, config.GroupJev}
+	config.GroupHuntMail, config.GroupOnePassword, config.GroupNetwork, config.GroupPojia, config.GroupScan, config.GroupJev}
 
 // accountPlatforms are the groups that are platforms, polled once saved.
 var accountPlatforms = []string{config.GroupHackerOne, config.GroupBugcrowd, config.GroupIntigriti, config.GroupYesWeHack, config.GroupVulBox, config.GroupIssueHunt, config.GroupGObugfree, config.GroupInspectiv, config.GroupCyberBay}
@@ -169,6 +171,8 @@ func (s *server) accountsTab(ctx context.Context, rows []platformRow, tab string
 			if s.Mail != nil {
 				g.Aside, g.MailStatus = "for the Email page", s.mailStatus(ctx)
 			}
+		case key == config.GroupOnePassword:
+			g.Label, g.Icon, g.Aside = "1Password", "key", "credential vault"
 		case key == config.GroupPojia:
 			g.Label, g.Aside = "POJIA reports", "disclosed history"
 		case key == config.GroupScan:
@@ -190,12 +194,35 @@ func (s *server) accountsTab(ctx context.Context, rows []platformRow, tab string
 		if i := slices.IndexFunc(rows, func(r platformRow) bool { return r.Name == key }); i >= 0 {
 			g.Polled, g.SignIn, g.Aside = true, rows[i].SignIn, "polled"
 		}
+		if opErr := strings.TrimSpace(s.OnePasswordErrors[key]); opErr != "" {
+			g.OnePasswordError = opErr
+			g.SignIn = append(g.SignIn, signIn{
+				NameKey:    "1Password",
+				State:      "failed",
+				LabelKey:   "failed",
+				ProblemKey: "Some 1Password secret references could not be resolved.",
+				ActionKey:  "Review 1Password settings",
+				ActionURL:  actionWithAccountReturn("/settings?tab=accounts#acct-onepassword", d.BackURL),
+			})
+		} else if key == config.GroupOnePassword && len(s.OnePasswordErrors) > 0 {
+			g.SignIn = append(g.SignIn, signIn{
+				NameKey:    "1Password",
+				State:      "failed",
+				LabelKey:   "failed",
+				ProblemKey: "Some 1Password secret references could not be resolved.",
+				ActionKey:  "Review 1Password settings",
+				ActionURL:  actionWithAccountReturn("/settings?tab=accounts#acct-onepassword", d.BackURL),
+			})
+		}
 		g.Category = groupCategory(key)
 		g.NewCategory = g.Category != lastCategory
 		lastCategory = g.Category
 		g.prepareMethods(accountDraftFrom(ctx))
 		g.Configured = connectionConfigured(key, g.Fields)
-		g.Disconnectable = g.Configured && (g.Platform || key == config.GroupHuntMail || key == config.GroupPojia || key == config.GroupScan || key == config.GroupJev)
+		if key == config.GroupOnePassword && g.Configured {
+			d.OnePasswordConfigured = true
+		}
+		g.Disconnectable = g.Configured && (g.Platform || key == config.GroupHuntMail || key == config.GroupOnePassword || key == config.GroupPojia || key == config.GroupScan || key == config.GroupJev)
 		g.connectionState(d.Restart != nil)
 		if g.State == "failed" {
 			d.Attention++
@@ -208,6 +235,9 @@ func (s *server) accountsTab(ctx context.Context, rows []platformRow, tab string
 		if g.Saved {
 			d.Saved++
 		}
+	}
+	if s.OnePassword != nil {
+		d.OnePasswordConfigured = true
 	}
 	s.populateAccountGroupOTPs(ctx, d.Groups)
 	return d, nil
@@ -286,6 +316,15 @@ func (s *server) saveAccounts(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.PostFormValue("disconnect") == "1" || r.PostFormValue("disconnect_website") == "1" {
 		changes := disconnectChanges(fields, group, r.PostFormValue("disconnect_website") == "1")
+		if group == config.GroupOnePassword && r.PostFormValue("disconnect") == "1" {
+			for _, f := range fields {
+				if f.Group == config.GroupOnePassword && (f.Name == "HUNTDECK_1PASSWORD_TOKEN" || f.Name == "HUNTDECK_1PASSWORD_URL" || f.Name == "HUNTDECK_1PASSWORD_PROXY") {
+					if f.Set || f.Unreadable {
+						changes[f.Name] = new(string)
+					}
+				}
+			}
+		}
 		s.applyAccounts(w, r, group, changes, "accounts-disconnected")
 		return
 	}

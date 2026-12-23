@@ -50,6 +50,17 @@ func (f *accountField) prepareControl() {
 		f.HintKey = "How often to refresh your sources, for example 1h or 6h."
 	case "HUNTDECK_TURNSTILE_SITEKEY":
 		f.HintKey = "Optional Cloudflare Turnstile site key for pre-clearance on a read-only copy behind a Cloudflare challenge."
+	case "HUNTDECK_1PASSWORD_PROVIDER":
+		pairs = [][2]string{{"service_account", "1Password Service Account"}, {"connect", "1Password Connect Server"}}
+	case "HUNTDECK_1PASSWORD_URL":
+		f.Provider = "connect"
+		f.PlaceholderKey = "https://connect.example.com"
+	case "HUNTDECK_1PASSWORD_PROXY":
+		f.Provider = "connect"
+	case "HUNTDECK_1PASSWORD_VAULT":
+		f.PlaceholderKey = "All accessible vaults"
+	case "HUNTDECK_CHROME_1PASSWORD_EXT":
+		f.HintKey = "Enable the pre-installed 1Password Chrome extension in Settings › Browser for autofill and Passkey sign-ins."
 	}
 	matched := false
 	for _, pair := range pairs {
@@ -63,7 +74,8 @@ func (f *accountField) prepareControl() {
 	f.AdvancedControl = f.Name == "HUNTDECK_SEED_URL" || f.Name == "HUNTDECK_FEEDBACK_EMAIL" ||
 		f.Name == "HUNTDECK_PUBLIC_URL" || f.Name == "HUNTDECK_REPO_URL" || f.Name == "HUNTDECK_X_ACCOUNT" ||
 		f.Name == "HUNTDECK_ALLOWED_HOSTS" || f.Name == "HUNTDECK_CLIENT_IP_HEADER" ||
-		f.Name == "HUNTDECK_CHROME_TIMEZONE" || f.Name == "HUNTDECK_TURNSTILE_SITEKEY"
+		f.Name == "HUNTDECK_CHROME_TIMEZONE" || f.Name == "HUNTDECK_TURNSTILE_SITEKEY" ||
+		f.Name == "HUNTDECK_1PASSWORD_PROXY"
 }
 
 func groupCategory(group string) string {

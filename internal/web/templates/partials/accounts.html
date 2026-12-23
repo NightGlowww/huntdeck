@@ -29,7 +29,9 @@
  data-msg-password-match="{{T "The access passwords do not match."}}"
  data-msg-pair="{{T "Complete the related fields together."}}"
  data-msg-timezone="{{T "Choose a valid time zone."}}"
- data-msg-url="{{T "Enter a valid service address."}}"></p>
+ data-msg-url="{{T "Enter a valid service address."}}"
+ data-msg-op-ref="{{T "Enter a valid 1Password op:// reference and configure 1Password first."}}"
+ data-msg-op-password="{{T "The access password must be stored locally and cannot use a 1Password reference."}}"></p>
 {{end}}
 
 {{define "accounts"}}
@@ -54,6 +56,15 @@
   <div class="panel-head"><h2 class="nocaps">{{if .Platform}}{{template "pf" .Key}}{{else if .Icon}}<svg class="i acct-svc-icon" aria-hidden="true"><use href="#i-{{.Icon}}"/></svg><span>{{T .Label}}</span>{{else}}{{T .Label}}{{end}}</h2>
     <span class="chip {{.State}}" data-connection-state{{if eq .StateKey "Waiting for verification"}} data-verifying="1"{{end}}>{{T .StateKey}}</span></div>
   <div class="acct-signin signins" data-config-signin{{if not .SignIn}} hidden{{end}}>{{range .SignIn}}{{template "signin" .}}{{end}}</div>
+  {{with .OnePasswordError}}<p class="acct-signin op-error small" role="alert">{{.}}</p>{{end}}
+  {{if eq .Key "onepassword"}}<div class="acct-intro">
+    <p class="acct-intro-alt muted small">{{T "Store platform secrets in 1Password and bind them by op:// reference."}} {{template "info-tip" (T "Service Account works in a single container with any 1Password plan. Connect uses a self-hosted 1Password Connect server inside your private network. Raw secrets are resolved in memory and never saved in HuntDeck's database.")}}</p>
+    <div class="op-bar">
+      <button type="button" class="secondary small" data-op-test{{if or readOnly $.KeyUnavailable}} disabled{{end}}>{{T "Test connection"}}</button>
+      {{if .Configured}}<form method="post" action="/settings/1password/sync" class="inline" data-op-sync-form><button type="submit" class="secondary small" data-op-sync{{if or readOnly $.KeyUnavailable}} disabled{{end}}>{{T "Sync from 1Password"}}</button></form>{{end}}
+    </div>
+    <p class="op-status muted small" data-op-test-status role="status" aria-live="polite" hidden></p>
+  </div>{{end}}
   {{if eq .Key "huntmail"}}<div class="acct-signin small">{{with .MailStatus}}{{if .OK}}<span class="chip ok">{{T "connected"}}</span>{{with .Version}} HuntMail {{.}} ·{{end}} {{num .Messages}} {{if eq .Messages 1}}{{T "message"}}{{else}}{{T "messages"}}{{end}}{{else}}<span class="chip failed">{{T "Needs attention"}}</span> {{T "Review the inbox address and API key, then try again."}}{{end}}{{else}}<span class="muted">{{T "Connect your HuntMail inbox to read mail in HuntDeck."}}</span>{{end}}</div>{{end}}
   {{if eq .Key "sources"}}<div class="acct-intro">
     <p class="acct-intro-alt muted small">{{T "Poll custom JSON feeds."}} {{template "info-tip" (T "Point to an HTTP(S) URL or a container file path such as /data/sources/acme.json. Programs and scope flow into Changes, Targets and HuntQueue.")}} <a class="link" href="/programs/independent/new">{{T "Add a program manually"}}</a></p>
@@ -69,6 +80,21 @@
       {{if .TOTP}}<div class="acct-sec" data-totp-panel{{if eq .SavedMethod "public"}} hidden{{end}}>{{range .TOTP}}{{template "acct-field" .}}{{end}}</div>{{end}}
       {{if .Website}}<details class="acct-sec acct-more"{{if .WebsiteSet}} open{{end}}><summary><span>{{T "Website login for additional statistics"}}</span><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></summary><p class="muted small">{{T "Optional. Keep the API connection above and add a website login for information the API does not provide."}}</p>{{range .Website}}{{template "acct-field" .}}{{end}}{{if .WebsiteSet}}<button type="submit" class="ghost small" name="disconnect_website" value="1" formnovalidate>{{T "Remove website login"}}</button>{{end}}</details>{{end}}
       {{if .Advanced}}<details class="acct-sec acct-more"{{if .AdvancedOpen}} open{{end}}><summary><span>{{T "Sync preferences and request limits"}}</span><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></summary>{{range .Advanced}}{{template "acct-field" .}}{{end}}</details>{{end}}
+      {{if $.OnePasswordConfigured}}<details class="acct-sec acct-more acct-op" data-op-bind data-platform="{{.Key}}">
+        <summary><span>{{T "Bind from 1Password"}}</span><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></summary>
+        <div class="op-picker">
+          <div class="op-picker-row">
+            <label class="op-picker-field"><span class="muted small">{{T "Vault"}}</span><select data-op-vault><option value="">{{T "Loading vaults…"}}</option></select></label>
+            <label class="op-picker-field"><span class="muted small">{{T "Filter items"}}</span><input type="search" data-op-search placeholder="{{T "Filter by name or site…"}}" autocomplete="off"></label>
+          </div>
+          <div class="op-picker-row">
+            <label class="op-picker-field op-picker-item"><span class="muted small">{{T "Item"}}</span><select data-op-item><option value="">{{T "Select an item…"}}</option></select></label>
+            <button type="button" class="secondary small" data-op-apply disabled>{{T "Apply bindings"}}</button>
+          </div>
+          <div class="op-preview" data-op-preview hidden></div>
+          <p class="op-status muted small" data-op-bind-status role="status" aria-live="polite" hidden></p>
+        </div>
+      </details>{{end}}
     {{else}}
       {{$primary := false}}{{$advanced := false}}{{$invalidAdvanced := false}}{{range .Fields}}{{if .AdvancedControl}}{{$advanced = true}}{{if .ErrorKey}}{{$invalidAdvanced = true}}{{end}}{{else}}{{$primary = true}}{{end}}{{end}}{{if $primary}}<div class="acct-sec">{{range .Fields}}{{if not .AdvancedControl}}{{template "acct-field" .}}{{end}}{{end}}</div>{{end}}{{if $advanced}}<details class="acct-sec acct-more"{{if $invalidAdvanced}} open{{end}}><summary><span>{{T "Advanced settings"}}</span><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></summary>{{range .Fields}}{{if .AdvancedControl}}{{template "acct-field" .}}{{end}}{{end}}</details>{{end}}
       {{if and (eq .Key "sources") .ExampleJSON}}<details class="acct-sec acct-more src-schema">
@@ -112,12 +138,13 @@
 <script src="{{static "restart.js"}}" defer></script>
 <script src="{{static "otp.js"}}" defer></script>
 <script src="{{static "totp-tools.js"}}" defer></script>
+<script src="{{static "onepassword.js"}}" defer></script>
 {{end}}
 
 {{define "acct-field"}}
 {{$isTOTP := or (eq .Name "H1_TOTP_SECRET") (eq .Name "BC_TOTP_SECRET") (eq .Name "IT_TOTP_SECRET") (eq .Name "YWH_TOTP_SECRET") (eq .Name "VB_TOTP_SECRET") (eq .Name "GBF_TOTP_SECRET") (eq .Name "CB_TOTP_SECRET")}}
 <div class="acct-field{{if .Multiline}} acct-field-top{{end}}{{if .ErrorKey}} invalid{{end}}"{{if .Provider}} data-configuration-provider="{{.Provider}}"{{end}}>
-  <label for="acct-{{.Name}}" class="acct-label">{{T .Label}}</label>
+  <label for="acct-{{.Name}}" class="acct-label"><span>{{T .Label}}</span>{{if .FromOnePassword}}<span class="chip ok op-chip">1Password</span>{{end}}</label>
   <div class="acct-input{{if eq .Name "HUNTDECK_SOURCES"}} acct-input-sources{{else if eq .Name "HUNTDECK_SOURCES_INTERVAL"}} acct-input-interval{{end}}">
     {{if .Options}}<select id="acct-{{.Name}}" name="{{.Name}}"{{if .ErrorKey}} aria-invalid="true" aria-describedby="error-{{.Name}}"{{end}}>{{range .Options}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{T .Label}}</option>{{end}}</select>
     {{else if .Multiline}}<textarea id="acct-{{.Name}}" name="{{.Name}}" rows="4" maxlength="8192" spellcheck="false"{{if eq .Name "HUNTDECK_SOURCES"}} placeholder="acme=https://feeds.example.com/programs.json"{{end}}{{if .ErrorKey}} aria-invalid="true" aria-describedby="error-{{.Name}}"{{end}}>{{.Value}}</textarea>
@@ -139,7 +166,7 @@
       </div>{{end}}
     {{else if eq .Kind "bool"}}<label class="toggle"><input type="checkbox" id="acct-{{.Name}}" name="{{.Name}}" value="true"{{if .On}} checked{{end}}> <span class="muted small">{{if .On}}{{T "on"}}{{else}}{{T "off"}}{{end}}</span></label><input type="hidden" name="{{.Name}}" value="">
     {{else if .Secret}}<input type="password" id="acct-{{.Name}}" name="{{.Name}}" autocomplete="new-password" spellcheck="false" maxlength="4096"{{if $isTOTP}} data-totp-input{{end}}{{if .ErrorKey}} aria-invalid="true" aria-describedby="error-{{.Name}}"{{end}}
-      placeholder="{{if .KeyUnavailable}}{{T "Saved value unavailable"}}{{else if .Unreadable}}{{T "Enter again to reconnect"}}{{else if .Set}}{{T "Saved · leave blank to keep"}}{{else}}{{T "Not set"}}{{end}}">
+      placeholder="{{if .KeyUnavailable}}{{T "Saved value unavailable"}}{{else if .Unreadable}}{{T "Enter again to reconnect"}}{{else if .FromOnePassword}}{{T "Managed by 1Password · leave blank to keep"}}{{else if .Set}}{{T "Saved · leave blank to keep"}}{{else}}{{T "Not set"}}{{end}}">
       {{if $isTOTP}}<button type="button" class="secondary small totp-qr-btn" data-totp-qr-pick title="{{T "Paste or pick a 2FA QR code screenshot"}}">{{T "Parse QR"}}</button><input type="file" accept="image/*" data-totp-qr-file hidden>{{end}}
       {{if and .CanRemove (or .Set .Unreadable)}}<label class="acct-clear" title="{{T "Remove this saved value when you save the form"}}"><input type="checkbox" name="clear_{{.Name}}" value="1"><span class="acct-clear-face">{{T "Remove"}}</span></label>{{end}}
     {{else}}<input type="text" id="acct-{{.Name}}" name="{{.Name}}" value="{{.Value}}"{{if eq .Name "HUNTDECK_SOURCES_INTERVAL"}} class="interval-input"{{end}} spellcheck="false" maxlength="512"{{if eq .Kind "number"}} inputmode="decimal"{{end}}{{if .ErrorKey}} aria-invalid="true" aria-describedby="error-{{.Name}}"{{end}}

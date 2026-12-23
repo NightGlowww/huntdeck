@@ -99,6 +99,7 @@ func doctorCmd(args []string, stdout, stderr io.Writer) int {
 		warn("application configuration is unavailable; connection checks were not run")
 	} else {
 		doctorProxy(context.Background(), cfg.Proxy, ok, bad)
+		doctorOnePassword(context.Background(), cfg, ok, warn)
 		doctorAI(context.Background(), filepath.Join(dir, "huntdeck.db"), cfg, ok, warn)
 	}
 
@@ -418,6 +419,28 @@ func doctorProxy(ctx context.Context, u *url.URL, ok, bad func(string, ...any)) 
 	}
 	_ = conn.Close()
 	ok("proxy %s is reachable", host)
+}
+
+// doctorOnePassword verifies connectivity to the configured 1Password Service
+// Account or Connect server without echoing tokens or secrets.
+func doctorOnePassword(ctx context.Context, cfg config.Config, ok, warn func(string, ...any)) {
+	if !cfg.OnePassword.Enabled() {
+		return
+	}
+	opCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	client, err := newOnePasswordClient(opCtx, cfg.OnePassword)
+	if err != nil {
+		warn("1Password unreachable: %s", redactOnePasswordErr(err, cfg.OnePassword))
+		return
+	}
+	defer func() { _ = client.Close() }()
+	vaults, err := client.ListVaults(opCtx)
+	if err != nil {
+		warn("1Password unreachable: %s", redactOnePasswordErr(err, cfg.OnePassword))
+		return
+	}
+	ok("1Password connected (%d vaults)", len(vaults))
 }
 
 // doctorAI says whether the optional model is set up and how many readings it has

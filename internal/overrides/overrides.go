@@ -11,9 +11,11 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/mdpsec/huntdeck/internal/config"
+	"github.com/mdpsec/huntdeck/internal/onepassword"
 	"github.com/mdpsec/huntdeck/internal/secretbox"
 	"github.com/mdpsec/huntdeck/internal/store"
 )
@@ -40,13 +42,39 @@ func (e *UnreadableError) Error() string {
 func (e *UnreadableError) Unwrap() error { return e.Err }
 
 type Saved struct {
-	store   *store.Store
-	keyPath string
-	env     config.Source
+	store      *store.Store
+	keyPath    string
+	env        config.Source
+	mu         sync.RWMutex
+	opResolver func(context.Context, string) (string, error)
 }
 
 func New(st *store.Store, dataDir string, env config.Source) *Saved {
 	return &Saved{store: st, keyPath: filepath.Join(dataDir, secretbox.KeyFile), env: env}
+}
+
+// SetOnePasswordResolver attaches the live op:// secret resolver used for
+// features such as live 2FA codes backed by 1Password references.
+func (s *Saved) SetOnePasswordResolver(fn func(context.Context, string) (string, error)) {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	s.opResolver = fn
+	s.mu.Unlock()
+}
+
+func (s *Saved) resolveOP(ctx context.Context, ref string) (string, error) {
+	if s == nil {
+		return "", errors.New("onepassword resolver is not configured")
+	}
+	s.mu.RLock()
+	fn := s.opResolver
+	s.mu.RUnlock()
+	if fn == nil {
+		return "", errors.New("onepassword resolver is not configured")
+	}
+	return fn(ctx, ref)
 }
 
 // Initialized is read-only, including on databases from before this feature.
@@ -151,13 +179,14 @@ const (
 
 type FieldState struct {
 	config.Field
-	Value          string
-	Set            bool
-	From           string
-	EnvSet         bool // retained for callers; always false after initialization
-	Unreadable     bool
-	KeyUnavailable bool
-	UpdatedAt      time.Time
+	Value           string
+	Set             bool
+	From            string
+	FromOnePassword bool
+	EnvSet          bool // retained for callers; always false after initialization
+	Unreadable      bool
+	KeyUnavailable  bool
+	UpdatedAt       time.Time
 }
 
 func (s *Saved) Fields(ctx context.Context) ([]FieldState, error) {
@@ -186,6 +215,7 @@ func (s *Saved) Fields(ctx context.Context) ([]FieldState, error) {
 			st.From = FromSaved
 		}
 		st.Set = present && value != ""
+		st.FromOnePassword = present && onepassword.IsReference(value)
 		if !f.Secret() {
 			st.Value = value
 		}

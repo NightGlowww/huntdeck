@@ -28,9 +28,13 @@ func reportsCmd(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	defer app.close()
-	host := loginBrowser(app.cfg, "", app.log)
+	runtimeCfg, opClient, _ := prepareOnePasswordRuntime(ctx, app.cfg, app.log)
+	if opClient != nil {
+		defer func() { _ = opClient.Close() }()
+	}
+	host := loginBrowser(runtimeCfg, "", app.log)
 	defer func() { _ = host.Close() }()
-	ps, err := buildPlatforms(app.cfg, host)
+	ps, err := buildPlatforms(runtimeCfg, host)
 	if err == nil {
 		ps, err = pickPlatforms(ps, *platformName)
 	}

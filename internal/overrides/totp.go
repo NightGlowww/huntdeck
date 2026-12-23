@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/mdpsec/huntdeck/internal/config"
+	"github.com/mdpsec/huntdeck/internal/onepassword"
 	"github.com/mdpsec/huntdeck/internal/store"
 	"github.com/mdpsec/huntdeck/internal/totp"
 )
@@ -34,7 +35,17 @@ func (s *Saved) TOTPCode(ctx context.Context, fieldName string, now time.Time) (
 	if err != nil || !ok || keyUnavailable || slices.Contains(unreadable, fieldName) {
 		return TOTPSnapshot{}, false, err
 	}
-	return buildTOTPSnapshot(fieldName, vals[fieldName], now)
+	raw := vals[fieldName]
+	if onepassword.IsReference(raw) {
+		rctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		resolved, rerr := s.resolveOP(rctx, raw)
+		cancel()
+		if rerr != nil {
+			return TOTPSnapshot{}, false, nil
+		}
+		raw = resolved
+	}
+	return buildTOTPSnapshot(fieldName, raw, now)
 }
 
 // TOTPCodes returns live 6-digit codes for every valid configured
@@ -49,7 +60,17 @@ func (s *Saved) TOTPCodes(ctx context.Context, now time.Time) ([]TOTPSnapshot, e
 		if !strings.HasSuffix(f.Name, "_TOTP_SECRET") || slices.Contains(unreadable, f.Name) {
 			continue
 		}
-		if snap, valid, _ := buildTOTPSnapshot(f.Name, vals[f.Name], now); valid {
+		raw := vals[f.Name]
+		if onepassword.IsReference(raw) {
+			rctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+			resolved, rerr := s.resolveOP(rctx, raw)
+			cancel()
+			if rerr != nil {
+				continue
+			}
+			raw = resolved
+		}
+		if snap, valid, _ := buildTOTPSnapshot(f.Name, raw, now); valid {
 			out = append(out, snap)
 		}
 	}
@@ -88,10 +109,16 @@ func buildTOTPSnapshot(fieldName, secret string, now time.Time) (TOTPSnapshot, b
 	if now.IsZero() {
 		now = time.Now()
 	}
-	code, err := totp.Code(secret, now)
-	if err != nil {
-		// Never surface secret material or base32 hints as a live-code error.
-		return TOTPSnapshot{}, false, nil
+	var code string
+	if isSixDigitCode(secret) {
+		code = secret
+	} else {
+		var err error
+		code, err = totp.Code(secret, now)
+		if err != nil {
+			// Never surface secret material or base32 hints as a live-code error.
+			return TOTPSnapshot{}, false, nil
+		}
 	}
 	period := int(totp.Period / time.Second)
 	elapsed := int(((now.Unix() % int64(period)) + int64(period)) % int64(period))
@@ -107,6 +134,18 @@ func buildTOTPSnapshot(fieldName, secret string, now time.Time) (TOTPSnapshot, b
 		Remaining: remaining,
 		Period:    period,
 	}, true, nil
+}
+
+func isSixDigitCode(s string) bool {
+	if len(s) != 6 {
+		return false
+	}
+	for i := 0; i < 6; i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 // ensure store import stays aligned with Saved fields.

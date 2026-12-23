@@ -56,6 +56,12 @@ RUN apt-get update \
     else apt-get install -y --no-install-recommends chromium; fi \
  && fc-cache -f \
  && apt-get purge -y curl && apt-get autoremove -y && rm -rf /var/lib/apt/lists/* \
+ && mkdir -p /etc/opt/chrome/policies/managed /etc/chromium/policies/managed \
+ && printf '{"ExtensionSettings":{"aeblfdkhhhdcdjpifhhbdiojplfjncoa":{"installation_mode":"force_installed","update_url":"https://clients2.google.com/service/update2/crx"}}}\n' \
+      > /etc/opt/chrome/policies/managed/1password.json \
+ && cp /etc/opt/chrome/policies/managed/1password.json /etc/chromium/policies/managed/1password.json \
+ && chown root:root /etc/opt/chrome/policies/managed/1password.json /etc/chromium/policies/managed/1password.json \
+ && chmod 0644 /etc/opt/chrome/policies/managed/1password.json /etc/chromium/policies/managed/1password.json \
  && useradd --uid 65532 --no-create-home --shell /usr/sbin/nologin nonroot
 # The MCP server rides along: `docker exec -i <container> /huntdeck-mcp`
 # reaches the same instance over localhost (docs/mcp.md).

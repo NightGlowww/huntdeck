@@ -66,9 +66,13 @@ func bugcrowdCapsCmd(args []string, stdout, stderr io.Writer) int {
 // session. Both the command and the doctor use it, so they cannot drift.
 func bugcrowdCaps(ctx context.Context, cfg config.Config, log *slog.Logger, handle string) (bugcrowd.SubmissionCaps, error) {
 	var caps bugcrowd.SubmissionCaps
-	host := loginBrowser(cfg, "", log)
+	runtimeCfg, opClient, _ := prepareOnePasswordRuntime(ctx, cfg, log)
+	if opClient != nil {
+		defer func() { _ = opClient.Close() }()
+	}
+	host := loginBrowser(runtimeCfg, "", log)
 	defer func() { _ = host.Close() }()
-	ps, err := buildPlatforms(cfg, host)
+	ps, err := buildPlatforms(runtimeCfg, host)
 	if err != nil {
 		return caps, err
 	}

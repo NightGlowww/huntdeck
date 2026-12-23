@@ -7,6 +7,7 @@ restarts and upgrades.
 | What you want to do | Where to do it |
 |---|---|
 | Connect a bounty platform | Settings › Accounts: choose a connection method, enter its details, then save and connect |
+| Connect 1Password for platform credentials | Settings › Accounts › 1Password |
 | Set the access password and allowed hostnames | Settings › Application › Access & security |
 | Choose the default language | Settings › Application › Application preferences |
 | Choose the display time zone | Settings › Display |
@@ -84,6 +85,11 @@ above for routine configuration; do not put new account credentials in `.env`.
 | `HUNTDECK_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
 | `HUNTDECK_LOG_FORMAT` | `text` | `text` or `json` |
 | `HUNTDECK_PROXY` | — | Proxy for all platform traffic, e.g. Burp on your machine: `http://host.docker.internal:8080` (on Linux, add `extra_hosts: ["host.docker.internal:host-gateway"]` to the compose service; `127.0.0.1` inside the container is HuntDeck itself): every platform's requests, custom sources read over http(s), and the login browser (one Chrome, used by every platform's login). With any platform login set it must be `http://` (`socks5://` works for API tokens only); it may carry credentials (`http://user:password@host:port`). Notifications and the starter seed download don't use it |
+| `HUNTDECK_1PASSWORD_PROVIDER` | `service_account` | `service_account` (official pure-Go SDK, works in one container on any plan) or `connect` (self-hosted 1Password Connect server) |
+| `HUNTDECK_1PASSWORD_TOKEN` | — | Read-only Service Account token (`ops_…`) scoped to your HuntDeck vault, or Connect bearer token |
+| `HUNTDECK_1PASSWORD_URL` | — | Connect server address (Connect mode only, e.g. `https://connect.example.com`) |
+| `HUNTDECK_1PASSWORD_VAULT` | — | Optional default vault name or ID to pre-select when binding platform accounts |
+| `HUNTDECK_1PASSWORD_PROXY` | — | Optional HTTP(S) or SOCKS5 proxy for 1Password Connect requests |
 | `H1_USERNAME`, `H1_TOKEN` | — | HackerOne API credentials ([create a token](https://hackerone.com/settings/api_token/edit)); they also read your own reports (Reports, Analytics) |
 | `H1_EMAIL`, `H1_PASSWORD`, `H1_TOTP_SECRET` | — | Optional HackerOne website login (Chrome, like Intigriti's), for private programs' stats and pending invitations, which HuntDeck lists and can accept. `H1_OTP` is read as `H1_TOTP_SECRET` too |
 | `H1_FULL_INTERVAL` | `6h` | Refresh every program's scope (`0` disables) |
@@ -108,6 +114,7 @@ above for routine configuration; do not put new account credentials in `.env`.
 | `HUNTDECK_CHROME` | on `PATH` | The Chrome or Chromium for that login (the image includes Google Chrome; Chromium when built for arm64) |
 | `HUNTDECK_CHROME_TIMEZONE` | `HUNTDECK_TIMEZONE` | The browser's clock: match it to the proxy's country |
 | `HUNTDECK_CHROME_HEADLESS` | `false` | Run the browser without a window (login pages trust that less) |
+| `HUNTDECK_CHROME_1PASSWORD_EXT` | `false` | Enable the pre-installed 1Password Chrome extension in Settings › Browser for autofill and Passkey sign-ins |
 
 ### The login browser and its sandbox
 
@@ -305,3 +312,58 @@ a request that one provider accepts and another rejects. Without a key a provide
 is wired but untested against the live service; the tests check the request and
 response shapes each provider documents, including OpenAI's refusal type, which is
 an error rather than a zero probability.
+
+## 1Password
+
+HuntDeck can resolve platform credentials at runtime from 1Password instead of
+storing plaintext platform passwords, TOTP secrets, or API tokens in SQLite.
+
+### Why Service Account / Connect instead of push approval
+
+1Password's Agentic Autofill push-approval OAuth protocol (used by partners such
+as Muse and Claude) is a closed Business partner program, not open to
+self-hosted installs. Service Accounts work across Individual, Family, Teams,
+and Business plans inside HuntDeck's single container without an extra daemon.
+
+### Service Account setup (recommended)
+
+1. Create a dedicated vault in 1Password (for example `HuntDeck`) containing
+   only the platform accounts you want HuntDeck to read.
+2. Issue a **read-only** Service Account token (`ops_…`) scoped strictly to
+   that vault.
+3. Open **Settings › Accounts › 1Password**, enter the token (and optional
+   default vault), save, and click **Test connection**.
+4. Click **Bind from 1Password** on any platform card to pick an item's fields,
+   or enter a reference manually using
+   `op://<vault>/<item>[/<section>]/<field>[?attribute=otp]` (for example
+   `op://HuntDeck/Bugcrowd/password`).
+
+Only encrypted `op://` references are saved in SQLite — never plaintext
+platform passwords, TOTP secrets, or tokens.
+
+### 1Password Connect Server
+
+If you already operate a self-hosted 1Password Connect HTTP server, switch
+**Provider** to `connect` and supply the server URL (for example
+`https://connect.example.com`), bearer token, and optional HTTP(S)/SOCKS5 proxy
+(`HUNTDECK_1PASSWORD_PROXY`).
+
+### Login browser extension (Passkey / WebAuthn)
+
+Enable `HUNTDECK_CHROME_1PASSWORD_EXT` in **Settings › Application › Login
+browser** to activate the pre-installed 1Password Chrome extension in
+**Settings › Browser** for autofill and Passkey sign-ins. It is off by default
+(HuntDeck launches Chrome with `--disable-extensions`) so no unexpected outbound
+calls happen until you opt in.
+
+Unlocking the extension persists its state inside `/data/chrome/browser`. Use a
+dedicated minimal-privilege 1Password account and vault for the login browser.
+
+### Security contracts
+
+- `HUNTDECK_PASSWORD` never accepts `op://` references so the access gate stays
+  self-contained even if 1Password is unreachable.
+- Read-only installs (`HUNTDECK_READ_ONLY`) refuse 1Password integration and
+  browser extensions.
+- Per-platform lookup failures are isolated so one broken `op://` binding never
+  prevents the rest of HuntDeck from starting or polling other platforms.

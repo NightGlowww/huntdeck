@@ -21,6 +21,7 @@ import (
 	"github.com/mdpsec/huntdeck/internal/huntmail/setup"
 	"github.com/mdpsec/huntdeck/internal/i18n"
 	"github.com/mdpsec/huntdeck/internal/logging"
+	"github.com/mdpsec/huntdeck/internal/onepassword"
 	"github.com/mdpsec/huntdeck/internal/overrides"
 	"github.com/mdpsec/huntdeck/internal/platform"
 	"github.com/mdpsec/huntdeck/internal/platform/bugcrowd"
@@ -179,6 +180,12 @@ type Deps struct {
 	// Accounts edits the settings saved over the environment (Settings >
 	// Accounts); nil where they can't be.
 	Accounts *overrides.Saved
+	// OnePassword is the live 1Password client, nil when not configured.
+	OnePassword onepassword.Client
+	// OnePasswordFactory builds a temporary 1Password client for connection tests.
+	OnePasswordFactory func(context.Context, config.OnePassword) (onepassword.Client, error)
+	// OnePasswordErrors holds per-platform redacted errors from startup op:// resolution.
+	OnePasswordErrors map[string]string
 	// Progress says how far a poll running in this process has got; nil
 	// without polls (a read-only copy, tests).
 	Progress func(runID int64) (RunProgress, bool)
@@ -441,6 +448,11 @@ func NewHandler(d Deps) (http.Handler, error) {
 	mux.HandleFunc("POST /settings/totp/parse", s.totpParse)
 	mux.HandleFunc("GET /settings/account-notes", s.accountNotesGet)
 	mux.HandleFunc("POST /settings/account-notes", s.accountNotesSave)
+	mux.HandleFunc("POST /settings/1password/test", s.onePasswordTest)
+	mux.HandleFunc("POST /settings/1password/sync", s.onePasswordSync)
+	mux.HandleFunc("GET /settings/1password/vaults", s.onePasswordVaults)
+	mux.HandleFunc("GET /settings/1password/items", s.onePasswordItems)
+	mux.HandleFunc("GET /settings/1password/item-fields", s.onePasswordItemFields)
 	mux.HandleFunc("GET /settings/notifications", s.notifications)
 	// The nav says "Notifications"; people type /notifications. It used to 404.
 	mux.HandleFunc("GET /notifications", func(w http.ResponseWriter, r *http.Request) {

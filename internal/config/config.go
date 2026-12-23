@@ -17,6 +17,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/mdpsec/huntdeck/internal/onepassword"
 )
 
 // Config is the fully resolved runtime configuration.
@@ -34,6 +36,9 @@ type Config struct {
 	// HUNTDECK_CHROME_TIMEZONE: the browser's clock, which should match the
 	// proxy's country (default: HUNTDECK_TIMEZONE).
 	ChromeTimezone string
+	// HUNTDECK_CHROME_1PASSWORD_EXT: allow the pre-installed 1Password Chrome
+	// extension in the login browser for autofill and Passkey sign-ins.
+	Chrome1PasswordExt bool
 	// HUNTDECK_VNC: keep one virtual display for the login browsers (when true),
 	// or disable the on-demand live browser viewer completely (when false).
 	// Unset: the live viewer attaches on demand when Chrome is open.
@@ -149,6 +154,8 @@ type Config struct {
 	CyberBay  CyberBay
 	// HuntMail is the user's HuntMail inbox, read by the Email page.
 	HuntMail HuntMail
+	// OnePassword holds 1Password Service Account or Connect server settings.
+	OnePassword OnePassword
 	// HUNTDECK_SOURCES: platforms HuntDeck has no client for, read from
 	// documents a script of the user's writes (sources.go).
 	Sources Sources
@@ -321,6 +328,18 @@ type HuntMail struct {
 // Enabled reports whether a HuntMail inbox is set up.
 func (h HuntMail) Enabled() bool { return h.URL != "" && h.Key != "" }
 
+// OnePassword holds 1Password Service Account or Connect server configuration.
+type OnePassword struct {
+	Provider string // HUNTDECK_1PASSWORD_PROVIDER: service_account (default) or connect
+	Token    Secret // HUNTDECK_1PASSWORD_TOKEN: ops_… service account token or Connect bearer token
+	URL      string // HUNTDECK_1PASSWORD_URL: Connect server HTTP(S) URL
+	Vault    string // HUNTDECK_1PASSWORD_VAULT: optional default vault name or ID
+	Proxy    Secret // HUNTDECK_1PASSWORD_PROXY: optional HTTP(S) or SOCKS5 proxy for Connect
+}
+
+// Enabled reports whether a 1Password token is configured.
+func (o OnePassword) Enabled() bool { return o.Token != "" }
+
 // Secret is a string that renders as [REDACTED] when printed or logged.
 type Secret string
 
@@ -479,6 +498,7 @@ func Load(src Source) (Config, error) {
 	}
 	cfg.Chrome = r.get("HUNTDECK_CHROME", "")
 	cfg.ChromeHeadless = r.bool("HUNTDECK_CHROME_HEADLESS", false)
+	cfg.Chrome1PasswordExt = r.bool("HUNTDECK_CHROME_1PASSWORD_EXT", false)
 	cfg.ChromeTimezone = r.get("HUNTDECK_CHROME_TIMEZONE", cfg.Timezone)
 	cfg.VNC = r.bool("HUNTDECK_VNC", false)
 	cfg.VNCDisabled = r.get("HUNTDECK_VNC", "") != "" && !cfg.VNC
@@ -624,6 +644,33 @@ func Load(src Source) (Config, error) {
 		cfg.HuntMail.Domains = append(cfg.HuntMail.Domains, d)
 	}
 
+	opProvider := strings.ToLower(strings.TrimSpace(r.get("HUNTDECK_1PASSWORD_PROVIDER", onepassword.ProviderServiceAccount)))
+	if opProvider == "" {
+		opProvider = onepassword.ProviderServiceAccount
+	}
+	if opProvider != onepassword.ProviderServiceAccount && opProvider != onepassword.ProviderConnect {
+		r.errs = append(r.errs, fmt.Errorf("HUNTDECK_1PASSWORD_PROVIDER %q: must be %s or %s", opProvider, onepassword.ProviderServiceAccount, onepassword.ProviderConnect))
+	}
+	cfg.OnePassword = OnePassword{
+		Provider: opProvider,
+		Token:    Secret(strings.TrimSpace(r.get("HUNTDECK_1PASSWORD_TOKEN", ""))),
+		URL:      strings.TrimSpace(r.get("HUNTDECK_1PASSWORD_URL", "")),
+		Vault:    strings.TrimSpace(r.get("HUNTDECK_1PASSWORD_VAULT", "")),
+		Proxy:    Secret(strings.TrimSpace(r.get("HUNTDECK_1PASSWORD_PROXY", ""))),
+	}
+	if cfg.OnePassword.URL != "" {
+		u, err := url.Parse(cfg.OnePassword.URL)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil {
+			r.errs = append(r.errs, errors.New("HUNTDECK_1PASSWORD_URL: use an HTTP(S) address without embedded credentials"))
+		}
+	}
+	if p := cfg.OnePassword.Proxy.Reveal(); p != "" {
+		u, err := url.Parse(p)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https" && u.Scheme != "socks5") || u.Host == "" {
+			r.errs = append(r.errs, errors.New("HUNTDECK_1PASSWORD_PROXY: use a valid HTTP(S) or SOCKS5 proxy address"))
+		}
+	}
+
 	list, errs := parseSources(r.get("HUNTDECK_SOURCES", ""))
 	cfg.Sources = Sources{List: list, Interval: r.duration("HUNTDECK_SOURCES_INTERVAL", time.Hour)}
 	r.errs = append(r.errs, errs...)
@@ -757,6 +804,8 @@ func readOnlyConflicts(cfg Config) []error {
 		{cfg.JevKey != "" || cfg.JevProxy != "", "decision model"},
 		{cfg.ScanKey != "" || cfg.ScanURL != "", "scanner integration"},
 		{cfg.PojiaKey != "", "POJIA integration"},
+		{cfg.OnePassword.Enabled(), "1Password integration"},
+		{cfg.Chrome1PasswordExt, "HUNTDECK_CHROME_1PASSWORD_EXT"},
 	} {
 		if c.on {
 			out = append(out, fmt.Errorf("HUNTDECK_READ_ONLY never polls or signs in: unset %s", c.what))
@@ -922,6 +971,61 @@ func Check(cfg Config) error {
 	}
 	if c := cfg.CyberBay; c.TOTPSecret != "" && c.Email == "" && c.Token == "" {
 		errs = append(errs, errors.New("CB_TOTP_SECRET needs CB_EMAIL and CB_PASSWORD"))
+	}
+	if op := cfg.OnePassword; op.Provider == onepassword.ProviderConnect && (op.Token != "") != (op.URL != "") {
+		errs = append(errs, errors.New("HUNTDECK_1PASSWORD_URL and HUNTDECK_1PASSWORD_TOKEN must be set together for 1Password Connect"))
+	}
+	if onepassword.IsReference(cfg.Password.Reveal()) {
+		errs = append(errs, errors.New("HUNTDECK_PASSWORD cannot use a 1Password op:// reference"))
+	}
+	for _, f := range []struct {
+		name  string
+		value string
+	}{
+		{"H1_USERNAME", cfg.HackerOne.Username},
+		{"H1_TOKEN", cfg.HackerOne.Token.Reveal()},
+		{"H1_EMAIL", cfg.HackerOne.Email},
+		{"H1_PASSWORD", cfg.HackerOne.Password.Reveal()},
+		{"H1_TOTP_SECRET", cfg.HackerOne.TOTPSecret.Reveal()},
+		{"BC_EMAIL", cfg.Bugcrowd.Email},
+		{"BC_PASSWORD", cfg.Bugcrowd.Password.Reveal()},
+		{"BC_TOTP_SECRET", cfg.Bugcrowd.TOTPSecret.Reveal()},
+		{"BC_SESSION", cfg.Bugcrowd.Session.Reveal()},
+		{"IT_TOKEN", cfg.Intigriti.Token.Reveal()},
+		{"IT_EMAIL", cfg.Intigriti.Email},
+		{"IT_PASSWORD", cfg.Intigriti.Password.Reveal()},
+		{"IT_TOTP_SECRET", cfg.Intigriti.TOTPSecret.Reveal()},
+		{"YWH_EMAIL", cfg.YesWeHack.Email},
+		{"YWH_PASSWORD", cfg.YesWeHack.Password.Reveal()},
+		{"YWH_TOTP_SECRET", cfg.YesWeHack.TOTPSecret.Reveal()},
+		{"YWH_TOKEN", cfg.YesWeHack.Token.Reveal()},
+		{"VB_ACCOUNT", cfg.VulBox.Account},
+		{"VB_PASSWORD", cfg.VulBox.Password.Reveal()},
+		{"VB_TOTP_SECRET", cfg.VulBox.TOTPSecret.Reveal()},
+		{"VB_SESSION", cfg.VulBox.Session.Reveal()},
+		{"IH_API_KEY", cfg.IssueHunt.APIKey.Reveal()},
+		{"GBF_EMAIL", cfg.GObugfree.Email},
+		{"GBF_PASSWORD", cfg.GObugfree.Password.Reveal()},
+		{"GBF_TOTP_SECRET", cfg.GObugfree.TOTPSecret.Reveal()},
+		{"GBF_TOKEN", cfg.GObugfree.Token.Reveal()},
+		{"INS_EMAIL", cfg.Inspectiv.Email},
+		{"INS_PASSWORD", cfg.Inspectiv.Password.Reveal()},
+		{"INS_TOKEN", cfg.Inspectiv.Token.Reveal()},
+		{"CB_EMAIL", cfg.CyberBay.Email},
+		{"CB_PASSWORD", cfg.CyberBay.Password.Reveal()},
+		{"CB_TOTP_SECRET", cfg.CyberBay.TOTPSecret.Reveal()},
+		{"CB_TOKEN", cfg.CyberBay.Token.Reveal()},
+	} {
+		if !onepassword.IsReference(f.value) {
+			continue
+		}
+		if _, err := onepassword.ParseReference(f.value); err != nil {
+			errs = append(errs, fmt.Errorf("%s: %w", f.name, err))
+			continue
+		}
+		if !cfg.OnePassword.Enabled() {
+			errs = append(errs, fmt.Errorf("%s uses a 1Password op:// reference, which requires 1Password to be configured", f.name))
+		}
 	}
 	return errors.Join(errs...)
 }

@@ -313,3 +313,14 @@ func TestKeyFor(t *testing.T) {
 		}
 	}
 }
+
+func TestChromeBaseArgsExtensionToggle(t *testing.T) {
+	disabled := chromeBaseArgs("/tmp/profile", false)
+	if !slices.Contains(disabled, "--disable-extensions") {
+		t.Errorf("expected --disable-extensions when 1Password extension is off, got %v", disabled)
+	}
+	enabled := chromeBaseArgs("/tmp/profile", true)
+	if slices.Contains(enabled, "--disable-extensions") {
+		t.Errorf("did not expect --disable-extensions when 1Password extension is on, got %v", enabled)
+	}
+}

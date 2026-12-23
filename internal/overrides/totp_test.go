@@ -139,3 +139,62 @@ func TestTOTPCodeRejectsInvalidBase32WithoutLeaking(t *testing.T) {
 		t.Fatalf("invalid base32 TOTPCode = (%+v, %v, %v), want (zero, false, nil)", snap, ok, err)
 	}
 }
+
+func TestTOTPCodeWithOnePasswordReferences(t *testing.T) {
+	ctx := context.Background()
+	s, _, _ := newSaved(t, nil)
+	now := time.Unix(1700000020, 0).UTC()
+	const secretBase32 = "JBSWY3DPEHPK3PXP"
+
+	if err := s.Save(ctx, map[string]*string{
+		"HUNTDECK_1PASSWORD_TOKEN": ptr("ops_fake_token"),
+		"H1_TOTP_SECRET":           ptr("op://v1/i1/otp"),
+		"BC_EMAIL":                 ptr("hunter@example.com"),
+		"BC_PASSWORD":              ptr(password),
+		"BC_TOTP_SECRET":           ptr("op://v1/i2/otp?attribute=otp"),
+		"YWH_EMAIL":                ptr("hunter@example.com"),
+		"YWH_PASSWORD":             ptr(password),
+		"YWH_TOTP_SECRET":          ptr(secretBase32),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Without a resolver, op:// TOTP fields skip gracefully without affecting plain ones.
+	if _, ok, err := s.TOTPCode(ctx, "H1_TOTP_SECRET", now); err != nil || ok {
+		t.Fatalf("nil resolver TOTPCode = (%v, %v), want (false, nil)", ok, err)
+	}
+	list, err := s.TOTPCodes(ctx, now)
+	if err != nil || len(list) != 1 || list[0].Field != "YWH_TOTP_SECRET" {
+		t.Fatalf("nil resolver TOTPCodes = (%+v, %v), want [YWH_TOTP_SECRET]", list, err)
+	}
+
+	// With a resolver returning a base32 secret or a pre-computed 6-digit OTP code.
+	s.SetOnePasswordResolver(func(_ context.Context, ref string) (string, error) {
+		switch ref {
+		case "op://v1/i1/otp":
+			return secretBase32, nil
+		case "op://v1/i2/otp?attribute=otp":
+			return "482910", nil
+		default:
+			return "", os.ErrNotExist
+		}
+	})
+
+	wantH1, err := totp.Code(secretBase32, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapH1, ok, err := s.TOTPCode(ctx, "H1_TOTP_SECRET", now)
+	if err != nil || !ok || snapH1.Code != wantH1 {
+		t.Fatalf("H1 op:// TOTPCode = (%+v, %v, %v), want %q", snapH1, ok, err, wantH1)
+	}
+	snapBC, ok, err := s.TOTPCode(ctx, "BC_TOTP_SECRET", now)
+	if err != nil || !ok || snapBC.Code != "482910" || snapBC.Formatted != "482 910" || snapBC.Remaining != 20 || snapBC.Period != 30 {
+		t.Fatalf("BC op:// OTP code = (%+v, %v, %v), want 482910/20/30", snapBC, ok, err)
+	}
+
+	all, err := s.TOTPCodes(ctx, now)
+	if err != nil || len(all) != 3 {
+		t.Fatalf("TOTPCodes with op:// resolver = (%+v, %v), want 3 snapshots", all, err)
+	}
+}

@@ -15,6 +15,7 @@ import (
 
 	"github.com/mdpsec/huntdeck/internal/config"
 	"github.com/mdpsec/huntdeck/internal/httpclient"
+	"github.com/mdpsec/huntdeck/internal/onepassword"
 	"github.com/mdpsec/huntdeck/internal/platform"
 	"github.com/mdpsec/huntdeck/internal/platform/bugcrowd"
 	"github.com/mdpsec/huntdeck/internal/platform/custom"
@@ -30,6 +31,7 @@ import (
 	"github.com/mdpsec/huntdeck/internal/sessionjar"
 	"github.com/mdpsec/huntdeck/internal/store"
 	"github.com/mdpsec/huntdeck/internal/syncer"
+	"github.com/mdpsec/huntdeck/internal/version"
 	"github.com/mdpsec/huntdeck/internal/web"
 	"github.com/mdpsec/huntdeck/internal/weblogin"
 )
@@ -43,6 +45,292 @@ type configured struct {
 	fullInterval, quickInterval time.Duration
 	concurrency                 int
 	autoAccept                  bool // accept invitations as they come
+}
+
+// newOnePasswordClient constructs a 1Password Service Account or Connect
+// client from configuration, stamping HuntDeck's integration version.
+func newOnePasswordClient(ctx context.Context, cfg config.OnePassword) (onepassword.Client, error) {
+	return onepassword.New(ctx, onepassword.Options{
+		Provider:           cfg.Provider,
+		Token:              cfg.Token.Reveal(),
+		URL:                cfg.URL,
+		Vault:              cfg.Vault,
+		Proxy:              cfg.Proxy.Reveal(),
+		IntegrationVersion: version.Display(),
+	})
+}
+
+const onePasswordResolveTimeout = 15 * time.Second
+
+type opField struct {
+	str    *string
+	secret *config.Secret
+}
+
+func (f opField) value() string {
+	if f.str != nil {
+		return *f.str
+	}
+	return f.secret.Reveal()
+}
+
+func (f opField) set(v string) {
+	if f.str != nil {
+		*f.str = v
+		return
+	}
+	*f.secret = config.Secret(v)
+}
+
+func redactOnePasswordErr(err error, cfg config.OnePassword, refs ...string) string {
+	if err == nil {
+		return ""
+	}
+	msg := err.Error()
+	for _, s := range []string{cfg.Token.Reveal(), cfg.Proxy.Reveal()} {
+		if s != "" {
+			msg = strings.ReplaceAll(msg, s, "[REDACTED]")
+		}
+	}
+	for _, r := range refs {
+		if r != "" {
+			msg = strings.ReplaceAll(msg, r, "[REDACTED]")
+		}
+	}
+	return firstLine(msg)
+}
+
+// resolveOnePasswordPlatforms resolves any op:// secret references across all
+// nine platforms into a copy of cfg without mutating the original. If client
+// is nil or any reference for a platform fails to resolve, that platform's
+// credentials are cleared in the returned copy so buildPlatforms never sees
+// literal op:// strings or half-configured accounts; other platforms proceed.
+func resolveOnePasswordPlatforms(ctx context.Context, client onepassword.Client, cfg config.Config, log *slog.Logger) (config.Config, map[string]string) {
+	runtimeCfg := cfg
+	type opPlatform struct {
+		name   string
+		fields []opField
+		clear  func()
+	}
+	platforms := []opPlatform{
+		{
+			name: hackerone.Name,
+			fields: []opField{
+				{str: &runtimeCfg.HackerOne.Username},
+				{secret: &runtimeCfg.HackerOne.Token},
+				{str: &runtimeCfg.HackerOne.Email},
+				{secret: &runtimeCfg.HackerOne.Password},
+				{secret: &runtimeCfg.HackerOne.TOTPSecret},
+			},
+			clear: func() {
+				runtimeCfg.HackerOne.Username = ""
+				runtimeCfg.HackerOne.Token = ""
+				runtimeCfg.HackerOne.Email = ""
+				runtimeCfg.HackerOne.Password = ""
+				runtimeCfg.HackerOne.TOTPSecret = ""
+			},
+		},
+		{
+			name: bugcrowd.Name,
+			fields: []opField{
+				{str: &runtimeCfg.Bugcrowd.Email},
+				{secret: &runtimeCfg.Bugcrowd.Password},
+				{secret: &runtimeCfg.Bugcrowd.TOTPSecret},
+				{secret: &runtimeCfg.Bugcrowd.Session},
+			},
+			clear: func() {
+				runtimeCfg.Bugcrowd.Email = ""
+				runtimeCfg.Bugcrowd.Password = ""
+				runtimeCfg.Bugcrowd.TOTPSecret = ""
+				runtimeCfg.Bugcrowd.Session = ""
+				runtimeCfg.Bugcrowd.PublicOnly = false
+			},
+		},
+		{
+			name: intigriti.Name,
+			fields: []opField{
+				{secret: &runtimeCfg.Intigriti.Token},
+				{str: &runtimeCfg.Intigriti.Email},
+				{secret: &runtimeCfg.Intigriti.Password},
+				{secret: &runtimeCfg.Intigriti.TOTPSecret},
+			},
+			clear: func() {
+				runtimeCfg.Intigriti.Token = ""
+				runtimeCfg.Intigriti.Email = ""
+				runtimeCfg.Intigriti.Password = ""
+				runtimeCfg.Intigriti.TOTPSecret = ""
+			},
+		},
+		{
+			name: yeswehack.Name,
+			fields: []opField{
+				{str: &runtimeCfg.YesWeHack.Email},
+				{secret: &runtimeCfg.YesWeHack.Password},
+				{secret: &runtimeCfg.YesWeHack.TOTPSecret},
+				{secret: &runtimeCfg.YesWeHack.Token},
+			},
+			clear: func() {
+				runtimeCfg.YesWeHack.Email = ""
+				runtimeCfg.YesWeHack.Password = ""
+				runtimeCfg.YesWeHack.TOTPSecret = ""
+				runtimeCfg.YesWeHack.Token = ""
+				runtimeCfg.YesWeHack.PublicOnly = false
+			},
+		},
+		{
+			name: vulbox.Name,
+			fields: []opField{
+				{str: &runtimeCfg.VulBox.Account},
+				{secret: &runtimeCfg.VulBox.Password},
+				{secret: &runtimeCfg.VulBox.TOTPSecret},
+				{secret: &runtimeCfg.VulBox.Session},
+			},
+			clear: func() {
+				runtimeCfg.VulBox.Account = ""
+				runtimeCfg.VulBox.Password = ""
+				runtimeCfg.VulBox.TOTPSecret = ""
+				runtimeCfg.VulBox.Session = ""
+				runtimeCfg.VulBox.PublicOnly = false
+			},
+		},
+		{
+			name: issuehunt.Name,
+			fields: []opField{
+				{secret: &runtimeCfg.IssueHunt.APIKey},
+			},
+			clear: func() {
+				runtimeCfg.IssueHunt.APIKey = ""
+				runtimeCfg.IssueHunt.PublicOnly = false
+			},
+		},
+		{
+			name: gobugfree.Name,
+			fields: []opField{
+				{str: &runtimeCfg.GObugfree.Email},
+				{secret: &runtimeCfg.GObugfree.Password},
+				{secret: &runtimeCfg.GObugfree.TOTPSecret},
+				{secret: &runtimeCfg.GObugfree.Token},
+			},
+			clear: func() {
+				runtimeCfg.GObugfree.Email = ""
+				runtimeCfg.GObugfree.Password = ""
+				runtimeCfg.GObugfree.TOTPSecret = ""
+				runtimeCfg.GObugfree.Token = ""
+				runtimeCfg.GObugfree.PublicOnly = false
+			},
+		},
+		{
+			name: inspectiv.Name,
+			fields: []opField{
+				{str: &runtimeCfg.Inspectiv.Email},
+				{secret: &runtimeCfg.Inspectiv.Password},
+				{secret: &runtimeCfg.Inspectiv.Token},
+			},
+			clear: func() {
+				runtimeCfg.Inspectiv.Email = ""
+				runtimeCfg.Inspectiv.Password = ""
+				runtimeCfg.Inspectiv.Token = ""
+			},
+		},
+		{
+			name: cyberbay.Name,
+			fields: []opField{
+				{str: &runtimeCfg.CyberBay.Email},
+				{secret: &runtimeCfg.CyberBay.Password},
+				{secret: &runtimeCfg.CyberBay.TOTPSecret},
+				{secret: &runtimeCfg.CyberBay.Token},
+			},
+			clear: func() {
+				runtimeCfg.CyberBay.Email = ""
+				runtimeCfg.CyberBay.Password = ""
+				runtimeCfg.CyberBay.TOTPSecret = ""
+				runtimeCfg.CyberBay.Token = ""
+			},
+		},
+	}
+
+	var rctx context.Context
+	var cancel context.CancelFunc
+	var opErrors map[string]string
+	recordError := func(p opPlatform, msg string) {
+		p.clear()
+		if opErrors == nil {
+			opErrors = make(map[string]string)
+		}
+		opErrors[p.name] = msg
+		if log != nil {
+			log.Warn("1Password credential resolution failed; platform disabled", "platform", p.name, "err", msg)
+		}
+	}
+
+	for _, p := range platforms {
+		var refs []struct {
+			field opField
+			ref   string
+		}
+		for _, f := range p.fields {
+			v := f.value()
+			if onepassword.IsReference(v) {
+				refs = append(refs, struct {
+					field opField
+					ref   string
+				}{field: f, ref: strings.TrimSpace(v)})
+			}
+		}
+		if len(refs) == 0 {
+			continue
+		}
+		if client == nil {
+			recordError(p, "1Password client unavailable")
+			continue
+		}
+		if rctx == nil {
+			rctx, cancel = context.WithTimeout(ctx, onePasswordResolveTimeout)
+			defer cancel()
+		}
+		resolved := make([]string, len(refs))
+		var failMsg string
+		for i, item := range refs {
+			val, err := client.Resolve(rctx, item.ref)
+			if err != nil {
+				failMsg = redactOnePasswordErr(err, cfg.OnePassword, item.ref)
+				break
+			}
+			resolved[i] = val
+		}
+		if failMsg != "" {
+			recordError(p, failMsg)
+			continue
+		}
+		for i, item := range refs {
+			item.field.set(resolved[i])
+		}
+	}
+	return runtimeCfg, opErrors
+}
+
+// prepareOnePasswordRuntime opens a 1Password client and resolves op://
+// platform credentials for CLI commands. When 1Password is disabled or the
+// install is read-only it returns cfg immediately with zero network I/O.
+func prepareOnePasswordRuntime(ctx context.Context, cfg config.Config, log *slog.Logger) (config.Config, onepassword.Client, map[string]string) {
+	if !cfg.OnePassword.Enabled() || cfg.ReadOnly {
+		return cfg, nil, nil
+	}
+	opCtx, cancel := context.WithTimeout(ctx, onePasswordResolveTimeout)
+	client, opErr := newOnePasswordClient(opCtx, cfg.OnePassword)
+	cancel()
+	runtimeCfg, opErrors := resolveOnePasswordPlatforms(ctx, client, cfg, log)
+	if opErr != nil {
+		msg := redactOnePasswordErr(opErr, cfg.OnePassword)
+		if log != nil {
+			log.Warn("1Password client unavailable", "err", msg)
+		}
+		if opErrors == nil {
+			opErrors = make(map[string]string)
+		}
+		opErrors["onepassword"] = msg
+	}
+	return runtimeCfg, client, opErrors
 }
 
 // buildPlatforms returns every platform that has credentials configured.
@@ -388,7 +676,8 @@ func loginBrowser(cfg config.Config, display string, log *slog.Logger) *weblogin
 	log.Info("login browser", "profile", profile, "headless", cfg.ChromeHeadless, "proxy", proxy,
 		"sandbox", "off (a container without user namespaces aborts Chrome with it on)")
 	return weblogin.NewHost(weblogin.Chrome{Path: cfg.Chrome, Headless: cfg.ChromeHeadless, Proxy: cfg.Proxy,
-		TimeZone: cfg.ChromeTimezone, Profile: profile, Display: display})
+		TimeZone: cfg.ChromeTimezone, Profile: profile, Display: display,
+		Enable1PasswordExtension: cfg.Chrome1PasswordExt})
 }
 
 // scheduleJobs turns configured platforms into scheduler jobs.

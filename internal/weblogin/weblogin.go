@@ -58,12 +58,13 @@ var ErrWaiting = errors.New("retrying after")
 
 // Chrome is how a platform's login browser starts.
 type Chrome struct {
-	Path     string   // the executable; found on PATH if empty
-	Headless bool     // without a window (by default it gets one, on a virtual display if need be)
-	Proxy    *url.URL // an HTTP proxy, which may carry credentials
-	TimeZone string   // its clock, to match the proxy's country
-	Profile  string   // a profile directory kept between runs
-	Display  string   // the X display to show it on; see browser.Options
+	Path                     string   // the executable; found on PATH if empty
+	Headless                 bool     // without a window (by default it gets one, on a virtual display if need be)
+	Proxy                    *url.URL // an HTTP proxy, which may carry credentials
+	TimeZone                 string   // its clock, to match the proxy's country
+	Profile                  string   // a profile directory kept between runs
+	Display                  string   // the X display to show it on; see browser.Options
+	Enable1PasswordExtension bool     // allow the pre-installed 1Password Chrome extension
 }
 
 // Start starts it.
@@ -73,7 +74,8 @@ func (c Chrome) Start(ctx context.Context) (*browser.Browser, error) {
 		return nil, err
 	}
 	return browser.Start(ctx, browser.Options{Path: path, Headless: c.Headless, Proxy: c.Proxy,
-		TimeZone: c.TimeZone, Profile: c.Profile, Display: c.Display})
+		TimeZone: c.TimeZone, Profile: c.Profile, Display: c.Display,
+		Enable1PasswordExtension: c.Enable1PasswordExtension})
 }
 
 // Rejection is the platform refusing the user's credentials. History

@@ -66,6 +66,9 @@ type Options struct {
 	Display string
 	// URL is the page it opens at; by default a blank one.
 	URL string
+	// Enable1PasswordExtension allows the pre-installed 1Password Chrome
+	// extension to run instead of passing --disable-extensions.
+	Enable1PasswordExtension bool
 	// Logf, if set, receives Chrome's own stderr lines, for debugging.
 	Logf func(format string, args ...any)
 }
@@ -143,18 +146,7 @@ func Start(ctx context.Context, o Options) (*Browser, error) {
 		_, _ = cmdR.Close(), cmdW.Close()
 		return nil, err
 	}
-	args := []string{
-		"--remote-debugging-pipe",
-		"--user-data-dir=" + profile,
-		"--no-first-run",
-		"--no-default-browser-check",
-		"--disable-blink-features=AutomationControlled",
-		"--disable-dev-shm-usage",
-		"--lang=en-US",
-		// WebRTC would otherwise reach out directly, around the proxy, and
-		// show the page the machine's own address.
-		"--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
-	}
+	args := chromeBaseArgs(profile, o.Enable1PasswordExtension)
 	env := os.Environ()
 	if o.TimeZone != "" {
 		env = append(env, "TZ="+o.TimeZone)
@@ -260,6 +252,25 @@ func (b *Browser) Display() string { return b.display }
 func fileExists(p string) bool {
 	_, err := os.Stat(p)
 	return err == nil
+}
+
+func chromeBaseArgs(profile string, enable1PasswordExtension bool) []string {
+	args := []string{
+		"--remote-debugging-pipe",
+		"--user-data-dir=" + profile,
+		"--no-first-run",
+		"--no-default-browser-check",
+		"--disable-blink-features=AutomationControlled",
+		"--disable-dev-shm-usage",
+		"--lang=en-US",
+		// WebRTC would otherwise reach out directly, around the proxy, and
+		// show the page the machine's own address.
+		"--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+	}
+	if !enable1PasswordExtension {
+		args = append(args, "--disable-extensions")
+	}
+	return args
 }
 
 // Close ends Chrome and deletes its profile, unless it's a kept one.
