@@ -45,6 +45,8 @@ curl -s "http://127.0.0.1:8080/api/v1/reports?status=you"     # your reports wai
 curl -s "http://127.0.0.1:8080/api/v1/reports/1"              # one report with its timeline events and replies
 curl -s "http://127.0.0.1:8080/api/v1/reports/analytics?range=year"   # your numbers this year
 curl -s "http://127.0.0.1:8080/api/v1/status"
+curl -s "http://127.0.0.1:8080/api/v1/1password/status"                    # 1Password metadata & binding summary
+curl -s -X POST "http://127.0.0.1:8080/api/v1/1password/verify"            # verify all stored op:// references
 curl -s -X POST "http://127.0.0.1:8080/api/v1/poll/hackerone?mode=quick"
 curl -s -X POST "http://127.0.0.1:8080/api/v1/poll/bugcrowd?mode=reports"   # only your reports, now (Update all)
 ```
@@ -265,6 +267,29 @@ negative result or provide a complete payout ledger.
 ```sh
 huntdeck queue --program bugcrowd/example --one --scanned no --explain
 huntdeck queue --platform intigriti --bounty --added 7d --fresh
+```
+
+## 1Password (`/api/v1/1password/*`)
+
+1Password status and binding verification endpoints return `Cache-Control: no-store`
+and never expose raw tokens, field values, TOTP codes, or Environment secrets.
+On read-only copies (`HUNTDECK_READ_ONLY`), they are unavailable. See
+[docs/1password.md](1password.md) for the full integration guide.
+
+- **`GET /api/v1/status`** includes an optional **`onepassword`** summary
+  object when 1Password is configured (provider, connection state, Environment
+  name, auto-sync and Chrome extension flags, and binding counts).
+- **`GET /api/v1/1password/status`** returns detailed 1Password metadata:
+  provider (`service_account` or `connect`), default and test-credentials vault
+  configuration, Environment name, auto-sync flag, Chrome Passkey extension
+  flag, and binding counts/health summary.
+- **`POST /api/v1/1password/verify`** resolves every `op://` reference stored
+  in `app_settings` and `notify_channels` and returns `{ok, total, passed,
+  failed, results}` with per-reference pass/fail state and redacted errors.
+
+```sh
+curl -s "http://127.0.0.1:8080/api/v1/1password/status"
+curl -s -X POST "http://127.0.0.1:8080/api/v1/1password/verify"
 ```
 
 ## Metrics (`/metrics`)

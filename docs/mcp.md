@@ -75,6 +75,8 @@ A stdio-capable client can instead launch `huntdeck-mcp` with the arguments abov
 | `huntdeck_board` | The Hunt board in one answer: totals, this week's churn, reopened and paused programs, top hunts |
 | `huntdeck_stats` | Program public stats and currency totals (`q`, `platform`, `bounty`, `sort`, `limit`, `offset`) |
 | `huntdeck_platform_stats` | Platform-level totals and 12-month time series (`platform`, `visibility`, `q`, `bounty`, `sort`, `rev`, `limit`, `offset`) |
+| `huntdeck_onepassword_status` | 1Password integration status: provider, vault and Environment metadata, auto-sync and Chrome extension flags, and binding health summary (never secret values) |
+| `huntdeck_onepassword_verify` | Verify every stored `op://` reference across `app_settings` and `notify_channels`, returning per-reference pass/fail status and redacted errors (never secret values) |
 | `huntdeck_poll` | Ask the instance to poll a platform now (`platform`, optional `mode`: `quick`, `full`, `web`; at most once a minute per session) |
 
 Each returns the API's JSON as text; a failure (wrong password, unknown
@@ -145,4 +147,18 @@ supplied artefacts prove the impact. Configure the decision model in HuntDeck.
 
 Arguments: `title`, `in_scope`, `impact`, `evidence` (required), `target`,
 `steps` (optional). It changes nothing on the instance.
+
+### huntdeck_onepassword_status
+
+Inspect the instance's 1Password integration (provider, configured/connected
+state, default and test-credentials vault metadata, Environment name, auto-sync
+and Chrome extension flags, and binding counts). Never returns raw tokens,
+field values, or Environment secrets. Takes no arguments.
+
+### huntdeck_onepassword_verify
+
+Resolve and verify every `op://` reference stored in `app_settings` and
+`notify_channels`. Returns per-reference pass/fail status and redacted errors
+without exposing secret values. Takes no arguments. See
+[docs/1password.md](1password.md).
 

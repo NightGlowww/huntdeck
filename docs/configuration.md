@@ -89,6 +89,9 @@ above for routine configuration; do not put new account credentials in `.env`.
 | `HUNTDECK_1PASSWORD_TOKEN` | — | Read-only Service Account token (`ops_…`) scoped to your HuntDeck vault, or Connect bearer token |
 | `HUNTDECK_1PASSWORD_URL` | — | Connect server address (Connect mode only, e.g. `https://connect.example.com`) |
 | `HUNTDECK_1PASSWORD_VAULT` | — | Optional default vault name or ID to pre-select when binding platform accounts |
+| `HUNTDECK_1PASSWORD_ENVIRONMENT` | — | Optional 1Password Environment name or ID (`service_account` mode only) for automatic fallback of unset allow-listed platform and integration fields |
+| `HUNTDECK_1PASSWORD_CREDS_VAULT` | — | Optional dedicated writable vault name or ID for synced program test credentials; falls back to `HUNTDECK_1PASSWORD_VAULT` |
+| `HUNTDECK_1PASSWORD_AUTO_SYNC_CREDS` | `false` | Automatically save newly claimed or rotated program test credentials to 1Password (requires write permission on the target vault) |
 | `HUNTDECK_1PASSWORD_PROXY` | — | Optional HTTP(S) or SOCKS5 proxy for 1Password Connect requests |
 | `H1_USERNAME`, `H1_TOKEN` | — | HackerOne API credentials ([create a token](https://hackerone.com/settings/api_token/edit)); they also read your own reports (Reports, Analytics) |
 | `H1_EMAIL`, `H1_PASSWORD`, `H1_TOTP_SECRET` | — | Optional HackerOne website login (Chrome, like Intigriti's), for private programs' stats and pending invitations, which HuntDeck lists and can accept. `H1_OTP` is read as `H1_TOTP_SECRET` too |
@@ -315,8 +318,12 @@ an error rather than a zero probability.
 
 ## 1Password
 
-HuntDeck can resolve platform credentials at runtime from 1Password instead of
-storing plaintext platform passwords, TOTP secrets, or API tokens in SQLite.
+HuntDeck can resolve platform credentials, integration secrets, and notification
+secrets at runtime from **1Password Vaults** and **1Password Environments**
+instead of storing plaintext values in SQLite, and optionally load the
+1Password Chrome extension for autofill and Passkey/WebAuthn sign-ins. See
+[docs/1password.md](1password.md) for the full guide, 4-step Service Account
+wizard, `/1password` hub page, CLI commands, API routes, and MCP tools.
 
 ### Why Service Account / Connect instead of push approval
 
@@ -359,6 +366,21 @@ integration and notification channel secret field:
   `scan-handoff`, `scan-reconcile`, and `doctor` resolve `op://` references at
   runtime. `huntdeck doctor` verifies every `op://` reference in both
   `app_settings` and `notify_channels` without printing secret values.
+
+### Environments & test credentials vault
+
+- `HUNTDECK_1PASSWORD_ENVIRONMENT`: Optional 1Password Environment name or ID
+  (`service_account` mode only). Unset allow-listed platform and integration
+  fields fall back automatically to this Environment; explicit values and
+  `op://` references saved in HuntDeck always take precedence.
+  `HUNTDECK_PASSWORD`, `HUNTDECK_ALLOWED_HOSTS`, `HUNTDECK_READ_ONLY`, and
+  `GroupOnePassword` fields are never read from an Environment.
+- `HUNTDECK_1PASSWORD_CREDS_VAULT`: Optional dedicated writable vault name or
+  ID for synced program test credentials; falls back to
+  `HUNTDECK_1PASSWORD_VAULT` when unset.
+- `HUNTDECK_1PASSWORD_AUTO_SYNC_CREDS`: When `true`, newly claimed or rotated
+  program test credentials are automatically upserted to 1Password as `LOGIN`
+  items (requires write permission on the target vault).
 
 ### Writable vault for test credentials & local secret migration
 
