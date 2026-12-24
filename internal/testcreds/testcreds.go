@@ -119,14 +119,19 @@ type Options struct {
 	// Enabled says whether a platform may be used now (Settings can turn
 	// one off); nil: all may.
 	Enabled func(name string) bool
+	// OnCredentialReady is called synchronously (with a 15s timeout and panic
+	// recovery) after SaveTestCredentials stores a newly held or rotated set
+	// with non-empty values. Failures never fail the save.
+	OnCredentialReady func(ctx context.Context, platformName, handle, programName, programURL string, cred Credential)
 }
 
 // Keeper reads, keeps, claims and asks for test credentials.
 type Keeper struct {
-	store *store.Store
-	log   *slog.Logger
-	opts  Options
-	now   func() time.Time
+	store   *store.Store
+	log     *slog.Logger
+	opts    Options
+	onReady func(ctx context.Context, platformName, handle, programName, programURL string, cred Credential)
+	now     func() time.Time
 
 	mu  sync.Mutex // one program's read or claim at a time: claims must never race
 	box *secretbox.Box
@@ -134,7 +139,7 @@ type Keeper struct {
 
 // New returns a Keeper.
 func New(st *store.Store, log *slog.Logger, opts Options) *Keeper {
-	return &Keeper{store: st, log: log, opts: opts, now: time.Now}
+	return &Keeper{store: st, log: log, opts: opts, onReady: opts.OnCredentialReady, now: time.Now}
 }
 
 // Credential is one scope entry's test credentials, as the API shows them.
@@ -287,7 +292,7 @@ func (k *Keeper) refresh(ctx context.Context, s *state) error {
 		}
 		return nil
 	}
-	rows, err := k.save(ctx, s.prog.ID, s.rows, got, now, false)
+	rows, err := k.save(ctx, s.prog, s.rows, got, now, false)
 	if err != nil {
 		return err
 	}
@@ -525,7 +530,7 @@ func (k *Keeper) Claim(ctx context.Context, platformName, handle, scope string, 
 	}
 	k.log.Info("test credentials claimed", "platform", platformName, "program", handle, "scope", target.Scope)
 	got.Offered = true
-	if s.rows, err = k.save(ctx, s.prog.ID, s.rows, []platform.TestCredential{got}, now, true); err != nil {
+	if s.rows, err = k.save(ctx, s.prog, s.rows, []platform.TestCredential{got}, now, true); err != nil {
 		return v, err
 	}
 	for i := range s.rows {
@@ -697,7 +702,8 @@ func inquiryAnswer(aliases []string) string {
 // gone, unless partial (a claim, which reads one entry): then they're left
 // as stored. What HuntDeck did about an entry (its action, and what it
 // sent) is kept.
-func (k *Keeper) save(ctx context.Context, programID int64, rows []store.TestCredentialRow, got []platform.TestCredential, now time.Time, partial bool) ([]store.TestCredentialRow, error) {
+func (k *Keeper) save(ctx context.Context, prog *store.ProgramDetail, rows []store.TestCredentialRow, got []platform.TestCredential, now time.Time, partial bool) ([]store.TestCredentialRow, error) {
+	programID := prog.ID
 	old := map[string]store.TestCredentialRow{}
 	for _, r := range rows {
 		old[r.ScopeID] = r
@@ -762,8 +768,45 @@ func (k *Keeper) save(ctx context.Context, programID int64, rows []store.TestCre
 	if err := k.store.SaveTestCredentials(context.WithoutCancel(ctx), programID, out, now); err != nil {
 		return rows, err
 	}
+	if k.onReady != nil {
+		k.notifyReady(ctx, prog, old, out)
+	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Scope < out[j].Scope })
 	return out, nil
+}
+
+func (k *Keeper) notifyReady(ctx context.Context, prog *store.ProgramDetail, old map[string]store.TestCredentialRow, out []store.TestCredentialRow) {
+	if prog == nil || k.onReady == nil {
+		return
+	}
+	for _, r := range out {
+		if !r.Held || r.Sealed == "" {
+			continue
+		}
+		prev, had := old[r.ScopeID]
+		newlyHeld := !had || !prev.Held
+		rotated := r.ChangedAt != nil && (prev.ChangedAt == nil || !prev.ChangedAt.Equal(*r.ChangedAt))
+		if !newlyHeld && !rotated {
+			continue
+		}
+		c, ok := k.rowToCredential(prog.ID, prog.Platform, r)
+		if !ok || len(c.Values) == 0 {
+			continue
+		}
+		k.invokeOnReady(ctx, prog, c)
+	}
+}
+
+func (k *Keeper) invokeOnReady(ctx context.Context, prog *store.ProgramDetail, cred Credential) {
+	cbCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
+	defer cancel()
+	defer func() {
+		if recover() != nil {
+			k.log.Warn("test credentials: ready callback panicked",
+				"platform", prog.Platform, "program", prog.Handle, "scope", cred.Scope)
+		}
+	}()
+	k.onReady(cbCtx, prog.Platform, prog.Handle, prog.Name, prog.URL, cred)
 }
 
 // countTry records a claim: one that got a set ends the run of tries (and
@@ -803,24 +846,32 @@ func (k *Keeper) view(v View, s *state) (View, error) {
 	v.FetchedAt, v.Error = s.read.FetchedAt, s.read.Error
 	v.Credentials = []Credential{}
 	for _, r := range s.rows {
-		c := Credential{Scope: r.Scope, ScopeID: r.ScopeID, Offered: r.Offered, Held: r.Held, Revoked: r.Revoked, CredentialID: r.CredentialID,
-			Inquiry: r.Inquiry, Instructions: r.Instructions, ClaimedAt: r.ClaimedAt, FirstSeenAt: r.FirstSeenAt, FetchedAt: r.FetchedAt,
-			ChangedAt: r.ChangedAt, GoneAt: r.GoneAt, Available: r.Available, TopUp: r.TopUp, Requestable: r.Requestable,
-			Asked: r.Asked, AskedAt: r.AskedAt, AskedWith: r.AskedWith, Action: r.Action, ActionAt: r.ActionAt, ActionNote: r.ActionNote,
-			Tries: r.Tries, GaveUpAt: r.GaveUpAt}
-		if r.Held && r.Sealed != "" {
-			sv, ok := k.openRow(s.prog.ID, r)
-			if !ok {
-				return v, ErrSealed
-			}
-			c.Values, c.Details = sv.Values, sv.Details
-			c.Username, c.Password = pick(sv.Values, userKey), pick(sv.Values, passKey)
-			c.Accounts = ParseAccounts(s.prog.Platform, sv.Values)
+		c, ok := k.rowToCredential(s.prog.ID, s.prog.Platform, r)
+		if !ok {
+			return v, ErrSealed
 		}
-		c.Status = status(c)
 		v.Credentials = append(v.Credentials, c)
 	}
 	return v, nil
+}
+
+func (k *Keeper) rowToCredential(programID int64, platformName string, r store.TestCredentialRow) (Credential, bool) {
+	c := Credential{Scope: r.Scope, ScopeID: r.ScopeID, Offered: r.Offered, Held: r.Held, Revoked: r.Revoked, CredentialID: r.CredentialID,
+		Inquiry: r.Inquiry, Instructions: r.Instructions, ClaimedAt: r.ClaimedAt, FirstSeenAt: r.FirstSeenAt, FetchedAt: r.FetchedAt,
+		ChangedAt: r.ChangedAt, GoneAt: r.GoneAt, Available: r.Available, TopUp: r.TopUp, Requestable: r.Requestable,
+		Asked: r.Asked, AskedAt: r.AskedAt, AskedWith: r.AskedWith, Action: r.Action, ActionAt: r.ActionAt, ActionNote: r.ActionNote,
+		Tries: r.Tries, GaveUpAt: r.GaveUpAt}
+	if r.Held && r.Sealed != "" {
+		sv, ok := k.openRow(programID, r)
+		if !ok {
+			return c, false
+		}
+		c.Values, c.Details = sv.Values, sv.Details
+		c.Username, c.Password = pick(sv.Values, userKey), pick(sv.Values, passKey)
+		c.Accounts = ParseAccounts(platformName, sv.Values)
+	}
+	c.Status = status(c)
+	return c, true
 }
 
 // status sums up where an entry stands.

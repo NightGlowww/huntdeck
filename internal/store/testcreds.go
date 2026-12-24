@@ -207,3 +207,39 @@ func (s *Store) TestCredentialCandidates(ctx context.Context, platformName, whic
 	}
 	return out, rows.Err()
 }
+
+// HeldTestCredentialProgram summarizes a non-removed program that currently
+// holds at least one sealed test credential set.
+type HeldTestCredentialProgram struct {
+	ProgramID int64
+	Platform  string
+	Handle    string
+	Name      string
+	URL       string
+	HeldCount int
+}
+
+// HeldTestCredentialPrograms returns non-removed programs that have at least
+// one test_credentials row where held = 1 and sealed is non-empty, ordered by
+// platform and handle.
+func (s *Store) HeldTestCredentialPrograms(ctx context.Context) ([]HeldTestCredentialProgram, error) {
+	rows, err := s.db.R.QueryContext(ctx, `SELECT p.id, p.platform, p.handle, p.name, p.url, COUNT(*)
+		FROM programs p
+		JOIN test_credentials t ON t.program_id = p.id
+		WHERE p.removed_at IS NULL AND t.held = 1 AND COALESCE(t.sealed, '') != ''
+		GROUP BY p.id, p.platform, p.handle, p.name, p.url
+		ORDER BY p.platform, p.handle`)
+	if err != nil {
+		return nil, fmt.Errorf("held test credential programs: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []HeldTestCredentialProgram
+	for rows.Next() {
+		var p HeldTestCredentialProgram
+		if err := rows.Scan(&p.ProgramID, &p.Platform, &p.Handle, &p.Name, &p.URL, &p.HeldCount); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}

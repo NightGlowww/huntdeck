@@ -511,3 +511,82 @@ func TestDailyPass(t *testing.T) {
 		t.Errorf("pass over a platform turned off: %+v", res)
 	}
 }
+
+func TestOnCredentialReady(t *testing.T) {
+	t.Parallel()
+	type event struct {
+		platform, handle, name, url, scopeID, password string
+		hasDeadline                                    bool
+	}
+	var mu sync.Mutex
+	var events []event
+	shouldPanic := false
+
+	e := newEnv(t, map[string]platform.TestCredential{
+		"101": {
+			ScopeID: "101", Scope: "https://app.example.com", Offered: true, Held: true, ID: "c-101",
+			Values: map[string]string{"username": "hunter@example.com", "password": "pw-1"},
+		},
+		"102": {
+			ScopeID: "102", Scope: "https://empty.example.com", Offered: true, Held: true, ID: "c-102",
+			Values: map[string]string{},
+		},
+	})
+	e.k.onReady = func(ctx context.Context, platformName, handle, programName, programURL string, cred Credential) {
+		_, hasDeadline := ctx.Deadline()
+		mu.Lock()
+		events = append(events, event{
+			platform:    platformName,
+			handle:      handle,
+			name:        programName,
+			url:         programURL,
+			scopeID:     cred.ScopeID,
+			password:    cred.Password,
+			hasDeadline: hasDeadline,
+		})
+		p := shouldPanic
+		mu.Unlock()
+		if p {
+			panic("callback boom pw-2")
+		}
+	}
+
+	ctx := context.Background()
+	// First read: newly held 101 fires once; 102 has empty values so it is skipped.
+	if _, err := e.k.Get(ctx, "fake", "acme", false, false); err != nil {
+		t.Fatal(err)
+	}
+	if len(events) != 1 || events[0].platform != "fake" || events[0].handle != "acme" ||
+		events[0].name != "ACME" || events[0].url != "https://example.com/acme" ||
+		events[0].scopeID != "101" || events[0].password != "pw-1" || !events[0].hasDeadline {
+		t.Fatalf("unexpected first events: %+v", events)
+	}
+
+	// Unchanged subsequent read: must NOT fire again.
+	e.now = e.now.Add(time.Hour)
+	if _, err := e.k.Get(ctx, "fake", "acme", true, false); err != nil {
+		t.Fatal(err)
+	}
+	if len(events) != 1 {
+		t.Fatalf("unchanged read fired callback: %+v", events)
+	}
+
+	// Rotation: MUST fire again, and panic must be recovered without failing save.
+	mu.Lock()
+	shouldPanic = true
+	mu.Unlock()
+	e.now = e.now.Add(time.Hour)
+	tc := e.p.entries["101"]
+	tc.Values = map[string]string{"username": "hunter@example.com", "password": "pw-2"}
+	e.p.entries["101"] = tc
+	v, err := e.k.Get(ctx, "fake", "acme", true, false)
+	if err != nil {
+		t.Fatalf("rotation save failed due to panicking callback: %v", err)
+	}
+	if find(t, v, "101").Password != "pw-2" {
+		t.Fatalf("rotated password not saved: %+v", find(t, v, "101"))
+	}
+	if len(events) != 2 || events[1].scopeID != "101" || events[1].password != "pw-2" {
+		t.Fatalf("unexpected rotation events: %+v", events)
+	}
+}

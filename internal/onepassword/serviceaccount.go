@@ -10,6 +10,8 @@ import (
 	opsdk "github.com/1password/onepassword-sdk-go"
 )
 
+var _ EnvironmentClient = (*serviceAccountClient)(nil)
+
 type serviceAccountClient struct {
 	client *opsdk.Client
 	token  string
@@ -477,4 +479,93 @@ func sdkWriteField(wf ItemWriteField, secIDs map[string]string) opsdk.ItemField 
 		}
 	}
 	return f
+}
+
+func (c *serviceAccountClient) ListEnvironments(ctx context.Context) ([]Environment, error) {
+	if c == nil || c.client == nil {
+		return nil, errors.New("onepassword: client is not initialized")
+	}
+	raw, err := c.client.Environments().List(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("onepassword: list environments failed: %s", redactSecrets(err.Error(), c.token))
+	}
+	out := make([]Environment, 0, len(raw))
+	for _, e := range raw {
+		out = append(out, Environment{
+			ID:             e.ID,
+			Name:           e.Name,
+			ContentVersion: e.ContentVersion,
+			UpdatedAt:      e.UpdatedAt,
+		})
+	}
+	return out, nil
+}
+
+func (c *serviceAccountClient) ListEnvironmentSecrets(ctx context.Context, envNameOrID string, reveal bool) ([]EnvironmentSecret, error) {
+	if c == nil || c.client == nil {
+		return nil, errors.New("onepassword: client is not initialized")
+	}
+	envNameOrID = strings.TrimSpace(envNameOrID)
+	if envNameOrID == "" {
+		return nil, errors.New("onepassword: environment name or ID is required")
+	}
+	raw, err := c.client.Environments().ListSecrets(ctx, envNameOrID, reveal)
+	if err != nil {
+		return nil, fmt.Errorf("onepassword: list environment secrets failed: %s", redactSecrets(err.Error(), c.token))
+	}
+	out := make([]EnvironmentSecret, 0, len(raw))
+	for _, s := range raw {
+		out = append(out, EnvironmentSecret{
+			Name:      s.Name,
+			Value:     s.Value,
+			Concealed: s.Concealed,
+		})
+	}
+	return out, nil
+}
+
+func (c *serviceAccountClient) UpsertEnvironmentSecret(ctx context.Context, envNameOrID, name, value string, concealed bool) error {
+	if c == nil || c.client == nil {
+		return errors.New("onepassword: client is not initialized")
+	}
+	envNameOrID = strings.TrimSpace(envNameOrID)
+	name = strings.TrimSpace(name)
+	if envNameOrID == "" || name == "" {
+		return errors.New("onepassword: environment name or ID and secret name are required")
+	}
+	existing, err := c.client.Environments().ListSecrets(ctx, envNameOrID, false)
+	if err != nil {
+		msg := redactSecrets(err.Error(), c.token, value)
+		if looksLikeWriteDenied(msg) {
+			return fmt.Errorf("%w: %s", ErrWriteDenied, msg)
+		}
+		return fmt.Errorf("onepassword: list environment secrets failed: %s", msg)
+	}
+	exists := false
+	for _, s := range existing {
+		if s.Name == name {
+			exists = true
+			break
+		}
+	}
+	if exists {
+		_, err = c.client.Environments().EditSecret(ctx, envNameOrID, name, opsdk.EditEnvironmentSecretInput{
+			Value:     &value,
+			Concealed: &concealed,
+		})
+	} else {
+		_, err = c.client.Environments().CreateSecret(ctx, envNameOrID, opsdk.CreateEnvironmentSecretInput{
+			Name:      name,
+			Value:     &value,
+			Concealed: &concealed,
+		})
+	}
+	if err != nil {
+		msg := redactSecrets(err.Error(), c.token, value)
+		if looksLikeWriteDenied(msg) {
+			return fmt.Errorf("%w: %s", ErrWriteDenied, msg)
+		}
+		return fmt.Errorf("onepassword: upsert environment secret failed: %s", msg)
+	}
+	return nil
 }

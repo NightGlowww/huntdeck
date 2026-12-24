@@ -216,6 +216,35 @@ var credentialFields = []Field{
 		Help: "Optional vault name or ID to pre-select when binding platform accounts."},
 	{Name: "HUNTDECK_1PASSWORD_PROXY", Group: GroupOnePassword, Label: "Proxy", Kind: KindSecret,
 		Help: "Optional HTTP(S) or SOCKS5 proxy for 1Password Connect requests."},
+	{Name: "HUNTDECK_1PASSWORD_ENVIRONMENT", Group: GroupOnePassword, Label: "Environment", Kind: KindText,
+		Help: "Optional 1Password Environment name or ID (Service Account mode). Unset platform and integration fields load automatically from this environment."},
+	{Name: "HUNTDECK_1PASSWORD_CREDS_VAULT", Group: GroupOnePassword, Label: "Test credentials vault", Kind: KindText,
+		Help: "Optional dedicated vault name or ID for synced program test credentials; falls back to the default vault."},
+	{Name: "HUNTDECK_1PASSWORD_AUTO_SYNC_CREDS", Group: GroupOnePassword, Label: "Auto-sync test credentials", Kind: KindBool, Default: "false",
+		Help: "Automatically save newly claimed or rotated program test credentials to 1Password (needs write permission on the target vault)."},
+}
+
+// IsOnePasswordEnvironmentField reports whether name may be loaded from a
+// 1Password Environment as a fallback for unset settings. It strictly
+// allow-lists the 9 bug bounty platforms and 6 integration groups (huntmail,
+// network, ai, pojia, scan, jev), refusing 1Password settings, access gates,
+// and deployment/bootstrap fields.
+func IsOnePasswordEnvironmentField(name string) bool {
+	if name == "HUNTDECK_PASSWORD" || name == "HUNTDECK_ALLOWED_HOSTS" || name == "HUNTDECK_READ_ONLY" {
+		return false
+	}
+	f, ok := EditableField(name)
+	if !ok {
+		return false
+	}
+	switch f.Group {
+	case GroupHackerOne, GroupBugcrowd, GroupIntigriti, GroupYesWeHack,
+		GroupVulBox, GroupIssueHunt, GroupGObugfree, GroupInspectiv, GroupCyberBay,
+		GroupHuntMail, GroupNetwork, GroupAI, GroupPojia, GroupScan, GroupJev:
+		return true
+	default:
+		return false
+	}
 }
 
 // EditableField returns the editable field called name.
@@ -253,6 +282,34 @@ func (s Source) Overlay(saved map[string]string) Source {
 				return "", false
 			}
 			return s.LookupEnv(name)
+		},
+		ReadFile: s.ReadFile,
+	}
+}
+
+// Fallback returns a Source that looks up s first and falls back to defaults
+// when a variable is missing or empty in s (and its NAME_FILE is unset).
+func (s Source) Fallback(defaults map[string]string) Source {
+	if len(defaults) == 0 {
+		return s
+	}
+	return Source{
+		LookupEnv: func(name string) (string, bool) {
+			if s.LookupEnv != nil {
+				if v, ok := s.LookupEnv(name); ok && v != "" {
+					return v, true
+				}
+				if _, hasFile := s.LookupEnv(name + "_FILE"); hasFile {
+					return "", false
+				}
+			}
+			if dv, ok := defaults[name]; ok && dv != "" {
+				return dv, true
+			}
+			if s.LookupEnv != nil {
+				return s.LookupEnv(name)
+			}
+			return "", false
 		},
 		ReadFile: s.ReadFile,
 	}

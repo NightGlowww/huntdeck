@@ -706,4 +706,160 @@ func TestOnePasswordConfigAndCheck(t *testing.T) {
 	}, nil)); err == nil || !strings.Contains(err.Error(), "HUNTDECK_PROXY") {
 		t.Errorf("ReadOnly + ProxyRef: got %v", err)
 	}
+
+	// New 1Password environment and test credential sync fields: defaults and parsing.
+	cfg, err = Load(source(nil, nil))
+	if err != nil {
+		t.Fatalf("Load defaults: %v", err)
+	}
+	if cfg.OnePassword.Environment != "" || cfg.OnePassword.CredsVault != "" || cfg.OnePassword.AutoSyncCreds {
+		t.Errorf("unexpected new OnePassword defaults: %+v", cfg.OnePassword)
+	}
+	cfg, err = Load(source(map[string]string{
+		"HUNTDECK_1PASSWORD_TOKEN":           "ops_fake_token_value",
+		"HUNTDECK_1PASSWORD_ENVIRONMENT":     "  HuntDeck Prod  ",
+		"HUNTDECK_1PASSWORD_CREDS_VAULT":     "  Test Accounts  ",
+		"HUNTDECK_1PASSWORD_AUTO_SYNC_CREDS": "true",
+	}, nil))
+	if err != nil {
+		t.Fatalf("Load new OnePassword fields: %v", err)
+	}
+	if cfg.OnePassword.Environment != "HuntDeck Prod" || cfg.OnePassword.CredsVault != "Test Accounts" || !cfg.OnePassword.AutoSyncCreds {
+		t.Errorf("unexpected parsed OnePassword fields: %+v", cfg.OnePassword)
+	}
+
+	// ReadOnly rejects all three new fields.
+	for _, tc := range []struct {
+		key, val string
+	}{
+		{"HUNTDECK_1PASSWORD_ENVIRONMENT", "prod"},
+		{"HUNTDECK_1PASSWORD_CREDS_VAULT", "creds"},
+		{"HUNTDECK_1PASSWORD_AUTO_SYNC_CREDS", "true"},
+	} {
+		if _, err := Load(source(map[string]string{
+			"HUNTDECK_READ_ONLY": "true",
+			tc.key:               tc.val,
+		}, nil)); err == nil || !strings.Contains(err.Error(), tc.key) {
+			t.Errorf("ReadOnly + %s: got %v", tc.key, err)
+		}
+	}
+}
+
+func TestIsOnePasswordEnvironmentField(t *testing.T) {
+	allowed := []string{
+		"H1_USERNAME", "H1_TOKEN", "H1_PASSWORD",
+		"BC_EMAIL", "BC_SESSION",
+		"IT_TOKEN", "IT_TOTP_SECRET",
+		"YWH_EMAIL", "YWH_TOKEN",
+		"VB_ACCOUNT", "VB_SESSION",
+		"IH_API_KEY",
+		"GBF_EMAIL", "GBF_TOKEN",
+		"INS_EMAIL", "INS_TOKEN",
+		"CB_EMAIL", "CB_TOKEN",
+		"HUNTMAIL_URL", "HUNTMAIL_API_KEY",
+		"HUNTDECK_PROXY", "HUNTDECK_CHROME_TIMEZONE",
+		"HUNTDECK_AI_BASE_URL", "HUNTDECK_AI_MODEL", "HUNTDECK_AI_KEY",
+		"HUNTDECK_POJIA_KEY", "HUNTDECK_POJIA_URL",
+		"HUNTDECK_SCAN_URL", "HUNTDECK_SCAN_KEY", "HUNTDECK_SCAN_READ_BATCH",
+		"HUNTDECK_JEV_KEY", "HUNTDECK_JEV_MODEL", "HUNTDECK_JEV_URL", "HUNTDECK_JEV_PROXY",
+	}
+	for _, name := range allowed {
+		if !IsOnePasswordEnvironmentField(name) {
+			t.Errorf("IsOnePasswordEnvironmentField(%q) = false, want true", name)
+		}
+	}
+
+	denied := []string{
+		"HUNTDECK_1PASSWORD_PROVIDER",
+		"HUNTDECK_1PASSWORD_TOKEN",
+		"HUNTDECK_1PASSWORD_URL",
+		"HUNTDECK_1PASSWORD_VAULT",
+		"HUNTDECK_1PASSWORD_PROXY",
+		"HUNTDECK_1PASSWORD_ENVIRONMENT",
+		"HUNTDECK_1PASSWORD_CREDS_VAULT",
+		"HUNTDECK_1PASSWORD_AUTO_SYNC_CREDS",
+		"HUNTDECK_PASSWORD",
+		"HUNTDECK_ALLOWED_HOSTS",
+		"HUNTDECK_READ_ONLY",
+		"HUNTDECK_CLIENT_IP_HEADER",
+		"HUNTDECK_DATA_DIR",
+		"HUNTDECK_LISTEN",
+		"HUNTDECK_LANGUAGE",
+		"HUNTDECK_EXCHANGE_RATES",
+		"HUNTDECK_CHROME_HEADLESS",
+		"HUNTDECK_CHROME_1PASSWORD_EXT",
+		"HUNTDECK_VNC",
+		"HUNTDECK_SOURCES",
+		"HUNTDECK_LOG_LEVEL",
+		"HUNTDECK_SEED_URL",
+		"UNKNOWN_FIELD",
+		"",
+	}
+	for _, name := range denied {
+		if IsOnePasswordEnvironmentField(name) {
+			t.Errorf("IsOnePasswordEnvironmentField(%q) = true, want false", name)
+		}
+	}
+}
+
+func TestSourceFallback(t *testing.T) {
+	base := source(map[string]string{
+		"SET":   "from-base",
+		"EMPTY": "",
+		"FKEY":  "",
+	}, map[string]string{
+		"/run/secrets/fkey": "from-file",
+	})
+	base.LookupEnv = func(k string) (string, bool) {
+		switch k {
+		case "SET":
+			return "from-base", true
+		case "EMPTY":
+			return "", true
+		case "FKEY_FILE":
+			return "/run/secrets/fkey", true
+		default:
+			return "", false
+		}
+	}
+	fb := base.Fallback(map[string]string{
+		"SET":      "from-default",
+		"EMPTY":    "from-default",
+		"MISSING":  "from-default",
+		"FKEY":     "from-default",
+		"DEFEMPTY": "",
+	})
+	if v, ok := fb.LookupEnv("SET"); !ok || v != "from-base" {
+		t.Errorf("SET = (%q, %v), want from-base", v, ok)
+	}
+	if v, ok := fb.LookupEnv("EMPTY"); !ok || v != "from-default" {
+		t.Errorf("EMPTY = (%q, %v), want from-default", v, ok)
+	}
+	if v, ok := fb.LookupEnv("MISSING"); !ok || v != "from-default" {
+		t.Errorf("MISSING = (%q, %v), want from-default", v, ok)
+	}
+	if v, ok := fb.LookupEnv("FKEY"); ok || v != "" {
+		t.Errorf("FKEY with FKEY_FILE set = (%q, %v), want (\"\", false)", v, ok)
+	}
+	if v, ok := fb.LookupEnv("DEFEMPTY"); ok || v != "" {
+		t.Errorf("DEFEMPTY = (%q, %v), want (\"\", false)", v, ok)
+	}
+	// Load uses FKEY_FILE without clashing with fallback FKEY.
+	cfg, err := Load(base.Fallback(map[string]string{
+		"H1_USERNAME": "env-user",
+		"H1_TOKEN":    "env-tok",
+	}).Overlay(map[string]string{
+		"H1_USERNAME": "saved-user",
+	}))
+	if err != nil {
+		t.Fatalf("Load with fallback+overlay: %v", err)
+	}
+	if cfg.HackerOne.Username != "saved-user" || cfg.HackerOne.Token.Reveal() != "env-tok" {
+		t.Errorf("unexpected H1 from fallback+overlay: user=%q", cfg.HackerOne.Username)
+	}
+	// Empty defaults returns src unchanged.
+	same := base.Fallback(nil)
+	if v, ok := same.LookupEnv("SET"); !ok || v != "from-base" {
+		t.Errorf("nil fallback SET = (%q, %v)", v, ok)
+	}
 }

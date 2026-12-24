@@ -331,11 +331,14 @@ func (h HuntMail) Enabled() bool { return h.URL != "" && h.Key != "" }
 
 // OnePassword holds 1Password Service Account or Connect server configuration.
 type OnePassword struct {
-	Provider string // HUNTDECK_1PASSWORD_PROVIDER: service_account (default) or connect
-	Token    Secret // HUNTDECK_1PASSWORD_TOKEN: ops_… service account token or Connect bearer token
-	URL      string // HUNTDECK_1PASSWORD_URL: Connect server HTTP(S) URL
-	Vault    string // HUNTDECK_1PASSWORD_VAULT: optional default vault name or ID
-	Proxy    Secret // HUNTDECK_1PASSWORD_PROXY: optional HTTP(S) or SOCKS5 proxy for Connect
+	Provider      string // HUNTDECK_1PASSWORD_PROVIDER: service_account (default) or connect
+	Token         Secret // HUNTDECK_1PASSWORD_TOKEN: ops_… service account token or Connect bearer token
+	URL           string // HUNTDECK_1PASSWORD_URL: Connect server HTTP(S) URL
+	Vault         string // HUNTDECK_1PASSWORD_VAULT: optional default vault name or ID
+	Proxy         Secret // HUNTDECK_1PASSWORD_PROXY: optional HTTP(S) or SOCKS5 proxy for Connect
+	Environment   string // HUNTDECK_1PASSWORD_ENVIRONMENT: optional 1Password Environment name or ID (Service Account mode)
+	CredsVault    string // HUNTDECK_1PASSWORD_CREDS_VAULT: optional dedicated vault name or ID for synced test credentials
+	AutoSyncCreds bool   // HUNTDECK_1PASSWORD_AUTO_SYNC_CREDS: auto-sync newly claimed or rotated test credentials
 }
 
 // Enabled reports whether a 1Password token is configured.
@@ -656,11 +659,14 @@ func Load(src Source) (Config, error) {
 		r.errs = append(r.errs, fmt.Errorf("HUNTDECK_1PASSWORD_PROVIDER %q: must be %s or %s", opProvider, onepassword.ProviderServiceAccount, onepassword.ProviderConnect))
 	}
 	cfg.OnePassword = OnePassword{
-		Provider: opProvider,
-		Token:    Secret(strings.TrimSpace(r.get("HUNTDECK_1PASSWORD_TOKEN", ""))),
-		URL:      strings.TrimSpace(r.get("HUNTDECK_1PASSWORD_URL", "")),
-		Vault:    strings.TrimSpace(r.get("HUNTDECK_1PASSWORD_VAULT", "")),
-		Proxy:    Secret(strings.TrimSpace(r.get("HUNTDECK_1PASSWORD_PROXY", ""))),
+		Provider:      opProvider,
+		Token:         Secret(strings.TrimSpace(r.get("HUNTDECK_1PASSWORD_TOKEN", ""))),
+		URL:           strings.TrimSpace(r.get("HUNTDECK_1PASSWORD_URL", "")),
+		Vault:         strings.TrimSpace(r.get("HUNTDECK_1PASSWORD_VAULT", "")),
+		Proxy:         Secret(strings.TrimSpace(r.get("HUNTDECK_1PASSWORD_PROXY", ""))),
+		Environment:   strings.TrimSpace(r.get("HUNTDECK_1PASSWORD_ENVIRONMENT", "")),
+		CredsVault:    strings.TrimSpace(r.get("HUNTDECK_1PASSWORD_CREDS_VAULT", "")),
+		AutoSyncCreds: r.bool("HUNTDECK_1PASSWORD_AUTO_SYNC_CREDS", false),
 	}
 	if cfg.OnePassword.URL != "" {
 		u, err := url.Parse(cfg.OnePassword.URL)
@@ -809,6 +815,9 @@ func readOnlyConflicts(cfg Config) []error {
 		{cfg.ScanKey != "" || cfg.ScanURL != "", "scanner integration"},
 		{cfg.PojiaKey != "", "POJIA integration"},
 		{cfg.OnePassword.Enabled(), "1Password integration"},
+		{cfg.OnePassword.Environment != "", "HUNTDECK_1PASSWORD_ENVIRONMENT"},
+		{cfg.OnePassword.CredsVault != "", "HUNTDECK_1PASSWORD_CREDS_VAULT"},
+		{cfg.OnePassword.AutoSyncCreds, "HUNTDECK_1PASSWORD_AUTO_SYNC_CREDS"},
 		{cfg.Chrome1PasswordExt, "HUNTDECK_CHROME_1PASSWORD_EXT"},
 	} {
 		if c.on {
