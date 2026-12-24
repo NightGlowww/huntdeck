@@ -8,6 +8,33 @@ start) stay compatible within a major version.
 
 ## [Unreleased]
 
+## [2.14.0] - 2026-12-24
+
+### Added
+
+- **1Password Environments Support (`internal/config`, `internal/onepassword`, `cmd/huntdeck`, SEC-448)**:
+  - Implemented `onepassword.EnvironmentClient` (`ListEnvironments`, `ListEnvironmentSecrets`, `UpsertEnvironmentSecret`) on the official pure-Go 1Password SDK (`v0.5.0`) Service Account client with `EnvironmentSecret.Value` excluded from JSON (`json:"-"`) and `ErrWriteDenied` mapping.
+  - Added `HUNTDECK_1PASSWORD_ENVIRONMENT` with strict allow-list `config.IsOnePasswordEnvironmentField` (only the 9 platforms and 6 integration groups; never overrides `HUNTDECK_PASSWORD`, `HUNTDECK_READ_ONLY`, `HUNTDECK_ALLOWED_HOSTS`, `HUNTDECK_1PASSWORD_*`, or bootstrap settings) and `Source.Fallback` precedence so explicit local `app_settings` always win.
+  - Wired `applyOnePasswordEnvironment` on startup ahead of `resolveOnePasswordConfig` (failures isolated under `opErrors["environment"]`), plus `GET /settings/1password/environments`, `GET /settings/1password/env-preview` (`reveal=false`, metadata-only), and `POST /settings/1password/env-export` (optional `clear_local`).
+- **Dedicated `/1password` Hub & Navigation (`internal/web`, `internal/i18n`, SEC-448)**:
+  - Added `/1password` to the **Integrations** sidebar (`#i-key`, hidden in read-only mode) and a **1Password** card/metric/warning notice on `/integrations` and `/system`.
+  - Built `/1password` aggregating the KPI status strip, startup error banner, 4-step Service Account setup guide (`Set up your service account` → `Vault access` → `Environments access` → `Save service account token`), connection & automation form, Environments preview/export panel, Vault operations (`Verify all bindings`, `Auto-discover & bind`, `Sync held test credentials`), unified secret inventory matrix across platforms/integrations/notifications, and Passkey Chrome extension card.
+  - Added complete Chinese translations (`zh.json`, `js/zh.json`) and theme-variable CSS (`35-onepassword.css`).
+- **Automatic & Batch Test Credential Sync (`internal/onepassword`, `internal/store`, `internal/testcreds`, `internal/web`, `cmd/huntdeck`, SEC-448)**:
+  - Added `HUNTDECK_1PASSWORD_CREDS_VAULT` and `HUNTDECK_1PASSWORD_AUTO_SYNC_CREDS` (read-only blocked).
+  - Extracted shared `onepassword.BuildTestCredentialItem` and `DeriveScopeURL`, added `store.HeldTestCredentialPrograms`, added `testcreds.Options.OnCredentialReady` (triggers after `SaveTestCredentials` for newly held or rotated non-revoked sets with panic recovery and redacted logs), and added `POST /settings/1password/sync-creds`.
+- **First-Class CLI, REST API, OpenAPI & MCP Tools (`cmd/huntdeck`, `internal/web`, `internal/mcpserver`, SEC-448)**:
+  - Added `huntdeck onepassword status|verify|vaults|environments|sync-creds` (strictly read-only DB/config, `reveal=false`, zero secret output) and a `1Password:` summary line in `huntdeck status`.
+  - Added optional `onepassword` summary on `GET /api/v1/status`, plus `GET /api/v1/1password/status` and `POST /api/v1/1password/verify` with full EN/ZH OpenAPI specs and read-only hiding (`/1password`, `/api/v1/1password/*`).
+  - Added MCP tools `huntdeck_onepassword_status` and `huntdeck_onepassword_verify` (read-only).
+- **Documentation (`docs/1password.md`, SEC-448)**:
+  - Added dedicated `docs/1password.md` covering Vaults, Environments, Passkey extension, 4-step Service Account wizard, CLI, API, MCP, and security model; updated `README.md`, `AGENTS.md`, `docs/configuration.md`, `docs/cli.md`, `docs/mcp.md`, `docs/api.md`, and `docs/web-ui.md`.
+
+### Fixed
+
+- Kept `countLocalNotifySecrets` on `/1password` aligned with `/api/v1/1password/status` for `bark` and `serverchan` channels, and skipped revoked test credential sets during auto-sync and batch sync.
+- Updated `TestMCPPageListsEveryTool` for the 26 registered MCP tools.
+
 ## [2.13.1] - 2026-12-23
 
 ### Fixed
@@ -1169,3 +1196,4 @@ The first public release.
 [2.0.2]: https://github.com/NightGlowww/huntdeck/compare/v2.0.1...v2.0.2
 [2.13.0]: https://github.com/NightGlowww/huntdeck/compare/v2.12.0...v2.13.0
 [2.13.1]: https://github.com/NightGlowww/huntdeck/compare/v2.13.0...v2.13.1
+[2.14.0]: https://github.com/NightGlowww/huntdeck/compare/v2.13.1...v2.14.0

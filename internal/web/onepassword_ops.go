@@ -933,7 +933,7 @@ func (s *server) onePasswordSyncCreds(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		for _, cred := range view.Credentials {
-			if !cred.Held || len(cred.Values) == 0 {
+			if !cred.Held || cred.Revoked || len(cred.Values) == 0 {
 				continue
 			}
 			resp.Total++

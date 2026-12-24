@@ -301,19 +301,5 @@ func opInventoryURL(group string) string {
 }
 
 func countLocalNotifySecrets(kind string, cfg notify.Config) int {
-	check := func(v string) int {
-		v = strings.TrimSpace(v)
-		if v == "" || onepassword.IsReference(v) {
-			return 0
-		}
-		return 1
-	}
-	switch kind {
-	case "discord", "webhook":
-		return check(cfg.URL) + check(cfg.Secret)
-	case "telegram":
-		return check(cfg.Token)
-	default:
-		return 0
-	}
+	return notifyLocalSecretCount(kind, cfg)
 }

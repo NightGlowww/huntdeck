@@ -780,7 +780,7 @@ func (k *Keeper) notifyReady(ctx context.Context, prog *store.ProgramDetail, old
 		return
 	}
 	for _, r := range out {
-		if !r.Held || r.Sealed == "" {
+		if !r.Held || r.Revoked || r.Sealed == "" {
 			continue
 		}
 		prev, had := old[r.ScopeID]
