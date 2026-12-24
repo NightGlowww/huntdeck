@@ -76,6 +76,24 @@ func (s *server) apiStatus(w http.ResponseWriter, r *http.Request) {
 		}
 		out.LastPolls = append(out.LastPolls, row)
 	}
+	if !s.ReadOnly && (s.onePasswordConfigured(r.Context()) || len(s.OnePasswordErrors) > 0) {
+		snap, err := s.collectOnePasswordStatus(r.Context(), false)
+		if err != nil {
+			s.apiServerError(w, r, err)
+			return
+		}
+		out.OnePassword = &apiStatusOnePassword{
+			Configured:        snap.Configured,
+			Provider:          snap.Provider,
+			Connected:         snap.Connected,
+			EnvironmentSet:    snap.EnvironmentSet,
+			Bindings:          snap.Bindings,
+			LocalSecretGroups: snap.LocalSecretGroups,
+			AutoSyncCreds:     snap.AutoSyncCreds,
+			BrowserExtension:  snap.BrowserExtension,
+			StartupErrors:     len(snap.StartupErrors),
+		}
+	}
 	writeJSON(w, http.StatusOK, out)
 }
 

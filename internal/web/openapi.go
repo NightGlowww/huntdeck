@@ -34,7 +34,7 @@ var openapiZhJSON []byte
 // schema names come from schemaName ("apiProgramListJSON" is
 // "ProgramList").
 func apiSchemaRoots() []any {
-	return []any{apiErrorJSON{}, apiOKJSON{}, apiStatusJSON{}, apiProgramListJSON{}, apiProgramJSON{},
+	return []any{apiErrorJSON{}, apiOKJSON{}, apiStatusJSON{}, apiOnePasswordStatusJSON{}, apiOnePasswordVerifyJSON{}, apiProgramListJSON{}, apiProgramJSON{},
 		apiProgramListV2JSON{}, apiProgramV2JSON{}, apiStatsListJSON{},
 		apiTargetListJSON{}, apiChangeListJSON{}, apiDisclosedListJSON{}, apiPaidListJSON{}, apiHostMatchJSON{}, apiBulkMatchJSON{},
 		apiStatsOverviewJSON{}, apiStatsPlatformJSON{}, apiBoardJSON{}, apiMyReportListJSON{}, apiMyReportDetailJSON{}, apiReportsAnalyticsJSON{}, apiTestCredentialsJSON{}}

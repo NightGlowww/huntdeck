@@ -35,6 +35,22 @@ var tools = []tool{
 		},
 	},
 	{
+		Name:        "huntdeck_onepassword_status",
+		Description: "1Password integration status: provider, configured/connected state, default and test-credentials vault flags, Environment flag, auto-sync and browser extension flags, binding counts, held test-credential program count, redacted startup errors, and per-group storage summary (never secret values).",
+		Schema:      object(nil),
+		Call: func(ctx context.Context, s *Server, _ map[string]any) (string, error) {
+			return s.get(ctx, "/api/v1/1password/status", nil)
+		},
+	},
+	{
+		Name:        "huntdeck_onepassword_verify",
+		Description: "Verify every op:// reference currently stored in app_settings and notify_channels, returning per-reference pass/fail state and redacted errors (never secret values or raw op:// references).",
+		Schema:      object(nil),
+		Call: func(ctx context.Context, s *Server, _ map[string]any) (string, error) {
+			return s.postText(ctx, "/api/v1/1password/verify", "application/json", "{}")
+		},
+	},
+	{
 		Name:        "huntdeck_programs",
 		Description: "Search programs: HuntScore, bounty range, 90-day numbers. Filter by a word, platform, state or bounties.",
 		Schema: object(map[string]any{

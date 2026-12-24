@@ -162,7 +162,7 @@ var mcpCategories = []mcpCategorySpec{
 		id:          "overview-queue",
 		name:        "Overview & Queue",
 		description: "Instance status, Hunt board snapshot, prioritized targets and platform stats.",
-		tools:       []string{"huntdeck_status", "huntdeck_board", "huntdeck_queue", "huntdeck_stats", "huntdeck_platform_stats"},
+		tools:       []string{"huntdeck_status", "huntdeck_board", "huntdeck_queue", "huntdeck_stats", "huntdeck_platform_stats", "huntdeck_onepassword_status", "huntdeck_onepassword_verify"},
 	},
 	{
 		id:          "programs-scope",

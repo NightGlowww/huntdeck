@@ -32,6 +32,9 @@ func TestReadOnly(t *testing.T) {
 		{http.MethodGet, "/settings/notifications/new", http.StatusOK},
 		{http.MethodGet, "/invites", http.StatusOK},
 		{http.MethodGet, "/api/v1/invites", http.StatusNotFound},
+		{http.MethodGet, "/1password", http.StatusNotFound},
+		{http.MethodGet, "/api/v1/1password/status", http.StatusNotFound},
+		{http.MethodPost, "/api/v1/1password/verify", http.StatusNotFound},
 		{http.MethodGet, "/novnc/", http.StatusNotFound},
 		{http.MethodGet, "/settings/restart", http.StatusNotFound},
 		{http.MethodPost, "/settings/accounts", http.StatusForbidden},
@@ -98,6 +101,15 @@ func TestReadOnly(t *testing.T) {
 	// Nothing was changed by the refused requests.
 	if _, body := e.do(c, http.MethodGet, "/programs/fake/acme", nil, nil); strings.Contains(body, ">x<") {
 		t.Error("a tag was saved in a read-only copy")
+	}
+	// status.onepassword is always omitted in read-only mode, even if Deps carry errors.
+	eOP := newTestEnv(t, func(d *Deps) {
+		d.ReadOnly = true
+		d.OnePasswordErrors = map[string]string{"hackerone": "startup failure"}
+		d.Chrome1PasswordExt = true
+	})
+	if res, body := eOP.do(eOP.client(), http.MethodGet, "/api/v1/status", nil, nil); res.StatusCode != http.StatusOK || strings.Contains(body, `"onepassword"`) {
+		t.Errorf("read-only /api/v1/status = %d body=%s, want 200 without onepassword", res.StatusCode, body)
 	}
 }
 

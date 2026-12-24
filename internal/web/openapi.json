@@ -3400,6 +3400,98 @@
         }
       }
     },
+    "/api/v1/1password/status": {
+      "get": {
+        "tags": [
+          "HuntDeck"
+        ],
+        "operationId": "onePasswordStatus",
+        "summary": "1Password status",
+        "description": "Metadata-only status for the 1Password integration: provider, configured/connected state, vault and Environment flags, auto-sync and browser extension flags, binding counts, held test-credential program count, redacted startup errors, and per-group storage summary. Never returns tokens, vault or Environment names/IDs, op:// references, or secret values.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnePasswordStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "1Password is not configured.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Could not connect to 1Password.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/v1/1password/verify": {
+      "post": {
+        "tags": [
+          "HuntDeck"
+        ],
+        "operationId": "onePasswordVerify",
+        "summary": "Verify 1Password bindings",
+        "description": "Resolves every op:// reference currently stored in app_settings and notify_channels in a batched check and returns per-reference pass/fail state with redacted errors. Never returns secret values or raw op:// references.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnePasswordVerify"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "1Password is not configured.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Could not connect to 1Password.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/api/v1/poll/{platform}": {
       "post": {
         "tags": [

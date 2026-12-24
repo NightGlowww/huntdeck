@@ -49,6 +49,15 @@ func instance(t *testing.T, password string) *httptest.Server {
 	mux.HandleFunc("/api/v1/status", auth(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `{"programs":1328,"platforms":["hackerone"]}`)
 	}))
+	mux.HandleFunc("/api/v1/1password/status", auth(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"configured":false,"provider":"service_account","connected":false,"default_vault_set":false,"creds_vault_set":false,"environment_set":false,"auto_sync_creds":false,"browser_extension":false,"bindings":0,"local_secret_groups":0,"held_test_cred_programs":0,"startup_errors":[],"groups":[]}`)
+	}))
+	mux.HandleFunc("/api/v1/1password/verify", auth(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			t.Errorf("1password verify used %s, want POST", r.Method)
+		}
+		_, _ = io.WriteString(w, `{"ok":true,"total":0,"passed":0,"failed":0,"results":[]}`)
+	}))
 	// The queue echoes whether it was asked for the factor breakdown, which is
 	// what a tool has to pass through faithfully.
 	mux.HandleFunc("/api/v1/queue", auth(func(w http.ResponseWriter, r *http.Request) {

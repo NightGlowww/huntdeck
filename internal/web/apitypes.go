@@ -31,9 +31,24 @@ type apiStatusJSON struct {
 	Version string `json:"version"`
 	// ReadOnly says this copy cannot be changed (a demo or a published copy):
 	// a client can hide its write actions instead of meeting a 403.
-	ReadOnly  bool                `json:"read_only"`
-	Platforms []apiStatusPlatform `json:"platforms"`
-	LastPolls []apiStatusRun      `json:"last_polls"`
+	ReadOnly    bool                  `json:"read_only"`
+	Platforms   []apiStatusPlatform   `json:"platforms"`
+	LastPolls   []apiStatusRun        `json:"last_polls"`
+	OnePassword *apiStatusOnePassword `json:"onepassword,omitempty"`
+}
+
+// apiStatusOnePassword is a metadata-only summary of the 1Password integration
+// included in /api/v1/status when configured or when startup errors exist.
+type apiStatusOnePassword struct {
+	Configured        bool   `json:"configured"`
+	Provider          string `json:"provider"`
+	Connected         bool   `json:"connected"`
+	EnvironmentSet    bool   `json:"environment_set"`
+	Bindings          int    `json:"bindings"`
+	LocalSecretGroups int    `json:"local_secret_groups"`
+	AutoSyncCreds     bool   `json:"auto_sync_creds"`
+	BrowserExtension  bool   `json:"browser_extension"`
+	StartupErrors     int    `json:"startup_errors"`
 }
 
 type apiStatusPlatform struct {

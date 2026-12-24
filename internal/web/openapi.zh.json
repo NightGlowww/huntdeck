@@ -135,6 +135,14 @@
       "summary": "状态",
       "description": "HuntDeck 的版本、各平台的存量，以及每个平台最近一次轮询。"
     },
+    "onePasswordStatus": {
+      "summary": "1Password 状态",
+      "description": "1Password 集成的元数据状态：服务类型（provider）、已配置/已连接状态、保管库与 Environment 标记、自动同步与浏览器扩展标记、绑定数量、已持有测试凭据的项目数、脱敏后的启动错误以及各分组的存储概览。绝不返回令牌、保管库或 Environment 名称/ID、op:// 引用或任何密钥值。"
+    },
+    "onePasswordVerify": {
+      "summary": "验证 1Password 绑定",
+      "description": "批量解析并校验当前保存在 app_settings 与 notify_channels 中的全部 op:// 引用，返回每条引用的通过/失败状态及脱敏错误。绝不返回密钥值或原始 op:// 引用。"
+    },
     "poll": {
       "summary": "开始轮询",
       "description": "立即在后台轮询某个平台；结果可在状态接口查看。快速轮询读取项目列表与有变化的项目；全量轮询读取每个项目；reports 仅读取你自己的报告（先读取列表，再重新拉取有变化的详情），与「报告」页面的「全部更新」相同。"

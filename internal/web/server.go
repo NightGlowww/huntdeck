@@ -284,6 +284,7 @@ func NewHandler(d Deps) (http.Handler, error) {
 	if d.ReadOnly { // never anything of the account's, whatever the caller passed
 		d.Accounts, d.Restart, d.Browser, d.SignIn, d.VNC, d.DemoSeed, d.WebSyncs, d.MailBundle, d.Logs, d.RefreshStanding = nil, nil, nil, nil, nil, nil, nil, nil, nil, nil
 		d.TestCredentials, d.SyncPlatformReports = nil, nil
+		d.OnePassword, d.OnePasswordErrors, d.OnePasswordFactory, d.Chrome1PasswordExt = nil, nil, nil, false
 	}
 	s := &server{Deps: d, scanCache: newScanMetaCache()}
 	messages, err := i18n.Load()
@@ -553,6 +554,8 @@ func (s *server) apiRoutes() []apiRoute {
 		{"GET /api/v1/stats/platforms", s.apiStatsPlatforms},
 		{"GET /api/v1/stats/platforms/{platform}", s.apiStatsPlatform},
 		{"GET /api/v1/status", s.apiStatus},
+		{"GET /api/v1/1password/status", s.apiOnePasswordStatus},
+		{"POST /api/v1/1password/verify", s.apiOnePasswordVerify},
 		{"POST /api/v1/poll/{platform}", s.apiPoll},
 		{"GET /api/v1/openapi.json", s.openapi.serveSpec},
 		{"GET /healthz", s.healthz},
