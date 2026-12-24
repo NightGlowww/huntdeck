@@ -111,10 +111,19 @@
           "HUNTDECK_1PASSWORD_TOKEN",
           "HUNTDECK_1PASSWORD_URL",
           "HUNTDECK_1PASSWORD_VAULT",
+          "HUNTDECK_1PASSWORD_ENVIRONMENT",
+          "HUNTDECK_1PASSWORD_CREDS_VAULT",
           "HUNTDECK_1PASSWORD_PROXY",
         ]) {
           const el = form.elements.namedItem(name);
           if (el && !el.disabled) payload[name] = el.value;
+        }
+        const autoSyncEl = form.elements.namedItem("HUNTDECK_1PASSWORD_AUTO_SYNC_CREDS");
+        if (autoSyncEl) {
+          const cb = autoSyncEl instanceof RadioNodeList ? autoSyncEl[0] : autoSyncEl;
+          if (cb && cb.type === "checkbox" && !cb.disabled) {
+            payload.HUNTDECK_1PASSWORD_AUTO_SYNC_CREDS = cb.checked ? "true" : "false";
+          }
         }
         for (const name of ["clear_HUNTDECK_1PASSWORD_TOKEN", "clear_HUNTDECK_1PASSWORD_PROXY"]) {
           const el = form.elements.namedItem(name);
@@ -135,9 +144,19 @@
           if (signal.aborted) return;
           if (response.ok && data?.ok) {
             const count = Number(data.count || 0);
-            const msg = count === 1
-              ? t("Connected to 1Password (1 vault accessible).")
-              : t("Connected to 1Password (%d vaults accessible).", count);
+            const envCount = Number(data.env_count || 0);
+            let msg;
+            if (envCount > 0 && count === 0) {
+              msg = envCount === 1
+                ? t("Connected to 1Password (1 Environment accessible).")
+                : t("Connected to 1Password (%d Environments accessible).", envCount);
+            } else if (envCount > 0) {
+              msg = t("Connected to 1Password (%d vaults, %d Environments accessible).", count, envCount);
+            } else {
+              msg = count === 1
+                ? t("Connected to 1Password (1 vault accessible).")
+                : t("Connected to 1Password (%d vaults accessible).", count);
+            }
             setStatus(statusEl, msg, "ok");
           } else {
             setStatus(statusEl, data?.error || t("Could not connect to 1Password."), "bad");
@@ -232,7 +251,10 @@
           }
           if (signal.aborted) return;
           if (response.ok && data?.ok) {
-            location.assign("/settings?tab=accounts&msg=accounts-reconnecting#acct-onepassword");
+            const dest = location.pathname === "/1password"
+              ? "/1password?msg=accounts-reconnecting"
+              : "/settings?tab=accounts&msg=accounts-reconnecting#acct-onepassword";
+            location.assign(dest);
             return;
           }
           setStatus(statusEl, data?.error || t("Could not schedule 1Password refresh."), "bad");
@@ -382,7 +404,10 @@
         }
         if (signal.aborted) return;
         if (response.ok && data?.ok) {
-          location.assign("/settings?tab=accounts&msg=accounts-reconnecting#acct-onepassword");
+          const dest = location.pathname === "/1password"
+            ? "/1password?msg=accounts-reconnecting"
+            : "/settings?tab=accounts&msg=accounts-reconnecting#acct-onepassword";
+          location.assign(dest);
           return;
         }
         setStatus(statusEl, data?.error || t("Could not save selected bindings."), "bad");
@@ -753,6 +778,269 @@
     }
   };
 
+  const initEnvironments = (panel, signal) => {
+    const envInput = panel.querySelector("[data-op-env-name]");
+    const previewBtn = panel.querySelector("[data-op-env-preview]");
+    const exportBtn = panel.querySelector("[data-op-env-export]");
+    const clearBox = panel.querySelector("[data-op-env-clear-local]");
+    const statusEl = panel.querySelector("[data-op-env-status]");
+    const resultsBox = panel.querySelector("[data-op-env-results]");
+    if (!envInput || !previewBtn || !resultsBox) return;
+
+    let exportArmed = false;
+    let exportTimer = 0;
+    signal.addEventListener("abort", () => {
+      if (exportTimer) clearTimeout(exportTimer);
+    }, { once: true });
+
+    previewBtn.addEventListener("click", async () => {
+      if (previewBtn.disabled) return;
+      const envName = envInput.value.trim();
+      previewBtn.disabled = true;
+      resultsBox.replaceChildren();
+      resultsBox.hidden = true;
+      setStatus(statusEl, t("Loading Environment key metadata…"), "");
+      try {
+        const qs = new URLSearchParams();
+        if (envName) qs.set("environment", envName);
+        const { login, response, data } = await fetchJSON(
+          `/settings/1password/env-preview?${qs.toString()}`,
+          { method: "GET", headers: { Accept: "application/json" } },
+          signal
+        );
+        if (login) {
+          signInRedirect();
+          return;
+        }
+        if (signal.aborted) return;
+        if (!response.ok || !data) {
+          setStatus(statusEl, data?.error || t("Could not preview Environment keys."), "bad");
+          return;
+        }
+        const keys = Array.isArray(data.keys) ? data.keys : [];
+        if (!keys.length) {
+          setStatus(statusEl, t("No variables found in this Environment."), "");
+          return;
+        }
+        setStatus(
+          statusEl,
+          t("Found %d variables (%d recognized by HuntDeck). Secret values are hidden.", Number(data.total || keys.length), Number(data.recognized || 0)),
+          "ok"
+        );
+        const table = document.createElement("table");
+        table.className = "op-env-table";
+        const thead = document.createElement("thead");
+        const htr = document.createElement("tr");
+        for (const h of [t("Variable"), t("Setting"), t("Status")]) {
+          const th = document.createElement("th");
+          th.textContent = h;
+          htr.append(th);
+        }
+        thead.append(htr);
+        const tbody = document.createElement("tbody");
+        for (const k of keys) {
+          const tr = document.createElement("tr");
+          const tdName = document.createElement("td");
+          const code = document.createElement("code");
+          code.textContent = k.name || "";
+          tdName.append(code);
+          const tdLabel = document.createElement("td");
+          tdLabel.className = "muted";
+          tdLabel.textContent = k.recognized ? `${k.group || ""}${k.label ? " · " + k.label : ""}` : t("Ignored");
+          const tdState = document.createElement("td");
+          const chip = document.createElement("span");
+          if (!k.recognized) {
+            chip.className = "chip";
+            chip.textContent = t("Unrecognized");
+          } else if (k.overridden_locally) {
+            chip.className = "chip warn";
+            chip.textContent = t("Overridden locally");
+          } else {
+            chip.className = "chip ok";
+            chip.textContent = t("Active fallback");
+          }
+          tdState.append(chip);
+          tr.append(tdName, tdLabel, tdState);
+          tbody.append(tr);
+        }
+        table.append(thead, tbody);
+        resultsBox.append(table);
+        resultsBox.hidden = false;
+      } catch {
+        if (!signal.aborted) setStatus(statusEl, t("Could not reach HuntDeck."), "bad");
+      } finally {
+        if (!signal.aborted) previewBtn.disabled = false;
+      }
+    }, { signal });
+
+    if (exportBtn) {
+      const idleLabel = exportBtn.textContent;
+      exportBtn.addEventListener("click", async () => {
+        if (exportBtn.disabled) return;
+        if (!exportArmed) {
+          exportArmed = true;
+          exportBtn.textContent = t("Click again to confirm export");
+          exportBtn.classList.add("danger");
+          setStatus(statusEl, exportBtn.dataset.confirmMsg || t("Export eligible local platform and integration secrets into this 1Password Environment?"), "");
+          exportTimer = setTimeout(() => {
+            exportArmed = false;
+            exportBtn.textContent = idleLabel;
+            exportBtn.classList.remove("danger");
+          }, 6000);
+          return;
+        }
+        exportArmed = false;
+        if (exportTimer) clearTimeout(exportTimer);
+        exportBtn.textContent = idleLabel;
+        exportBtn.classList.remove("danger");
+        exportBtn.disabled = true;
+        setStatus(statusEl, t("Exporting local secrets to Environment…"), "");
+        try {
+          const { login, response, data } = await fetchJSON("/settings/1password/env-export", {
+            method: "POST",
+            headers: { Accept: "application/json", "Content-Type": "application/json" },
+            body: JSON.stringify({
+              environment: envInput.value.trim(),
+              clear_local: Boolean(clearBox?.checked),
+            }),
+          }, signal);
+          if (login) {
+            signInRedirect();
+            return;
+          }
+          if (signal.aborted) return;
+          if (response.ok && data?.ok) {
+            const count = Number(data.exported || 0);
+            setStatus(
+              statusEl,
+              data.cleared_local
+                ? t("Exported %d settings to Environment and cleared local copies. Applying settings…", count)
+                : t("Exported %d settings to Environment and verified keys.", count),
+              "ok"
+            );
+            if (data.cleared_local) setTimeout(() => location.reload(), 600);
+            return;
+          }
+          setStatus(statusEl, data?.error || t("Could not export local secrets to 1Password Environment."), "bad");
+        } catch {
+          if (!signal.aborted) setStatus(statusEl, t("Could not reach HuntDeck."), "bad");
+        } finally {
+          if (!signal.aborted) exportBtn.disabled = false;
+        }
+      }, { signal });
+    }
+  };
+
+  const initSyncCreds = (scope, signal) => {
+    const btn = scope.querySelector("[data-op-sync-creds]");
+    if (!btn) return;
+    const vaultSel = scope.querySelector("[data-op-sync-creds-vault]");
+    const statusEl = scope.querySelector("[data-op-sync-creds-status]");
+    if (vaultSel) {
+      let loaded = false;
+      const load = () => {
+        if (loaded) return;
+        loaded = true;
+        void populateVaultSelect(vaultSel, signal).then((res) => {
+          if (!res.ok) loaded = false;
+        });
+      };
+      vaultSel.addEventListener("focus", load, { signal });
+      vaultSel.addEventListener("pointerdown", load, { signal });
+    }
+    btn.addEventListener("click", async () => {
+      if (btn.disabled) return;
+      btn.disabled = true;
+      setStatus(statusEl, t("Syncing held test credentials to 1Password…"), "");
+      try {
+        const { login, response, data } = await fetchJSON("/settings/1password/sync-creds", {
+          method: "POST",
+          headers: { Accept: "application/json", "Content-Type": "application/json" },
+          body: JSON.stringify({ vault_id: vaultSel?.value || "" }),
+        }, signal);
+        if (login) {
+          signInRedirect();
+          return;
+        }
+        if (signal.aborted) return;
+        if (!response.ok || !data) {
+          setStatus(statusEl, data?.error || t("Could not save test credentials to 1Password."), "bad");
+          return;
+        }
+        const total = Number(data.total || 0);
+        const created = Number(data.created || 0);
+        const updated = Number(data.updated || 0);
+        const failed = Number(data.failed || 0);
+        if (total === 0) {
+          setStatus(statusEl, t("No held test credentials to sync."), "");
+        } else if (failed === 0) {
+          setStatus(statusEl, t("Synced %d test credential sets (%d created, %d updated).", total, created, updated), "ok");
+        } else {
+          setStatus(statusEl, t("Synced %d of %d test credential sets (%d failed).", total - failed, total, failed), "bad");
+        }
+      } catch {
+        if (!signal.aborted) setStatus(statusEl, t("Could not reach HuntDeck."), "bad");
+      } finally {
+        if (!signal.aborted) btn.disabled = false;
+      }
+    }, { signal });
+  };
+
+  const initHubExports = (scope, signal) => {
+    const statusEl = scope.querySelector("[data-op-hub-export-status]");
+    for (const btn of scope.querySelectorAll("[data-op-hub-export]")) {
+      const idleLabel = btn.textContent;
+      let armed = false;
+      let timer = 0;
+      signal.addEventListener("abort", () => { if (timer) clearTimeout(timer); }, { once: true });
+      btn.addEventListener("click", async () => {
+        if (btn.disabled) return;
+        const group = btn.dataset.group || "";
+        if (!group) return;
+        if (!armed) {
+          armed = true;
+          btn.textContent = t("Click again to confirm move");
+          btn.classList.add("danger");
+          setStatus(statusEl, btn.dataset.confirmMsg || t("Copy this connection's saved local secrets into the default 1Password vault and replace them with op:// references?"), "");
+          timer = setTimeout(() => {
+            armed = false;
+            btn.textContent = idleLabel;
+            btn.classList.remove("danger");
+          }, 6000);
+          return;
+        }
+        armed = false;
+        if (timer) clearTimeout(timer);
+        btn.textContent = idleLabel;
+        btn.classList.remove("danger");
+        btn.disabled = true;
+        setStatus(statusEl, t("Moving local secrets to 1Password…"), "");
+        try {
+          const { login, response, data } = await fetchJSON("/settings/1password/export-group", {
+            method: "POST",
+            headers: { Accept: "application/json", "Content-Type": "application/json" },
+            body: JSON.stringify({ group }),
+          }, signal);
+          if (login) {
+            signInRedirect();
+            return;
+          }
+          if (signal.aborted) return;
+          if (response.ok && data?.ok) {
+            setStatus(statusEl, t("Moved %d secrets to 1Password and verified references. Applying settings…", Number(data.bound || 0)), "ok");
+            setTimeout(() => location.reload(), 600);
+            return;
+          }
+          setStatus(statusEl, data?.error || t("Could not move local secrets to 1Password."), "bad");
+        } catch {
+          if (!signal.aborted) setStatus(statusEl, t("Could not reach HuntDeck."), "bad");
+        } finally {
+          if (!signal.aborted) btn.disabled = false;
+        }
+      }, { signal });
+    }
+  };
+
   const init = (root, signal) => {
     const scope = root || document;
     const opCard = scope.querySelector("#acct-onepassword");
@@ -763,6 +1051,11 @@
     for (const details of scope.querySelectorAll("[data-op-bind]")) {
       initBinder(details, signal);
     }
+    for (const envPanel of scope.querySelectorAll("[data-op-env-panel]")) {
+      initEnvironments(envPanel, signal);
+    }
+    initSyncCreds(scope, signal);
+    initHubExports(scope, signal);
     initCredSave(scope, signal);
   };
 

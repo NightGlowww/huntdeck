@@ -62,6 +62,7 @@
     <div class="op-bar">
       <button type="button" class="secondary small" data-op-test{{if or readOnly $.KeyUnavailable}} disabled{{end}}>{{T "Test connection"}}</button>
       {{if .Configured}}<button type="button" class="secondary small" data-op-verify{{if or readOnly $.KeyUnavailable}} disabled{{end}}>{{T "Verify all bindings"}}</button><form method="post" action="/settings/1password/sync" class="inline" data-op-sync-form><button type="submit" class="secondary small" data-op-sync{{if or readOnly $.KeyUnavailable}} disabled{{end}}>{{T "Sync from 1Password"}}</button></form>{{end}}
+      {{if not readOnly}}<a class="button secondary small" href="/1password">{{T "Open 1Password hub"}}</a>{{end}}
     </div>
     <p class="op-status muted small" data-op-test-status role="status" aria-live="polite" hidden></p>
     <div class="op-verify-results" data-op-verify-results hidden></div>

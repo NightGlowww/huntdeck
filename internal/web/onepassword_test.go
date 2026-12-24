@@ -529,3 +529,55 @@ func TestOnePasswordSyncUnconfiguredAndReadOnly(t *testing.T) {
 		}
 	}
 }
+
+func TestOnePasswordTestWithEnvironments(t *testing.T) {
+	// Service Account with ONLY Environment access (ListVaults fails, ListEnvironments succeeds with >= 1 env).
+	envOnly := &fakeOnePasswordEnvClient{
+		fakeOnePasswordClient: &fakeOnePasswordClient{err: errors.New("403 forbidden: no vault access")},
+		envs: []onepassword.Environment{
+			{ID: "env-1", Name: "HuntDeck Prod"},
+		},
+	}
+	e, _ := newOnePasswordTestEnv(t, map[string]string{
+		"HUNTDECK_1PASSWORD_TOKEN":       "ops_env_only_token",
+		"HUNTDECK_1PASSWORD_ENVIRONMENT": "HuntDeck Prod",
+	}, func(d *Deps) {
+		d.OnePassword = envOnly
+	})
+	h := http.Header{"Origin": {e.srv.URL}, "Accept": {"application/json"}}
+	res, body := e.do(e.client(), "POST", "/settings/1password/test", url.Values{}, h)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("env-only test = %d: %s", res.StatusCode, body)
+	}
+	var tr onePasswordTestResponse
+	if err := json.Unmarshal([]byte(body), &tr); err != nil {
+		t.Fatal(err)
+	}
+	if !tr.OK || tr.Count != 0 || tr.EnvCount != 1 || len(tr.Environments) != 1 || tr.Environments[0].Name != "HuntDeck Prod" {
+		t.Fatalf("unexpected env-only test response: %+v", tr)
+	}
+
+	// Both vault and environment accessible returns both counts.
+	both := &fakeOnePasswordEnvClient{
+		fakeOnePasswordClient: &fakeOnePasswordClient{vaults: []onepassword.Vault{{ID: "v1", Title: "HuntDeck"}}},
+		envs: []onepassword.Environment{
+			{ID: "env-1", Name: "HuntDeck Prod"},
+			{ID: "env-2", Name: "HuntDeck Stage"},
+		},
+	}
+	e2, _ := newOnePasswordTestEnv(t, map[string]string{
+		"HUNTDECK_1PASSWORD_TOKEN": "ops_both_token",
+	}, func(d *Deps) {
+		d.OnePassword = both
+	})
+	res, body = e2.do(e2.client(), "POST", "/settings/1password/test", url.Values{}, http.Header{"Origin": {e2.srv.URL}, "Accept": {"application/json"}})
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("both test = %d: %s", res.StatusCode, body)
+	}
+	if err := json.Unmarshal([]byte(body), &tr); err != nil {
+		t.Fatal(err)
+	}
+	if !tr.OK || tr.Count != 1 || tr.EnvCount != 2 {
+		t.Fatalf("unexpected both test response: %+v", tr)
+	}
+}

@@ -31,20 +31,25 @@ type onePasswordStatus struct {
 }
 
 type onePasswordTestRequest struct {
-	Provider   *string `json:"HUNTDECK_1PASSWORD_PROVIDER"`
-	Token      *string `json:"HUNTDECK_1PASSWORD_TOKEN"`
-	URL        *string `json:"HUNTDECK_1PASSWORD_URL"`
-	Vault      *string `json:"HUNTDECK_1PASSWORD_VAULT"`
-	Proxy      *string `json:"HUNTDECK_1PASSWORD_PROXY"`
-	ClearToken string  `json:"clear_HUNTDECK_1PASSWORD_TOKEN"`
-	ClearProxy string  `json:"clear_HUNTDECK_1PASSWORD_PROXY"`
+	Provider      *string `json:"HUNTDECK_1PASSWORD_PROVIDER"`
+	Token         *string `json:"HUNTDECK_1PASSWORD_TOKEN"`
+	URL           *string `json:"HUNTDECK_1PASSWORD_URL"`
+	Vault         *string `json:"HUNTDECK_1PASSWORD_VAULT"`
+	Proxy         *string `json:"HUNTDECK_1PASSWORD_PROXY"`
+	Environment   *string `json:"HUNTDECK_1PASSWORD_ENVIRONMENT"`
+	CredsVault    *string `json:"HUNTDECK_1PASSWORD_CREDS_VAULT"`
+	AutoSyncCreds *string `json:"HUNTDECK_1PASSWORD_AUTO_SYNC_CREDS"`
+	ClearToken    string  `json:"clear_HUNTDECK_1PASSWORD_TOKEN"`
+	ClearProxy    string  `json:"clear_HUNTDECK_1PASSWORD_PROXY"`
 }
 
 type onePasswordTestResponse struct {
-	OK     bool                `json:"ok"`
-	Vaults []onepassword.Vault `json:"vaults,omitempty"`
-	Count  int                 `json:"count"`
-	Error  string              `json:"error,omitempty"`
+	OK           bool                      `json:"ok"`
+	Vaults       []onepassword.Vault       `json:"vaults,omitempty"`
+	Count        int                       `json:"count"`
+	Environments []onepassword.Environment `json:"environments,omitempty"`
+	EnvCount     int                       `json:"env_count"`
+	Error        string                    `json:"error,omitempty"`
 }
 
 type onePasswordVaultsResponse struct {
@@ -101,7 +106,10 @@ func onePasswordConfigEqual(a, b config.OnePassword) bool {
 		a.Token.Reveal() == b.Token.Reveal() &&
 		a.URL == b.URL &&
 		a.Vault == b.Vault &&
-		a.Proxy.Reveal() == b.Proxy.Reveal()
+		a.Proxy.Reveal() == b.Proxy.Reveal() &&
+		a.Environment == b.Environment &&
+		a.CredsVault == b.CredsVault &&
+		a.AutoSyncCreds == b.AutoSyncCreds
 }
 
 func (s *server) onePasswordClientFor(ctx context.Context, cfg config.OnePassword) (onepassword.Client, func(), error) {
@@ -207,22 +215,47 @@ func (s *server) onePasswordTest(w http.ResponseWriter, r *http.Request) {
 	}
 	defer closeFn()
 
-	vaults, err := client.ListVaults(ctx)
-	if err != nil {
+	vaults, vaultErr := client.ListVaults(ctx)
+	var (
+		envs   []onepassword.Environment
+		envErr error
+	)
+	if envClient, ok := client.(onepassword.EnvironmentClient); ok {
+		envs, envErr = envClient.ListEnvironments(ctx)
+		if envErr != nil {
+			envs = nil
+		}
+	}
+	if vaultErr != nil {
+		if envErr == nil && len(envs) > 0 {
+			writeJSON(w, http.StatusOK, onePasswordTestResponse{
+				OK:           true,
+				Vaults:       []onepassword.Vault{},
+				Count:        0,
+				Environments: envs,
+				EnvCount:     len(envs),
+			})
+			return
+		}
 		writeJSON(w, http.StatusBadGateway, onePasswordTestResponse{
 			OK:    false,
-			Error: s.onePasswordErrorText(r, err, secrets...),
+			Error: s.onePasswordErrorText(r, vaultErr, secrets...),
 		})
 		return
 	}
 	if vaults == nil {
 		vaults = []onepassword.Vault{}
 	}
-	writeJSON(w, http.StatusOK, onePasswordTestResponse{
-		OK:     true,
-		Vaults: vaults,
-		Count:  len(vaults),
-	})
+	resp := onePasswordTestResponse{
+		OK:       true,
+		Vaults:   vaults,
+		Count:    len(vaults),
+		EnvCount: len(envs),
+	}
+	if len(envs) > 0 {
+		resp.Environments = envs
+	}
+	writeJSON(w, http.StatusOK, resp)
 }
 
 func (s *server) onePasswordSync(w http.ResponseWriter, r *http.Request) {
@@ -246,6 +279,10 @@ func (s *server) onePasswordSync(w http.ResponseWriter, r *http.Request) {
 	}
 	if wantsAccountJSON(r) {
 		writeJSON(w, http.StatusOK, map[string]bool{"ok": true, "pending": true})
+		return
+	}
+	if r.PostFormValue("next") == "/1password" || r.URL.Query().Get("next") == "/1password" {
+		http.Redirect(w, r, "/1password?msg=accounts-reconnecting", http.StatusSeeOther)
 		return
 	}
 	http.Redirect(w, r, "/settings?tab=accounts&msg=accounts-reconnecting#acct-onepassword", http.StatusSeeOther)
@@ -432,6 +469,15 @@ func parseOnePasswordTestOverlay(r *http.Request) (map[string]string, []string, 
 		if req.Vault != nil {
 			overlay["HUNTDECK_1PASSWORD_VAULT"] = strings.TrimSpace(*req.Vault)
 		}
+		if req.Environment != nil {
+			overlay["HUNTDECK_1PASSWORD_ENVIRONMENT"] = strings.TrimSpace(*req.Environment)
+		}
+		if req.CredsVault != nil {
+			overlay["HUNTDECK_1PASSWORD_CREDS_VAULT"] = strings.TrimSpace(*req.CredsVault)
+		}
+		if req.AutoSyncCreds != nil {
+			overlay["HUNTDECK_1PASSWORD_AUTO_SYNC_CREDS"] = strings.TrimSpace(*req.AutoSyncCreds)
+		}
 		if isClearFlag(req.ClearToken) {
 			overlay["HUNTDECK_1PASSWORD_TOKEN"] = ""
 		} else if req.Token != nil {
@@ -454,7 +500,14 @@ func parseOnePasswordTestOverlay(r *http.Request) (map[string]string, []string, 
 	if err := r.ParseForm(); err != nil {
 		return nil, nil, err
 	}
-	for _, name := range []string{"HUNTDECK_1PASSWORD_PROVIDER", "HUNTDECK_1PASSWORD_URL", "HUNTDECK_1PASSWORD_VAULT"} {
+	for _, name := range []string{
+		"HUNTDECK_1PASSWORD_PROVIDER",
+		"HUNTDECK_1PASSWORD_URL",
+		"HUNTDECK_1PASSWORD_VAULT",
+		"HUNTDECK_1PASSWORD_ENVIRONMENT",
+		"HUNTDECK_1PASSWORD_CREDS_VAULT",
+		"HUNTDECK_1PASSWORD_AUTO_SYNC_CREDS",
+	} {
 		if _, present := r.PostForm[name]; present {
 			val := strings.TrimSpace(r.PostFormValue(name))
 			overlay[name] = val
@@ -543,6 +596,10 @@ func (s *server) onePasswordErrorText(r *http.Request, err error, secrets ...str
 	}
 	lower := strings.ToLower(raw)
 	switch {
+	case errors.Is(err, onepassword.ErrEnvironmentsUnsupported):
+		return s.translateOrRaw(r, "1Password Environments require Service Account mode.")
+	case errors.Is(err, onepassword.ErrWriteDenied):
+		return s.translateOrRaw(r, "This 1Password token does not have write permission for the selected vault. Grant write access on a dedicated vault and try again.")
 	case strings.Contains(lower, "huntdeck_1password_url") && strings.Contains(lower, "together"):
 		return s.translateOrRaw(r, "Complete the related fields together.")
 	case strings.Contains(lower, "huntdeck_1password_url"), strings.Contains(lower, "connect server url"):

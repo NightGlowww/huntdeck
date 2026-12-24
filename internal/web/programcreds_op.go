@@ -3,13 +3,8 @@ package web
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"net/http"
-	"net/url"
-	"slices"
-	"sort"
 	"strings"
-	"time"
 
 	"github.com/mdpsec/huntdeck/internal/onepassword"
 )
@@ -82,27 +77,14 @@ func (s *server) saveCredToOnePassword(w http.ResponseWriter, r *http.Request) {
 	}
 	defer closeFn()
 
+	vaultID, err = resolveTargetVaultID(ctx, client, vaultID, cfg.OnePassword.CredsVault, cfg.OnePassword.Vault)
+	if err != nil {
+		writeJSONError(w, http.StatusBadGateway, s.onePasswordErrorText(r, err, cfg.OnePassword.Token.Reveal(), cfg.OnePassword.Proxy.Reveal()))
+		return
+	}
 	if vaultID == "" {
-		vaults, err := client.ListVaults(ctx)
-		if err != nil {
-			writeJSONError(w, http.StatusBadGateway, s.onePasswordErrorText(r, err, cfg.OnePassword.Token.Reveal(), cfg.OnePassword.Proxy.Reveal()))
-			return
-		}
-		vaultID = resolveDefaultVaultID(vaults, cfg.OnePassword.Vault)
-		if vaultID == "" {
-			writeJSONError(w, http.StatusBadRequest, s.translateOrRaw(r, "No accessible 1Password vaults were found."))
-			return
-		}
-	}
-
-	var urls []string
-	if u := deriveScopeURL(cred.Scope); u != "" {
-		urls = append(urls, u)
-	}
-	if pu, err := url.Parse(strings.TrimSpace(p.URL)); err == nil && (pu.Scheme == "http" || pu.Scheme == "https") && pu.Host != "" {
-		if !slices.Contains(urls, p.URL) {
-			urls = append(urls, p.URL)
-		}
+		writeJSONError(w, http.StatusBadRequest, s.translateOrRaw(r, "No accessible 1Password vaults were found."))
+		return
 	}
 
 	primaryUser, primaryPass := cred.Username, cred.Password
@@ -114,61 +96,22 @@ func (s *server) saveCredToOnePassword(w http.ResponseWriter, r *http.Request) {
 			primaryPass = cred.Accounts[0].Password
 		}
 	}
-	var fields []onepassword.ItemWriteField
-	var secrets []string
-	if primaryUser != "" {
-		fields = append(fields, onepassword.ItemWriteField{Purpose: "USERNAME", Title: "username", Type: "text", Value: primaryUser})
-	}
-	if primaryPass != "" {
-		fields = append(fields, onepassword.ItemWriteField{Purpose: "PASSWORD", Title: "password", Type: "concealed", Value: primaryPass})
-		secrets = append(secrets, primaryPass)
-	}
-	keys := make([]string, 0, len(cred.Values))
-	for k := range cred.Values {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	for _, k := range keys {
-		v := cred.Values[k]
-		if v == "" {
-			continue
-		}
-		ft := "text"
-		if credPassKey.MatchString(k) {
-			ft = "concealed"
-			secrets = append(secrets, v)
-		}
-		fields = append(fields, onepassword.ItemWriteField{
-			SectionTitle: "Test Credentials",
-			Title:        k,
-			Type:         ft,
-			Value:        v,
-		})
-	}
-	var noteParts []string
-	if d := strings.TrimSpace(cred.Details); d != "" {
-		noteParts = append(noteParts, d)
-	}
-	if ins := strings.TrimSpace(cred.Instructions); ins != "" {
-		noteParts = append(noteParts, ins)
-	}
-	if cred.ClaimedAt != nil {
-		noteParts = append(noteParts, "Claimed: "+cred.ClaimedAt.UTC().Format(time.DateOnly))
-	}
-	if cred.ChangedAt != nil {
-		noteParts = append(noteParts, "Rotated: "+cred.ChangedAt.UTC().Format(time.DateOnly))
-	}
-
-	syncTag := onepassword.SyncTag("cred", p.Platform+"|"+p.Handle+"|"+cred.ScopeID)
-	item, created, err := onepassword.UpsertItem(ctx, client, onepassword.ItemWriteParams{
-		VaultID:  vaultID,
-		Title:    fmt.Sprintf("[HuntDeck] %s — %s", p.Name, cred.Scope),
-		Category: "LOGIN",
-		Notes:    strings.Join(noteParts, "\n\n"),
-		URLs:     urls,
-		Tags:     []string{"huntdeck", "huntdeck-test-cred", "platform:" + p.Platform, "program:" + p.Handle, syncTag},
-		Fields:   fields,
-	}, syncTag)
+	params, syncTag, secrets := onepassword.BuildTestCredentialItem(vaultID, onepassword.TestCredentialItemInput{
+		Platform:     p.Platform,
+		Handle:       p.Handle,
+		ProgramName:  p.Name,
+		ProgramURL:   p.URL,
+		ScopeID:      cred.ScopeID,
+		Scope:        cred.Scope,
+		Username:     primaryUser,
+		Password:     primaryPass,
+		Details:      cred.Details,
+		Instructions: cred.Instructions,
+		Values:       cred.Values,
+		ClaimedAt:    cred.ClaimedAt,
+		ChangedAt:    cred.ChangedAt,
+	})
+	item, created, err := onepassword.UpsertItem(ctx, client, params, syncTag)
 	if err != nil {
 		if onepassword.IsWriteDenied(err) {
 			writeJSONError(w, http.StatusForbidden, s.translateOrRaw(r, "This 1Password token does not have write permission for the selected vault. Grant write access on a dedicated vault and try again."))
@@ -183,22 +126,4 @@ func (s *server) saveCredToOnePassword(w http.ResponseWriter, r *http.Request) {
 		"title":    item.Title,
 		"vault_id": item.VaultID,
 	})
-}
-
-func deriveScopeURL(scope string) string {
-	s := strings.TrimSpace(scope)
-	if s == "" {
-		return ""
-	}
-	if strings.HasPrefix(s, "http://") || strings.HasPrefix(s, "https://") {
-		if u, err := url.Parse(s); err == nil && u.Host != "" {
-			return s
-		}
-		return ""
-	}
-	s = strings.TrimPrefix(s, "*.")
-	if strings.ContainsAny(s, " \t\n*") || !strings.Contains(s, ".") {
-		return ""
-	}
-	return "https://" + s
 }

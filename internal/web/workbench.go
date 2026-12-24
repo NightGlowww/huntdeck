@@ -73,6 +73,9 @@ func (s *server) systemPage(w http.ResponseWriter, r *http.Request) {
 	if len(s.Platforms) == 0 {
 		d.Notices = append(d.Notices, workbenchNotice{Tone: "warn", Title: "No platform is configured", Description: "Add an account before scheduling polls.", URL: "/settings?tab=accounts", Action: "Open accounts"})
 	}
+	if !s.ReadOnly && len(s.OnePasswordErrors) > 0 {
+		d.Notices = append(d.Notices, workbenchNotice{Tone: "warn", Title: "1Password references need review", Description: "Some op:// bindings failed to resolve at startup.", URL: "/1password", Action: "Open 1Password"})
+	}
 	s.render(w, r, http.StatusOK, "workbench", pageData{Title: d.Title, Nav: "system", Data: d})
 }
 
@@ -100,5 +103,21 @@ func (s *server) integrationsPage(w http.ResponseWriter, r *http.Request) {
 		},
 	}
 	d.Metrics = []workbenchMetric{{Label: "MCP tools", Value: strconv.Itoa(len(mcpserver.Catalog()))}, {Label: "POJIA", Value: pojiaStatus}, {Label: "Scanner", Value: scanStatus}}
+	if !s.ReadOnly {
+		opStatus := "Not configured"
+		if len(s.OnePasswordErrors) > 0 {
+			opStatus = "Review"
+		} else if s.onePasswordConfigured(r.Context()) {
+			opStatus = "Ready"
+		}
+		d.Cards = append(d.Cards, workbenchCard{
+			Title: "1Password", Description: "Vaults, Environments and op:// secret bindings.",
+			URL: "/1password", Action: "Open 1Password", ActionURL: "/1password", Status: opStatus, Icon: "key",
+		})
+		d.Metrics = append(d.Metrics, workbenchMetric{Label: "1Password", Value: opStatus})
+		if len(s.OnePasswordErrors) > 0 {
+			d.Notices = append(d.Notices, workbenchNotice{Tone: "warn", Title: "1Password references need review", Description: "Some op:// bindings failed to resolve at startup.", URL: "/1password", Action: "Open 1Password"})
+		}
+	}
 	s.render(w, r, http.StatusOK, "workbench", pageData{Title: d.Title, Nav: "integrations", Data: d})
 }
