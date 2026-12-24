@@ -12,11 +12,13 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/mdpsec/huntdeck/internal/config"
 	"github.com/mdpsec/huntdeck/internal/httpclient"
 	"github.com/mdpsec/huntdeck/internal/onepassword"
+	"github.com/mdpsec/huntdeck/internal/overrides"
 	"github.com/mdpsec/huntdeck/internal/platform"
 	"github.com/mdpsec/huntdeck/internal/platform/bugcrowd"
 	"github.com/mdpsec/huntdeck/internal/platform/custom"
@@ -32,6 +34,7 @@ import (
 	"github.com/mdpsec/huntdeck/internal/sessionjar"
 	"github.com/mdpsec/huntdeck/internal/store"
 	"github.com/mdpsec/huntdeck/internal/syncer"
+	"github.com/mdpsec/huntdeck/internal/testcreds"
 	"github.com/mdpsec/huntdeck/internal/version"
 	"github.com/mdpsec/huntdeck/internal/web"
 	"github.com/mdpsec/huntdeck/internal/weblogin"
@@ -171,6 +174,150 @@ func collectConfigOnePasswordRefs(cfg config.Config) []opNamedRef {
 	add(config.GroupJev, "HUNTDECK_JEV_KEY", cfg.JevKey.Reveal())
 	add(config.GroupJev, "HUNTDECK_JEV_PROXY", cfg.JevProxy)
 	return out
+}
+
+// applyOnePasswordEnvironment loads allowed variables from a configured
+// 1Password Environment (Service Account mode) as fallbacks beneath explicit
+// app_settings values without ever overriding bootstrap, access-gate, or
+// 1Password settings. Errors are redacted and returned without failing startup.
+func applyOnePasswordEnvironment(ctx context.Context, client onepassword.Client, saved *overrides.Saved, cfg config.Config, log *slog.Logger) (config.Config, string) {
+	if cfg.OnePassword.Environment == "" || cfg.ReadOnly {
+		return cfg, ""
+	}
+	ec, ok := client.(onepassword.EnvironmentClient)
+	if !ok {
+		return cfg, "1Password Environments require Service Account mode"
+	}
+	rctx, cancel := context.WithTimeout(ctx, onePasswordResolveTimeout)
+	defer cancel()
+	secrets, err := ec.ListEnvironmentSecrets(rctx, cfg.OnePassword.Environment, true)
+	if err != nil {
+		return cfg, redactOnePasswordErr(err, cfg.OnePassword)
+	}
+	envMap := make(map[string]string, len(secrets))
+	var secretValues []string
+	ignored := 0
+	for _, s := range secrets {
+		name := strings.TrimSpace(s.Name)
+		if !config.IsOnePasswordEnvironmentField(name) {
+			ignored++
+			continue
+		}
+		if strings.TrimSpace(s.Value) == "" {
+			continue
+		}
+		envMap[name] = s.Value
+		secretValues = append(secretValues, s.Value)
+	}
+	if ignored > 0 && log != nil {
+		log.Warn("1Password Environment ignored disallowed variables", "count", ignored)
+	}
+	if len(envMap) == 0 {
+		return cfg, ""
+	}
+	if saved == nil {
+		return cfg, "application settings unavailable"
+	}
+	baseSrc, _, err := saved.Source(ctx)
+	if err != nil {
+		return cfg, redactOnePasswordErr(err, cfg.OnePassword, secretValues...)
+	}
+	merged, err := config.Load(baseSrc.Fallback(envMap))
+	if err != nil {
+		return cfg, redactOnePasswordErr(err, cfg.OnePassword, secretValues...)
+	}
+	// Defensive safety: keep bootstrap, access-gate, and 1Password config unchanged.
+	merged.OnePassword = cfg.OnePassword
+	merged.DataDir = cfg.DataDir
+	merged.Listen = cfg.Listen
+	merged.Password = cfg.Password
+	merged.AllowedHosts = cfg.AllowedHosts
+	merged.ReadOnly = cfg.ReadOnly
+	return merged, ""
+}
+
+// resolveOnePasswordVaultID selects a vault by explicit override, CredsVault,
+// Vault (matching ID or case-insensitive title), or the first accessible vault.
+func resolveOnePasswordVaultID(ctx context.Context, client onepassword.Client, explicit string, opCfg config.OnePassword) (string, error) {
+	if client == nil {
+		return "", errors.New("1Password client unavailable")
+	}
+	vaults, err := client.ListVaults(ctx)
+	if err != nil {
+		return "", err
+	}
+	pref := strings.TrimSpace(explicit)
+	if pref == "" {
+		pref = strings.TrimSpace(opCfg.CredsVault)
+	}
+	if pref == "" {
+		pref = strings.TrimSpace(opCfg.Vault)
+	}
+	if pref != "" {
+		for _, v := range vaults {
+			if v.ID == pref || strings.EqualFold(v.Title, pref) {
+				return v.ID, nil
+			}
+		}
+		return "", fmt.Errorf("1Password vault %q not found", pref)
+	}
+	if len(vaults) == 0 {
+		return "", errors.New("no accessible 1Password vaults found")
+	}
+	return vaults[0].ID, nil
+}
+
+// newTestCredSyncer returns a testcreds.Options.OnCredentialReady callback that
+// lazily resolves the target vault ID and upserts held program test credentials
+// into 1Password without ever logging secret values.
+func newTestCredSyncer(client onepassword.Client, opCfg config.OnePassword, log *slog.Logger) func(ctx context.Context, platformName, handle, programName, programURL string, cred testcreds.Credential) {
+	var (
+		mu      sync.Mutex
+		vaultID string
+	)
+	return func(ctx context.Context, platformName, handle, programName, programURL string, cred testcreds.Credential) {
+		mu.Lock()
+		vid := vaultID
+		mu.Unlock()
+		if vid == "" {
+			resolved, err := resolveOnePasswordVaultID(ctx, client, "", opCfg)
+			if err != nil {
+				if log != nil {
+					log.Warn("1Password test credential sync skipped", "platform", platformName, "handle", handle, "scope", cred.Scope, "err", redactOnePasswordErr(err, opCfg))
+				}
+				return
+			}
+			mu.Lock()
+			vaultID = resolved
+			vid = resolved
+			mu.Unlock()
+		}
+		params, syncTag, secrets := onepassword.BuildTestCredentialItem(vid, onepassword.TestCredentialItemInput{
+			Platform:     platformName,
+			Handle:       handle,
+			ProgramName:  programName,
+			ProgramURL:   programURL,
+			ScopeID:      cred.ScopeID,
+			Scope:        cred.Scope,
+			Username:     cred.Username,
+			Password:     cred.Password,
+			Details:      cred.Details,
+			Instructions: cred.Instructions,
+			Values:       cred.Values,
+			ClaimedAt:    cred.ClaimedAt,
+			ChangedAt:    cred.ChangedAt,
+		})
+		_, created, err := onepassword.UpsertItem(ctx, client, params, syncTag)
+		if err != nil {
+			if log != nil {
+				log.Warn("1Password test credential sync failed", "platform", platformName, "handle", handle, "scope", cred.Scope, "err", redactOnePasswordErr(err, opCfg, secrets...))
+			}
+			return
+		}
+		if log != nil {
+			log.Info("1Password test credential synced", "platform", platformName, "handle", handle, "scope", cred.Scope, "created", created)
+		}
+	}
 }
 
 // resolveOnePasswordPlatforms resolves any op:// secret references across all

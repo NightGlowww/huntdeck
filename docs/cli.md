@@ -141,15 +141,18 @@ and the ones that can take `--data` say so.
 
 ## 1Password
 
-- **`huntdeck onepassword status|verify|vaults|environments|sync-creds`** —
+- **`huntdeck onepassword status|verify|vaults|environments|sync-creds [--json]`** —
   inspect and operate the 1Password integration without printing secret values.
   `status` reports the provider, vault/environment metadata, Chrome extension
   state, and binding counts; `verify` resolves every stored `op://` reference
   in `app_settings` and `notify_channels` and reports pass/fail per binding;
-  `vaults` lists accessible vaults (IDs and titles); `environments` lists
-  accessible 1Password Environments (Service Account mode); `sync-creds`
-  upserts held program test credentials into `HUNTDECK_1PASSWORD_CREDS_VAULT`
-  (falling back to `HUNTDECK_1PASSWORD_VAULT`). See [docs/1password.md](1password.md).
+  `vaults` lists accessible vaults (IDs and titles); `environments [--name ENV]`
+  lists accessible 1Password Environments (Service Account mode), or variable
+  metadata without revealing values when `--name` is given; `sync-creds [--vault ID] [--program P/H]`
+  upserts held program test credentials into `--vault`, falling back to
+  `HUNTDECK_1PASSWORD_CREDS_VAULT`, `HUNTDECK_1PASSWORD_VAULT`, or the first
+  accessible vault. All subcommands accept `--data DIR` and `--json`. See
+  [docs/1password.md](1password.md).
 
 ## Running inside the container
 
