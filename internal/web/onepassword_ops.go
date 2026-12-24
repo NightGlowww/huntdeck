@@ -3,7 +3,9 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"slices"
@@ -536,4 +538,447 @@ func exportFieldSpec(mf config.Field, val string) onepassword.ItemWriteField {
 		wf.Type = "url"
 	}
 	return wf
+}
+
+func resolveTargetVaultID(ctx context.Context, client onepassword.Client, requested string, prefs ...string) (string, error) {
+	if v := strings.TrimSpace(requested); v != "" {
+		return v, nil
+	}
+	vaults, err := client.ListVaults(ctx)
+	if err != nil {
+		return "", err
+	}
+	for _, pref := range prefs {
+		if id := resolveDefaultVaultID(vaults, pref); id != "" {
+			return id, nil
+		}
+	}
+	return resolveDefaultVaultID(vaults, ""), nil
+}
+
+type onePasswordEnvironmentsResponse struct {
+	Supported    bool                      `json:"supported"`
+	Environments []onepassword.Environment `json:"environments"`
+	Count        int                       `json:"count"`
+	Configured   string                    `json:"configured,omitempty"`
+}
+
+// onePasswordEnvironments lists accessible 1Password Environments (Service
+// Account mode) without returning any secret values.
+func (s *server) onePasswordEnvironments(w http.ResponseWriter, r *http.Request) {
+	cfg, ok := s.onePasswordReady(w, r)
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), onePasswordVaultsTimeout)
+	defer cancel()
+	client, closeFn, err := s.onePasswordClientFor(ctx, cfg.OnePassword)
+	if err != nil {
+		writeJSONError(w, http.StatusBadGateway, s.onePasswordErrorText(r, err, cfg.OnePassword.Token.Reveal(), cfg.OnePassword.Proxy.Reveal()))
+		return
+	}
+	defer closeFn()
+
+	envClient, ok := client.(onepassword.EnvironmentClient)
+	if !ok {
+		writeJSONError(w, http.StatusBadRequest, s.translateOrRaw(r, "1Password Environments require Service Account mode."))
+		return
+	}
+	envs, err := envClient.ListEnvironments(ctx)
+	if err != nil {
+		if errors.Is(err, onepassword.ErrEnvironmentsUnsupported) {
+			writeJSONError(w, http.StatusBadRequest, s.translateOrRaw(r, "1Password Environments require Service Account mode."))
+			return
+		}
+		writeJSONError(w, http.StatusBadGateway, s.onePasswordErrorText(r, err, cfg.OnePassword.Token.Reveal(), cfg.OnePassword.Proxy.Reveal()))
+		return
+	}
+	if envs == nil {
+		envs = []onepassword.Environment{}
+	}
+	writeJSON(w, http.StatusOK, onePasswordEnvironmentsResponse{
+		Supported:    true,
+		Environments: envs,
+		Count:        len(envs),
+		Configured:   cfg.OnePassword.Environment,
+	})
+}
+
+type onePasswordEnvPreviewKey struct {
+	Name              string `json:"name"`
+	Recognized        bool   `json:"recognized"`
+	Group             string `json:"group,omitempty"`
+	Label             string `json:"label,omitempty"`
+	Concealed         bool   `json:"concealed"`
+	OverriddenLocally bool   `json:"overridden_locally"`
+}
+
+type onePasswordEnvPreviewResponse struct {
+	Environment string                     `json:"environment"`
+	Total       int                        `json:"total"`
+	Recognized  int                        `json:"recognized"`
+	Keys        []onePasswordEnvPreviewKey `json:"keys"`
+}
+
+// onePasswordEnvPreview lists variable names and recognition status from a
+// 1Password Environment using reveal=false; secret values are never returned.
+func (s *server) onePasswordEnvPreview(w http.ResponseWriter, r *http.Request) {
+	cfg, ok := s.onePasswordReady(w, r)
+	if !ok {
+		return
+	}
+	envName := strings.TrimSpace(r.URL.Query().Get("environment"))
+	if envName == "" {
+		envName = strings.TrimSpace(cfg.OnePassword.Environment)
+	}
+	if envName == "" {
+		writeJSONError(w, http.StatusBadRequest, s.translateOrRaw(r, "Choose a 1Password Environment first."))
+		return
+	}
+	src, _, err := s.Accounts.Source(r.Context())
+	if err != nil {
+		writeJSONError(w, http.StatusInternalServerError, s.translateOrRaw(r, "Could not load 1Password settings."))
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), onePasswordItemsTimeout)
+	defer cancel()
+	client, closeFn, err := s.onePasswordClientFor(ctx, cfg.OnePassword)
+	if err != nil {
+		writeJSONError(w, http.StatusBadGateway, s.onePasswordErrorText(r, err, cfg.OnePassword.Token.Reveal(), cfg.OnePassword.Proxy.Reveal()))
+		return
+	}
+	defer closeFn()
+
+	envClient, ok := client.(onepassword.EnvironmentClient)
+	if !ok {
+		writeJSONError(w, http.StatusBadRequest, s.translateOrRaw(r, "1Password Environments require Service Account mode."))
+		return
+	}
+	secrets, err := envClient.ListEnvironmentSecrets(ctx, envName, false)
+	if err != nil {
+		if errors.Is(err, onepassword.ErrEnvironmentsUnsupported) {
+			writeJSONError(w, http.StatusBadRequest, s.translateOrRaw(r, "1Password Environments require Service Account mode."))
+			return
+		}
+		writeJSONError(w, http.StatusBadGateway, s.onePasswordErrorText(r, err, cfg.OnePassword.Token.Reveal(), cfg.OnePassword.Proxy.Reveal()))
+		return
+	}
+
+	keys := make([]onePasswordEnvPreviewKey, 0, len(secrets))
+	recognized := 0
+	for _, sec := range secrets {
+		item := onePasswordEnvPreviewKey{
+			Name:      sec.Name,
+			Concealed: sec.Concealed,
+		}
+		if config.IsOnePasswordEnvironmentField(sec.Name) {
+			if mf, found := config.EditableField(sec.Name); found {
+				item.Recognized = true
+				item.Group = mf.Group
+				item.Label = s.translateOrRaw(r, mf.Label)
+				if val, hasLocal := src.Lookup(mf); hasLocal && strings.TrimSpace(val) != "" {
+					item.OverriddenLocally = true
+				}
+				recognized++
+			}
+		}
+		keys = append(keys, item)
+	}
+	writeJSON(w, http.StatusOK, onePasswordEnvPreviewResponse{
+		Environment: envName,
+		Total:       len(keys),
+		Recognized:  recognized,
+		Keys:        keys,
+	})
+}
+
+type onePasswordEnvExportRequest struct {
+	Environment string `json:"environment"`
+	ClearLocal  bool   `json:"clear_local"`
+}
+
+type onePasswordEnvExportResponse struct {
+	OK           bool     `json:"ok"`
+	Environment  string   `json:"environment"`
+	Exported     int      `json:"exported"`
+	ClearedLocal bool     `json:"cleared_local"`
+	Pending      bool     `json:"pending"`
+	Keys         []string `json:"keys"`
+}
+
+// onePasswordEnvExport pushes eligible local platform/integration settings
+// (non-empty, non-op://) to a 1Password Environment, verifies the keys appear
+// with reveal=false, and optionally clears those local fields.
+func (s *server) onePasswordEnvExport(w http.ResponseWriter, r *http.Request) {
+	cfg, ok := s.onePasswordReady(w, r)
+	if !ok {
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxOnePasswordBodyBytes)
+	var req onePasswordEnvExportRequest
+	if r.Body != nil {
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
+			writeJSONError(w, http.StatusBadRequest, s.translateOrRaw(r, "Could not export local secrets to 1Password Environment."))
+			return
+		}
+	}
+	envName := strings.TrimSpace(req.Environment)
+	if envName == "" {
+		envName = strings.TrimSpace(cfg.OnePassword.Environment)
+	}
+	if envName == "" {
+		writeJSONError(w, http.StatusBadRequest, s.translateOrRaw(r, "Choose a 1Password Environment first."))
+		return
+	}
+	src, _, err := s.Accounts.Source(r.Context())
+	if err != nil {
+		writeJSONError(w, http.StatusInternalServerError, s.translateOrRaw(r, "Could not load 1Password settings."))
+		return
+	}
+
+	type exportEntry struct {
+		name      string
+		value     string
+		concealed bool
+	}
+	var entries []exportEntry
+	var redact []string
+	for _, f := range config.Editable {
+		if !config.IsOnePasswordEnvironmentField(f.Name) || (!f.Secret() && !isAllowedBulkBindField(f.Name)) {
+			continue
+		}
+		val, found := src.Lookup(f)
+		val = strings.TrimSpace(val)
+		if !found || val == "" || onepassword.IsReference(val) {
+			continue
+		}
+		entries = append(entries, exportEntry{
+			name:      f.Name,
+			value:     val,
+			concealed: f.Secret(),
+		})
+		redact = append(redact, val)
+	}
+	if len(entries) == 0 {
+		writeJSONError(w, http.StatusBadRequest, s.translateOrRaw(r, "No eligible local secrets were found to export."))
+		return
+	}
+	redact = append(redact, cfg.OnePassword.Token.Reveal(), cfg.OnePassword.Proxy.Reveal())
+
+	ctx, cancel := context.WithTimeout(r.Context(), onePasswordWriteTimeout)
+	defer cancel()
+	client, closeFn, err := s.onePasswordClientFor(ctx, cfg.OnePassword)
+	if err != nil {
+		writeJSONError(w, http.StatusBadGateway, s.onePasswordErrorText(r, err, redact...))
+		return
+	}
+	defer closeFn()
+
+	envClient, ok := client.(onepassword.EnvironmentClient)
+	if !ok {
+		writeJSONError(w, http.StatusBadRequest, s.translateOrRaw(r, "1Password Environments require Service Account mode."))
+		return
+	}
+	exportedNames := make([]string, 0, len(entries))
+	for _, e := range entries {
+		if err := envClient.UpsertEnvironmentSecret(ctx, envName, e.name, e.value, e.concealed); err != nil {
+			if onepassword.IsWriteDenied(err) {
+				writeJSONError(w, http.StatusForbidden, s.translateOrRaw(r, "This 1Password token does not have write permission for the selected Environment. Grant write access and try again."))
+				return
+			}
+			if errors.Is(err, onepassword.ErrEnvironmentsUnsupported) {
+				writeJSONError(w, http.StatusBadRequest, s.translateOrRaw(r, "1Password Environments require Service Account mode."))
+				return
+			}
+			writeJSONError(w, http.StatusBadGateway, s.onePasswordErrorText(r, err, redact...))
+			return
+		}
+		exportedNames = append(exportedNames, e.name)
+	}
+
+	listed, err := envClient.ListEnvironmentSecrets(ctx, envName, false)
+	if err != nil {
+		writeJSONError(w, http.StatusBadGateway, s.translateOrRaw(r, "Could not verify exported keys in the 1Password Environment; local values were kept."))
+		return
+	}
+	present := make(map[string]bool, len(listed))
+	for _, sec := range listed {
+		present[sec.Name] = true
+	}
+	for _, name := range exportedNames {
+		if !present[name] {
+			writeJSONError(w, http.StatusBadGateway, s.translateOrRaw(r, "Could not verify exported keys in the 1Password Environment; local values were kept."))
+			return
+		}
+	}
+
+	cleared := false
+	if req.ClearLocal {
+		changes := make(map[string]*string, len(exportedNames))
+		for _, name := range exportedNames {
+			changes[name] = new(string)
+		}
+		if err := s.Accounts.Save(r.Context(), changes); err != nil {
+			writeJSONError(w, http.StatusInternalServerError, s.translateOrRaw(r, "Exported to 1Password, but local values could not be cleared."))
+			return
+		}
+		cleared = true
+		if s.Restart != nil {
+			s.Restart.Restart(false)
+		}
+	}
+	writeJSON(w, http.StatusOK, onePasswordEnvExportResponse{
+		OK:           true,
+		Environment:  envName,
+		Exported:     len(exportedNames),
+		ClearedLocal: cleared,
+		Pending:      cleared,
+		Keys:         exportedNames,
+	})
+}
+
+type onePasswordSyncCredsRequest struct {
+	VaultID  string `json:"vault_id"`
+	Platform string `json:"platform"`
+	Handle   string `json:"handle"`
+}
+
+type onePasswordSyncCredsResponse struct {
+	OK      bool     `json:"ok"`
+	VaultID string   `json:"vault_id,omitempty"`
+	Total   int      `json:"total"`
+	Created int      `json:"created"`
+	Updated int      `json:"updated"`
+	Failed  int      `json:"failed"`
+	Errors  []string `json:"errors,omitempty"`
+}
+
+// onePasswordSyncCreds batch-upserts held program test credentials into a
+// 1Password vault without ever returning secret values.
+func (s *server) onePasswordSyncCreds(w http.ResponseWriter, r *http.Request) {
+	if s.ReadOnly || s.Accounts == nil || s.Store == nil || s.TestCredentials == nil {
+		writeJSONError(w, http.StatusNotFound, "not available")
+		return
+	}
+	cfg, ok := s.onePasswordReady(w, r)
+	if !ok {
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxOnePasswordBodyBytes)
+	var req onePasswordSyncCredsRequest
+	if r.Body != nil {
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
+			writeJSONError(w, http.StatusBadRequest, s.translateOrRaw(r, "Could not save test credentials to 1Password."))
+			return
+		}
+	}
+	filterPlatform := strings.ToLower(strings.TrimSpace(req.Platform))
+	filterHandle := strings.ToLower(strings.TrimSpace(req.Handle))
+
+	progs, err := s.Store.HeldTestCredentialPrograms(r.Context())
+	if err != nil {
+		writeJSONError(w, http.StatusInternalServerError, s.translateOrRaw(r, "Could not read stored test credentials."))
+		return
+	}
+	filtered := make([]struct {
+		platform, handle, name, url string
+	}, 0, len(progs))
+	for _, p := range progs {
+		if filterPlatform != "" && !strings.EqualFold(p.Platform, filterPlatform) {
+			continue
+		}
+		if filterHandle != "" && !strings.EqualFold(p.Handle, filterHandle) {
+			continue
+		}
+		filtered = append(filtered, struct{ platform, handle, name, url string }{
+			platform: p.Platform,
+			handle:   p.Handle,
+			name:     p.Name,
+			url:      p.URL,
+		})
+	}
+	if len(filtered) == 0 {
+		writeJSON(w, http.StatusOK, onePasswordSyncCredsResponse{OK: true})
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), onePasswordWriteTimeout)
+	defer cancel()
+	client, closeFn, err := s.onePasswordClientFor(ctx, cfg.OnePassword)
+	if err != nil {
+		writeJSONError(w, http.StatusBadGateway, s.onePasswordErrorText(r, err, cfg.OnePassword.Token.Reveal(), cfg.OnePassword.Proxy.Reveal()))
+		return
+	}
+	defer closeFn()
+
+	vaultID, err := resolveTargetVaultID(ctx, client, req.VaultID, cfg.OnePassword.CredsVault, cfg.OnePassword.Vault)
+	if err != nil {
+		writeJSONError(w, http.StatusBadGateway, s.onePasswordErrorText(r, err, cfg.OnePassword.Token.Reveal(), cfg.OnePassword.Proxy.Reveal()))
+		return
+	}
+	if vaultID == "" {
+		writeJSONError(w, http.StatusBadRequest, s.translateOrRaw(r, "No accessible 1Password vaults were found."))
+		return
+	}
+
+	resp := onePasswordSyncCredsResponse{VaultID: vaultID}
+	baseSecrets := []string{cfg.OnePassword.Token.Reveal(), cfg.OnePassword.Proxy.Reveal()}
+	for _, p := range filtered {
+		view, err := s.TestCredentials.Stored(ctx, p.platform, p.handle)
+		if err != nil {
+			resp.Total++
+			resp.Failed++
+			resp.Errors = append(resp.Errors, fmt.Sprintf("%s/%s: %s", p.platform, p.handle, s.translateOrRaw(r, "Could not read stored test credentials.")))
+			continue
+		}
+		for _, cred := range view.Credentials {
+			if !cred.Held || len(cred.Values) == 0 {
+				continue
+			}
+			resp.Total++
+			primaryUser, primaryPass := cred.Username, cred.Password
+			if len(cred.Accounts) > 0 {
+				if primaryUser == "" {
+					primaryUser = cred.Accounts[0].Username
+				}
+				if primaryPass == "" {
+					primaryPass = cred.Accounts[0].Password
+				}
+			}
+			params, syncTag, credSecrets := onepassword.BuildTestCredentialItem(vaultID, onepassword.TestCredentialItemInput{
+				Platform:     p.platform,
+				Handle:       p.handle,
+				ProgramName:  p.name,
+				ProgramURL:   p.url,
+				ScopeID:      cred.ScopeID,
+				Scope:        cred.Scope,
+				Username:     primaryUser,
+				Password:     primaryPass,
+				Details:      cred.Details,
+				Instructions: cred.Instructions,
+				Values:       cred.Values,
+				ClaimedAt:    cred.ClaimedAt,
+				ChangedAt:    cred.ChangedAt,
+			})
+			_, created, err := onepassword.UpsertItem(ctx, client, params, syncTag)
+			if err != nil {
+				if onepassword.IsWriteDenied(err) {
+					writeJSONError(w, http.StatusForbidden, s.translateOrRaw(r, "This 1Password token does not have write permission for the selected vault. Grant write access on a dedicated vault and try again."))
+					return
+				}
+				resp.Failed++
+				redact := append(append([]string(nil), credSecrets...), baseSecrets...)
+				resp.Errors = append(resp.Errors, fmt.Sprintf("%s/%s (%s): %s", p.platform, p.handle, cred.Scope, s.onePasswordErrorText(r, err, redact...)))
+				continue
+			}
+			if created {
+				resp.Created++
+			} else {
+				resp.Updated++
+			}
+		}
+	}
+	resp.OK = resp.Failed == 0
+	writeJSON(w, http.StatusOK, resp)
 }

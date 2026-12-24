@@ -168,7 +168,7 @@
         <a href="/logs"{{if eq .Nav "logs"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-terminal"/></svg><span class="label">{{T "Logs"}}</span></a>
         {{- end}}
       </div>
-      {{- $intOpen := or (eq .Nav "integrations") (eq .Nav "api") (eq .Nav "mcp") (eq .Nav "pojia") (eq .Nav "scan") (eq .Nav "llm")}}
+      {{- $intOpen := or (eq .Nav "integrations") (eq .Nav "api") (eq .Nav "mcp") (eq .Nav "pojia") (eq .Nav "scan") (eq .Nav "llm") (eq .Nav "onepassword")}}
       <div class="nav-group-head">
         <a class="nav-group-link" href="/integrations"{{if eq .Nav "integrations"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-layers"/></svg><span class="group-label">{{T "Integrations"}}</span></a>
         <button type="button" class="nav-group-toggle" data-nav-toggle-section="integrations" aria-expanded="{{if $intOpen}}true{{else}}false{{end}}" aria-controls="nav-sec-integrations" aria-label="{{T "Toggle section"}}"><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button>
@@ -179,6 +179,9 @@
         <a href="/pojia"{{if eq .Nav "pojia"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg><span class="label">{{T "POJIA"}}</span></a>
         <a href="/scan"{{if eq .Nav "scan"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-radar"/></svg><span class="label">{{T "Scan"}}</span></a>
         <a href="/llm"{{if eq .Nav "llm"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg><span class="label">{{T "LLM"}}</span></a>
+        {{- if not readOnly}}
+        <a href="/1password"{{if eq .Nav "onepassword"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-key"/></svg><span class="label">{{T "1Password"}}</span></a>
+        {{- end}}
       </div>
       {{- with .Feedback}}
       <a href="{{.}}"{{if $.FeedbackOut}} target="_blank" rel="noopener noreferrer" title="{{T "Found a bug, or have an idea? Open an issue on GitHub"}}"{{else}}{{if eq $.Nav "feedback"}} aria-current="page"{{end}} title="{{T "Found a bug, or have an idea? Write to us"}}"{{end}}><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg><span class="label">{{T "Feedback"}}</span></a>{{end}}

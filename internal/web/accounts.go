@@ -390,6 +390,15 @@ func (s *server) applyAccounts(w http.ResponseWriter, r *http.Request, group str
 			}
 			s.accountRedirect(w, r, group, "accounts-reconnecting")
 		} else {
+			if group == config.GroupOnePassword && r.PostFormValue("next") == "/1password" {
+				target := "/1password?msg=accounts-unchanged"
+				if wantsAccountJSON(r) {
+					writeJSON(w, http.StatusOK, accountSaveResponse{Redirect: target})
+					return
+				}
+				http.Redirect(w, r, target, http.StatusSeeOther)
+				return
+			}
 			s.accountRedirect(w, r, group, "accounts-unchanged")
 		}
 		return
@@ -439,6 +448,15 @@ func (s *server) applyAccounts(w http.ResponseWriter, r *http.Request, group str
 	if !onlyPassword && s.Restart != nil {
 		s.Restart.Restart(false)
 	}
+	if group == config.GroupOnePassword && r.PostFormValue("next") == "/1password" {
+		target := "/1password?msg=" + msg
+		if wantsAccountJSON(r) {
+			writeJSON(w, http.StatusOK, accountSaveResponse{Redirect: target})
+			return
+		}
+		http.Redirect(w, r, target, http.StatusSeeOther)
+		return
+	}
 	s.accountRedirect(w, r, group, msg)
 }
 
@@ -455,7 +473,7 @@ func restartReturnForTab(tab string) string {
 
 func safeRestartReturn(raw string) string {
 	switch raw {
-	case "/settings?tab=application", "/settings?tab=accounts", "/settings", "/email/setup", "/llm":
+	case "/settings?tab=application", "/settings?tab=accounts", "/settings", "/email/setup", "/llm", "/1password":
 		return raw
 	default:
 		return "/settings?tab=accounts"

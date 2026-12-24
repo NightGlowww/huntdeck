@@ -248,7 +248,20 @@ func serveOnce(parent context.Context, stderr io.Writer) (code int, again bool) 
 			opResolver = onepassword.CachedResolver(opClient, 60*time.Second)
 			a.saved.SetOnePasswordResolver(opResolver)
 		}
-		runtimeCfg, opErrors = resolveOnePasswordConfig(ctx, opClient, a.cfg, log)
+		var envErrMsg string
+		if opClient != nil && a.cfg.OnePassword.Environment != "" {
+			runtimeCfg, envErrMsg = applyOnePasswordEnvironment(ctx, opClient, a.saved, runtimeCfg, log)
+		} else if opClient == nil && a.cfg.OnePassword.Environment != "" {
+			envErrMsg = "1Password client unavailable"
+		}
+		runtimeCfg, opErrors = resolveOnePasswordConfig(ctx, opClient, runtimeCfg, log)
+		if envErrMsg != "" {
+			log.Warn("1Password Environment unavailable", "err", envErrMsg)
+			if opErrors == nil {
+				opErrors = make(map[string]string)
+			}
+			opErrors["environment"] = envErrMsg
+		}
 		if opErr != nil {
 			msg := redactOnePasswordErr(opErr, a.cfg.OnePassword)
 			log.Warn("1Password client unavailable", "err", msg)
@@ -420,6 +433,10 @@ func serveOnce(parent context.Context, stderr io.Writer) (code int, again bool) 
 		}
 	}
 	if !a.cfg.ReadOnly { // a read-only copy never holds test credentials
+		var onCredReady func(ctx context.Context, platformName, handle, programName, programURL string, cred testcreds.Credential)
+		if runtimeCfg.OnePassword.AutoSyncCreds && opClient != nil {
+			onCredReady = newTestCredSyncer(opClient, runtimeCfg.OnePassword, log)
+		}
 		keeper := testcreds.New(a.store, log, testcreds.Options{
 			KeyPath: filepath.Join(a.cfg.DataDir, secretbox.KeyFile),
 			Platforms: func(name string) platform.Platform {
@@ -428,7 +445,8 @@ func serveOnce(parent context.Context, stderr io.Writer) (code int, again bool) 
 				}
 				return nil
 			},
-			Enabled: sched.Enabled,
+			Enabled:           sched.Enabled,
+			OnCredentialReady: onCredReady,
 		})
 		deps.TestCredentials, poller.creds = keeper, keeper
 		poller.wg.Add(1)

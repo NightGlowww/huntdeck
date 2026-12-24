@@ -315,6 +315,16 @@ func statusCmd(args []string, stdout, stderr io.Writer) int {
 	if at, err := app.store.HuntQueueBuiltAt(ctx); err == nil && !at.IsZero() {
 		fmt.Fprintf(stdout, "Queue: built %s\n", app.store.Now().Sub(at).Round(time.Second))
 	}
+	if !app.cfg.ReadOnly {
+		if sum, err := collectOnePasswordStatus(ctx, app.cfg, app.saved, app.store); err == nil && (sum.Configured || sum.Bindings.Total > 0) {
+			provider := sum.Provider
+			if provider == "" {
+				provider = "none"
+			}
+			fmt.Fprintf(stdout, "1Password: provider=%s bindings=%d environment=%s auto-sync=%s browser-ext=%s\n",
+				provider, sum.Bindings.Total, onOff(sum.EnvironmentSet), onOff(sum.AutoSyncCreds), onOff(sum.BrowserExtension))
+		}
+	}
 	return 0
 }
 
