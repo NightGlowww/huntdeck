@@ -139,6 +139,18 @@ and the ones that can take `--data` say so.
   policy's hash and shown beside the quoted rules. `--clear` drops every cached
   reading. Without a model configured in the application it says so and does nothing.
 
+## 1Password
+
+- **`huntdeck onepassword status|verify|vaults|environments|sync-creds`** —
+  inspect and operate the 1Password integration without printing secret values.
+  `status` reports the provider, vault/environment metadata, Chrome extension
+  state, and binding counts; `verify` resolves every stored `op://` reference
+  in `app_settings` and `notify_channels` and reports pass/fail per binding;
+  `vaults` lists accessible vaults (IDs and titles); `environments` lists
+  accessible 1Password Environments (Service Account mode); `sync-creds`
+  upserts held program test credentials into `HUNTDECK_1PASSWORD_CREDS_VAULT`
+  (falling back to `HUNTDECK_1PASSWORD_VAULT`). See [docs/1password.md](1password.md).
+
 ## Running inside the container
 
 - **`huntdeck healthcheck`** — asked by the image's Healthcheck: it calls

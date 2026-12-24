@@ -60,6 +60,7 @@ docker compose logs --tail 100 huntdeck          # what it's doing, errors
 docker compose exec huntdeck /huntdeck status    # what's stored, recent polls
 docker compose exec huntdeck /huntdeck queue     # targets ranked by "can I start today, what is it worth" (HuntQueue)
 docker compose exec huntdeck /huntdeck doctor    # data directory, integrity, schema, key, disk, and how fresh the polls and queue are
+docker compose exec huntdeck /huntdeck onepassword status   # 1Password provider, vault, environment, extension, binding counts
 docker compose exec huntdeck /huntdeck compact   # VACUUM: return the space deleted rows leave inside the file (stop HuntDeck first)
 docker compose exec huntdeck /huntdeck poll --platform h1 --mode quick
 docker compose exec huntdeck /huntdeck export wildcards
@@ -140,6 +141,7 @@ cmd/huntdeck-mcp/      the MCP server over stdio (internal/mcpserver): tools ove
 internal/config/       typed runtime settings, validation and one-time legacy input metadata
 internal/secretbox/    encrypts values saved in Settings (AES-GCM, key file in the data directory)
 internal/overrides/    application-owned encrypted settings and atomic legacy import; never an env fallback
+internal/onepassword/  first-class 1Password Vaults (Service Account & Connect), Environments, op:// resolution and test-cred items (docs/1password.md)
 internal/db/           SQLite open/pragmas, migrations runner, migrations/*.sql
 internal/store/        ALL SQL lives here
 internal/httpclient/   shared rate-limited, retrying, redacting HTTP client

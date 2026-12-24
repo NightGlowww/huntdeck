@@ -1,0 +1,231 @@
+# 1Password
+
+HuntDeck treats 1Password as a first-class secret store for bug bounty
+operations. Instead of keeping plaintext platform credentials, API tokens,
+notification webhook URLs, or claimed program test accounts in SQLite,
+HuntDeck can resolve them at runtime from **1Password Vaults** and
+**1Password Environments**, and optionally unlock the **1Password Chrome
+extension** inside the login browser for autofill and Passkey/WebAuthn
+sign-ins.
+
+## Architecture overview
+
+Three 1Password capabilities fit together inside HuntDeck's single container:
+
+| Capability | Role in HuntDeck | Mode required |
+|---|---|---|
+| **Vaults** (`op://` references) | Store platform logins, TOTP seeds, API tokens, integration keys, notification secrets, and synced program test credentials. Only encrypted `op://` references are saved in SQLite; raw values are resolved in memory. | Service Account or Connect |
+| **Environments** (`HUNTDECK_1PASSWORD_ENVIRONMENT`) | Supply automatic fallback values for unset platform and integration settings using a flat secret map managed in 1Password. Explicit values saved in HuntDeck (including `op://` bindings) always take precedence over Environment values. | Service Account |
+| **Chrome extension** (`HUNTDECK_CHROME_1PASSWORD_EXT`) | Pre-installed inside the login browser (**Settings › Browser**) for interactive autofill and Passkey/WebAuthn sign-ins. Disabled by default so no unexpected outbound calls happen until you opt in. | Optional, independent |
+
+### Why Service Account / Connect instead of push approval
+
+1Password's Agentic Autofill push-approval OAuth protocol is a closed partner
+program and is not open to self-hosted installations. Service Accounts use the
+official pure-Go 1Password SDK and work across Individual, Family, Teams, and
+Business plans inside HuntDeck's single container without an extra daemon.
+Self-hosted **1Password Connect** servers are also supported for Vaults.
+
+## 4-step Service Account setup wizard
+
+To connect HuntDeck with full Vault and Environment support:
+
+1. **Set up your service account** — Create a Service Account in 1Password
+   dedicated to HuntDeck (for example `HuntDeck`).
+2. **Vault access** — Grant access to a dedicated vault (for example
+   `HuntDeck`). Use **read-only** if you only resolve `op://` bindings; grant
+   **read/write** on that dedicated vault if you also want **Move to
+   1Password** or program test credential sync.
+3. **Environments access** — *(Optional, Service Account mode only)* Grant
+   access to a dedicated 1Password Environment (for example `huntdeck-prod`)
+   so unset allow-listed platform and integration fields can load
+   automatically.
+4. **Save service account token** — Copy the generated `ops_…` token, open
+   **/1password** (or **Settings › Accounts › 1Password**), enter the token
+   along with any optional default vault, Environment name/ID, or test
+   credentials vault, save, and click **Test connection**.
+
+### Alternative: 1Password Connect Server
+
+If you already run a self-hosted 1Password Connect server inside your private
+network, switch **Connection mode** to `connect` and supply:
+
+- **Connect server address** (`HUNTDECK_1PASSWORD_URL`, e.g.
+  `https://connect.example.com`)
+- **Access token** (`HUNTDECK_1PASSWORD_TOKEN`, Connect bearer token)
+- **Proxy** (optional `HUNTDECK_1PASSWORD_PROXY`, HTTP(S) or SOCKS5)
+
+> [!NOTE]
+> 1Password Environments require Service Account mode. Connect mode supports
+> Vault browsing, `op://` resolution, verification, discovery, migration, and
+> test credential sync when the Connect token has write permission.
+
+## The `/1password` hub page
+
+Open **1Password** in the sidebar under **Integrations** (path `/1password`,
+also linked from the Integrations workbench card and **Settings › Accounts ›
+1Password**) to manage everything in one place:
+
+- **Status strip** — Connection provider and state, total bindings, healthy vs.
+  failing reference counts, configured Environment name, and Passkey extension
+  state.
+- **Unified secret inventory matrix** — One table across all nine platforms,
+  integration groups (`HuntMail`, `Network and login browser`,
+  `AI policy extraction`, `POJIA reports`, `Scan handoff`, `Decision model`),
+  and notification channels, showing each secret's source (`op://` reference,
+  Environment fallback, or local encrypted SQLite), last verification result,
+  and quick links to edit or bind.
+- **Verify all bindings** — Resolves every stored `op://` reference across
+  `app_settings` and `notify_channels` in one batched pass and displays
+  per-reference pass/fail health without returning any secret value.
+- **Auto-discover & bind** — Scans a chosen vault for items matching HuntDeck
+  platforms and integration groups, proposes field mappings, and saves the
+  selected immutable UUID `op://` references atomically.
+- **Move to 1Password** — Copies locally saved secrets from a platform or
+  integration card into a writable vault (with confirmation), verifies each
+  newly created `op://` reference resolves cleanly, and only then replaces the
+  local value in SQLite. Read-only tokens leave local values untouched and
+  report HTTP 403.
+- **Environment preview & export** — Lists secret names and concealment flags
+  present in `HUNTDECK_1PASSWORD_ENVIRONMENT` using `reveal=false` previews (raw
+  values are never returned to the browser) and exports eligible existing
+  fields into the configured Environment when explicitly triggered.
+- **Sync held test credentials** — Upserts held, decrypted program test
+  credential sets from SQLite into the target vault in one batch.
+- **Passkey extension card** — Shows whether the pre-installed 1Password
+  Chrome extension is enabled (`on`/`off`), linking directly to **Settings ›
+  Application › Login browser** and **Settings › Browser**.
+
+## Program test credential sync
+
+HuntDeck can save held program test accounts (from HackerOne, Bugcrowd, and
+other credential-bearing programs) into 1Password as `LOGIN` items:
+
+- **Target vault** — Set `HUNTDECK_1PASSWORD_CREDS_VAULT` to a dedicated
+  writable vault name or ID. When unset, HuntDeck falls back to
+  `HUNTDECK_1PASSWORD_VAULT`.
+- **Automatic sync** — Enable `HUNTDECK_1PASSWORD_AUTO_SYNC_CREDS` so newly
+  claimed or rotated program test credentials are automatically upserted to
+  1Password right after `SaveTestCredentials` commits. Sync callback errors are
+  logged with redaction and never roll back the local save.
+- **Manual sync** — Click **Save to 1Password** on any held set inside a
+  program's **Credentials** tab (with an optional vault picker), run **Sync
+  held test credentials** on `/1password`, or run:
+
+```sh
+docker compose exec huntdeck /huntdeck onepassword sync-creds
+```
+
+Synced items are titled `[HuntDeck] <Program Name> — <Scope>`, matched
+deterministically via a `huntdeck:cred:…` tag, and tagged with `huntdeck`,
+`huntdeck-test-cred`, `platform:<platform>`, and `program:<handle>`. Primary
+`USERNAME`/`PASSWORD` fields, a sorted `Test Credentials` section (concealing
+keys matching password/secret/token/key/otp/totp/pin/cookie), deduplicated
+scope/program URLs, and notes (details, instructions, claimed/rotated dates)
+are written while preserving existing custom fields, Passkeys, and extra URLs.
+
+## Configuration reference
+
+Configure 1Password in the web UI (`/1password` or **Settings › Accounts ›
+1Password**). Legacy environment variable names exist only for one-time import
+(see [configuration.md](configuration.md)):
+
+| Setting | Default | Purpose |
+|---|---|---|
+| `HUNTDECK_1PASSWORD_PROVIDER` | `service_account` | `service_account` (pure-Go SDK) or `connect` (self-hosted Connect server) |
+| `HUNTDECK_1PASSWORD_TOKEN` | — | Service Account token (`ops_…`) or Connect bearer token |
+| `HUNTDECK_1PASSWORD_URL` | — | Connect server HTTP(S) URL (`connect` mode only) |
+| `HUNTDECK_1PASSWORD_VAULT` | — | Optional default vault name or ID |
+| `HUNTDECK_1PASSWORD_ENVIRONMENT` | — | Optional 1Password Environment name or ID (`service_account` mode only) for automatic fallback of unset allow-listed fields |
+| `HUNTDECK_1PASSWORD_CREDS_VAULT` | — | Optional dedicated writable vault for synced program test credentials; falls back to `HUNTDECK_1PASSWORD_VAULT` |
+| `HUNTDECK_1PASSWORD_AUTO_SYNC_CREDS` | `false` | Automatically save newly claimed or rotated program test credentials to 1Password |
+| `HUNTDECK_1PASSWORD_PROXY` | — | Optional HTTP(S) or SOCKS5 proxy for 1Password Connect requests |
+| `HUNTDECK_CHROME_1PASSWORD_EXT` | `false` | Enable the pre-installed 1Password Chrome extension in **Settings › Browser** for autofill and Passkey sign-ins |
+
+## Command line
+
+See [cli.md](cli.md) for the full CLI reference. All `huntdeck onepassword`
+subcommands respect redacted output and never print raw secrets, tokens, or
+Environment values:
+
+```sh
+docker compose exec huntdeck /huntdeck onepassword status        # provider, vault, environment, extension, binding counts
+docker compose exec huntdeck /huntdeck onepassword verify        # resolve and verify every stored op:// reference
+docker compose exec huntdeck /huntdeck onepassword vaults        # list accessible vaults (IDs and titles only)
+docker compose exec huntdeck /huntdeck onepassword environments  # list accessible Environments (Service Account mode)
+docker compose exec huntdeck /huntdeck onepassword sync-creds    # upsert all held program test credentials into 1Password
+```
+
+`huntdeck doctor` also checks 1Password reachability and verifies stored
+`op://` references across `app_settings` and `notify_channels`.
+
+## REST API
+
+All endpoints sit behind the same optional access password / API token gate and
+return `Cache-Control: no-store`. None ever serialize raw secret values, TOTP
+codes, tokens, or Environment values. See [api.md](api.md) for examples.
+
+| Endpoint | Method | Description |
+|---|---|---|
+| `/api/v1/status` | `GET` | Includes an optional `onepassword` summary when 1Password is configured (provider, connected/configured state, binding counts, Environment name, extension flag) |
+| `/api/v1/1password/status` | `GET` | Detailed 1Password status: provider, default/credentials vault metadata, Environment name, auto-sync flag, Chrome extension flag, and binding summary (metadata only) |
+| `/api/v1/1password/verify` | `POST` | Resolves every stored `op://` reference in `app_settings` and `notify_channels` and returns per-reference pass/fail health with redacted errors |
+
+## MCP tools
+
+Both the HTTP MCP server (`/mcp/rpc`) and the stdio client (`huntdeck-mcp`)
+expose two read/check tools (see [mcp.md](mcp.md)):
+
+- `huntdeck_onepassword_status` — Returns provider configuration, Environment
+  and vault metadata, Chrome extension state, and binding health summary (never
+  secret values).
+- `huntdeck_onepassword_verify` — Verifies every stored `op://` reference
+  across settings and notification channels, returning per-reference pass/fail
+  status and redacted errors.
+
+## Security model and fail-closed guarantees
+
+- **`HUNTDECK_PASSWORD` is local-only.** The HuntDeck access password never
+  accepts `op://` references and is excluded from 1Password Environments, so
+  the login gate stays self-contained even if 1Password is unreachable.
+- **Strict Environment field allow-list.** `IsOnePasswordEnvironmentField`
+  permits fallback only from editable fields across the nine platforms and six
+  integration groups (`huntmail`, `network`, `ai`, `pojia`, `scan`, `jev`). It
+  explicitly excludes `GroupOnePassword`, `HUNTDECK_PASSWORD`,
+  `HUNTDECK_ALLOWED_HOSTS`, and `HUNTDECK_READ_ONLY`.
+- **Masked previews (`reveal=false`).** The UI and API preview Environment
+  entries with `reveal=false` (names and concealment flags only). On the Go
+  structs, `ItemField.Value`, `ItemField.TOTP`, `Item.Fields`, and
+  `EnvironmentSecret.Value` are tagged `json:"-"`.
+- **Fail-closed proxies.** If `HUNTDECK_PROXY` or `HUNTDECK_JEV_PROXY` fails to
+  resolve from 1Password, HuntDeck refuses to silently bypass the proxy over
+  direct egress (`HUNTDECK_PROXY` is set to `1password-unresolved.invalid:1`;
+  `HUNTDECK_JEV_KEY` and `HUNTDECK_JEV_PROXY` are both cleared).
+- **Per-platform failure isolation.** If one platform's `op://` reference fails
+  to resolve, its paired credential fields are cleared in memory for that run
+  so literal `op://` strings are never sent to a platform, while all other
+  platforms continue starting and polling normally.
+- **Read-only install isolation.** On read-only instances
+  (`HUNTDECK_READ_ONLY`), 1Password integration, `HUNTDECK_1PASSWORD_ENVIRONMENT`,
+  `HUNTDECK_1PASSWORD_CREDS_VAULT`, `HUNTDECK_1PASSWORD_AUTO_SYNC_CREDS`, and
+  `HUNTDECK_CHROME_1PASSWORD_EXT` are rejected/disabled, and `/1password` plus
+  `/settings/1password/*` routes are hidden.
+- **Zero secret echoing.** Tokens, resolved field values, TOTP codes, and
+  synced test credentials are redacted from all HTTP responses, logs, doctor
+  output, and error messages.
+- **Opt-in login browser extension.** Chrome launches with
+  `--disable-extensions` unless `HUNTDECK_CHROME_1PASSWORD_EXT` is enabled. The
+  baked managed policy pre-installs extension ID
+  `aeblfdkhhhdcdjpifhhbdiojplfjncoa`, and unlocked state lives inside
+  `/data/chrome/browser` (`0700`). Use a dedicated minimal-privilege 1Password
+  account for the login browser.
+
+## Troubleshooting
+
+| Symptom | Cause and fix |
+|---|---|
+| HTTP 403 / write denied on migration or credential sync | The Service Account or Connect token is read-only for that vault. Grant write access on a dedicated vault (or set `HUNTDECK_1PASSWORD_CREDS_VAULT` to a writable vault). Existing local values remain untouched. |
+| Environments tab or `onepassword environments` says unsupported | 1Password Environments require `service_account` mode; `connect` mode supports Vaults only. |
+| A platform fails to poll after saving an `op://` binding | Run **Verify all bindings** on `/1password` or `huntdeck onepassword verify` to see which reference failed and check vault access for the Service Account token. |
+| All platform requests fail with `1password-unresolved.invalid:1` | `HUNTDECK_PROXY` is bound to an `op://` reference that failed to resolve. HuntDeck failed closed rather than leaking traffic direct. Fix the proxy binding and retry. |
+| 1Password routes return 404 | The instance is running with `HUNTDECK_READ_ONLY=true`; 1Password is intentionally disabled on read-only copies. |

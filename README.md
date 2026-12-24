@@ -66,6 +66,13 @@ copy adds yours.
 - **Notifications.** Discord, Telegram or webhooks: new invites, launches,
   new scope, bounty raises, and on your own reports a bounty, a new state or
   a question for you, as they happen or as a daily digest.
+- **First-class 1Password Vaults, Environments & Passkeys.** Keep platform
+  logins, API tokens, integration keys, notification webhooks, and held program
+  test credentials in 1Password instead of plaintext SQLite — via immutable
+  `op://` Vault references, automatic **1Password Environments** fallback, a
+  dedicated `/1password` hub page, CLI/API/MCP health checks, and the opt-in
+  Chrome 1Password extension for Passkey/WebAuthn sign-ins
+  ([guide](docs/1password.md)).
 - **Polite to platforms.** Per-platform rate limits, `Retry-After`, bounded
   retries, and a removal is only recorded from a complete listing, so a
   failed poll never makes your programs look gone.
@@ -188,6 +195,8 @@ for each platform, including request budgets: [docs/platforms.md](docs/platforms
 
 - [Configuration](docs/configuration.md): the environment variables, plain
   `docker run`, data and backups, how polling stays polite
+- [1Password](docs/1password.md): Vaults, Environments, the `/1password` hub,
+  test credential sync, Passkey extension, CLI/API/MCP and security model
 - [The web UI](docs/web-ui.md): each page, HuntScore, saved views, keyboard
   shortcuts
 - [A day with HuntDeck](docs/daily-use.md): the order to open the pages in,

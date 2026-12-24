@@ -11,6 +11,7 @@
 | Stats | `/stats` | which platforms pay, how fast, and how crowded they are |
 | Invites | `/invites` | private programs you have been invited to |
 | Methodology | `/methodology` | how HuntScore and HuntQueue are computed, and what they are not |
+| 1Password | `/1password` | 1Password Vaults, Environments, unified secret inventory, test credential sync, and Passkey extension status |
 | Settings | `/settings` | platforms and intervals, accounts, the login browser, theme |
 | Notifications | `/settings/notifications` | where changes are sent, and what was sent |
 | API | `/api` | every endpoint, with a filter box and a send button |
@@ -216,24 +217,44 @@ programs you can hunt, scored by how new they are (halving about monthly),
 what they're worth (wildcards first; bounty eligibility, severity, a root
 domain new to the program), whether other programs list the same target, and
 their program's competition, payout and response.
-## 1Password workflows in Settings, Notifications & Programs
+## 1Password hub (`/1password`) & workflows in Settings, Notifications & Programs
 
-When 1Password is configured in **Settings › Accounts › 1Password**:
+HuntDeck provides a dedicated **1Password** hub page at `/1password` (linked
+from the sidebar under **Integrations**, from the Integrations workbench card,
+and from **Settings › Accounts › 1Password**). See [docs/1password.md](1password.md)
+for architecture, the 4-step Service Account wizard, and security guarantees.
 
+On `/1password`:
+
+- **Status strip & Passkey extension card**: Provider, vault, Environment,
+  binding health counts, and Chrome 1Password extension status (`on/off`),
+  linking to **Settings › Application › Login browser** and **Settings ›
+  Browser**.
+- **Unified secret inventory matrix**: Every platform, integration group, and
+  notification channel secret source (`op://` reference, Environment fallback,
+  or local encrypted SQLite) in one view.
 - **Verify all bindings**: Checks every `op://` reference across platforms,
   integrations, and notification channels in one batched call and shows
   per-reference pass/fail status without exposing secret values.
-- **Auto-discover & bind accounts**: Scans a vault for items matching HuntDeck
+- **Auto-discover & bind**: Scans a vault for items matching HuntDeck
   platforms and integration groups, lets you review proposed bindings, and
-  saves selected `op://` references atomically in one restart.
+  saves selected `op://` references atomically.
+- **Move to 1Password**: Copies locally saved secrets into the selected
+  writable vault (with inline confirmation), verifies each new `op://`
+  reference resolves, and atomically replaces the local values.
+- **Environment preview & export**: Shows masked (`reveal=false`) secret names
+  and concealment flags from `HUNTDECK_1PASSWORD_ENVIRONMENT` and exports
+  eligible fields when requested.
+- **Sync held test credentials**: Batch-upserts held program test credentials
+  from SQLite into the configured test credentials vault.
+
+In Settings, Notifications, and Programs:
+
 - **Bind from 1Password (with manual field mapping)**: Available on all nine
   platforms, integration cards (`HuntMail`, `Network`, `POJIA`, `Scan handoff`,
   `Decision model`), `/llm`, and notification channel forms. Choose any vault
   and item, tweak per-field mappings (pre-filled with auto-suggestions), and
   apply immutable UUID `op://` references.
-- **Move local secrets to 1Password**: Copies a card's locally saved secrets
-  into the selected vault (with a two-click inline confirmation), verifies each
-  new `op://` reference resolves, and atomically replaces the local values.
 - **Save program test credentials**: On a program's **Credentials** tab, held
   sets with values show **Save to 1Password** (plus an optional vault picker)
   to idempotently upsert a Login item without echoing secrets.
