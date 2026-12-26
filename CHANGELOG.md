@@ -8,7 +8,16 @@ start) stay compatible within a major version.
 
 ## [Unreleased]
 
+## [2.15.0] - 2026-12-27
+
 ### Changed
+
+- **Sidebar and page titles (SEC-456)** put the dashboard first and separate
+  programs, platform activity, personal work and administration. Disclosed
+  reports and bounty payouts have independent entries. The Chinese interface
+  uses the same names for destinations, breadcrumbs and keyboard help.
+- **Mobile navigation (SEC-456)** keeps page titles visible when you arrive
+  through the menu. Narrow sidebars keep the current destination in view.
 
 - **Hunt board (SEC-452)** opens with program totals and the share of open
   programs that pay bounties. The queue now moves, resizes and hides with
@@ -1225,7 +1234,8 @@ The first public release.
   it begins with months of history for the public programs
   (`HUNTDECK_SEED_URL=off` to start empty).
 
-[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.14.4...HEAD
+[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.15.0...HEAD
+[2.15.0]: https://github.com/NightGlowww/huntdeck/compare/v2.14.4...v2.15.0
 [2.12.0]: https://github.com/NightGlowww/huntdeck/compare/v2.11.0...v2.12.0
 [2.11.0]: https://github.com/NightGlowww/huntdeck/compare/v2.10.3...v2.11.0
 [2.10.3]: https://github.com/NightGlowww/huntdeck/compare/v2.10.2...v2.10.3
