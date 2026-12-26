@@ -38,6 +38,9 @@ func (s *Syncer) reportsDue(ctx context.Context, p platform.Platform, mode strin
 // stats, a failure is reported but doesn't make the scope poll partial.
 func (s *Syncer) syncReports(ctx context.Context, log *slog.Logger, rf platform.ReportFetcher, platformName string) error {
 	res, err := s.readReports(ctx, rf, platformName)
+	if err == nil && !res.Complete {
+		err = errors.New("your reports: incomplete listing")
+	}
 	// Counts only: titles and programs stay out of logs.
 	log.Info("your reports read", "reports", res.Reports, "changes", res.Changes, "gone", res.Gone, "complete", res.Complete)
 	return err
@@ -83,10 +86,15 @@ func (s *Syncer) readReports(ctx context.Context, rf platform.ReportFetcher, pla
 			return res, errors.Join(fetchErr, fmt.Errorf("your reports: %w", err))
 		}
 	}
-	if res.Reports > 0 || complete {
-		if err := s.store.SetReportsSynced(ctx, platformName); err != nil {
-			return res, errors.Join(fetchErr, err)
-		}
+	result := store.RunOK
+	switch {
+	case fetchErr != nil && !complete && res.Reports == 0:
+		result = store.RunFailed
+	case fetchErr != nil || !complete:
+		result = store.RunPartial
+	}
+	if err := s.store.RecordReportRead(ctx, platformName, result, res.Reports > 0 || complete); err != nil {
+		return res, errors.Join(fetchErr, err)
 	}
 	if fetchErr != nil {
 		return res, fmt.Errorf("your reports: %w", fetchErr)

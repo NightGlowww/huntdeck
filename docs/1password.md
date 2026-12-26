@@ -253,21 +253,21 @@ codes, tokens, or Environment values. See [api.md](api.md) for examples.
 
 | Endpoint | Method | Description |
 |---|---|---|
-| `/api/v1/status` | `GET` | Includes an optional `onepassword` summary when 1Password is configured (provider, connected/configured state, binding counts, Environment name, extension flag) |
-| `/api/v1/1password/status` | `GET` | Detailed 1Password status: provider, default/credentials vault metadata, Environment name, auto-sync flag, Chrome extension flag, and binding summary (metadata only) |
-| `/api/v1/1password/verify` | `POST` | Resolves every stored `op://` reference in `app_settings` and `notify_channels` and returns per-reference pass/fail health with redacted errors |
+| `/api/v1/status` | `GET` | Optional local provider summary, readiness, binding counts and configuration flags |
+| `/api/v1/accounts` | `GET` | Per-platform sign-in state, binding count, report and standing freshness |
+| `/api/v1/1password/status` | `GET` | Local client state, provider, configured vault and Environment flags, binding counts and redacted startup errors |
+| `/api/v1/1password/verify` | `POST` | Live verification. Use `?platform=bugcrowd` to check only one platform. Without a selector, checks all settings and notification bindings |
 
 ## MCP tools
 
-Both the HTTP MCP server (`/mcp/rpc`) and the stdio client (`huntdeck-mcp`)
-expose two read/check tools (see [mcp.md](mcp.md)):
+The HTTP and stdio transports expose [the same tools](mcp.md).
+Use `huntdeck_accounts` and `huntdeck_onepassword_status` for local status
+without using 1Password quota. The `ready` state reports a loaded client with
+no startup errors. It does not test access to a remote vault.
 
-- `huntdeck_onepassword_status` — Returns provider configuration, Environment
-  and vault metadata, Chrome extension state, and binding health summary (never
-  secret values).
-- `huntdeck_onepassword_verify` — Verifies every stored `op://` reference
-  across settings and notification channels, returning per-reference pass/fail
-  status and redacted errors.
+For a live check, call `huntdeck_onepassword_verify` with
+`{"platform":"bugcrowd"}`. Omitting the selector checks all stored references.
+Results exclude secret values and raw references.
 
 ## Security model and fail-closed guarantees
 

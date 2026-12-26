@@ -451,15 +451,8 @@ func reportSettingKey(platformName, what string) string {
 // ReportSync says whether the platform's reports are read and when they
 // last were.
 func (s *Store) ReportSync(ctx context.Context, platformName string) (enabled bool, syncedAt *time.Time, err error) {
-	m, err := s.Settings(ctx, "reports."+platformName+".")
-	if err != nil {
-		return false, nil, err
-	}
-	if v := m[reportSettingKey(platformName, "synced_at")]; v != "" {
-		t := parseTS(v)
-		syncedAt = &t
-	}
-	return m[reportSettingKey(platformName, "off")] != "1", syncedAt, nil
+	read, err := s.ReportRead(ctx, platformName)
+	return read.Enabled, read.LastRead, err
 }
 
 // SetReportsSynced records that the platform's reports were just listed.

@@ -186,6 +186,9 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 	if err := c.webJSON(ctx, "GET", "/submissions", nil, &list); err != nil {
 		return false, fmt.Errorf("intigriti: list reports: %w", err)
 	}
+	if list == nil {
+		return false, errors.New("intigriti: missing submissions list")
+	}
 	list = slices.DeleteFunc(list, func(s submissionJSON) bool { return s.DestroyedAt != nil && *s.DestroyedAt > 0 })
 	slices.SortStableFunc(list, func(a, b submissionJSON) int { return cmp.Compare(b.CreatedAt, a.CreatedAt) })
 	var paid map[string]time.Time
@@ -193,9 +196,11 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 	var batch []platform.Report
 	details := 0
 	var detailErr error
+	var listErr error
 	for _, s := range list {
 		r := convertSubmission(s)
 		if r.Key == "" || r.SubmittedAt.IsZero() {
+			listErr = errors.New("intigriti: invalid submitted report")
 			continue
 		}
 		if known[r.Key] != r.Marker && details < maxDetails && detailErr == nil {
@@ -226,7 +231,7 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 			return false, err
 		}
 	}
-	return true, errors.Join(detailErr, paidErr)
+	return listErr == nil, errors.Join(listErr, detailErr, paidErr)
 }
 
 func convertSubmission(s submissionJSON) platform.Report {
@@ -518,18 +523,20 @@ func decodeReportObject(obj map[string]json.RawMessage) string {
 	return strings.Join(parts, "\n")
 }
 
-// payoutDates reads when each payout was paid, by payout ID, from the
-// researcher API.
+type payoutRecord struct {
+	ID     string `json:"id"`
+	PaidAt *int64 `json:"paidAt"`
+}
+
+// payoutDates advances by the number returned, even on a short page.
 func (c *Client) payoutDates(ctx context.Context) (map[string]time.Time, error) {
 	out := map[string]time.Time{}
 	const limit = 500
-	for offset, page := 0, 1; page <= maxPages; offset, page = offset+limit, page+1 {
+	var pages platform.ReportPages
+	for offset, page := 0, 1; page <= maxPages; page++ {
 		var p struct {
-			MaxCount int `json:"maxCount"`
-			Records  []struct {
-				ID     string `json:"id"`
-				PaidAt *int64 `json:"paidAt"`
-			} `json:"records"`
+			MaxCount int            `json:"maxCount"`
+			Records  []payoutRecord `json:"records"`
 		}
 		u := fmt.Sprintf("%s/v1/payouts?limit=%d&offset=%d", c.base, limit, offset)
 		if err := c.getJSON(ctx, u, &p); err != nil {
@@ -542,9 +549,14 @@ func (c *Client) payoutDates(ctx context.Context) (map[string]time.Time, error) 
 				}
 			}
 		}
-		if len(p.Records) < limit || offset+limit >= p.MaxCount {
+		more, err := platform.CheckReportPage(&pages, p.Records, func(r payoutRecord) string { return r.ID }, platform.ReportPageInfo{Total: p.MaxCount, PerPage: limit})
+		if err != nil {
+			return out, fmt.Errorf("intigriti: payouts page %d: %w", page, err)
+		}
+		if !more {
 			return out, nil
 		}
+		offset += len(p.Records)
 	}
-	return out, nil
+	return out, fmt.Errorf("intigriti: payouts exceeded %d pages", maxPages)
 }

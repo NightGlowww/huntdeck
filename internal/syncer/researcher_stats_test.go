@@ -94,4 +94,20 @@ func TestSyncResearcherStats(t *testing.T) {
 	if run.Status != store.RunOK || run.Error != "" {
 		t.Fatalf("transient error should leave run OK: %+v", run)
 	}
+
+	fields, err := e.store.Settings(t.Context(), "standing.fake.")
+	if err != nil || fields["standing.fake.failed_at"] == "" {
+		t.Fatal("standing failure was not recorded")
+	}
+	for _, v := range fields {
+		if v == f.err.Error() {
+			t.Fatal("stored a private provider message")
+		}
+	}
+	f.err = nil
+	_ = pollWith(ModeFull)
+	fields, err = e.store.Settings(t.Context(), "standing.fake.")
+	if err != nil || fields["standing.fake.failed_at"] != "" {
+		t.Fatal("recovered standing was still marked failed")
+	}
 }

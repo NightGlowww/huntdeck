@@ -167,7 +167,9 @@ func (o *openAPI) docOp(method, path string, op *oaOp, base, platform, handle st
 	for _, p := range op.Parameters {
 		paramDesc := p.Description
 		if zh {
-			if tr, ok := o.zh.Params[p.Name]; ok {
+			if tr, ok := o.zh.Params[op.OperationID+"."+p.Name]; ok {
+				paramDesc = tr
+			} else if tr, ok := o.zh.Params[p.Name]; ok {
 				paramDesc = tr
 			}
 		}

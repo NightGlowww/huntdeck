@@ -15,15 +15,16 @@ import (
 
 // signIn is one credential's line.
 type signIn struct {
-	Platform             string     // owning platform key, for website-login actions
-	NameKey              string     // a translation key: "API token", "Website login", "No login"
-	RecentSync           bool       // the listing finished successfully, but this credential is still unverified
-	State                string     // the chip's class: "ok", "failed", or "" not known yet
-	LabelKey             string     // the chip's text, as a translation key
-	Parts                []signPart // what's known, after the name
-	Problem              string     // optional redacted details
-	ProblemKey           string
-	ActionKey, ActionURL string
+	AcceptedAt, ExpiresAt *time.Time // live credential evidence for the private account API
+	Platform              string     // owning platform key, for website-login actions
+	NameKey               string     // a translation key: "API token", "Website login", "No login"
+	RecentSync            bool       // the listing finished successfully, but this credential is still unverified
+	State                 string     // the chip's class: "ok", "failed", or "" not known yet
+	LabelKey              string     // the chip's text, as a translation key
+	Parts                 []signPart // what's known, after the name
+	Problem               string     // optional redacted details
+	ProblemKey            string
+	ActionKey, ActionURL  string
 	// Watch links Settings' Browser tab, for website logins when VNC is
 	// on: to see a login, or finish one by hand.
 	Watch     string
@@ -169,6 +170,7 @@ func credentialLine(c platform.Credential, poll *time.Time) signIn {
 		line.State, line.LabelKey, line.Problem = "failed", "failed", c.Failure
 		line.Parts = []signPart{{TextKey: "failed", When: c.LastFail}}
 	case c.LastOK != nil:
+		line.AcceptedAt, line.ExpiresAt = c.LastOK, c.Expires
 		line.State, line.LabelKey, line.Parts = "ok", "ok", []signPart{{TextKey: "verified", When: c.LastOK}}
 		if c.SignedIn != nil {
 			line.Parts = append(line.Parts, signPart{TextKey: "signed in", When: c.SignedIn})
@@ -195,6 +197,10 @@ func websiteLine(ws platform.WebSession) signIn {
 		line.State, line.LabelKey, line.Problem = "failed", "rejected", ws.Failure
 		line.Parts = []signPart{{TextKey: "refused", When: ws.LastFailure}}
 	case ws.SignedIn:
+		line.AcceptedAt = ws.LastBrowserLogin
+		if ws.LastRenewal != nil && (line.AcceptedAt == nil || ws.LastRenewal.After(*line.AcceptedAt)) {
+			line.AcceptedAt = ws.LastRenewal
+		}
 		line.State, line.LabelKey = "ok", "ok"
 		line.Parts = []signPart{{TextKey: "signed in"}}
 	case ws.Failure != "":

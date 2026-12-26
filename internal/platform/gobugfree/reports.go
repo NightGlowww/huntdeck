@@ -90,8 +90,7 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 		return false, fmt.Errorf("gobugfree: payouts: %w", err)
 	}
 
-	seen := map[string]bool{}
-	seenFirst := map[string]bool{}
+	var pages platform.ReportPages
 	var allItems []reportItemJSON
 
 	for pageNo := 1; ; pageNo++ {
@@ -105,26 +104,12 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 			_ = c.saveReportItems(ctx, allItems, payouts, payoutsKnown, known, maxDetails, save)
 			return false, fmt.Errorf("gobugfree: reports page %d: %w", pageNo, err)
 		}
-		if len(page.Items) == 0 {
-			break
+		more, err := platform.CheckReportPage(&pages, page.Items, func(r reportItemJSON) string { return r.ID }, platform.ReportPageInfo{PerPage: reportPageSize})
+		if err != nil {
+			return false, errors.Join(fmt.Errorf("gobugfree: reports page %d: %w", pageNo, err), c.saveReportItems(ctx, allItems, payouts, payoutsKnown, known, maxDetails, save))
 		}
-		if firstID := strings.TrimSpace(page.Items[0].ID); firstID != "" {
-			if seenFirst[firstID] {
-				break
-			}
-			seenFirst[firstID] = true
-		}
-
-		for _, item := range page.Items {
-			id := strings.TrimSpace(item.ID)
-			if id == "" || seen[id] {
-				continue
-			}
-			seen[id] = true
-			allItems = append(allItems, item)
-		}
-
-		if len(page.Items) < reportPageSize {
+		allItems = append(allItems, page.Items...)
+		if !more {
 			break
 		}
 	}
@@ -168,10 +153,12 @@ func (c *Client) saveReportItems(ctx context.Context, items []reportItemJSON, pa
 	}
 	opt := platform.ReportSyncOptionsFrom(ctx)
 	details := 0
+	var listErr error
 	for _, item := range ordered {
 		id := strings.TrimSpace(item.ID)
 		r := c.convertReport(item, matched[id], payoutsKnown)
 		if r.SubmittedAt.IsZero() {
+			listErr = errors.New("gobugfree: invalid submitted report")
 			continue
 		}
 		if known[r.Key] != r.Marker && details < maxDetails {
@@ -192,7 +179,7 @@ func (c *Client) saveReportItems(ctx context.Context, items []reportItemJSON, pa
 			}
 		}
 	}
-	return flush()
+	return errors.Join(listErr, flush())
 }
 
 func matchPayouts(items []reportItemJSON, payouts []payoutEntry) map[string][]platform.ReportPayment {

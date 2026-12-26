@@ -24,19 +24,47 @@ func (s *Store) SaveResearcherStats(ctx context.Context, platformName string, rs
 	if err != nil {
 		return fmt.Errorf("save researcher stats %s: %w", platformName, err)
 	}
-	now := s.Now().UTC().Format(time.RFC3339)
-	_, err = s.db.W.ExecContext(ctx, `
+	return s.Write(ctx, func(tx *Tx) error {
+		_, err := tx.tx.ExecContext(ctx, `
 		INSERT INTO researcher_stats (platform, username, captured_at, data)
 		VALUES (?, ?, ?, ?)
 		ON CONFLICT(platform) DO UPDATE SET
 			username    = excluded.username,
 			captured_at = excluded.captured_at,
 			data        = excluded.data
-	`, platformName, rs.Username, now, string(raw))
+	`, platformName, rs.Username, tx.now, string(raw))
+		if err != nil {
+			return fmt.Errorf("save researcher stats %s: %w", platformName, err)
+		}
+		return tx.DeleteSetting(ctx, standingFailureKey(platformName))
+	})
+}
+
+func standingFailureKey(name string) string { return "standing." + name + ".failed_at" }
+
+// RecordStandingFailure preserves the previous snapshot and records only
+// the time. The next successful capture clears this marker atomically.
+func (s *Store) RecordStandingFailure(ctx context.Context, name string) error {
+	return s.Write(ctx, func(tx *Tx) error { return tx.PutSetting(ctx, standingFailureKey(name), tx.now) })
+}
+
+// StandingFailures returns outstanding failures for the requested platforms.
+func (s *Store) StandingFailures(ctx context.Context, names []string) (map[string]*time.Time, error) {
+	settings, err := s.Settings(ctx, "standing.")
 	if err != nil {
-		return fmt.Errorf("save researcher stats %s: %w", platformName, err)
+		return nil, err
 	}
-	return nil
+	out := map[string]*time.Time{}
+	for _, name := range names {
+		if v := settings[standingFailureKey(name)]; v != "" {
+			t, err := time.Parse(time.RFC3339Nano, v)
+			if err != nil {
+				return nil, fmt.Errorf("invalid standing failure timestamp for %s", name)
+			}
+			out[name] = &t
+		}
+	}
+	return out, nil
 }
 
 // ResearcherStats returns the stored researcher stats for platformName, or

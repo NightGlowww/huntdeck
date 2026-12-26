@@ -123,7 +123,13 @@ type activityJSON struct {
 func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxDetails int, save platform.ReportsSaver) (bool, error) {
 	var list []reportJSON
 	next := c.endpoint(fmt.Sprintf("/hackers/me/reports?page%%5Bsize%%5D=%d", pageSize))
+	visited := make(map[string]bool)
+	var pages platform.ReportPages
 	for pageNo := 1; next != ""; pageNo++ {
+		if visited[next] || pageNo > 10000 {
+			return false, errors.New("hackerone: invalid report pagination")
+		}
+		visited[next] = true
 		var p struct {
 			Data  []reportJSON `json:"data"`
 			Links struct {
@@ -132,6 +138,9 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 		}
 		if err := c.getJSON(ctx, next, &p); err != nil {
 			return false, fmt.Errorf("hackerone: list reports page %d: %w", pageNo, err)
+		}
+		if _, err := platform.CheckReportPage(&pages, p.Data, func(r reportJSON) string { return r.ID }, platform.ReportPageInfo{Next: p.Links.Next != ""}); err != nil {
+			return false, fmt.Errorf("hackerone: reports page %d: %w", pageNo, err)
 		}
 		list = append(list, p.Data...)
 		var err error
@@ -151,9 +160,11 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 	details := 0
 	var detailErr, origErr error
 	retryOrig := true
+	var listErr error
 	for _, rj := range list {
 		r := convertReport(rj)
 		if r.Key == "" || r.SubmittedAt.IsZero() {
+			listErr = errors.New("hackerone: invalid submitted report")
 			continue
 		}
 		if earnErr == nil {
@@ -202,7 +213,7 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 			return false, err
 		}
 	}
-	return true, errors.Join(detailErr, earnErr, origErr)
+	return listErr == nil, errors.Join(listErr, detailErr, earnErr, origErr)
 }
 
 // hackerOneStates maps a report's state to HuntDeck's. needs-more-info is
@@ -460,7 +471,12 @@ func (c *Client) reportEarnings(ctx context.Context) (map[string][]platform.Repo
 	}
 	out := map[string][]platform.ReportPayment{}
 	next := c.endpoint(fmt.Sprintf("/hackers/payments/earnings?page%%5Bsize%%5D=%d", pageSize))
+	visited := make(map[string]bool)
 	for pageNo := 1; next != ""; pageNo++ {
+		if visited[next] || pageNo > 10000 {
+			return nil, errors.New("hackerone: invalid earning pagination")
+		}
+		visited[next] = true
 		var p struct {
 			Data  []earningJSON `json:"data"`
 			Links struct {
@@ -469,6 +485,9 @@ func (c *Client) reportEarnings(ctx context.Context) (map[string][]platform.Repo
 		}
 		if err := c.getJSON(ctx, next, &p); err != nil {
 			return nil, fmt.Errorf("hackerone: earnings page %d: %w", pageNo, err)
+		}
+		if p.Data == nil || (len(p.Data) == 0 && p.Links.Next != "") {
+			return nil, errors.New("hackerone: incomplete earnings page")
 		}
 		for _, e := range p.Data {
 			at := parseTime(e.Attributes.CreatedAt)

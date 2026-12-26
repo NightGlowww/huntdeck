@@ -151,35 +151,48 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 		return false, fmt.Errorf("bugcrowd: reports: %w", err)
 	}
 	var list []bcSubmissionJSON
-	total := -1
-	for page := 1; page <= maxPages && (total < 0 || len(list) < total); page++ {
+	var pages platform.ReportPages
+	var listErr error
+	for page := 1; ; page++ {
+		if page > maxPages {
+			listErr = fmt.Errorf("bugcrowd: reports exceeded %d pages", maxPages)
+			break
+		}
 		var p struct {
 			Submissions []bcSubmissionJSON `json:"submissions"`
 			Meta        struct {
-				TotalHits int `json:"totalHits"`
+				TotalHits *int `json:"totalHits"`
 			} `json:"meta"`
 		}
 		u := fmt.Sprintf("%s/submissions.json?sort%%5B%%5D=submitted-desc&draft%%5B%%5D=false&offset%%5B%%5D=%d", c.base, len(list))
 		if err := c.getJSON(ctx, u, &p); err != nil {
 			return false, fmt.Errorf("bugcrowd: list reports page %d: %w", page, err)
 		}
-		total = p.Meta.TotalHits
-		if len(p.Submissions) == 0 {
+		if p.Meta.TotalHits == nil || *p.Meta.TotalHits < 0 {
+			listErr = errors.New("bugcrowd: missing report count")
 			break
 		}
-		if len(list) > 0 && p.Submissions[0].SubmissionURL == list[0].SubmissionURL {
-			return false, fmt.Errorf("bugcrowd: list reports page %d: the offset was ignored", page)
+		more, err := platform.CheckReportPage(&pages, p.Submissions, func(item bcSubmissionJSON) string { return item.SubmissionURL }, platform.ReportPageInfo{Total: *p.Meta.TotalHits})
+		if err != nil || (*p.Meta.TotalHits == 0 && len(p.Submissions) > 0) {
+			listErr = fmt.Errorf("bugcrowd: inconsistent report listing on page %d", page)
+			break
 		}
 		list = append(list, p.Submissions...)
+		if !more {
+			break
+		}
 	}
-	complete := total >= 0 && len(list) >= total
 	var batch []platform.Report
 	details := 0
 	var detailErr error
 	vrt := &vrtReader{read: c.readVRT}
 	for _, s := range list {
 		r := convertBCSubmission(s)
-		if r.Key == "" || r.SubmittedAt.IsZero() || s.Draft {
+		if s.Draft {
+			continue
+		}
+		if r.Key == "" || r.SubmittedAt.IsZero() {
+			listErr = errors.New("bugcrowd: invalid submitted report")
 			continue
 		}
 		if known[r.Key] != r.Marker && details < maxDetails && detailErr == nil {
@@ -204,10 +217,7 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 			return false, err
 		}
 	}
-	if !complete {
-		return false, errors.Join(detailErr, vrt.err, fmt.Errorf("bugcrowd: listed %d of %d reports", len(list), total))
-	}
-	return true, errors.Join(detailErr, vrt.err)
+	return listErr == nil, errors.Join(listErr, detailErr, vrt.err)
 }
 
 var bcSubmissionPath = regexp.MustCompile(`/submissions/([0-9a-fA-F-]{8,})/?$`)

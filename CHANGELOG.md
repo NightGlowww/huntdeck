@@ -35,6 +35,18 @@ start) stay compatible within a major version.
 - **Sign-in (SEC-452)** lets you show and hide the access password using
   the eye button. The field starts masked.
 
+## [2.14.5] - 2026-12-27
+
+### Fixed
+
+- **Personal data sync (SEC-459)** detects incomplete report lists and preserves
+  historical rows. Intigriti follows short payout pages. Inspectiv keeps previous
+  payment data when transaction history is incomplete.
+- The private `/api/v1/accounts` endpoint and `huntdeck_accounts` report sign-in
+  status, per-mode sync results, report coverage and saved standing. Report
+  analytics can filter by platform. 1Password verification can check a single
+  platform without reading other bindings.
+
 ## [2.14.4] - 2026-12-27
 
 ### Fixed
@@ -1237,7 +1249,8 @@ The first public release.
   (`HUNTDECK_SEED_URL=off` to start empty).
 
 [Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.15.0...HEAD
-[2.15.0]: https://github.com/NightGlowww/huntdeck/compare/v2.14.4...v2.15.0
+[2.15.0]: https://github.com/NightGlowww/huntdeck/compare/v2.14.5...v2.15.0
+[2.14.5]: https://github.com/NightGlowww/huntdeck/compare/v2.14.4...v2.14.5
 [2.12.0]: https://github.com/NightGlowww/huntdeck/compare/v2.11.0...v2.12.0
 [2.11.0]: https://github.com/NightGlowww/huntdeck/compare/v2.10.3...v2.11.0
 [2.10.3]: https://github.com/NightGlowww/huntdeck/compare/v2.10.2...v2.10.3

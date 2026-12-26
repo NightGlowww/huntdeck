@@ -130,7 +130,9 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 	}
 
 	opt := platform.ReportSyncOptionsFrom(ctx)
+	var listErr error
 	details := 0
+	var pages platform.ReportPages
 	for pageNo := 1; ; pageNo++ {
 		if pageNo > maxPages {
 			_ = flush()
@@ -143,10 +145,15 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 			return false, fmt.Errorf("issuehunt: reports page %d: %w", pageNo, err)
 		}
 
+		perPage := page.PerPage
+		if perPage <= 0 {
+			perPage = reportsPageSize
+		}
+		more, err := platform.CheckReportPage(&pages, page.Data, func(r reportJSON) string { return r.ID }, platform.ReportPageInfo{Total: page.Total, PerPage: perPage})
+		if err != nil || (page.Page > 0 && page.Page != pageNo) {
+			return false, errors.Join(fmt.Errorf("issuehunt: incomplete reports page %d", pageNo), err, flush())
+		}
 		for _, item := range page.Data {
-			if strings.TrimSpace(item.ID) == "" {
-				continue
-			}
 			payments := paymentsByReport[item.ID]
 			actAt := lastActByReport[item.ID]
 			itemPaymentsKnown := activitiesOK
@@ -161,6 +168,10 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 				}
 			}
 			r := c.convertReport(item, payments, actAt, itemPaymentsKnown)
+			if r.Key == "" || r.SubmittedAt.IsZero() {
+				listErr = errors.New("issuehunt: invalid submitted report")
+				continue
+			}
 			if known[r.Key] != r.Marker {
 				needMsgs := item.Messages == nil || item.Messages.Count > 0
 				if !needMsgs && !opt.IncludeBody {
@@ -205,18 +216,7 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 			}
 		}
 
-		if len(page.Data) == 0 {
-			break
-		}
-		perPage := page.PerPage
-		if perPage <= 0 {
-			perPage = reportsPageSize
-		}
-		if page.Total > 0 {
-			if (pageNo-1)*perPage+len(page.Data) >= page.Total {
-				break
-			}
-		} else if len(page.Data) < perPage {
+		if !more {
 			break
 		}
 	}
@@ -224,7 +224,7 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 	if err := flush(); err != nil {
 		return false, err
 	}
-	return true, nil
+	return listErr == nil, listErr
 }
 
 func (c *Client) fetchRewardActivities(ctx context.Context, userID string) (
@@ -235,7 +235,7 @@ func (c *Client) fetchRewardActivities(ctx context.Context, userID string) (
 ) {
 	payments = map[string][]platform.ReportPayment{}
 	lastAt = map[string]time.Time{}
-
+	var pages platform.ReportPages
 	for pageNo := 1; ; pageNo++ {
 		if pageNo > maxPages {
 			return payments, lastAt, false, fmt.Errorf("activities exceeded %d pages", maxPages)
@@ -251,6 +251,14 @@ func (c *Client) fetchRewardActivities(ctx context.Context, userID string) (
 			return payments, lastAt, false, err
 		}
 
+		perPage := page.PerPage
+		if perPage <= 0 {
+			perPage = activitiesPageSize
+		}
+		more, err := platform.CheckReportPage(&pages, page.Data, nil, platform.ReportPageInfo{Total: page.Total, PerPage: perPage})
+		if err != nil || (page.Page > 0 && page.Page != pageNo) {
+			return payments, lastAt, false, errors.Join(fmt.Errorf("issuehunt: incomplete activities page %d", pageNo), err)
+		}
 		for idx, act := range page.Data {
 			rid := extractActivityReportID(act)
 			if rid == "" {
@@ -289,18 +297,7 @@ func (c *Client) fetchRewardActivities(ctx context.Context, userID string) (
 			})
 		}
 
-		if len(page.Data) == 0 {
-			break
-		}
-		perPage := page.PerPage
-		if perPage <= 0 {
-			perPage = activitiesPageSize
-		}
-		if page.Total > 0 {
-			if (pageNo-1)*perPage+len(page.Data) >= page.Total {
-				break
-			}
-		} else if len(page.Data) < perPage {
+		if !more {
 			break
 		}
 	}

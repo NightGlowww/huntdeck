@@ -1,5 +1,5 @@
 {
-  "info": "HuntDeck 的全部数据，以 JSON 或纯文本提供。无需登录，也没有令牌：HuntDeck 只应从你自己的机器或私有网络访问。列表分页返回（limit 与 offset），并给出 total；错误为带 error 说明的 JSON。",
+  "info": "HuntDeck 提供 JSON 和纯文本接口，供本机或私有网络访问。启用访问保护后需使用会话 Cookie 或 API 令牌。分页列表接受 limit 和 offset 并返回总数。",
   "tags": {
     "Hunt board": {
       "name": "总览",
@@ -133,7 +133,11 @@
     },
     "status": {
       "summary": "状态",
-      "description": "HuntDeck 的版本、各平台的存量，以及每个平台最近一次轮询。"
+      "description": "查看版本、项目数量和每个平台各类同步的最近结果。warning 表示主同步成功但部分附加读取有异常。登录和个人数据状态见账号接口。"
+    },
+    "accounts": {
+      "summary": "账号与同步状态",
+      "description": "按登录方式和同步类型查看九个平台的连接状态、个人报告数量、读取结果和最近一次个人统计。仅读取本地记录，不登录、不访问平台或保险库。公开展示实例不可用。"
     },
     "onePasswordStatus": {
       "summary": "1Password 状态",
@@ -141,11 +145,11 @@
     },
     "onePasswordVerify": {
       "summary": "验证 1Password 绑定",
-      "description": "批量解析并校验当前保存在 app_settings 与 notify_channels 中的全部 op:// 引用，返回每条引用的通过/失败状态及脱敏错误。绝不返回密钥值或原始 op:// 引用。"
+      "description": "验证会消耗 1Password 额度。指定平台时只读取该平台的绑定。省略平台时验证全部设置和通知通道的绑定。返回结果已脱敏。"
     },
     "poll": {
       "summary": "开始轮询",
-      "description": "立即在后台轮询某个平台；结果可在状态接口查看。快速轮询读取项目列表与有变化的项目；全量轮询读取每个项目；reports 仅读取你自己的报告（先读取列表，再重新拉取有变化的详情），与「报告」页面的「全部更新」相同。"
+      "description": "在后台启动指定的同步，支持快速、全量、已配置的网页同步或仅个人报告。按同步类型在状态接口查看结果。"
     },
     "openapi": {
       "summary": "OpenAPI 描述",
@@ -258,7 +262,12 @@
     "watch": "仅这些项目，格式 platform/handle，逗号分隔（最多 200 个）：浏览器中保存的关注列表。",
     "weakness": "仅该弱点（CWE 名称）。",
     "wild": "1：范围内含通配符。",
-    "year": "仅保留这些年份提交的报告（逗号分隔）。"
+    "year": "仅保留这些年份提交的报告（逗号分隔）。",
+    "accounts.platform": "仅查询这个平台，留空时查询全部平台。",
+    "onePasswordVerify.platform": "仅验证这个平台，留空时验证全部绑定。",
+    "listMyReports.program": "HuntDeck 项目 ID，须为正整数。",
+    "reportsAnalytics.platform": "仅统计指定平台的报告。",
+    "poll.mode": "quick 快速同步（默认）、full 全量同步、web 网页同步或 reports 个人报告。"
   },
   "bodies": {
     "checkHosts": "每行一个主机、IP 或 URL。"

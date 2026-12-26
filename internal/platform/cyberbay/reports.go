@@ -135,7 +135,7 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 	}
 
 	var allItems []reportItemJSON
-	seen := map[string]bool{}
+	var pages platform.ReportPages
 	offset := 0
 	var listErr error
 
@@ -151,8 +151,9 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 			break
 		}
 		rawItems := firstNonEmptyRawSlice(page.Hits, page.Reports, page.Items, page.Data)
-		if len(rawItems) == 0 {
-			break
+		var decoded []reportItemJSON
+		if page.Hits != nil || page.Reports != nil || page.Items != nil || page.Data != nil {
+			decoded = make([]reportItemJSON, 0, len(rawItems))
 		}
 		for i, raw := range rawItems {
 			var it reportItemJSON
@@ -160,12 +161,7 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 				listErr = fmt.Errorf("cyberbay: decode report at offset %d index %d: %w", offset, i, err)
 				break
 			}
-			id := strings.TrimSpace(firstNonEmpty(it.ReportID, it.ID))
-			if id == "" || seen[id] {
-				continue
-			}
-			seen[id] = true
-			allItems = append(allItems, it)
+			decoded = append(decoded, it)
 		}
 		if listErr != nil {
 			break
@@ -175,11 +171,17 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 		if total == 0 && page.Pagination != nil {
 			total = page.Pagination.Total.Int()
 		}
-		if total > 0 {
-			if offset >= total {
-				break
-			}
-		} else if len(rawItems) < pageLimit {
+		size := page.Limit.Int()
+		if size <= 0 {
+			size = pageLimit
+		}
+		more, err := platform.CheckReportPage(&pages, decoded, func(it reportItemJSON) string { return firstNonEmpty(it.ReportID, it.ID) }, platform.ReportPageInfo{Total: total, PerPage: size})
+		if err != nil {
+			listErr = fmt.Errorf("cyberbay: reports page %d: %w", pageNo, err)
+			break
+		}
+		allItems = append(allItems, decoded...)
+		if !more {
 			break
 		}
 	}
@@ -230,10 +232,12 @@ func (c *Client) saveReportItems(ctx context.Context, items []reportItemJSON, tx
 		return nil
 	}
 
+	var listErr error
 	for _, item := range ordered {
 		id := strings.TrimSpace(firstNonEmpty(item.ReportID, item.ID))
 		r := c.convertReport(item, txByReport[id], paymentsKnown)
 		if r.SubmittedAt.IsZero() {
+			listErr = errors.New("cyberbay: invalid submitted report")
 			continue
 		}
 
@@ -281,7 +285,7 @@ func (c *Client) saveReportItems(ctx context.Context, items []reportItemJSON, tx
 		}
 	}
 
-	return flush()
+	return errors.Join(listErr, flush())
 }
 
 func (c *Client) fetchPaymentTransactions(ctx context.Context) (map[string][]platform.ReportPayment, bool, error) {
