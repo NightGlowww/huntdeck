@@ -163,6 +163,11 @@ func (c *Client) browserLogin(ctx context.Context) error {
 				// Authenticator, or "Bugcrowd Legacy OTP" from before Okta.
 				// A row is the Select button's nearest container that
 				// names the method.
+				// The widget animates its rows. Activate the actual control, not
+				// the coordinates of a row that can still be moving.
+				if err := p.Settle(ctx, 600*time.Millisecond); err != nil {
+					return err
+				}
 				var ok bool
 				err := p.Eval(ctx, `(() => {
 					const rowOf = b => {
@@ -172,7 +177,9 @@ func (c *Client) browserLogin(ctx context.Context) error {
 						}
 						return r || b;
 					};
-					const picks = `+bcPicks+`;
+					const picks = `+bcPicks+`
+						.map(e => e.matches('a,button') ? e : e.querySelector('a,button'))
+						.filter(e => e && !e.disabled && e.getAttribute('aria-disabled') !== 'true' && getComputedStyle(e).visibility === 'visible' && e.getClientRects().length);
 					const method = b => {
 						const key = b.closest('[data-se=google_otp], [data-se=custom_otp]');
 						if (key) return key.dataset.se;
@@ -182,9 +189,8 @@ func (c *Client) browserLogin(ctx context.Context) error {
 						return /bugcrowd legacy otp/i.test(t) ? 'custom_otp' : '';
 					};
 					const b = picks.find(b => method(b) === 'google_otp') || picks.find(b => method(b) === 'custom_otp');
-					for (const old of document.querySelectorAll('[data-huntdeck=pick]')) old.removeAttribute('data-huntdeck');
-					if (!b) return false;
-					b.setAttribute('data-huntdeck', 'pick');
+					if (!b || location.origin !== `+jsString(c.okta.Scheme+"://"+c.okta.Host)+`) return false;
+					b.click();
 					return true;
 				})()`, &ok)
 				if err != nil {
@@ -193,7 +199,7 @@ func (c *Client) browserLogin(ctx context.Context) error {
 				if !ok {
 					return &weblogin.Rejection{Who: who, Msg: noAppOption}
 				}
-				return p.Click(ctx, `[data-huntdeck=pick]`)
+				return nil
 			}},
 			"unsupported": {Do: func(context.Context, weblogin.Page) error {
 				return &weblogin.Rejection{Who: who, Msg: noAppOption}

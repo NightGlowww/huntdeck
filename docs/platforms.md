@@ -121,8 +121,8 @@ What HuntDeck reads from each platform, and how.
   introductions, start dates, and reward tables.
 - **CyberBay** uses the API behind `community.cyberbay.tech`
   (`api.cyberbay.tech`, `/userservice/*`, `/bountyservice/*`, and
-  `/rewardservice/*`). Authenticate with your email or `+<country>-<phone>` and
-  password (`CB_EMAIL`, `CB_PASSWORD`, optional `CB_TOTP_SECRET` — via direct
+  `/rewardservice/*`). Authenticate with your email or an international phone number
+  (country code separated by a space or hyphen) and password (`CB_EMAIL`, `CB_PASSWORD`, optional `CB_TOTP_SECRET` — via direct
   sign-in or the login browser; open Settings › Browser to solve any reCAPTCHA
   live), or paste `CB_TOKEN` (`accessToken` or `Cookie` header from your
   browser). Pending invitations and program rules/terms can be accepted from

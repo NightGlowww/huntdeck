@@ -45,7 +45,8 @@ func TestBrowserLoginPrefersGoogleOTP(t *testing.T) {
 					<div class="authenticator-row">Security Key or Biometric Authenticator <a href="/wrong">Select</a></div>
 					<div class="authenticator-row">Bugcrowd Legacy OTP <a href="/wrong">Select</a></div>
 					<div class="authenticator-row"><h3>Google Authenticator</h3>
-						<div data-se="google_otp"><a href="#" onclick="choices.hidden=true; google.hidden=false; return false">Select</a></div>
+						<div data-se="google_otp" style="display:inline-block;position:relative"><a href="#" onclick="choices.hidden=true; google.hidden=false; return false">Select</a>
+							<span style="position:absolute;inset:0" aria-hidden="true"></span></div>
 					</div>
 				</section>
 				<input name="credentials.passcode" type="password" hidden>

@@ -8,6 +8,17 @@ start) stay compatible within a major version.
 
 ## [Unreleased]
 
+## [2.14.2] - 2026-12-26
+
+### Fixed
+
+- **Platform sign-in (SEC-453)** activates the Google Authenticator control
+  on the Bugcrowd method picker, recognizes the masked HackerOne authenticator
+  field next to a security key option and accepts CyberBay phone numbers
+  with an explicit country code and space-separated digits.
+
+## [2.14.1] - 2026-12-26
+
 ### Added
 
 - **1Password platform logins (SEC-451)** match accounts in one vault and

@@ -127,6 +127,10 @@ credentials separate.
 | Intigriti | `IT_TOKEN`, plus optional website login and authenticator |
 | IssueHunt | `IH_API_KEY` |
 
+For CyberBay, a phone login can use `+<country>-<number>` or the
+space-grouped international format used by 1Password. Include the country
+code and a separator before the national number.
+
 HuntDeck reuses valid sessions. At a new sign-in, each bound website password
 and authenticator code is read on demand. Rotate them in the same item and
 keep its field IDs. A failed lookup stops that sign-in without submitting a

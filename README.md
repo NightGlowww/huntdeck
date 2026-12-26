@@ -178,7 +178,7 @@ scope tracker, on this machine with Docker Compose, then check it works.
 | IssueHunt | User API key from Preferences › API, or public-program mode | Official REST API (`api.issuehunt.io`) |
 | GObugfree | Email, password and authenticator secret, `GBF_TOKEN`, or public-program mode | The API (`app.gobugfree.com`) and Keycloak OAuth / login browser |
 | Inspectiv | Email and password, or `INS_TOKEN` (40-hex DRF token) | The researcher DRF API (`api.bounty.inspectiv.com`), signed in via browser/VNC or token |
-| CyberBay | Email or `+<country>-<phone>`, password, and optional authenticator secret, or `CB_TOKEN` (`accessToken` or `Cookie`) | The API (`api.cyberbay.tech`) and login browser (`community.cyberbay.tech`) |
+| CyberBay | Email or an international phone number (country code separated by a space or hyphen), password, and optional authenticator secret, or `CB_TOKEN` (`accessToken` or `Cookie`) | The API (`api.cyberbay.tech`) and login browser (`community.cyberbay.tech`) |
 | Anything else | A script of yours that writes a JSON document | [Custom sources](docs/custom-sources.md) |
 
 Your own reports (Reports, Analytics) come with the HackerOne token, the
