@@ -1101,6 +1101,7 @@ mount((root, signal) => {
 (() => {
   if (!document.querySelector("[data-poll-watch], [data-reload-hint]")) return;
   let baseline = null;
+  let completions = null;
   const newest = (d) => {
     let t = 0;
     for (const p of d.last_polls || []) {
@@ -1122,6 +1123,21 @@ mount((root, signal) => {
       }
       window.hdConn?.ok();
       const d = await res.json();
+      // Reuse the visible page's status request. Keep each mode separate:
+      // two platforms can finish in the same second, or between checks.
+      if (pill?.isConnected && document.querySelector(".account-status")) {
+        const seen = completions || new Map();
+        let changed = false;
+        for (const p of d.last_polls || []) {
+          if (!p.finished_at) continue;
+          const key = p.platform + "/" + p.mode;
+          const value = p.started_at + "/" + p.finished_at + "/" + p.status;
+          if (seen.get(key) !== value) changed = true;
+          seen.set(key, value);
+        }
+        if (completions && changed) document.dispatchEvent(new Event("huntdeck:poll-finished"));
+        completions = seen;
+      }
       if (pill) {
         const running = (d.last_polls || []).some((p) => p.started_at && !p.finished_at);
         pill.hidden = !running;
@@ -1142,7 +1158,7 @@ mount((root, signal) => {
       if (pill) window.hdConn?.fail();
     }
   };
-  mount(() => check());
+  mount(() => { completions = null; check(); });
   setInterval(() => { if (!document.hidden) check(); }, document.querySelector("[data-poll-watch]") ? 15000 : 30000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
 })();
@@ -1536,6 +1552,40 @@ mount((root) => {
   }
 })();
 
+// Both normal polls and explicit sign-ins use the same server-rendered
+// status. Keep the editable form, selection and unsaved draft in place.
+function syncAccountStatus(root, page, signedInPlatform = "") {
+  const summary = root.querySelector(".account-status");
+  const nextSummary = page.querySelector(".account-status");
+  if (summary && nextSummary && summary.innerHTML !== nextSummary.innerHTML) {
+    summary.replaceChildren(...nextSummary.children);
+  }
+  for (const card of root.querySelectorAll(".acct[data-config-state]")) {
+    const key = card.id.slice("acct-".length);
+    // An immediate sign-in owns its progress until its own watcher finishes.
+    if (key !== signedInPlatform && card.querySelector("[data-browser-signin] .is-busy")) continue;
+    const next = page.getElementById(card.id);
+    const badge = next?.querySelector("[data-connection-state]");
+    if (!badge) continue;
+    card.dataset.configState = next.dataset.configState;
+    const rail = root.querySelector('[data-rail-state="' + CSS.escape(key) + '"]');
+    for (const label of [card.querySelector("[data-connection-state]"), rail]) {
+      if (!label) continue;
+      label.className = badge.className;
+      label.textContent = badge.textContent;
+      if (badge.dataset.verifying) label.dataset.verifying = badge.dataset.verifying;
+      else delete label.dataset.verifying;
+    }
+    if (rail) rail.title = badge.textContent;
+    const detail = card.querySelector("[data-config-signin]");
+    const fresh = next.querySelector("[data-config-signin]");
+    if (detail && fresh) {
+      detail.hidden = fresh.hidden;
+      if (detail.innerHTML !== fresh.innerHTML) detail.replaceChildren(...fresh.childNodes);
+    }
+  }
+}
+
 // Immediate website sign-in ("Sign in now") across Accounts, Polling, and
 // Browser tabs: stays on the current tab, animates progress in place, and
 // refreshes only that platform's status badges/rows once sign-in finishes.
@@ -1568,7 +1618,7 @@ mount((root, signal) => {
     if (railBadge) {
       railBadge.className = "chip running";
       delete railBadge.dataset.verifying;
-      if (busyLabel) railBadge.textContent = busyLabel;
+      if (busyLabel) railBadge.title = railBadge.textContent = busyLabel;
     }
   };
 
@@ -1604,34 +1654,9 @@ mount((root, signal) => {
       const doc = new DOMParser().parseFromString(html, "text/html");
       const esc = CSS.escape(platform);
 
-      // Accounts card & rail
-      const nextCard = doc.getElementById(`acct-${platform}`);
+      if (signal.aborted) return;
       const curCard = document.getElementById(`acct-${platform}`);
-      if (curCard && nextCard) {
-        curCard.dataset.configState = nextCard.dataset.configState;
-        const curBadge = curCard.querySelector("[data-connection-state]");
-        const nextBadge = nextCard.querySelector("[data-connection-state]");
-        if (curBadge && nextBadge) {
-          curBadge.className = nextBadge.className;
-          curBadge.textContent = nextBadge.textContent;
-          if (nextBadge.dataset.verifying) curBadge.dataset.verifying = nextBadge.dataset.verifying;
-          else delete curBadge.dataset.verifying;
-        }
-        const curSignIn = curCard.querySelector("[data-config-signin]");
-        const nextSignIn = nextCard.querySelector("[data-config-signin]");
-        if (curSignIn && nextSignIn) {
-          curSignIn.hidden = nextSignIn.hidden;
-          curSignIn.innerHTML = nextSignIn.innerHTML;
-        }
-      }
-      const curRail = root.querySelector(`[data-rail-state="${esc}"]`);
-      const nextRail = doc.querySelector(`[data-rail-state="${esc}"]`);
-      if (curRail && nextRail) {
-        curRail.className = nextRail.className;
-        curRail.textContent = nextRail.textContent;
-        if (nextRail.dataset.verifying) curRail.dataset.verifying = nextRail.dataset.verifying;
-        else delete curRail.dataset.verifying;
-      }
+      if (curCard) syncAccountStatus(root, doc, platform);
 
       // Polling table row & Browser tab item (Accounts [data-config-signin] was synced above)
       for (const curForm of root.querySelectorAll(`form[data-browser-signin][data-platform="${esc}"]`)) {

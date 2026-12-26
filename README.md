@@ -109,7 +109,9 @@ including on Apple Silicon and ARM servers. No `.env` file is required.
    or choose a connection method under Settings › Accounts. See
    [Platforms](#platforms). HuntDeck signs in,
    imports everything within a few minutes and keeps it fresh from then on.
-   Settings › Polling shows whether each credential was accepted.
+   Settings › Accounts updates connection badges as syncs finish. After a
+   restart, **Last sync OK** shows the previous result until the platform
+   checks the connection again. Settings › Polling lists each credential.
 3. **Optional:** add a Discord, Telegram, Bark (iOS) or ServerChan (WeChat)
    channel in Settings › Notifications.
 

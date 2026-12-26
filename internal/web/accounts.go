@@ -231,6 +231,9 @@ func (s *server) accountsTab(ctx context.Context, rows []platformRow, tab string
 		}
 		g.Disconnectable = g.Configured && (g.Platform || key == config.GroupHuntMail || key == config.GroupOnePassword || key == config.GroupPojia || key == config.GroupScan || key == config.GroupJev)
 		g.connectionState(d.Restart != nil)
+		if key == config.GroupOnePassword && g.StateKey == "Saved" {
+			g.State, g.StateKey = s.onePasswordReadiness()
+		}
 		if g.State == "failed" {
 			d.Attention++
 		}

@@ -261,6 +261,9 @@ func (g *accountGroup) connectionState(pending bool) {
 		}
 	}
 	for _, line := range g.SignIn {
+		if g.Platform && line.RecentSync {
+			g.StateKey = "Last sync OK"
+		}
 		if line.NameKey == "No login" && line.LabelKey == "public" {
 			g.StateKey = "Public access"
 			return

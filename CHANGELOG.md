@@ -8,6 +8,15 @@ start) stay compatible within a major version.
 
 ## [Unreleased]
 
+## [2.14.4] - 2026-12-27
+
+### Fixed
+
+- **Account status (SEC-455)** updates the sidebar, details and counts after
+  a sync without replacing drafts. A recent successful sync remains visible
+  after a restart while fresh verification is pending. The Accounts page and
+  1Password hub now share the same readiness check.
+
 ## [2.14.3] - 2026-12-27
 
 ### Changed
