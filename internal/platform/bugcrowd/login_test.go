@@ -139,8 +139,8 @@ func TestUnescapeJS(t *testing.T) {
 func TestTOTPCodeIsNotReused(t *testing.T) {
 	var slept time.Duration
 	now := testNow
-	c := &Client{totpSecret: testSecret, now: func() time.Time { return now },
-		sleep: func(_ context.Context, d time.Duration) error { slept += d; now = now.Add(d); return nil }}
+	c := &Client{account: &weblogin.Account{TOTPSecret: testSecret, Now: func() time.Time { return now },
+		Sleep: func(_ context.Context, d time.Duration) error { slept += d; now = now.Add(d); return nil }}}
 	a, err := c.totpCode(context.Background())
 	if err != nil {
 		t.Fatal(err)

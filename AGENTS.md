@@ -208,6 +208,12 @@ itself was green for a day of changes.
   defaults. Migration preserves effective settings and existing login sessions.
 - Notification connection settings use the same key and bind ciphertext to channel
   ID and type. A broken channel is unavailable, not an empty working connection.
+- Platform sign-ins share `weblogin.Account` and `Sources`. Fetch bound
+  passwords at sign-in and live OTPs at the challenge. Never use a startup
+  code, TTL cache or local fallback for a failed binding. Bulk login binding
+  verifies whole accounts from a single vault before saving. Bugcrowd prefers
+  Google Authenticator and supports Bugcrowd Legacy OTP. Test both the
+  browser and IDX paths with local fixtures and a fake provider.
 - Operational readers use `db.OpenReadOnly` / `loadReadOnlyConfig`, never `openApp`
   with its migration, seed and poll-repair side effects. `huntdeck session` writes
   an exclusive private cookie file; scripts do not print credentials or source `.env`.

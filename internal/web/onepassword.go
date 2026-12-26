@@ -425,7 +425,7 @@ func (s *server) onePasswordItemFields(w http.ResponseWriter, r *http.Request) {
 			SectionTitle: f.SectionTitle,
 		}
 		if f.ID != "" {
-			view.OpRef = onepassword.BuildReference(vaultID, itemID, f.ID)
+			view.OpRef = onepassword.BindingReference(vaultID, itemID, groupName, f)
 		}
 		fields = append(fields, view)
 	}

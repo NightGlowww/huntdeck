@@ -11,7 +11,7 @@
 | Stats | `/stats` | which platforms pay, how fast, and how crowded they are |
 | Invites | `/invites` | private programs you have been invited to |
 | Methodology | `/methodology` | how HuntScore and HuntQueue are computed, and what they are not |
-| 1Password | `/1password` | 1Password Vaults, Environments, unified secret inventory, test credential sync, and Passkey extension status |
+| 1Password | `/1password` | [Connect platform logins](1password.md#connect-platform-logins) from one vault, review bindings, manage Environments, sync test credentials and check the Passkey extension |
 | Settings | `/settings` | platforms and intervals, accounts, the login browser, theme |
 | Notifications | `/settings/notifications` | where changes are sent, and what was sent |
 | API | `/api` | every endpoint, with a filter box and a send button |

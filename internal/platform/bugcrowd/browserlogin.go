@@ -14,6 +14,8 @@ import (
 // who starts the website login's errors.
 const who = "bugcrowd: website login"
 
+const bcPasscode = `input[data-huntdeck-passcode="1"]`
+
 // WebHome is the page the login browser's Bugcrowd tab opens at.
 const WebHome = defaultBaseURL + "/dashboard"
 
@@ -25,24 +27,28 @@ const WebHome = defaultBaseURL + "/dashboard"
 // device, so later logins may skip steps; its cookies (bugcrowd.com, the
 // identity service and Okta) are kept in the jar, saved across restarts.
 func (c *Client) browserLogin(ctx context.Context) error {
-	f := weblogin.Flow{
-		Who:   who,
-		Start: c.base.String() + "/user/sign_in",
-		// "email", "emailpw" (email and password on one form), "password",
-		// "choose" (pick the authenticator), "switch" (a passkey asked for:
-		// verify with something else), "code"; "error:" and Okta's message.
-		Step: `(() => {
+	step := `(() => {
 			if (location.protocol === 'chrome-error:') return 'neterror';
-			const shown = e => !!e && e.getClientRects().length > 0;
-			const vis = s => shown(document.querySelector(s));
+			const shown = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility === 'visible';
+			const visible = s => [...document.querySelectorAll(s)].find(shown);
 			if (location.hostname === ` + jsString(c.base.Hostname()) + ` && !location.pathname.startsWith('/user/sign_in')) return 'in';
-			if (location.hostname !== ` + jsString(c.okta.Hostname()) + `) return '';
+			if (location.origin !== ` + jsString(c.okta.Scheme+"://"+c.okta.Host) + `) return '';
 			const err = [...document.querySelectorAll('.o-form-error-container .okta-form-infobox-error, .o-form-error-container [role=alert], .o-form-input-error')]
 				.filter(shown).map(e => e.innerText.trim()).filter(Boolean)[0];
 			const step = (() => {
-				if (vis('input[name=identifier]')) return vis('input[name="credentials.passcode"]') ? 'emailpw' : 'email';
-				if (vis('input[name="credentials.passcode"][type=password]')) return 'password';
-				if (vis('input[name="credentials.passcode"]')) return 'code';
+				const field = visible('input[name="credentials.passcode"], input[autocomplete="one-time-code"]');
+				for (const old of document.querySelectorAll('[data-huntdeck-passcode]')) old.removeAttribute('data-huntdeck-passcode');
+				if (field) field.setAttribute('data-huntdeck-passcode', '1');
+				if (visible('input[name=identifier]')) return field ? 'emailpw' : 'email';
+				if (field) {
+					const heading = [...document.querySelectorAll('h1, h2, h3, [role=heading], [data-se=o-form-head]')]
+						.filter(shown).map(e => e.innerText).join(' ');
+					if (/email|phone|sms|voice|okta verify|security key|biometric|passkey/i.test(heading)) {
+						return ` + bcSwitch + ` ? 'switch' : 'unsupported';
+					}
+					if (field.autocomplete === 'one-time-code' || /google\s+authenticator|bugcrowd legacy otp/i.test(heading)) return 'code';
+					return field.type === 'password' ? 'password' : 'code';
+				}
 				if (` + bcPicks + `.length) return 'choose';
 				if (` + bcSwitch + `) return 'switch';
 				if (` + bcCantVerify + `) return 'cant-verify';
@@ -51,7 +57,11 @@ func (c *Client) browserLogin(ctx context.Context) error {
 			// The passkey page's own failure ("The operation either timed
 			// out or was not allowed") is why it's switched away from.
 			return step && err && step !== 'switch' && step !== 'cant-verify' ? 'error:' + err : step;
-		})()`,
+		})()`
+	f := weblogin.Flow{
+		Who:      who,
+		Start:    c.base.String() + "/user/sign_in",
+		Step:     step,
 		StepWait: 90 * time.Second,
 		Timeout:  4 * time.Minute,
 		Sites:    []*url.URL{c.base, c.identity, c.okta},
@@ -73,23 +83,23 @@ func (c *Client) browserLogin(ctx context.Context) error {
 				if err := c.fillEmail(ctx, p); err != nil {
 					return err
 				}
-				if err := p.Fill(ctx, `input[name="credentials.passcode"]`, c.account.Password); err != nil {
+				if err := c.account.FillPassword(ctx, p, bcPasscode); err != nil {
 					return err
 				}
 				p.Remember(ctx)
 				_ = p.Eval(ctx, rejectBugcrowdWebAuthnJS, nil)
-				return c.clickBugcrowdSubmit(ctx, p, `input[name="credentials.passcode"]`)
+				return c.clickBugcrowdSubmit(ctx, p, bcPasscode)
 			}},
 			"password": {Sends: "the password", Do: func(ctx context.Context, p weblogin.Page) error {
 				if err := p.Settle(ctx, time.Second); err != nil {
 					return err
 				}
-				if err := p.Fill(ctx, `input[name="credentials.passcode"]`, c.account.Password); err != nil {
+				if err := c.account.FillPassword(ctx, p, bcPasscode); err != nil {
 					return err
 				}
 				p.Remember(ctx)
 				_ = p.Eval(ctx, rejectBugcrowdWebAuthnJS, nil)
-				return c.clickBugcrowdSubmit(ctx, p, `input[name="credentials.passcode"]`)
+				return c.clickBugcrowdSubmit(ctx, p, bcPasscode)
 			}},
 			// Okta asks for a passkey (security key or biometric) first
 			// where the account has one: Chrome can't give it, so another
@@ -125,7 +135,7 @@ func (c *Client) browserLogin(ctx context.Context) error {
 				}
 				readyExpr := `(() => {
 					if (location.hostname === ` + jsString(c.base.Hostname()) + ` && !location.pathname.startsWith('/user/sign_in')) return 'in';
-					if (document.querySelector('input[name="credentials.passcode"]')) return 'input';
+					if (document.querySelector('input[name="credentials.passcode"], input[autocomplete="one-time-code"]')) return 'input';
 					if (` + bcPicks + `.length) return 'choose';
 					if (` + bcSwitch + `) return 'switch';
 					return '';
@@ -162,10 +172,17 @@ func (c *Client) browserLogin(ctx context.Context) error {
 						}
 						return r || b;
 					};
-					const b = `+bcPicks+`.find(b => {
+					const picks = `+bcPicks+`;
+					const method = b => {
+						const key = b.closest('[data-se=google_otp], [data-se=custom_otp]');
+						if (key) return key.dataset.se;
 						const t = rowOf(b).innerText;
-						return /otp|authenticator|google/i.test(t) && !/okta verify|email|phone|sms|voice|security key|biometric|passkey/i.test(t);
-					});
+						if (/okta verify|email|phone|sms|voice|security key|biometric|passkey/i.test(t)) return '';
+						if (/google\s+authenticator/i.test(t)) return 'google_otp';
+						return /bugcrowd legacy otp/i.test(t) ? 'custom_otp' : '';
+					};
+					const b = picks.find(b => method(b) === 'google_otp') || picks.find(b => method(b) === 'custom_otp');
+					for (const old of document.querySelectorAll('[data-huntdeck=pick]')) old.removeAttribute('data-huntdeck');
 					if (!b) return false;
 					b.setAttribute('data-huntdeck', 'pick');
 					return true;
@@ -174,23 +191,31 @@ func (c *Client) browserLogin(ctx context.Context) error {
 					return err
 				}
 				if !ok {
-					return &weblogin.Rejection{Who: who, Msg: "Bugcrowd offered no authenticator-app option"}
+					return &weblogin.Rejection{Who: who, Msg: noAppOption}
 				}
 				return p.Click(ctx, `[data-huntdeck=pick]`)
 			}},
+			"unsupported": {Do: func(context.Context, weblogin.Page) error {
+				return &weblogin.Rejection{Who: who, Msg: noAppOption}
+			}},
 			"code": {Sends: "the 2FA code", Do: func(ctx context.Context, p weblogin.Page) error {
-				if c.account.TOTPSecret == "" {
-					return &weblogin.Rejection{Who: who, Msg: "Bugcrowd asked for an authenticator-app code; set BC_TOTP_SECRET"}
-				}
 				code, err := c.account.Code(ctx)
 				if err != nil {
 					return err
 				}
-				if err := p.Fill(ctx, `input[name="credentials.passcode"]`, code); err != nil {
+				// The user can change pages while a provider is answering.
+				var at string
+				if err := p.Eval(ctx, step, &at); err != nil {
+					return err
+				}
+				if at != "code" {
+					return errors.New("the authenticator page changed before code entry")
+				}
+				if err := p.Fill(ctx, bcPasscode, code); err != nil {
 					return err
 				}
 				p.Remember(ctx)
-				return c.clickBugcrowdSubmit(ctx, p, `input[name="credentials.passcode"]`)
+				return c.clickBugcrowdSubmit(ctx, p, bcPasscode)
 			}},
 		},
 	}
@@ -203,7 +228,7 @@ func (c *Client) fillEmail(ctx context.Context, p weblogin.Page) error {
 	if err := p.Settle(ctx, 2*time.Second); err != nil {
 		return err
 	}
-	if err := p.Fill(ctx, `input[name=identifier]`, c.account.Email); err != nil {
+	if err := p.Fill(ctx, `input[name=identifier]`, c.email); err != nil {
 		return err
 	}
 	p.Tick(ctx, `input[name=rememberMe]`)

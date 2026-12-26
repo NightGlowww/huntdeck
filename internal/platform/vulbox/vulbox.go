@@ -87,6 +87,8 @@ var (
 
 // Options configures a VulBox Client.
 type Options struct {
+	LoginSources weblogin.Sources // optional live password and code providers
+
 	BaseURL     string  // default "https://vapi.vulbox.com"
 	WebURL      string  // default "https://www.vulbox.com"
 	Account     string  // username / phone / email (from VB_ACCOUNT)
@@ -243,6 +245,7 @@ func New(opts Options) (*Client, error) {
 		c.logins = weblogin.NewHistory(opts.LoginState)
 		c.logins.Now = c.now
 		c.account = &weblogin.Account{
+			Sources:    opts.LoginSources,
 			Who:        who,
 			Email:      c.accountName,
 			Password:   opts.Password,

@@ -69,6 +69,8 @@ const onePasswordResolveTimeout = 15 * time.Second
 type opField struct {
 	str    *string
 	secret *config.Secret
+	// Leave a live OTP reference for clients that can fetch it at sign-in.
+	deferOTP bool
 }
 
 func (f opField) value() string {
@@ -345,7 +347,7 @@ func resolveOnePasswordConfig(ctx context.Context, client onepassword.Client, cf
 				{secret: &runtimeCfg.HackerOne.Token},
 				{str: &runtimeCfg.HackerOne.Email},
 				{secret: &runtimeCfg.HackerOne.Password},
-				{secret: &runtimeCfg.HackerOne.TOTPSecret},
+				{secret: &runtimeCfg.HackerOne.TOTPSecret, deferOTP: true},
 			},
 			clear: func() {
 				runtimeCfg.HackerOne.Username = ""
@@ -360,7 +362,7 @@ func resolveOnePasswordConfig(ctx context.Context, client onepassword.Client, cf
 			fields: []opField{
 				{str: &runtimeCfg.Bugcrowd.Email},
 				{secret: &runtimeCfg.Bugcrowd.Password},
-				{secret: &runtimeCfg.Bugcrowd.TOTPSecret},
+				{secret: &runtimeCfg.Bugcrowd.TOTPSecret, deferOTP: true},
 				{secret: &runtimeCfg.Bugcrowd.Session},
 			},
 			clear: func() {
@@ -377,7 +379,7 @@ func resolveOnePasswordConfig(ctx context.Context, client onepassword.Client, cf
 				{secret: &runtimeCfg.Intigriti.Token},
 				{str: &runtimeCfg.Intigriti.Email},
 				{secret: &runtimeCfg.Intigriti.Password},
-				{secret: &runtimeCfg.Intigriti.TOTPSecret},
+				{secret: &runtimeCfg.Intigriti.TOTPSecret, deferOTP: true},
 			},
 			clear: func() {
 				runtimeCfg.Intigriti.Token = ""
@@ -391,7 +393,7 @@ func resolveOnePasswordConfig(ctx context.Context, client onepassword.Client, cf
 			fields: []opField{
 				{str: &runtimeCfg.YesWeHack.Email},
 				{secret: &runtimeCfg.YesWeHack.Password},
-				{secret: &runtimeCfg.YesWeHack.TOTPSecret},
+				{secret: &runtimeCfg.YesWeHack.TOTPSecret, deferOTP: true},
 				{secret: &runtimeCfg.YesWeHack.Token},
 			},
 			clear: func() {
@@ -407,7 +409,7 @@ func resolveOnePasswordConfig(ctx context.Context, client onepassword.Client, cf
 			fields: []opField{
 				{str: &runtimeCfg.VulBox.Account},
 				{secret: &runtimeCfg.VulBox.Password},
-				{secret: &runtimeCfg.VulBox.TOTPSecret},
+				{secret: &runtimeCfg.VulBox.TOTPSecret, deferOTP: true},
 				{secret: &runtimeCfg.VulBox.Session},
 			},
 			clear: func() {
@@ -433,7 +435,7 @@ func resolveOnePasswordConfig(ctx context.Context, client onepassword.Client, cf
 			fields: []opField{
 				{str: &runtimeCfg.GObugfree.Email},
 				{secret: &runtimeCfg.GObugfree.Password},
-				{secret: &runtimeCfg.GObugfree.TOTPSecret},
+				{secret: &runtimeCfg.GObugfree.TOTPSecret, deferOTP: true},
 				{secret: &runtimeCfg.GObugfree.Token},
 			},
 			clear: func() {
@@ -462,7 +464,7 @@ func resolveOnePasswordConfig(ctx context.Context, client onepassword.Client, cf
 			fields: []opField{
 				{str: &runtimeCfg.CyberBay.Email},
 				{secret: &runtimeCfg.CyberBay.Password},
-				{secret: &runtimeCfg.CyberBay.TOTPSecret},
+				{secret: &runtimeCfg.CyberBay.TOTPSecret, deferOTP: true},
 				{secret: &runtimeCfg.CyberBay.Token},
 			},
 			clear: func() {
@@ -573,6 +575,10 @@ func resolveOnePasswordConfig(ctx context.Context, client onepassword.Client, cf
 		for _, f := range g.fields {
 			v := f.value()
 			if onepassword.IsReference(v) {
+				if f.deferOTP && client != nil && onepassword.IsOTPReference(v) {
+					f.set("") // loginSources owns the reference; no startup code or seed
+					continue
+				}
 				ref := strings.TrimSpace(v)
 				pendingByGroup[i] = append(pendingByGroup[i], pendingRef{field: f, ref: ref})
 				allRefs = append(allRefs, ref)
@@ -683,13 +689,14 @@ func prepareOnePasswordRuntime(ctx context.Context, cfg config.Config, log *slog
 
 // buildPlatforms returns every platform that has credentials configured.
 // Website logins run in host's tabs.
-func buildPlatforms(cfg config.Config, host *weblogin.Host) ([]configured, error) {
+func buildPlatforms(cfg config.Config, host *weblogin.Host, logins map[string]weblogin.Sources) ([]configured, error) {
 	var out []configured
 	if h := cfg.HackerOne; h.Enabled() {
 		o := hackerone.Options{
-			Username: h.Username,
-			Token:    h.Token.Reveal(),
-			HTTP:     httpclient.New(httpclient.Options{RatePerSecond: h.RatePerSecond, Burst: 2, Proxy: cfg.Proxy}),
+			LoginSources: logins[hackerone.Name],
+			Username:     h.Username,
+			Token:        h.Token.Reveal(),
+			HTTP:         httpclient.New(httpclient.Options{RatePerSecond: h.RatePerSecond, Burst: 2, Proxy: cfg.Proxy}),
 		}
 		if h.Email != "" {
 			// The website login keeps its session in this jar, saved in the
@@ -721,11 +728,12 @@ func buildPlatforms(cfg config.Config, host *weblogin.Host) ([]configured, error
 	}
 	if b := cfg.Bugcrowd; b.Enabled() {
 		o := bugcrowd.Options{
-			Session:    b.Session.Reveal(),
-			Email:      b.Email,
-			Password:   b.Password.Reveal(),
-			TOTPSecret: b.TOTPSecret.Reveal(),
-			HTTP:       httpclient.Options{RatePerSecond: b.RatePerSecond, Proxy: cfg.Proxy},
+			LoginSources: logins[bugcrowd.Name],
+			Session:      b.Session.Reveal(),
+			Email:        b.Email,
+			Password:     b.Password.Reveal(),
+			TOTPSecret:   b.TOTPSecret.Reveal(),
+			HTTP:         httpclient.Options{RatePerSecond: b.RatePerSecond, Proxy: cfg.Proxy},
 		}
 		if b.Email != "" {
 			// The login runs in the login browser; its session (bugcrowd.com,
@@ -771,7 +779,8 @@ func buildPlatforms(cfg config.Config, host *weblogin.Host) ([]configured, error
 			return nil, err
 		}
 		c, err := intigriti.New(intigriti.Options{
-			Token: it.Token.Reveal(),
+			LoginSources: logins[intigriti.Name],
+			Token:        it.Token.Reveal(),
 			HTTP: httpclient.New(httpclient.Options{RatePerSecond: it.RatePerSecond, Burst: 2, Proxy: cfg.Proxy, Jar: jar,
 				RedirectHosts: []string{"login.intigriti.com", "app.intigriti.com"}}),
 			Email: it.Email, Password: it.Password.Reveal(), TOTPSecret: it.TOTPSecret.Reveal(),
@@ -787,11 +796,12 @@ func buildPlatforms(cfg config.Config, host *weblogin.Host) ([]configured, error
 	}
 	if y := cfg.YesWeHack; y.Enabled() {
 		o := yeswehack.Options{
-			Email:      y.Email,
-			Password:   y.Password.Reveal(),
-			TOTPSecret: y.TOTPSecret.Reveal(),
-			Token:      y.Token.Reveal(),
-			HTTP:       httpclient.New(httpclient.Options{RatePerSecond: y.RatePerSecond, Burst: 2, Proxy: cfg.Proxy}),
+			LoginSources: logins[yeswehack.Name],
+			Email:        y.Email,
+			Password:     y.Password.Reveal(),
+			TOTPSecret:   y.TOTPSecret.Reveal(),
+			Token:        y.Token.Reveal(),
+			HTTP:         httpclient.New(httpclient.Options{RatePerSecond: y.RatePerSecond, Burst: 2, Proxy: cfg.Proxy}),
 		}
 		if y.Email != "" {
 			// The login runs in the login browser, and the web app's token is
@@ -822,16 +832,17 @@ func buildPlatforms(cfg config.Config, host *weblogin.Host) ([]configured, error
 	}
 	if vb := cfg.VulBox; vb.Enabled() {
 		o := vulbox.Options{
-			Account:     vb.Account,
-			Password:    vb.Password.Reveal(),
-			TOTPSecret:  vb.TOTPSecret.Reveal(),
-			Session:     vb.Session.Reveal(),
-			AutoJoin:    vb.AutoJoin,
-			PublicOnly:  vb.PublicOnly,
-			Rate:        vb.Rate,
-			Concurrency: vb.Concurrency,
-			ProxyURL:    proxyURL,
-			Log:         slog.Default(),
+			LoginSources: logins[vulbox.Name],
+			Account:      vb.Account,
+			Password:     vb.Password.Reveal(),
+			TOTPSecret:   vb.TOTPSecret.Reveal(),
+			Session:      vb.Session.Reveal(),
+			AutoJoin:     vb.AutoJoin,
+			PublicOnly:   vb.PublicOnly,
+			Rate:         vb.Rate,
+			Concurrency:  vb.Concurrency,
+			ProxyURL:     proxyURL,
+			Log:          slog.Default(),
 		}
 		if !vb.PublicOnly && vb.Account != "" {
 			// The login runs in the login browser; its cookies across the
@@ -870,15 +881,16 @@ func buildPlatforms(cfg config.Config, host *weblogin.Host) ([]configured, error
 	}
 	if gbf := cfg.GObugfree; gbf.Enabled() {
 		o := gobugfree.Options{
-			Email:       gbf.Email,
-			Password:    gbf.Password.Reveal(),
-			TOTPSecret:  gbf.TOTPSecret.Reveal(),
-			Token:       gbf.Token.Reveal(),
-			PublicOnly:  gbf.PublicOnly,
-			Rate:        gbf.Rate,
-			Concurrency: gbf.Concurrency,
-			ProxyURL:    proxyURL,
-			Log:         slog.Default(),
+			LoginSources: logins[gobugfree.Name],
+			Email:        gbf.Email,
+			Password:     gbf.Password.Reveal(),
+			TOTPSecret:   gbf.TOTPSecret.Reveal(),
+			Token:        gbf.Token.Reveal(),
+			PublicOnly:   gbf.PublicOnly,
+			Rate:         gbf.Rate,
+			Concurrency:  gbf.Concurrency,
+			ProxyURL:     proxyURL,
+			Log:          slog.Default(),
 		}
 		if !gbf.PublicOnly && gbf.Email != "" {
 			jar, loginState, err := openPlatformSession(cfg.DataDir, gobugfree.Name, gbf.Email,
@@ -899,13 +911,14 @@ func buildPlatforms(cfg config.Config, host *weblogin.Host) ([]configured, error
 	}
 	if ins := cfg.Inspectiv; ins.Enabled() {
 		o := inspectiv.Options{
-			Email:       ins.Email,
-			Password:    ins.Password.Reveal(),
-			Token:       ins.Token.Reveal(),
-			Rate:        ins.Rate,
-			Concurrency: ins.Concurrency,
-			ProxyURL:    proxyURL,
-			Log:         slog.Default(),
+			LoginSources: logins[inspectiv.Name],
+			Email:        ins.Email,
+			Password:     ins.Password.Reveal(),
+			Token:        ins.Token.Reveal(),
+			Rate:         ins.Rate,
+			Concurrency:  ins.Concurrency,
+			ProxyURL:     proxyURL,
+			Log:          slog.Default(),
 		}
 		if ins.Email != "" {
 			jar, loginState, err := openPlatformSession(cfg.DataDir, inspectiv.Name, ins.Email,
@@ -926,14 +939,15 @@ func buildPlatforms(cfg config.Config, host *weblogin.Host) ([]configured, error
 	}
 	if cb := cfg.CyberBay; cb.Enabled() {
 		o := cyberbay.Options{
-			Email:       cb.Email,
-			Password:    cb.Password.Reveal(),
-			TOTPSecret:  cb.TOTPSecret.Reveal(),
-			Token:       cb.Token.Reveal(),
-			Rate:        cb.Rate,
-			Concurrency: cb.Concurrency,
-			ProxyURL:    proxyURL,
-			Log:         slog.Default(),
+			LoginSources: logins[cyberbay.Name],
+			Email:        cb.Email,
+			Password:     cb.Password.Reveal(),
+			TOTPSecret:   cb.TOTPSecret.Reveal(),
+			Token:        cb.Token.Reveal(),
+			Rate:         cb.Rate,
+			Concurrency:  cb.Concurrency,
+			ProxyURL:     proxyURL,
+			Log:          slog.Default(),
 		}
 		accountKey := cmp.Or(cb.Email, "token")
 		jar, loginState, err := openPlatformSession(cfg.DataDir, cyberbay.Name, accountKey,

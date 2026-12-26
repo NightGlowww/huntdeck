@@ -11,10 +11,9 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/mdpsec/huntdeck/internal/httpclient"
-	"github.com/mdpsec/huntdeck/internal/totp"
+	"github.com/mdpsec/huntdeck/internal/weblogin"
 )
 
 // Bugcrowd researchers sign in through Okta's Identity Engine ("IDX"):
@@ -42,6 +41,9 @@ type idxResponse struct {
 	Authenticators *struct {
 		Value []authenticator `json:"value"`
 	} `json:"authenticators"`
+	AuthenticatorEnrollments struct {
+		Value []authenticator `json:"value"`
+	} `json:"authenticatorEnrollments"`
 	Messages *struct {
 		Value []struct {
 			Message string `json:"message"`
@@ -58,9 +60,6 @@ type authenticator struct {
 	Type        string `json:"type"`
 	Key         string `json:"key"`
 	DisplayName string `json:"displayName"`
-	Methods     []struct {
-		Type string `json:"type"`
-	} `json:"methods"`
 }
 
 type remediation struct {
@@ -145,25 +144,49 @@ func (c *Client) answer(ctx context.Context, s *idxResponse, passwordSent *bool)
 
 	if r, ok := byName["challenge-authenticator"]; ok {
 		a := s.current()
+		// Okta can challenge a passkey by default and offer the enrolled
+		// app in the same response. Select it before sending any code.
+		if a.Type != "password" && a.Key != "okta_password" && a.otpPriority() < googleOTP {
+			sel := byName["select-authenticator-authenticate"]
+			want := "otp"
+			if a.otpPriority() == legacyOTP {
+				want = "google"
+			}
+			if choice, ok := sel.pick(s, want); ok {
+				body["authenticator"] = choice
+				return body, sel.Href, nil
+			}
+		}
 		switch {
 		case a.Type == "password" || a.Key == "okta_password":
-			body["credentials"] = map[string]any{"passcode": c.password}
+			if *passwordSent {
+				return nil, "", &loginError{"Bugcrowd asked for the password again"}
+			}
+			password, err := c.account.SignInPassword(ctx)
+			if err != nil {
+				return nil, "", err
+			}
+			body["credentials"] = map[string]any{"passcode": password}
 			*passwordSent = true
-		case isOTP(a):
+		case a.otpPriority() > 0:
 			code, err := c.totpCode(ctx)
 			if err != nil {
 				return nil, "", err
 			}
 			body["credentials"] = map[string]any{"passcode": code}
 		default:
-			return nil, "", &loginError{fmt.Sprintf("Bugcrowd asked for %q, but HuntDeck can only answer a password or an authenticator-app code", a.label())}
+			return nil, "", &loginError{noAppOption}
 		}
 		return body, r.Href, nil
 	}
 	if r, ok := byName["identify"]; ok {
 		body["identifier"] = c.email
 		if r.has("credentials") {
-			body["credentials"] = map[string]any{"passcode": c.password}
+			password, err := c.account.SignInPassword(ctx)
+			if err != nil {
+				return nil, "", err
+			}
+			body["credentials"] = map[string]any{"passcode": password}
 			*passwordSent = true
 		}
 		return body, r.Href, nil
@@ -178,7 +201,7 @@ func (c *Client) answer(ctx context.Context, s *idxResponse, passwordSent *bool)
 			choice, ok = r.pick(s, "otp")
 		}
 		if !ok {
-			return nil, "", &loginError{"Bugcrowd offered no password or authenticator-app option"}
+			return nil, "", &loginError{noAppOption}
 		}
 		body["authenticator"] = choice
 		return body, r.Href, nil
@@ -196,24 +219,29 @@ func (s *idxResponse) current() authenticator {
 	return authenticator{}
 }
 
-// isOTP reports whether a takes an authenticator-app code: Google
-// Authenticator, or any authenticator whose method is a one-time code, such
-// as the "Bugcrowd Legacy OTP" (custom_otp) that accounts from before Okta
-// still have.
-func isOTP(a authenticator) bool {
-	if a.Key == "google_otp" || a.Key == "custom_otp" || (a.Type == "app" && a.Key != "okta_verify") || a.Type == "otp" {
-		return true
-	}
-	for _, m := range a.Methods {
-		if m.Type == "otp" || m.Type == "totp" {
-			return true
+const (
+	legacyOTP   = 1
+	googleOTP   = 2
+	noAppOption = "Bugcrowd offered no authenticator-app option; check Google Authenticator in Settings > Browser"
+)
+
+// Method "otp" alone also covers email and phone challenges. Only the
+// authenticator app (or its legacy Bugcrowd enrollment) can use our TOTP.
+func (a authenticator) otpPriority() int {
+	switch a.Key {
+	case "google_otp":
+		return googleOTP
+	case "custom_otp":
+		return legacyOTP
+	case "":
+		switch strings.ToLower(strings.TrimSpace(a.DisplayName)) {
+		case "google authenticator":
+			return googleOTP
+		case "bugcrowd legacy otp":
+			return legacyOTP
 		}
 	}
-	return false
-}
-
-func (a authenticator) label() string {
-	return firstNonEmpty(a.DisplayName, a.Key, a.Type, "unknown")
+	return 0
 }
 
 func (r remediation) has(name string) bool {
@@ -226,8 +254,9 @@ func (r remediation) has(name string) bool {
 }
 
 // pick returns the form values for the authenticator option of the wanted
-// kind ("password" or "otp").
+// kind ("password", "google" or "otp" including legacy).
 func (r remediation) pick(s *idxResponse, want string) (map[string]any, bool) {
+	var legacy map[string]any
 	for _, f := range r.Value {
 		if f.Name != "authenticator" {
 			continue
@@ -251,20 +280,29 @@ func (r remediation) pick(s *idxResponse, want string) (map[string]any, bool) {
 				}
 			}
 			a := s.resolve(o.RelatesTo)
-			method, _ := form["methodType"].(string)
-			var kind string
-			switch {
-			case a.Type == "password" || a.Key == "okta_password" || method == "password":
-				kind = "password"
-			case isOTP(a) || method == "otp" || method == "totp":
-				kind = "otp"
+			if a.DisplayName == "" {
+				a.DisplayName = o.Label
 			}
-			if kind == want && form["id"] != nil {
+			method, _ := form["methodType"].(string)
+			if id, _ := form["id"].(string); id == "" {
+				continue
+			}
+			if want == "password" && (a.Type == "password" || a.Key == "okta_password" || method == "password") {
 				return form, true
+			}
+			if (want == "otp" || want == "google") && (method == "" || method == "otp" || method == "totp") {
+				switch a.otpPriority() {
+				case googleOTP:
+					return form, true
+				case legacyOTP:
+					if want == "otp" {
+						legacy = form
+					}
+				}
 			}
 		}
 	}
-	return nil, false
+	return legacy, legacy != nil
 }
 
 // resolve follows a relatesTo reference, which is either an inline object or
@@ -275,39 +313,37 @@ func (s *idxResponse) resolve(raw json.RawMessage) authenticator {
 		return a
 	}
 	var ref string
-	if json.Unmarshal(raw, &ref) != nil || s.Authenticators == nil {
+	if json.Unmarshal(raw, &ref) != nil {
 		return authenticator{}
 	}
-	idx, ok := strings.CutPrefix(ref, "$.authenticators.value[")
-	if !ok {
+	path, idx, ok := strings.Cut(ref, "[")
+	if !ok || !strings.HasSuffix(idx, "]") {
 		return authenticator{}
+	}
+	var list []authenticator
+	switch path {
+	case "$.authenticatorEnrollments.value":
+		list = s.AuthenticatorEnrollments.Value
+	case "$.authenticators.value":
+		if s.Authenticators != nil {
+			list = s.Authenticators.Value
+		}
 	}
 	n, err := strconv.Atoi(strings.TrimSuffix(idx, "]"))
-	if err != nil || n < 0 || n >= len(s.Authenticators.Value) {
+	if err != nil || n < 0 || n >= len(list) {
 		return authenticator{}
 	}
-	return s.Authenticators.Value[n]
+	return list[n]
 }
 
-// totpCode returns a fresh code, waiting for the next 30-second step if the
-// current one was already used (Okta accepts each code once).
+// The IDX path uses the same code source and single-use window as Chrome.
 func (c *Client) totpCode(ctx context.Context) (string, error) {
-	if c.totpSecret == "" {
-		return "", &loginError{"Bugcrowd asked for an authenticator-app code; set BC_TOTP_SECRET"}
+	code, err := c.account.Code(ctx)
+	var rejection *weblogin.Rejection
+	if errors.As(err, &rejection) {
+		return "", &loginError{rejection.Msg}
 	}
-	now := c.now()
-	if totp.Step(now) == c.lastTOTPStep {
-		if err := c.sleep(ctx, totp.NextStep(now).Sub(now)+time.Second); err != nil {
-			return "", err
-		}
-		now = c.now()
-	}
-	code, err := totp.Code(c.totpSecret, now)
-	if err != nil {
-		return "", &loginError{"BC_TOTP_SECRET: " + err.Error()}
-	}
-	c.lastTOTPStep = totp.Step(now)
-	return code, nil
+	return code, err
 }
 
 // idx posts one IDX step and decodes the reply. Okta reports wrong

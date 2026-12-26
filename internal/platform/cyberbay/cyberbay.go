@@ -81,6 +81,8 @@ var (
 
 // Options configures a CyberBay Client.
 type Options struct {
+	LoginSources weblogin.Sources // optional live password and code providers
+
 	BaseURL     string // default "https://api.cyberbay.tech"
 	WebURL      string // default "https://community.cyberbay.tech"
 	Email       string // email or "+<cc>-<num>" phone login
@@ -234,6 +236,7 @@ func New(opts Options) (*Client, error) {
 		c.logins = weblogin.NewHistory(opts.LoginState)
 		c.logins.Now = c.now
 		c.account = &weblogin.Account{
+			Sources:    opts.LoginSources,
 			Who:        who,
 			Email:      c.email,
 			Password:   opts.Password,

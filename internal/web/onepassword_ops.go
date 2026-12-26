@@ -191,6 +191,7 @@ type onePasswordDiscoverSuggestion struct {
 }
 
 type onePasswordDiscoverMatch struct {
+	Problem     string                          `json:"problem,omitempty"`
 	Group       string                          `json:"group"`
 	Label       string                          `json:"label"`
 	ItemID      string                          `json:"item_id"`
@@ -251,6 +252,16 @@ func (s *server) onePasswordDiscover(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if r.URL.Query().Get("scope") == "logins" {
+		matches, err := s.platformLoginMatches(ctx, r, client, vaultID, items)
+		if err != nil {
+			writeJSONError(w, http.StatusBadGateway, s.translateOrRaw(r, "Could not scan 1Password vault."))
+			return
+		}
+		writeJSON(w, http.StatusOK, onePasswordDiscoverResponse{VaultID: vaultID, Matches: matches})
+		return
+	}
+
 	itemCache := map[string]onepassword.Item{}
 	matches := make([]onePasswordDiscoverMatch, 0)
 	for _, g := range allOnePasswordGroups {
@@ -301,13 +312,15 @@ func (s *server) onePasswordDiscover(w http.ResponseWriter, r *http.Request) {
 }
 
 type onePasswordBindBulkRequest struct {
-	Bindings map[string]string `json:"bindings"`
+	LoginVault string            `json:"login_vault"`
+	Bindings   map[string]string `json:"bindings"`
 }
 
 // onePasswordBindBulk atomically saves validated op:// bindings for eligible
 // platform and integration fields and triggers a single restart.
 func (s *server) onePasswordBindBulk(w http.ResponseWriter, r *http.Request) {
-	if _, ok := s.onePasswordReady(w, r); !ok {
+	cfg, ok := s.onePasswordReady(w, r)
+	if !ok {
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxOnePasswordBodyBytes)
@@ -339,6 +352,18 @@ func (s *server) onePasswordBindBulk(w http.ResponseWriter, r *http.Request) {
 			touchedPlatforms[mf.Group] = true
 		}
 	}
+	if req.LoginVault != "" {
+		if !s.verifyPlatformLogins(r, cfg.OnePassword, req, touchedPlatforms) {
+			writeJSONError(w, http.StatusBadRequest, s.translateOrRaw(r, "Could not verify the new 1Password references; local values were kept."))
+			return
+		}
+		for _, f := range config.Editable {
+			if touchedPlatforms[f.Group] && strings.HasSuffix(f.Name, "_PUBLIC_ONLY") {
+				v := "false"
+				changes[f.Name] = &v
+			}
+		}
+	}
 	if err := s.Accounts.Save(r.Context(), changes); err != nil {
 		writeJSONError(w, http.StatusBadRequest, s.translateOrRaw(r, "The settings could not be saved. Try again in a moment."))
 		return
@@ -351,7 +376,7 @@ func (s *server) onePasswordBindBulk(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":      true,
-		"saved":   len(changes),
+		"saved":   len(req.Bindings),
 		"pending": true,
 	})
 }
@@ -459,18 +484,19 @@ func (s *server) onePasswordExportGroup(w http.ResponseWriter, r *http.Request) 
 	refsToVerify := make([]string, 0, len(fieldNames))
 	for i, fieldName := range fieldNames {
 		wf := writeFields[i]
-		var fieldID string
+		var ref string
 		for _, rf := range item.Fields {
 			if (wf.ID != "" && rf.ID == wf.ID) || strings.EqualFold(rf.Title, wf.Title) || strings.EqualFold(rf.Label, wf.Title) {
-				fieldID = rf.ID
+				if rf.ID != "" {
+					ref = onepassword.BindingReference(vaultID, item.ID, group, rf)
+				}
 				break
 			}
 		}
-		if fieldID == "" {
+		if ref == "" {
 			writeJSONError(w, http.StatusBadGateway, s.translateOrRaw(r, "Could not verify the new 1Password references; local values were kept."))
 			return
 		}
-		ref := onepassword.BuildReference(vaultID, item.ID, fieldID)
 		changes[fieldName] = &ref
 		refsToVerify = append(refsToVerify, ref)
 	}

@@ -170,6 +170,15 @@ func connectionProblem(line *signIn, platformName string) {
 	line.ActionKey = "Review connection"
 	line.ActionURL = "/settings?tab=accounts#acct-" + platformName
 	switch {
+	case strings.Contains(problem, "1password") && strings.Contains(problem, "totp"):
+		line.ProblemKey = "Could not get a current code from 1Password. Check the one-time password binding."
+		line.ActionKey, line.ActionURL = "Open 1Password", "/1password"
+	case strings.Contains(problem, "1password could not provide the sign-in password"):
+		line.ProblemKey = "Could not get the login password from 1Password. Check the account binding."
+		line.ActionKey, line.ActionURL = "Open 1Password", "/1password"
+	case platformName == config.GroupBugcrowd && strings.Contains(problem, "no authenticator-app option"):
+		line.ProblemKey = "Bugcrowd did not offer Google Authenticator. Finish verification in the login browser."
+		line.ActionKey, line.ActionURL = "Open login browser", "/settings?tab=browser"
 	case strings.Contains(problem, "captcha") || strings.Contains(problem, "challenge"):
 		line.ProblemKey = "Complete the verification in the login browser, then try again."
 		line.ActionKey, line.ActionURL = "Open login browser", "/settings?tab=browser"
@@ -178,6 +187,9 @@ func connectionProblem(line *signIn, platformName string) {
 		line.ActionKey, line.ActionURL = "Open login browser", "/settings?tab=browser"
 	case strings.Contains(problem, "2fa") || strings.Contains(problem, "totp") || strings.Contains(problem, "two-factor"):
 		line.ProblemKey = "This account needs two-step verification. Enter the authenticator setup key and save the connection to retry."
+		if platformName == config.GroupBugcrowd {
+			line.ProblemKey = "Enter the Bugcrowd authenticator setup key or bind the one-time password from 1Password."
+		}
 		line.ActionKey = "Set up two-step verification"
 		for _, field := range config.Editable {
 			if field.Group == platformName && strings.HasSuffix(field.Name, "_TOTP_SECRET") {

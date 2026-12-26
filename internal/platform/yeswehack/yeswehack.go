@@ -31,7 +31,6 @@ import (
 	"github.com/mdpsec/huntdeck/internal/httpclient"
 	"github.com/mdpsec/huntdeck/internal/platform"
 	"github.com/mdpsec/huntdeck/internal/scope"
-	"github.com/mdpsec/huntdeck/internal/totp"
 	"github.com/mdpsec/huntdeck/internal/weblogin"
 )
 
@@ -52,6 +51,8 @@ var ErrAuth = errors.New("yeswehack: token rejected; set a fresh YWH_TOKEN or YW
 
 // Options configures a Client.
 type Options struct {
+	LoginSources weblogin.Sources // optional live password and code providers
+
 	Email, Password, TOTPSecret string
 	Token                       string // a bearer token copied from the browser
 	HTTP                        *httpclient.Client
@@ -73,19 +74,17 @@ type Options struct {
 
 // Client is a YesWeHack client. It is safe for concurrent use.
 type Client struct {
-	http                        *httpclient.Client
-	base                        *url.URL
-	email, password, totpSecret string
-	now                         func() time.Time
-	sleep                       func(context.Context, time.Duration) error
+	http  *httpclient.Client
+	base  *url.URL
+	email string
+	now   func() time.Time
 
-	authMu       sync.Mutex
-	token        string
-	expires      time.Time // zero if unknown
-	loginErr     error     // credentials were rejected: don't retry (lockout)
-	lastTOTPStep int64
-	cred         platform.CredentialState // the login, or the pasted token
-	account      string                   // the login's email, else the pasted token
+	authMu   sync.Mutex
+	token    string
+	expires  time.Time                // zero if unknown
+	loginErr error                    // credentials were rejected: don't retry (lockout)
+	cred     platform.CredentialState // the login, or the pasted token
+	account  string                   // the login's email, else the pasted token
 
 	// With the login browser: the shared Chrome, the account it signs in
 	// with, how its logins went, and where the token is saved.
@@ -131,8 +130,8 @@ func New(o Options) (*Client, error) {
 		return nil, fmt.Errorf("yeswehack: base URL: %w", err)
 	}
 	c := &Client{
-		http: o.HTTP, base: base, email: o.Email, password: o.Password, totpSecret: o.TOTPSecret,
-		now: o.Now, sleep: o.Sleep, token: o.Token,
+		http: o.HTTP, base: base, email: o.Email,
+		now: o.Now, token: o.Token,
 	}
 	c.account = "token:" + o.Token
 	if o.Email != "" {
@@ -141,15 +140,12 @@ func New(o Options) (*Client, error) {
 	if c.now == nil {
 		c.now = time.Now
 	}
-	if c.sleep == nil {
-		c.sleep = sleepCtx
-	}
+	c.web = &weblogin.Account{Who: who, Email: o.Email, Password: o.Password, TOTPSecret: o.TOTPSecret,
+		TOTPEnv: "YWH_TOTP_SECRET", Now: c.now, Sleep: o.Sleep, Sources: o.LoginSources}
 	c.expires = tokenExpiry(c.token)
 	if o.Browser != nil && o.Email != "" {
 		c.host, c.tokenFile, c.logins = o.Browser, o.TokenFile, weblogin.NewHistory(o.LoginState)
 		c.logins.Now = c.now
-		c.web = &weblogin.Account{Who: who, Email: o.Email, Password: o.Password, TOTPSecret: o.TOTPSecret,
-			TOTPEnv: "YWH_TOTP_SECRET", Now: c.now}
 		c.loadToken()
 	}
 	return c, nil
@@ -645,7 +641,11 @@ func (c *Client) login(ctx context.Context) (string, error) {
 		Token     string `json:"token"`
 		TOTPToken string `json:"totp_token"`
 	}
-	status, err := c.post(ctx, "/login", map[string]string{"email": c.email, "password": c.password}, &first)
+	password, err := c.web.SignInPassword(ctx)
+	if err != nil {
+		return "", err
+	}
+	status, err := c.post(ctx, "/login", map[string]string{"email": c.email, "password": password}, &first)
 	switch {
 	case err != nil:
 		return "", fmt.Errorf("yeswehack: login: %w", err)
@@ -657,13 +657,17 @@ func (c *Client) login(ctx context.Context) (string, error) {
 		return first.Token, nil
 	case first.TOTPToken == "":
 		return "", errors.New("yeswehack: login: reply has neither token nor totp_token (login changed?)")
-	case c.totpSecret == "":
+	case !c.web.HasTOTP():
 		return "", &loginError{"2FA is on; set YWH_TOTP_SECRET"}
 	}
 
 	// Allow one retry in the next 30-second window, for clock skew.
 	for try := 0; try < 2; try++ {
-		code, err := c.totpCode(ctx)
+		code, err := c.web.Code(ctx)
+		var rejection *weblogin.Rejection
+		if errors.As(err, &rejection) {
+			return "", &loginError{rejection.Msg}
+		}
 		if err != nil {
 			return "", err
 		}
@@ -708,24 +712,6 @@ func (c *Client) post(ctx context.Context, path string, body any, into any) (int
 	return res.StatusCode, nil
 }
 
-// totpCode returns a code, waiting for the next 30-second step if this one
-// was already used.
-func (c *Client) totpCode(ctx context.Context) (string, error) {
-	now := c.now()
-	if totp.Step(now) == c.lastTOTPStep {
-		if err := c.sleep(ctx, totp.NextStep(now).Sub(now)+time.Second); err != nil {
-			return "", err
-		}
-		now = c.now()
-	}
-	code, err := totp.Code(c.totpSecret, now)
-	if err != nil {
-		return "", &loginError{"YWH_TOTP_SECRET: " + err.Error()}
-	}
-	c.lastTOTPStep = totp.Step(now)
-	return code, nil
-}
-
 // tokenExpiry reads the exp claim of a JWT without verifying it (we only
 // use it to log in again before the server starts refusing the token).
 func tokenExpiry(tok string) time.Time {
@@ -744,15 +730,4 @@ func tokenExpiry(tok string) time.Time {
 		return time.Time{}
 	}
 	return time.Unix(claims.Exp, 0)
-}
-
-func sleepCtx(ctx context.Context, d time.Duration) error {
-	t := time.NewTimer(d)
-	defer t.Stop()
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-t.C:
-		return nil
-	}
 }

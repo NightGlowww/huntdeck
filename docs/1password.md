@@ -96,6 +96,73 @@ also linked from the Integrations workbench card and **Settings › Accounts ›
   Chrome extension is enabled (`on`/`off`), linking directly to **Settings ›
   Application › Login browser** and **Settings › Browser**.
 
+## Connect platform logins
+
+1. Connect a Service Account or Connect server on **/1password**. Use a
+   dedicated vault containing just the platform items you want to share.
+   [1Password Service Accounts](https://developer.1password.com/docs/service-accounts/get-started/)
+   cannot access built-in Personal, Private, Employee or default Shared vaults.
+   Read Items is sufficient for signing in.
+2. Open **Connect platform logins**. HuntDeck matches the selected vault's
+   items by platform name or site. Review the accounts and choose **Connect
+   selected accounts**. HuntDeck checks the whole selection before saving
+   references, turns off public-only mode for those accounts and requests
+   verification after the settings apply. Other integrations stay unchanged.
+3. Review **Settings › Accounts** for the platform's sign-in result. **Verify
+   all bindings** checks access to the vault fields. A successful platform
+   sign-in is a separate check.
+
+Use one Login per platform, with a username or email, password and, when
+enrolled, a native one-time password field. Give API fields the names below
+when the platform requires them. Multiple matches, incomplete fields or
+additional saved credentials such as an older session token require a choice
+in **Settings › Accounts › Bind from 1Password**. This keeps two accounts'
+credentials separate.
+
+| Platform | Credentials for automatic matching |
+|---|---|
+| Bugcrowd, YesWeHack, VulBox, GObugfree, CyberBay | Login and optional authenticator |
+| Inspectiv | Login |
+| HackerOne | `H1_USERNAME` and `H1_TOKEN`, plus optional website login and authenticator |
+| Intigriti | `IT_TOKEN`, plus optional website login and authenticator |
+| IssueHunt | `IH_API_KEY` |
+
+HuntDeck reuses valid sessions. At a new sign-in, each bound website password
+and authenticator code is read on demand. Rotate them in the same item and
+keep its field IDs. A failed lookup stops that sign-in without submitting a
+cached password or an expired code. API keys, account names and pasted
+sessions are loaded when settings apply. Refresh the 1Password configuration
+after changing those fields. The HuntDeck access password stays local.
+
+## Bugcrowd sign-in
+
+Use the **one-time password** field on the 1Password Login item for the
+Google Authenticator method already enrolled on your Bugcrowd account.
+A saved passkey alone cannot supply that code. The Chrome extension can
+stay off for this flow.
+
+1. Connect a Service Account or Connect server on **/1password**. Read
+   access to the vault containing the Login item is enough.
+2. Open **Settings › Accounts › Bugcrowd › Bind from 1Password** and
+   select the vault and Login item.
+3. Check the mappings for email, password and **BC_TOTP_SECRET**. Choose
+   the one-time password field for the last one. Click **Apply bindings**,
+   then **Save and connect**.
+
+The picker and automatic discovery use a live [OTP reference](https://developer.1password.com/docs/sdks/load-secrets/)
+such as `op://vault-id/item-id/field-id?attribute=otp`. HuntDeck requests
+a fresh code at the verification step. A valid session skips this step.
+Local setup keys and existing references to a Base32 key or
+`otpauth://totp/` URI still work. To switch an existing key binding to
+live codes, reselect the native one-time password field and save. Never
+paste a changing six-digit code into the setup key field.
+
+If Okta starts with a passkey, HuntDeck chooses **Verify with something
+else** and selects **Google Authenticator**. Accounts that only offer
+**Bugcrowd Legacy OTP** can still use that method. If neither method is
+offered, complete verification in **Settings › Browser**. If the code
+cannot be retrieved, check **/1password › Verify all bindings**.
+
 ## Program test credential sync
 
 HuntDeck can save held program test accounts (from HackerOne, Bugcrowd, and

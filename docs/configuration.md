@@ -101,7 +101,7 @@ above for routine configuration; do not put new account credentials in `.env`.
 | `H1_CONCURRENCY` | `4` | Parallel scope fetches |
 | `H1_AUTO_ACCEPT` | `false` | Accept HackerOne invitations by themselves: a few minutes after a poll finds one, HuntDeck accepts it (as **Accept** does), refreshes the program and asks for its test credentials, reading them again an hour later if they're on their way. Ignored programs are skipped; one the platform refuses is tried again after 6 hours. Off: you accept them yourself (needs the website login) |
 | `BC_EMAIL`, `BC_PASSWORD` | — | Bugcrowd login, for private programs and pending invitations (listed with their scope, and accepted from HuntDeck). It runs in the login browser (a Bugcrowd tab in Settings › Browser), ticking Okta's "remember me" boxes; the session is saved in the data directory, and HuntDeck signs in again by itself when it ends; it also reads your own reports (Reports, Analytics) |
-| `BC_TOTP_SECRET` | — | Base32 secret of your Bugcrowd authenticator app (needed if 2FA is on) |
+| `BC_TOTP_SECRET` | — | Bugcrowd authenticator setup key, `otpauth://totp/` URI, or [1Password binding](1password.md#bugcrowd-sign-in). A reference with `?attribute=otp` or `?attribute=totp` retrieves the current code at verification time. |
 | `BC_SESSION` | — | Alternative to a password: the `_bugcrowd_session` cookie from your browser (lasts about 14 days) |
 | `BC_PUBLIC_ONLY` | `false` | Poll Bugcrowd's public programs without credentials |
 | `BC_FULL_INTERVAL` | `6h` | Refresh every Bugcrowd program's scope (`0` disables) |

@@ -105,8 +105,9 @@ including on Apple Silicon and ARM servers. No `.env` file is required.
    starter seed once (about 35 MB): months of history for the public
    programs, so the hunt board and charts aren't empty while it catches up.
    The optional starter seed is managed in application settings ([seeds](docs/seeds.md)).
-2. **Connect your accounts** in Settings › Accounts. Choose a connection method
-   and enter its details; see [Platforms](#platforms). HuntDeck signs in,
+2. **Connect your accounts** with [1Password › Connect platform logins](docs/1password.md#connect-platform-logins)
+   or choose a connection method under Settings › Accounts. See
+   [Platforms](#platforms). HuntDeck signs in,
    imports everything within a few minutes and keeps it fresh from then on.
    Settings › Polling shows whether each credential was accepted.
 3. **Optional:** add a Discord, Telegram, Bark (iOS) or ServerChan (WeChat)
@@ -170,7 +171,7 @@ scope tracker, on this machine with Docker Compose, then check it works.
 | Platform | What HuntDeck needs | How it reads it |
 |---|---|---|
 | HackerOne | API username and token; optional website login for private programs' stats and pending invitations | Official Hacker API |
-| Bugcrowd | Email, password and optional authenticator key, or public programs without an account | The JSON the website uses, signed in from a built-in browser |
+| Bugcrowd | Email, password and optional authenticator key or [1Password one-time password](docs/1password.md#bugcrowd-sign-in), or public programs without an account | The login browser selects Google Authenticator when available |
 | Intigriti | Personal access token ; optional website login for what the API lacks | Official researcher API |
 | YesWeHack | Email, password and authenticator secret, or public-program mode | The API the website uses |
 | VulBox (漏洞盒子) | Account and password (`VB_ACCOUNT`, `VB_PASSWORD`, optional `VB_TOTP_SECRET`), `VB_SESSION` (`vulbox_token`), or public-program mode | The JSON API the website uses (`vapi.vulbox.com`), signed in via browser/VNC or session token |

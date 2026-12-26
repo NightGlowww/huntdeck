@@ -34,7 +34,7 @@ func reportsCmd(args []string, stdout, stderr io.Writer) int {
 	}
 	host := loginBrowser(runtimeCfg, "", app.log)
 	defer func() { _ = host.Close() }()
-	ps, err := buildPlatforms(runtimeCfg, host)
+	ps, err := buildPlatforms(runtimeCfg, host, loginSources(app.cfg, opClient))
 	if err == nil {
 		ps, err = pickPlatforms(ps, *platformName)
 	}

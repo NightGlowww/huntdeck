@@ -196,7 +196,7 @@ func (c *Client) browserLogin(ctx context.Context) error {
 				if err := p.Fill(ctx, `input[data-huntdeck-vb=user]`, c.account.Email); err != nil {
 					return err
 				}
-				if err := p.Fill(ctx, `input[data-huntdeck-vb=pw]`, c.account.Password); err != nil {
+				if err := c.account.FillPassword(ctx, p, `input[data-huntdeck-vb=pw]`); err != nil {
 					return err
 				}
 
@@ -257,7 +257,7 @@ func (c *Client) browserLogin(ctx context.Context) error {
 				return p.Click(ctx, submitSel)
 			}},
 			"mfa": {Sends: "the 2FA code", Do: func(ctx context.Context, p weblogin.Page) error {
-				if c.account.TOTPSecret == "" {
+				if !c.account.HasTOTP() {
 					return &weblogin.Rejection{Who: who, Msg: "VulBox asked for a 2FA code (/account/Mfaprotect); set VB_TOTP_SECRET"}
 				}
 				code, err := c.account.Code(ctx)

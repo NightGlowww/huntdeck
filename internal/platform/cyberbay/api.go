@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/mdpsec/huntdeck/internal/httpclient"
-	"github.com/mdpsec/huntdeck/internal/totp"
 	"github.com/mdpsec/huntdeck/internal/weblogin"
 )
 
@@ -271,12 +270,16 @@ func isDigits(s string) bool {
 // handling AUTH_FORCE_VERIFY_2FA via internal/totp and header data-otp.
 // Caller must hold c.authMu.
 func (c *Client) directSignInLocked(ctx context.Context) error {
+	password, err := c.account.SignInPassword(ctx)
+	if err != nil {
+		return err
+	}
 	cc, loginID := splitLoginID(c.email)
 	// #nosec G117 -- the password is required in the outbound sign-in body, never logged or returned.
 	payload, err := json.Marshal(signInReq{
 		PhoneCountryCode: cc,
 		LoginID:          loginID,
-		Password:         c.password,
+		Password:         password,
 	})
 	if err != nil {
 		return err
@@ -326,23 +329,13 @@ func (c *Client) directSignInLocked(ctx context.Context) error {
 		msg := strings.ToUpper(firstNonEmpty(ae.Message, ae.ErrorMsg))
 
 		if strings.Contains(msg, "AUTH_FORCE_VERIFY_2FA") && attempt == 0 {
-			if c.totpSecret == "" {
-				rej := &weblogin.Rejection{Who: who, Msg: "2FA required (AUTH_FORCE_VERIFY_2FA); set CB_TOTP_SECRET"}
-				c.setDirectStuck(rej)
-				c.cred.Refused(rej.Error(), true)
-				return rej
-			}
-			var code string
-			if c.account != nil {
-				code, err = c.account.Code(ctx)
-			} else {
-				code, err = totp.Code(c.totpSecret, c.now())
-			}
+			code, err := c.account.Code(ctx)
 			if err != nil {
-				rej := &weblogin.Rejection{Who: who, Msg: err.Error()}
-				c.setDirectStuck(rej)
-				c.cred.Refused(rej.Error(), true)
-				return rej
+				if weblogin.IsRejection(err) {
+					c.setDirectStuck(err)
+					c.cred.Refused(err.Error(), true)
+				}
+				return err
 			}
 			otpCode = code
 			continue

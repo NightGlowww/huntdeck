@@ -268,6 +268,8 @@
   };
 
   const initDiscover = (details, signal) => {
+    const logins = details.hasAttribute("data-op-logins");
+    const selected = new Map();
     const vaultSel = details.querySelector("[data-op-discover-vault]");
     const scanBtn = details.querySelector("[data-op-discover-scan]");
     const listBox = details.querySelector("[data-op-discover-list]");
@@ -284,6 +286,8 @@
       if (!res.ok) {
         vaultsLoaded = false;
         if (res.error) setStatus(statusEl, res.error, "bad");
+      } else if (logins && vaultSel.value && details.open && !signal.aborted) {
+        scanBtn.click();
       }
     };
 
@@ -292,9 +296,18 @@
     }, { signal });
     if (details.open) void ensureVaults();
 
+    if (logins) {
+      vaultSel.addEventListener("change", () => scanBtn.click(), { signal });
+      listBox.addEventListener("change", () => {
+        applyBtn.disabled = !listBox.querySelector("input:checked");
+      }, { signal });
+    }
+
     scanBtn.addEventListener("click", async () => {
-      if (scanBtn.disabled) return;
+      if (scanBtn.disabled || (logins && !vaultSel.value)) return;
       scanBtn.disabled = true;
+      vaultSel.disabled = true;
+      selected.clear();
       listBox.replaceChildren();
       listBox.hidden = true;
       actionsBox.hidden = true;
@@ -302,6 +315,7 @@
       try {
         const qs = new URLSearchParams();
         if (vaultSel.value) qs.set("vault", vaultSel.value);
+        if (logins) qs.set("scope", "logins");
         const { login, response, data } = await fetchJSON(
           `/settings/1password/discover?${qs.toString()}`,
           { method: "GET", headers: { Accept: "application/json" } },
@@ -318,7 +332,7 @@
         }
         const matches = Array.isArray(data.matches) ? data.matches : [];
         if (!matches.length) {
-          setStatus(statusEl, t("No matching accounts or integrations were found in this vault."), "");
+          setStatus(statusEl, logins ? t("No platform logins found in this vault.") : t("No matching accounts or integrations were found in this vault."), "");
           return;
         }
         const ul = document.createElement("ul");
@@ -327,15 +341,50 @@
         for (const m of matches) {
           const li = document.createElement("li");
           li.className = "op-discover-group";
-          const head = document.createElement("div");
+          const head = document.createElement(logins && !m.problem ? "label" : "div");
           head.className = "op-discover-head";
           const title = document.createElement("strong");
           title.textContent = m.label || m.group;
           const itemSpan = document.createElement("span");
           itemSpan.className = "muted small";
           itemSpan.textContent = m.item_title || "";
-          head.append(title, itemSpan);
+          head.append(title);
+          if (itemSpan.textContent && itemSpan.textContent.toLowerCase() !== title.textContent.toLowerCase()) {
+            head.append(itemSpan);
+          }
           li.append(head);
+
+          if (logins) {
+            const fields = Array.isArray(m.suggestions) ? m.suggestions : [];
+            if (m.problem) {
+              const link = document.createElement("a");
+              link.className = "small link";
+              link.href = "/settings?tab=accounts#acct-" + encodeURIComponent(m.group);
+              link.textContent = m.problem;
+              li.append(link);
+            } else if (fields.length) {
+              const names = document.createElement("span");
+              names.className = "op-login-fields muted small";
+              names.textContent = fields.map(f => f.source_label).join(" · ");
+              head.append(names);
+              if (fields.every(f => f.already_op)) {
+                const bound = document.createElement("span");
+                bound.className = "chip ok";
+                bound.textContent = t("Already bound to 1Password");
+                head.append(bound);
+              } else {
+                const cb = document.createElement("input");
+                cb.type = "checkbox";
+                cb.checked = true;
+                selected.set(cb, fields);
+                head.prepend(cb);
+                head.classList.add("check");
+                selectable++;
+              }
+            }
+            ul.append(li);
+            continue;
+          }
 
           const fieldsUl = document.createElement("ul");
           fieldsUl.className = "op-discover-fields";
@@ -363,6 +412,12 @@
         }
         listBox.append(ul);
         listBox.hidden = false;
+        if (logins) {
+          actionsBox.hidden = !selectable;
+          applyBtn.disabled = !selectable;
+          setStatus(statusEl, "", "");
+          return;
+        }
         actionsBox.hidden = false;
         setStatus(
           statusEl,
@@ -374,13 +429,16 @@
       } catch {
         if (!signal.aborted) setStatus(statusEl, t("Could not scan 1Password vault."), "bad");
       } finally {
-        if (!signal.aborted) scanBtn.disabled = false;
+        if (!signal.aborted) scanBtn.disabled = vaultSel.disabled = false;
       }
     }, { signal });
 
     applyBtn.addEventListener("click", async () => {
       if (applyBtn.disabled) return;
       const bindings = {};
+      for (const [cb, fields] of selected) {
+        if (cb.checked) for (const f of fields) bindings[f.field] = f.op_ref;
+      }
       for (const cb of listBox.querySelectorAll("input[type='checkbox'][data-op-discover-field]:checked")) {
         const k = cb.dataset.opDiscoverField;
         const v = cb.dataset.opDiscoverRef;
@@ -391,12 +449,14 @@
         return;
       }
       applyBtn.disabled = true;
+      scanBtn.disabled = vaultSel.disabled = true;
+      for (const cb of selected.keys()) cb.disabled = true;
       setStatus(statusEl, t("Saving selected 1Password bindings…"), "");
       try {
         const { login, response, data } = await fetchJSON("/settings/1password/bind-bulk", {
           method: "POST",
           headers: { Accept: "application/json", "Content-Type": "application/json" },
-          body: JSON.stringify({ bindings }),
+          body: JSON.stringify({ bindings, login_vault: logins ? vaultSel.value : undefined }),
         }, signal);
         if (login) {
           signInRedirect();
@@ -414,7 +474,10 @@
       } catch {
         if (!signal.aborted) setStatus(statusEl, t("Could not reach HuntDeck."), "bad");
       } finally {
-        if (!signal.aborted) applyBtn.disabled = false;
+        if (!signal.aborted) {
+          applyBtn.disabled = scanBtn.disabled = vaultSel.disabled = false;
+          for (const cb of selected.keys()) cb.disabled = false;
+        }
       }
     }, { signal });
   };

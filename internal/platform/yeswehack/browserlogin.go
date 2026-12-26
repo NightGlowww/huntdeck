@@ -64,14 +64,14 @@ func (c *Client) browserLogin(ctx context.Context) error {
 				if err := p.Fill(ctx, "#email-input", c.web.Email); err != nil {
 					return err
 				}
-				if err := p.Fill(ctx, "#password-input", c.web.Password); err != nil {
+				if err := c.web.FillPassword(ctx, p, "#password-input"); err != nil {
 					return err
 				}
 				p.Remember(ctx)
 				return p.Press(ctx)
 			}},
 			"2fa": {Sends: "the 2FA code", Do: func(ctx context.Context, p weblogin.Page) error {
-				if c.web.TOTPSecret == "" {
+				if !c.web.HasTOTP() {
 					return &weblogin.Rejection{Who: who, Msg: "2FA is on; set YWH_TOTP_SECRET"}
 				}
 				if err := p.Settle(ctx, time.Second); err != nil {

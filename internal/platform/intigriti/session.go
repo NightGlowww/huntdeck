@@ -334,7 +334,7 @@ func (c *Client) browserLogin(ctx context.Context) error {
 					return err
 				}
 				p.Tick(ctx, "input[name='Input.RememberLogin']") // so the sign-on cookie lasts
-				if err := p.Fill(ctx, "input[name='Input.Password']", s.account.Password); err != nil {
+				if err := s.account.FillPassword(ctx, p, "input[name='Input.Password']"); err != nil {
 					return err
 				}
 				p.Remember(ctx)

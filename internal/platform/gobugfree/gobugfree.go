@@ -75,6 +75,8 @@ var (
 
 // Options configures a GObugfree Client.
 type Options struct {
+	LoginSources weblogin.Sources // optional live password and code providers
+
 	BaseURL     string  // default "https://app.gobugfree.com"
 	IDURL       string  // default "https://id.gobugfree.com/realms/gobugfree"
 	Email       string  // from GBF_EMAIL
@@ -210,6 +212,7 @@ func New(opts Options) (*Client, error) {
 		c.logins = weblogin.NewHistory(opts.LoginState)
 		c.logins.Now = c.now
 		c.account = &weblogin.Account{
+			Sources:    opts.LoginSources,
 			Who:        who,
 			Email:      email,
 			Password:   opts.Password,

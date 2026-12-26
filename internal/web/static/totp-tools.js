@@ -212,7 +212,7 @@
 
     const parseText = async (raw, { silentStatus = false } = {}) => {
       const text = String(raw || "").trim();
-      if (!text) {
+      if (!text || text.startsWith("op://")) {
         reqSeq++;
         clearPreview();
         setStatus("", false);
@@ -289,7 +289,9 @@
         clearTimeout(debounceTimer);
         debounceTimer = 0;
       }
-      if (!input.value.trim()) {
+      // A 1Password binding is validated at save time. Cancel an older
+      // preview immediately so it cannot replace the new reference.
+      if (!input.value.trim() || input.value.trim().startsWith("op://")) {
         reqSeq++;
         clearPreview();
         setStatus("", false);

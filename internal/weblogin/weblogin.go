@@ -26,7 +26,6 @@ import (
 
 	"github.com/mdpsec/huntdeck/internal/browser"
 	"github.com/mdpsec/huntdeck/internal/platform"
-	"github.com/mdpsec/huntdeck/internal/totp"
 )
 
 // RetryAfter is how long the first failed browser login blocks the next one; each
@@ -92,50 +91,6 @@ func (e *Rejection) Error() string { return e.Who + ": " + e.Msg }
 func IsRejection(err error) bool {
 	var r *Rejection
 	return errors.As(err, &r)
-}
-
-// Account is who signs in.
-type Account struct {
-	Who             string // starts its errors: "intigriti: login"
-	Email, Password string
-	TOTPSecret      string // with 2FA
-	TOTPEnv         string // the setting TOTPSecret comes from, for errors
-	Now             func() time.Time
-
-	mu       sync.Mutex
-	lastStep int64 // TOTP step last used
-}
-
-// Code returns the current TOTP code, waiting for the next one if this
-// one was already used (a code works once).
-func (a *Account) Code(ctx context.Context) (string, error) {
-	if a.TOTPSecret == "" {
-		return "", &Rejection{a.Who, "the account asks for a 2FA code; set " + a.TOTPEnv}
-	}
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	now := a.now()
-	if totp.Step(now) == a.lastStep {
-		select {
-		case <-ctx.Done():
-			return "", ctx.Err()
-		case <-time.After(totp.NextStep(now).Sub(now) + time.Second):
-		}
-		now = a.now()
-	}
-	code, err := totp.Code(a.TOTPSecret, now)
-	if err != nil {
-		return "", &Rejection{a.Who, a.TOTPEnv + ": " + err.Error()}
-	}
-	a.lastStep = totp.Step(now)
-	return code, nil
-}
-
-func (a *Account) now() time.Time {
-	if a.Now != nil {
-		return a.Now()
-	}
-	return time.Now()
 }
 
 // History is a website login's record, for Settings, kept in a file (if

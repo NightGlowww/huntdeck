@@ -61,6 +61,8 @@ var ErrAuth = errors.New("intigriti: token rejected; create a new one at app.int
 
 // Options configures a Client.
 type Options struct {
+	LoginSources weblogin.Sources // optional live password and code providers
+
 	Token     string
 	HTTP      *httpclient.Client
 	BaseURL   string // tests only
@@ -126,7 +128,7 @@ func New(o Options) (*Client, error) {
 		if err != nil {
 			return nil, fmt.Errorf("intigriti: app URL: %w", err)
 		}
-		c.web = &webSession{account: &weblogin.Account{Who: who, Email: o.Email, Password: o.Password, TOTPSecret: o.TOTPSecret, TOTPEnv: "IT_TOTP_SECRET"},
+		c.web = &webSession{account: &weblogin.Account{Who: who, Sources: o.LoginSources, Email: o.Email, Password: o.Password, TOTPSecret: o.TOTPSecret, TOTPEnv: "IT_TOTP_SECRET"},
 			host: o.Browser, history: weblogin.NewHistory(o.LoginState), jar: o.Jar, app: app, login: o.Login}
 		if c.web.login == nil {
 			if o.Browser == nil {

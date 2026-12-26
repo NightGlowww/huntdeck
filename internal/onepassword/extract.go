@@ -219,6 +219,22 @@ func SuggestPlatformBindings(vaultID string, item Item, platform string) []Field
 	return SuggestGroupBindings(vaultID, item, platform)
 }
 
+// BindingReference keeps the picker and discovery in sync. Platforms can
+// request a live code for a native OTP field. A text field labelled "2FA"
+// still supplies a reusable setup key.
+func BindingReference(vaultID, itemID, group string, f ItemField) string {
+	ref := BuildReference(vaultID, itemID, f.ID)
+	if spec := groupBindings[strings.ToLower(strings.TrimSpace(group))]; spec.totp != "" && f.nativeOTP() {
+		return ref + "?attribute=otp"
+	}
+	return ref
+}
+
+func (f ItemField) nativeOTP() bool {
+	kind := strings.TrimSpace(f.Type)
+	return strings.EqualFold(kind, "otp") || strings.EqualFold(kind, "totp")
+}
+
 // SuggestGroupBindings inspects an item's fields and proposes immutable op://
 // bindings for any platform, integration group, or notification channel kind
 // without copying any secret values.
@@ -247,12 +263,22 @@ func SuggestGroupBindings(vaultID string, item Item, group string) []FieldSugges
 		}
 		out = append(out, FieldSuggestion{
 			FieldName:   target,
-			OpRef:       BuildReference(vaultID, item.ID, f.ID),
+			OpRef:       BindingReference(vaultID, item.ID, group, f),
 			SourceLabel: label,
 			SourceType:  f.Type,
 		})
 	}
 
+	// Prefer a typed authenticator over loose matches such as "2FA backup
+	// codes". Some Connect responses only carry the computed code.
+	if spec.totp != "" {
+		for _, f := range item.Fields {
+			if f.nativeOTP() && strings.TrimSpace(f.ID) != "" && (strings.TrimSpace(f.Value) != "" || strings.TrimSpace(f.TOTP) != "") {
+				assign(spec.totp, f)
+				break
+			}
+		}
+	}
 	var firstConcealed *ItemField
 	for i := range item.Fields {
 		f := item.Fields[i]
@@ -266,6 +292,19 @@ func SuggestGroupBindings(vaultID string, item Item, group string) []FieldSugges
 		if firstConcealed == nil && (ftype == "concealed" || ftype == "password" || purpose == "PASSWORD") {
 			cp := f
 			firstConcealed = &cp
+		}
+
+		// Prefer explicit HuntDeck field names on exported or custom items.
+		exact := ""
+		for _, key := range spec.ordered {
+			if strings.EqualFold(strings.TrimSpace(f.Label), key) || strings.EqualFold(strings.TrimSpace(f.Title), key) {
+				exact = key
+				break
+			}
+		}
+		if exact != "" && !f.nativeOTP() {
+			assign(exact, f)
+			continue
 		}
 
 		switch {

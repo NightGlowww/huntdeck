@@ -20,6 +20,12 @@ func IsReference(s string) bool {
 	return strings.HasPrefix(strings.TrimSpace(s), "op://")
 }
 
+// IsOTPReference distinguishes a live code from a reusable field value.
+func IsOTPReference(raw string) bool {
+	ref, err := ParseReference(raw)
+	return err == nil && ref.Attribute != ""
+}
+
 // ParseReference validates and parses an op:// secret reference.
 // Error messages never echo raw reference values or secrets.
 func ParseReference(raw string) (Ref, error) {

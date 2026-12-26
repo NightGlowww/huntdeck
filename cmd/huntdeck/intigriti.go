@@ -69,7 +69,7 @@ func intigritiCmd(args []string, stdout, stderr io.Writer) int {
 		defer func() { _ = opClient.Close() }()
 	}
 	host := loginBrowser(runtimeCfg, "", slog.New(slog.DiscardHandler))
-	ps, err := buildPlatforms(runtimeCfg, host)
+	ps, err := buildPlatforms(runtimeCfg, host, loginSources(cfg, opClient))
 	if err != nil {
 		fmt.Fprintf(stderr, "huntdeck intigriti: %v\n", err)
 		return 1

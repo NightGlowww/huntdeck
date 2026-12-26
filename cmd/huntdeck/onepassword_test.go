@@ -307,7 +307,7 @@ func TestResolveOnePasswordPlatformsFailureIsolation(t *testing.T) {
 
 	// HackerOne still resolves cleanly and builds via buildPlatforms.
 	host := weblogin.NewHost(weblogin.Chrome{Profile: t.TempDir()})
-	ps, err := buildPlatforms(runtimeCfg, host)
+	ps, err := buildPlatforms(runtimeCfg, host, loginSources(cfg, fake))
 	if err != nil {
 		t.Fatalf("buildPlatforms: %v", err)
 	}

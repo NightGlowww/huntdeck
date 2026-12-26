@@ -274,7 +274,7 @@ func (c *Client) browserLogin(ctx context.Context) error {
 				if err := p.Fill(ctx, "#sign_in_email", s.account.Email); err != nil {
 					return err
 				}
-				if err := p.Fill(ctx, "#sign_in_password", s.account.Password); err != nil {
+				if err := s.account.FillPassword(ctx, p, "#sign_in_password"); err != nil {
 					return err
 				}
 				p.Tick(ctx, "#user_remember_me")

@@ -121,7 +121,7 @@ func (c *Client) browserLogin(ctx context.Context) error {
 					if err := fillFirstVisible(ctx, p, loginIDSelectors, loginID); err != nil {
 						return err
 					}
-					if err := p.Fill(ctx, "input[type=password]", c.account.Password); err != nil {
+					if err := c.account.FillPassword(ctx, p, "input[type=password]"); err != nil {
 						return err
 					}
 					if err := checkVisibleRecaptcha(ctx, p); err != nil {

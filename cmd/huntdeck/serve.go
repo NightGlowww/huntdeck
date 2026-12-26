@@ -235,6 +235,7 @@ func serveOnce(parent context.Context, stderr io.Writer) (code int, again bool) 
 	restart := newRestarter(ctx, restartNow, log, a.store)
 
 	var opClient onepassword.Client
+	var logins map[string]weblogin.Sources
 	var opResolver func(context.Context, string) (string, error)
 	var opErrors map[string]string
 	runtimeCfg := a.cfg
@@ -254,6 +255,7 @@ func serveOnce(parent context.Context, stderr io.Writer) (code int, again bool) 
 		} else if opClient == nil && a.cfg.OnePassword.Environment != "" {
 			envErrMsg = "1Password client unavailable"
 		}
+		logins = loginSources(runtimeCfg, opClient)
 		runtimeCfg, opErrors = resolveOnePasswordConfig(ctx, opClient, runtimeCfg, log)
 		if envErrMsg != "" {
 			log.Warn("1Password Environment unavailable", "err", envErrMsg)
@@ -303,7 +305,7 @@ func serveOnce(parent context.Context, stderr io.Writer) (code int, again bool) 
 			}
 		}
 	}
-	platforms, err := buildPlatforms(runtimeCfg, host)
+	platforms, err := buildPlatforms(runtimeCfg, host, logins)
 	if err != nil {
 		log.Error("cannot configure platforms", "err", err)
 		return 1, false

@@ -82,6 +82,8 @@ type Client struct {
 
 // Options configures a Client.
 type Options struct {
+	LoginSources weblogin.Sources // optional live password and code providers
+
 	Username, Token string
 	HTTP            *httpclient.Client
 	BaseURL         string  // tests only; default is the production API
@@ -142,7 +144,7 @@ func New(o Options) (*Client, error) {
 		if err != nil {
 			return nil, fmt.Errorf("hackerone: website URL: %w", err)
 		}
-		c.web = &webSession{account: &weblogin.Account{Who: who, Email: o.Email, Password: o.Password, TOTPSecret: o.TOTPSecret, TOTPEnv: "H1_TOTP_SECRET"},
+		c.web = &webSession{account: &weblogin.Account{Who: who, Sources: o.LoginSources, Email: o.Email, Password: o.Password, TOTPSecret: o.TOTPSecret, TOTPEnv: "H1_TOTP_SECRET"},
 			host: o.Browser, history: weblogin.NewHistory(o.LoginState), jar: o.Jar, http: o.WebHTTP, base: web, login: o.Login, now: time.Now}
 		if c.web.login == nil {
 			if o.Browser == nil {

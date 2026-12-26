@@ -8,6 +8,19 @@ start) stay compatible within a major version.
 
 ## [Unreleased]
 
+### Added
+
+- **1Password platform logins (SEC-451)** match accounts in one vault and
+  verify the selection before applying it. Website sign-ins pick up rotated
+  passwords and request current authenticator codes when needed.
+
+### Fixed
+
+- **Bugcrowd sign-in (SEC-451)** now prefers Google Authenticator when
+  Okta starts with a passkey or lists multiple methods. Native 1Password
+  OTP bindings fetch a fresh code during verification. Existing setup
+  keys and Bugcrowd Legacy OTP remain supported.
+
 ## [2.14.0] - 2026-12-24
 
 ### Added

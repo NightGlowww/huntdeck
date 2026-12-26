@@ -178,6 +178,7 @@
  "Moved %d secrets to 1Password and verified references. Applying settings…": "已将 %d 项密钥迁移至 1Password 并通过引用校验，正在应用设置…",
  "Moving local secrets to 1Password…": "正在将本地密钥迁移至 1Password…",
  "No matching accounts or integrations were found in this vault.": "此保险库中未找到匹配的账号或集成。",
+ "No platform logins found in this vault.": "此保险库中未找到平台账号。",
  "No op:// references are currently configured.": "当前未配置任何 op:// 引用。",
  "OK": "正常",
  "Saved new item in 1Password.": "已在 1Password 中新建条目并保存。",

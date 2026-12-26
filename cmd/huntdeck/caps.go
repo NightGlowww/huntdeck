@@ -72,7 +72,7 @@ func bugcrowdCaps(ctx context.Context, cfg config.Config, log *slog.Logger, hand
 	}
 	host := loginBrowser(runtimeCfg, "", log)
 	defer func() { _ = host.Close() }()
-	ps, err := buildPlatforms(runtimeCfg, host)
+	ps, err := buildPlatforms(runtimeCfg, host, loginSources(cfg, opClient))
 	if err != nil {
 		return caps, err
 	}

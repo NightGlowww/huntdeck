@@ -64,7 +64,7 @@ func TestBuildPlatformsAndAliasesNewPlatforms(t *testing.T) {
 		},
 	}
 	host := weblogin.NewHost(weblogin.Chrome{Profile: t.TempDir()})
-	ps, err := buildPlatforms(cfg, host)
+	ps, err := buildPlatforms(cfg, host, nil)
 	if err != nil {
 		t.Fatalf("buildPlatforms: %v", err)
 	}

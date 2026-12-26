@@ -33,6 +33,10 @@ func CachedResolver(client Client, ttl time.Duration) func(ctx context.Context, 
 	)
 
 	return func(ctx context.Context, ref string) (string, error) {
+		// Even a short TTL can straddle a one-time password's expiry.
+		if IsOTPReference(ref) {
+			return client.Resolve(ctx, ref)
+		}
 		now := time.Now()
 		mu.Lock()
 		if e, ok := entries[ref]; ok && now.Before(e.expiresAt) {

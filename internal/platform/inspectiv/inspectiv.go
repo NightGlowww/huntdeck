@@ -64,6 +64,8 @@ var (
 
 // Options configures an Inspectiv Client.
 type Options struct {
+	LoginSources weblogin.Sources // optional live password and code providers
+
 	BaseURL     string  // default "https://api.bounty.inspectiv.com/api"
 	WebURL      string  // default "https://app.inspectiv.com"
 	Email       string  // from INS_EMAIL
@@ -187,6 +189,7 @@ func New(opts Options) (*Client, error) {
 		c.host = opts.WebHost
 		c.logins = weblogin.NewHistory(opts.LoginState)
 		c.account = &weblogin.Account{
+			Sources:  opts.LoginSources,
 			Who:      who,
 			Email:    c.email,
 			Password: opts.Password,

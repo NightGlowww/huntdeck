@@ -68,11 +68,12 @@ var (
 
 // Options configures a Client.
 type Options struct {
+	LoginSources weblogin.Sources // optional live password and code providers
+
 	Session    string // a Cookie header, or a bare _bugcrowd_session value
 	Email      string
 	Password   string
 	TOTPSecret string // base32 key of the authenticator app
-
 	// HTTP sets rate, proxy and so on. The cookie jar and login redirect
 	// hosts are added by New.
 	HTTP httpclient.Options
@@ -97,21 +98,18 @@ type Client struct {
 	jar                  http.CookieJar
 	base, identity, okta *url.URL
 
-	email, password, totpSecret string
-	hasSession                  bool
-	now                         func() time.Time
-	sleep                       func(context.Context, time.Duration) error
+	email      string
+	account    *weblogin.Account
+	hasSession bool
+	now        func() time.Time
 
-	// With the login browser: the shared Chrome, the account it signs in
-	// with, and how its logins went.
-	host    *weblogin.Host
-	account *weblogin.Account
-	logins  *weblogin.History
+	// With the login browser: the shared Chrome and how its logins went.
+	host   *weblogin.Host
+	logins *weblogin.History
 
-	authMu       sync.Mutex
-	loginErr     error // credentials were rejected: don't retry (account lockout)
-	lastTOTPStep int64
-	cred         platform.CredentialState // the login, or the pasted session
+	authMu   sync.Mutex
+	loginErr error                    // credentials were rejected: don't retry (account lockout)
+	cred     platform.CredentialState // the login, or the pasted session
 
 	// ranks are the scope ranks from the last complete listing (0: none),
 	// so the stats don't need a request each for them.
@@ -139,16 +137,12 @@ func New(o Options) (*Client, error) {
 	if (o.Email == "") != (o.Password == "") {
 		return nil, errors.New("bugcrowd: email and password must be set together")
 	}
-	c := &Client{
-		email: o.Email, password: o.Password, totpSecret: o.TOTPSecret,
-		now: o.Now, sleep: o.HTTP.Sleep,
-	}
+	c := &Client{email: o.Email, now: o.Now}
 	if c.now == nil {
 		c.now = time.Now
 	}
-	if c.sleep == nil {
-		c.sleep = sleepCtx
-	}
+	c.account = &weblogin.Account{Who: who, Email: o.Email, Password: o.Password, TOTPSecret: o.TOTPSecret,
+		TOTPEnv: "BC_TOTP_SECRET", Now: c.now, Sleep: o.HTTP.Sleep, Sources: o.LoginSources}
 	var err error
 	for _, u := range []struct {
 		dst  **url.URL
@@ -170,8 +164,6 @@ func New(o Options) (*Client, error) {
 		}
 		c.host, c.jar, c.logins = o.Browser, o.Jar, weblogin.NewHistory(o.LoginState)
 		c.logins.Now = c.now
-		c.account = &weblogin.Account{Who: who, Email: o.Email, Password: o.Password, TOTPSecret: o.TOTPSecret,
-			TOTPEnv: "BC_TOTP_SECRET", Now: c.now}
 	} else if c.jar, err = cookiejar.New(nil); err != nil {
 		return nil, err
 	}
@@ -393,15 +385,4 @@ func redactLocation(res *httpclient.Response) string {
 	}
 	u.RawQuery = ""
 	return httpclient.RedactURL(u)
-}
-
-func sleepCtx(ctx context.Context, d time.Duration) error {
-	t := time.NewTimer(d)
-	defer t.Stop()
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-t.C:
-		return nil
-	}
 }

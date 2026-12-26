@@ -49,6 +49,10 @@ What HuntDeck reads from each platform, and how.
   reads the same JSON the website loads. This is unofficial: it can break when
   Bugcrowd changes their site, and automated access may not be covered by
   Bugcrowd's terms. Keep `BC_RATE` low and use it for your own account only.
+  If Okta starts with a security key, HuntDeck switches to Google
+  Authenticator when available. It accepts Bugcrowd Legacy OTP on older
+  accounts. You can [bind the one-time password in 1Password](1password.md#bugcrowd-sign-in)
+  to supply the code at verification time.
   HuntDeck checks the session before and after each listing, so an expired
   session can never make your private programs look removed. Some programs
   (many US-government VDPs, for example) withhold scope from logged-in

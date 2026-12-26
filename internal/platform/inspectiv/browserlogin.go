@@ -106,7 +106,7 @@ func (c *Client) browserLogin(ctx context.Context) error {
 					if err := p.Fill(ctx, "form.c-signup-form #email", c.account.Email); err != nil {
 						return err
 					}
-					if err := p.Fill(ctx, "form.c-signup-form #password", c.account.Password); err != nil {
+					if err := c.account.FillPassword(ctx, p, "form.c-signup-form #password"); err != nil {
 						return err
 					}
 					if err := checkVisibleRecaptcha(ctx, p); err != nil {

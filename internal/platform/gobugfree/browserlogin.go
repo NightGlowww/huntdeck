@@ -172,7 +172,7 @@ func (c *Client) browserLogin(ctx context.Context) error {
 						return err
 					}
 				}
-				if err := p.Fill(ctx, "#password, input[name=password], input[type=password]", c.account.Password); err != nil {
+				if err := c.account.FillPassword(ctx, p, "#password, input[name=password], input[type=password]"); err != nil {
 					return err
 				}
 				p.Remember(ctx)
