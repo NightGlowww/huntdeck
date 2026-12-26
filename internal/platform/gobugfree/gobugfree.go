@@ -296,6 +296,20 @@ func (c *Client) Credentials() []platform.Credential {
 	}
 }
 
+// NextSessionCheck keeps the refresh token alive even when no polls are due.
+func (c *Client) NextSessionCheck() time.Time {
+	access, refresh := c.tokens()
+	if refresh != "" {
+		if expiry := parseJWTExpiry(refresh); expiry != nil {
+			return expiry.Add(-30 * time.Second)
+		}
+	}
+	if expiry := parseJWTExpiry(access); expiry != nil {
+		return expiry.Add(-30 * time.Second)
+	}
+	return time.Time{}
+}
+
 // KeepAlive implements platform.KeepAliver.
 func (c *Client) KeepAlive(ctx context.Context) error {
 	if !c.authenticated() {

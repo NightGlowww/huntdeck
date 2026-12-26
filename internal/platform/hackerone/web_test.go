@@ -449,6 +449,32 @@ func TestHackerOneBrowserLoginClicksSubmitAfterRememberMe(t *testing.T) {
 		return got == cur || got == prev
 	}
 
+	run2FACase(t, "authenticator code beside security key alternative", func(reachedHome *bool, mu *sync.Mutex) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch {
+			case r.URL.Path == csrfPage:
+				mu.Lock()
+				*reachedHome = true
+				mu.Unlock()
+				_, _ = w.Write([]byte(`<meta name="csrf-token" content="tok-1">Signed in`))
+			case r.Method == http.MethodPost:
+				if !validTOTP(r.PostFormValue("challenge")) {
+					http.Error(w, "invalid app code", http.StatusBadRequest)
+					return
+				}
+				http.Redirect(w, r, csrfPage, http.StatusSeeOther)
+			default:
+				w.Header().Set("Content-Type", "text/html")
+				_, _ = w.Write([]byte(`<!doctype html><title>Two-factor authentication | HackerOne</title>
+					<h1>Two-factor authentication</h1><form method="post" action="/users/sign_in">
+					<strong>Authenticator code</strong><label>Use your authenticator app
+					<input type="password" name="challenge" maxlength="6"></label>
+					<button type="submit">Verify</button><a href="/backup">Use a backup code</a>
+					<button type="button">Use security key</button></form>`))
+			}
+		})
+	})
+
 	run2FACase(t, "handles renamed otp_attempt input on 2FA page", func(reachedHome *bool, mu *sync.Mutex) http.Handler {
 		var authed atomic.Bool
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

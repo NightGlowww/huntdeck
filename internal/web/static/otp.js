@@ -33,12 +33,14 @@
       const barEl = el.querySelector("[data-otp-bar]");
       const copyBtn = el.querySelector("[data-otp-copy]");
       const fillBtn = el.querySelector("[data-otp-fill]");
+      const requestBtn = el.querySelector("[data-otp-request]");
+      const feedback = el.querySelector("[data-otp-feedback]");
       const field = el.dataset.otpField || "";
       const platform = el.dataset.otpPlatform || "";
 
       let period = Math.max(1, Number(el.dataset.otpPeriod) || 30);
       let remaining = Math.max(1, Math.min(period, Number(el.dataset.otpRemaining) || period));
-      let deadline = Date.now() + remaining * 1000;
+      let deadline = requestBtn ? 0 : Date.now() + remaining * 1000;
       let refreshing = false;
       let nextRetryAt = 0;
       let copyResetTimer = 0;
@@ -53,61 +55,87 @@
         el.classList.toggle("is-expiring", left <= 5);
       };
 
+      const clear = () => {
+        deadline = 0;
+        if (codeEl) codeEl.textContent = "";
+        if (requestBtn) {
+          el.dataset.otpRemaining = "0";
+          el.classList.remove("is-expiring");
+          el.setAttribute("data-otp-idle", "");
+          requestBtn.hidden = false;
+        }
+      };
+
       const refresh = async () => {
         if (refreshing || signal.aborted) return;
         refreshing = true;
+        const started = Date.now();
+        if (requestBtn) requestBtn.disabled = true;
+        if (feedback) feedback.hidden = true;
         try {
           const params = new URLSearchParams();
           if (field) params.set("field", field);
           else if (platform) params.set("platform", platform);
+          else return;
           const res = await fetch(`/settings/totp?${params.toString()}`, {
             cache: "no-store",
             credentials: "same-origin",
             headers: { Accept: "application/json" },
             signal,
           });
-          if (!res.ok) {
-            nextRetryAt = Date.now() + 2000;
-            return;
-          }
+          if (!res.ok) throw new Error();
           const data = await res.json();
-          const items = Array.isArray(data?.items) ? data.items : [];
-          const item =
-            items.find((it) => (!field || it.field === field) && (!platform || it.platform === platform)) ||
-            items[0];
-          if (!item) {
-            nextRetryAt = Date.now() + 2000;
-            return;
-          }
-          const formatted = item.formatted || formatDigits(item.code);
-          if (codeEl && formatted) codeEl.textContent = formatted;
+          if (signal.aborted) return;
+          const item = data?.items?.find(it => (!field || it.field === field) && (!platform || it.platform === platform));
+          if (!item || !/^[0-9]{6}$/.test(item.code)) throw new Error();
           period = Math.max(1, Number(item.period) || 30);
-          remaining = Math.max(1, Math.min(period, Number(item.remaining) || period));
-          deadline = Date.now() + remaining * 1000;
+          remaining = Math.min(period, Number(item.remaining) || 0);
+          // Never extend a remote code past its server window.
+          const until = started + remaining * 1000;
+          if (until <= Date.now()) throw new Error();
+          deadline = until;
+          if (codeEl) codeEl.textContent = item.formatted || formatDigits(item.code);
+          if (requestBtn) {
+            el.removeAttribute("data-otp-idle");
+            requestBtn.hidden = true;
+          }
           el.dataset.otpPeriod = String(period);
           el.dataset.otpRemaining = String(remaining);
           nextRetryAt = 0;
-          render(remaining);
+          render(Math.ceil((deadline - Date.now()) / 1000));
         } catch {
-          if (!signal.aborted) nextRetryAt = Date.now() + 2000;
+          if (signal.aborted) return;
+          clear();
+          if (requestBtn && feedback) {
+            feedback.textContent = requestBtn.dataset.labelFailed;
+            feedback.hidden = false;
+          }
+          nextRetryAt = Date.now() + 10000;
         } finally {
           refreshing = false;
+          if (requestBtn) requestBtn.disabled = false;
         }
       };
 
       const tick = () => {
+        if (requestBtn && deadline === 0) return;
         const now = Date.now();
         const left = Math.max(0, Math.ceil((deadline - now) / 1000));
         render(left);
-        if (left <= 0 && now >= nextRetryAt) {
-          refresh();
+        if (left <= 0) {
+          clear();
+          if (!requestBtn && now >= nextRetryAt && !document.hidden) void refresh();
         }
       };
+
+      requestBtn?.addEventListener("click", () => {
+        if (!deadline) void refresh();
+      }, { signal });
 
       if (copyBtn) {
         copyBtn.addEventListener("click", async () => {
           const digits = (codeEl?.textContent || "").replace(/\s+/g, "");
-          if (!digits) return;
+          if (!digits || Date.now() >= deadline) { tick(); return; }
           try {
             await copyText(digits);
           } catch {
@@ -133,7 +161,7 @@
       if (fillBtn) {
         fillBtn.addEventListener("click", async () => {
           const digits = (codeEl?.textContent || "").replace(/\s+/g, "");
-          if (!digits) return;
+          if (!digits || Date.now() >= deadline) { tick(); return; }
           fillBtn.disabled = true;
           try {
             window.dispatchEvent(new CustomEvent("huntdeck:vnc-paste", { detail: { text: digits } }));
@@ -164,25 +192,22 @@
       }
 
       signal.addEventListener("abort", () => {
+        if (requestBtn) clear();
         clearTimeout(copyResetTimer);
         clearTimeout(fillResetTimer);
       }, { once: true });
 
-      render(remaining);
-      return { tick, refresh, isExpired: () => Date.now() >= deadline };
+      if (!requestBtn) render(remaining);
+      return { tick };
     });
 
     const interval = setInterval(() => {
-      if (document.hidden) return;
       for (const st of states) st.tick();
     }, 1000);
 
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) return;
-      for (const st of states) {
-        st.tick();
-        if (st.isExpired()) st.refresh();
-      }
+      for (const st of states) st.tick();
     }, { signal });
 
     signal.addEventListener("abort", () => clearInterval(interval), { once: true });

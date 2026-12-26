@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/mdpsec/huntdeck/internal/config"
+	"github.com/mdpsec/huntdeck/internal/overrides"
 )
 
 type totpItem struct {
@@ -28,24 +29,38 @@ func (s *server) totpCodes(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusNotFound, "not available")
 		return
 	}
-	snaps, err := s.Accounts.TOTPCodes(r.Context(), time.Now())
+	platform := strings.TrimSpace(r.URL.Query().Get("platform"))
+	field := strings.TrimSpace(r.URL.Query().Get("field"))
+	var snaps []overrides.TOTPSnapshot
+	var err error
+	if field == "" && platform == "" {
+		// A list request is never a reason to retrieve every vault code.
+		snaps, err = s.Accounts.TOTPWidgets(r.Context(), time.Now())
+	} else {
+		// Select before resolving. A countdown for one account used to read
+		// every other vault entry, even when both filters disagreed.
+		for _, f := range config.Editable {
+			if !strings.HasSuffix(f.Name, "_TOTP_SECRET") || (platform != "" && f.Group != platform) || (field != "" && f.Name != field) {
+				continue
+			}
+			var snap overrides.TOTPSnapshot
+			var ok bool
+			snap, ok, err = s.Accounts.TOTPCode(r.Context(), f.Name, time.Time{})
+			if ok {
+				snaps = append(snaps, snap)
+			}
+			break
+		}
+	}
 	if err != nil {
 		s.Log.Error("settings totp: read codes", "err", err)
 		writeJSONError(w, http.StatusInternalServerError, "could not read TOTP codes")
 		return
 	}
-	platform := strings.TrimSpace(r.URL.Query().Get("platform"))
-	field := strings.TrimSpace(r.URL.Query().Get("field"))
 	items := make([]totpItem, 0, len(snaps))
 	for _, snap := range snaps {
 		mf, ok := config.ManagedField(snap.Field)
-		if !ok {
-			continue
-		}
-		if platform != "" && mf.Group != platform {
-			continue
-		}
-		if field != "" && snap.Field != field {
+		if !ok || snap.Code == "" {
 			continue
 		}
 		items = append(items, totpItem{

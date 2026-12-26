@@ -127,12 +127,31 @@ credentials separate.
 | Intigriti | `IT_TOKEN`, plus optional website login and authenticator |
 | IssueHunt | `IH_API_KEY` |
 
+For CyberBay, a phone login can use `+<country>-<number>` or the
+space-grouped international format used by 1Password. Include the country
+code and a separator before the national number.
+
 HuntDeck reuses valid sessions. At a new sign-in, each bound website password
 and authenticator code is read on demand. Rotate them in the same item and
 keep its field IDs. A failed lookup stops that sign-in without submitting a
 cached password or an expired code. API keys, account names and pasted
 sessions are loaded when settings apply. Refresh the 1Password configuration
 after changing those fields. The HuntDeck access password stays local.
+
+## Service account request limits
+
+In **1Password › Connection & automation › Service account limits**, use
+the CLI example with the service account name to check the remaining requests
+and reset times. The [hourly allowance is per token and daily usage is shared
+across the account](https://www.1password.dev/service-accounts/rate-limits).
+A full binding check contacts the provider. The status page uses local
+configuration and startup state.
+
+The Accounts and Browser tabs show **Get code** for bound authenticators.
+Opening either page reads no codes from the vault. A click requests just that
+field. The code disappears at expiry and the page does not request another.
+Automatic login still requests its own code at the verification step.
+Local setup keys keep their countdowns.
 
 ## Bugcrowd sign-in
 

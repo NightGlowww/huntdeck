@@ -337,54 +337,45 @@
       const focused = document.getElementById(decodeURIComponent(location.hash.slice(1)));
       if (focused?.matches(".acct-input input, .acct-input select, .acct-input textarea")) focused.focus({ preventScroll: true });
     } catch { /* A malformed fragment has no configuration meaning. */ }
-    const cards = [...root.querySelectorAll(".acct[data-config-state]")];
-    let statusTimer = 0, statusChecks = 0;
-    const refreshConnections = async (manual = false) => {
-      if (signal.aborted) return;
-      if (manual) statusChecks = 0;
-      try {
-        const reply = await request(location.pathname + location.search, { cache: "no-store", credentials: "same-origin" }, "text");
-        if (reply.login) { signIn(); return; }
-        if (!reply.response.ok) throw new Error("Unavailable");
-        const page = new DOMParser().parseFromString(reply.data, "text/html");
-        for (const card of cards) {
-          const updated = page.getElementById(card.id);
-          if (!updated) continue;
-          card.dataset.configState = updated.dataset.configState;
-          const label = card.querySelector("[data-connection-state]");
-          const nextLabel = updated.querySelector("[data-connection-state]");
-          if (label && nextLabel) {
-            label.className = nextLabel.className;
-            label.textContent = nextLabel.textContent;
-            if (nextLabel.dataset.verifying) label.dataset.verifying = nextLabel.dataset.verifying;
-            else delete label.dataset.verifying;
-            const railState = workbench?.querySelector(`[data-rail-state="${CSS.escape(card.id.slice("acct-".length))}"]`);
-            if (railState) {
-              railState.className = nextLabel.className;
-              railState.textContent = nextLabel.textContent;
-              if (nextLabel.dataset.verifying) railState.dataset.verifying = nextLabel.dataset.verifying;
-              else delete railState.dataset.verifying;
-            }
-          }
-          const detail = card.querySelector("[data-config-signin]");
-          const nextDetail = updated.querySelector("[data-config-signin]");
-          if (detail && nextDetail) { detail.hidden = nextDetail.hidden; detail.innerHTML = nextDetail.innerHTML; }
+    if (root.querySelector(".account-status")) {
+      let timer = 0, refreshing = false, queued = false;
+      const pending = () => root.querySelector('.acct[data-config-state="Waiting for verification"], .acct[data-config-state="Last sync OK"]');
+      const schedule = (delay = 150) => {
+        clearTimeout(timer);
+        if (!document.hidden && !signal.aborted) timer = setTimeout(refreshConnections, delay);
+      };
+      const refreshConnections = async () => {
+        if (signal.aborted || document.hidden) return;
+        if (refreshing) { queued = true; return; }
+        refreshing = true;
+        let received = false;
+        try {
+          const reply = await request(location.pathname + location.search, { cache: "no-store", credentials: "same-origin" }, "text");
+          if (signal.aborted) return;
+          if (reply.login) { signIn(); return; }
+          if (!reply.response.ok) return;
+          const page = new DOMParser().parseFromString(reply.data, "text/html");
+          if (!page.querySelector(".account-status")) return;
+          syncAccountStatus(root, page);
+          received = true;
+        } catch { /* Keep the last known state until the next successful read. */ }
+        finally {
+          refreshing = false;
+          if (queued) { queued = false; schedule(); }
+          else if (!received || pending()) schedule(60000);
         }
-      } catch { /* The existing status remains unknown until a read succeeds. */ }
-      statusChecks++;
-      const waiting = cards.filter(card => card.dataset.configState === "Waiting for verification");
-      if (waiting.length && statusChecks < 8 && !signal.aborted) statusTimer = setTimeout(() => refreshConnections(), 3000);
-      else if (waiting.length) for (const card of waiting) {
-        const message = card.querySelector("[data-connection-message]");
-        if (message) message.textContent = message.dataset.slowMessage;
+      };
+      // Normal updates come from the global status watcher. A slow retry
+      // covers a missed poll or a sign-in that finishes without a poll.
+      document.addEventListener("huntdeck:poll-finished", () => schedule(), { signal });
+      document.addEventListener("visibilitychange", () => schedule(), { signal });
+      window.addEventListener("pageshow", e => { if (e.persisted) schedule(); }, { signal });
+      for (const button of root.querySelectorAll("[data-connection-refresh]")) {
+        button.addEventListener("click", () => schedule(0), { signal });
       }
-    };
-    for (const button of root.querySelectorAll("[data-connection-refresh]")) button.addEventListener("click", () => {
-      clearTimeout(statusTimer);
-      refreshConnections(true);
-    }, { signal });
-    if (cards.some(card => card.dataset.configState === "Waiting for verification")) statusTimer = setTimeout(() => refreshConnections(), 3000);
-    signal.addEventListener("abort", () => clearTimeout(statusTimer), { once: true });
+      if (pending()) schedule(3000);
+      signal.addEventListener("abort", () => clearTimeout(timer), { once: true });
+    }
 
     const bar = root.querySelector("[data-restart]");
     if (!bar) return;

@@ -73,7 +73,7 @@ copy adds yours.
   logins, API tokens, integration keys, notification webhooks, and held program
   test credentials in 1Password instead of plaintext SQLite — via immutable
   `op://` Vault references, automatic **1Password Environments** fallback, a
-  dedicated `/1password` hub page, CLI/API/MCP health checks, and the opt-in
+  dedicated `/1password` hub page with request limits and on-demand codes, CLI/API/MCP health checks, and the opt-in
   Chrome 1Password extension for Passkey/WebAuthn sign-ins
   ([guide](docs/1password.md)).
 - **Polite to platforms.** Per-platform rate limits, `Retry-After`, bounded
@@ -112,7 +112,9 @@ including on Apple Silicon and ARM servers. No `.env` file is required.
    or choose a connection method under Settings › Accounts. See
    [Platforms](#platforms). HuntDeck signs in,
    imports everything within a few minutes and keeps it fresh from then on.
-   Settings › Polling shows whether each credential was accepted.
+   Settings › Accounts updates connection badges as syncs finish. After a
+   restart, **Last sync OK** shows the previous result until the platform
+   checks the connection again. Settings › Polling lists each credential.
 3. **Optional:** add a Discord, Telegram, Bark (iOS) or ServerChan (WeChat)
    channel in Settings › Notifications.
 
@@ -181,7 +183,7 @@ scope tracker, on this machine with Docker Compose, then check it works.
 | IssueHunt | User API key from Preferences › API, or public-program mode | Official REST API (`api.issuehunt.io`) |
 | GObugfree | Email, password and authenticator secret, `GBF_TOKEN`, or public-program mode | The API (`app.gobugfree.com`) and Keycloak OAuth / login browser |
 | Inspectiv | Email and password, or `INS_TOKEN` (40-hex DRF token) | The researcher DRF API (`api.bounty.inspectiv.com`), signed in via browser/VNC or token |
-| CyberBay | Email or `+<country>-<phone>`, password, and optional authenticator secret, or `CB_TOKEN` (`accessToken` or `Cookie`) | The API (`api.cyberbay.tech`) and login browser (`community.cyberbay.tech`) |
+| CyberBay | Email or an international phone number (country code separated by a space or hyphen), password, and optional authenticator secret, or `CB_TOKEN` (`accessToken` or `Cookie`) | The API (`api.cyberbay.tech`) and login browser (`community.cyberbay.tech`) |
 | Anything else | A script of yours that writes a JSON document | [Custom sources](docs/custom-sources.md) |
 
 Your own reports (Reports, Analytics) come with the HackerOne token, the

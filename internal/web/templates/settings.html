@@ -182,8 +182,9 @@
       </div>
       <div class="bwr-otp-list">
         {{range .OTPs}}
-        <div class="otp-live otp-live-inline" data-otp-live data-otp-platform="{{.Name}}" data-otp-field="{{.OTPField}}" data-otp-remaining="{{.OTPRemaining}}" data-otp-period="30">
+        <div class="otp-live otp-live-inline" data-otp-live{{if not .OTPCode}} data-otp-idle{{end}} data-otp-platform="{{.Name}}" data-otp-field="{{.OTPField}}" data-otp-remaining="{{.OTPRemaining}}" data-otp-period="30">
           <div class="otp-card-head">{{template "pf" .Name}}<span class="otp-timer" data-otp-timer>{{.OTPRemaining}}s</span></div>
+          {{if not .OTPCode}}{{template "request-otp" .Name}}{{end}}
           <div class="otp-card-code"><code class="otp-code" data-otp-code title="{{T "Copy code"}}">{{.OTPCode}}</code><span class="otp-track" aria-hidden="true"><i class="otp-bar" data-otp-bar></i></span></div>
           <div class="otp-acts">
             <button type="button" class="secondary small otp-copy" data-otp-copy data-label-idle="{{T "Copy code"}}" data-label-copied="{{T "Copied"}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span>{{T "Copy code"}}</span></button>

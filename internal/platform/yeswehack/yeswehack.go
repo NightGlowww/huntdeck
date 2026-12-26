@@ -576,10 +576,21 @@ func (c *Client) currentToken(ctx context.Context) (string, error) {
 	return tok, nil
 }
 
-// renewBefore is how long before its token expires KeepAlive signs in
-// again: more than the scheduler's keep-alive interval, so polls never
-// find it expired.
+// renewBefore gives the browser time to refresh a token before expiry.
 const renewBefore = 15 * time.Minute
+
+// NextSessionCheck also covers a token restored before the first poll.
+func (c *Client) NextSessionCheck() time.Time {
+	if c.email == "" {
+		return time.Time{}
+	}
+	c.authMu.Lock()
+	defer c.authMu.Unlock()
+	if c.expires.IsZero() {
+		return time.Time{}
+	}
+	return c.expires.Add(-renewBefore)
+}
 
 // KeepAlive implements platform.KeepAliver. With a login it keeps a token
 // ready: it signs in when there's none, or when the one held expires

@@ -41,7 +41,7 @@ const (
 	csrfPage = "/opportunities/all"
 	// verifyEvery is how long a checked session is taken as live before
 	// it's checked again (one page and one small query).
-	verifyEvery = time.Hour
+	verifyEvery = 24 * time.Hour
 	// who starts the website login's errors.
 	who = "hackerone: website login"
 )
@@ -72,6 +72,14 @@ func rejected(msg string) error { return &weblogin.Rejection{Who: who, Msg: msg}
 
 func (c *Client) loggedIn() bool { return c.web != nil }
 
+// NextSessionCheck uses the saved website cookie rather than the API token.
+func (c *Client) NextSessionCheck() time.Time {
+	if c.web == nil {
+		return time.Time{}
+	}
+	return weblogin.CookieCheckAt(c.web.jar, c.web.base.Hostname(), sessionCookie)
+}
+
 // hasCookie reports whether the jar holds a session cookie.
 func (s *webSession) hasCookie() bool {
 	for _, ck := range s.jar.Cookies(s.base) {
@@ -96,7 +104,7 @@ func (c *Client) ensureSession(ctx context.Context, force bool) error {
 	if err := s.history.Stuck(); err != nil {
 		return err
 	}
-	if !force && s.csrf != "" && s.now().Sub(s.verifiedAt) < verifyEvery {
+	if !force && s.csrf != "" && s.hasCookie() && s.now().Sub(s.verifiedAt) < verifyEvery {
 		return nil
 	}
 	s.csrf = ""
@@ -442,6 +450,21 @@ const findHackerOneTOTPInputsJS = `(() => {
 	const shown = ` + hackerOneShownJS + `;
 	const qAll = ` + hackerOneQueryAllDeepJS + `;
 	const okInput = e => shown(e) && !e.disabled && !e.readOnly && !['hidden', 'checkbox', 'radio', 'submit', 'button', 'email', 'password', 'file'].includes((e.type || '').toLowerCase());
+	// The authenticator form sometimes masks the code and offers a
+	// security key underneath. A login or recovery password is not a code.
+	if (` + isHackerOne2FAPageJS + `() && !qAll(document, '#sign_in_password').some(shown)) {
+		const fields = qAll(document, 'input').filter(e => {
+			if (!shown(e) || e.disabled || e.readOnly || !['password','text','number','tel'].includes(e.type)) return false;
+			const label = [...(e.labels || [])].map(l => l.innerText).join(' ') + ' ' + (e.getAttribute('aria-label') || '');
+			const hint = [e.name, e.id, e.placeholder, e.autocomplete, label].join(' ');
+			if (/password|recovery|backup|search|email/i.test(hint)) return false;
+			const app = /authenticator (code|app)/i;
+			if (app.test(label)) return true;
+			const form = e.closest('form');
+			return !!form && app.test(form.innerText) && (e.maxLength === 6 || /otp|one-time-code|code/i.test(hint));
+		});
+		if (fields.length === 1 && fields[0].maxLength !== 1) return {mode: 'single', els: fields};
+	}
 	const explicit = qAll(document, '#sign_in_totp_code, #user_totp_code, #totp_code, #user_otp_attempt, #otp_attempt, #otp_code, #verification_code, input[name*="totp" i], input[name*="otp" i], input[id*="totp" i], input[id*="otp" i], input[autocomplete="one-time-code"], input[data-testid*="totp" i], input[data-testid*="otp" i], input[data-testid*="2fa" i]').filter(okInput);
 	if (explicit.length > 0) {
 		const singles = explicit.filter(e => e.maxLength === 1);

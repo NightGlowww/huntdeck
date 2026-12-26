@@ -9,7 +9,6 @@ import (
 
 	"github.com/mdpsec/huntdeck/internal/config"
 	"github.com/mdpsec/huntdeck/internal/onepassword"
-	"github.com/mdpsec/huntdeck/internal/store"
 	"github.com/mdpsec/huntdeck/internal/totp"
 )
 
@@ -37,11 +36,19 @@ func (s *Saved) TOTPCode(ctx context.Context, fieldName string, now time.Time) (
 	}
 	raw := vals[fieldName]
 	if onepassword.IsReference(raw) {
-		rctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		rctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		defer cancel()
+		start := time.Now()
 		resolved, rerr := s.resolveOP(rctx, raw)
-		cancel()
 		if rerr != nil {
 			return TOTPSnapshot{}, false, nil
+		}
+		if onepassword.IsOTPReference(raw) {
+			// Do not extend the lifetime of a code that crossed a window
+			// during network I/O. Never treat a malformed code as a seed.
+			if !isSixDigitCode(strings.TrimSpace(resolved)) || (now.IsZero() && totp.Step(start) != totp.Step(time.Now())) {
+				return TOTPSnapshot{}, false, nil
+			}
 		}
 		raw = resolved
 	}
@@ -51,6 +58,16 @@ func (s *Saved) TOTPCode(ctx context.Context, fieldName string, now time.Time) (
 // TOTPCodes returns live 6-digit codes for every valid configured
 // *_TOTP_SECRET field in catalog order.
 func (s *Saved) TOTPCodes(ctx context.Context, now time.Time) ([]TOTPSnapshot, error) {
+	return s.totpSnapshots(ctx, now, true)
+}
+
+// TOTPWidgets keeps local countdowns live but returns only the field name
+// for vault-backed codes. Rendering a page never needs a provider request.
+func (s *Saved) TOTPWidgets(ctx context.Context, now time.Time) ([]TOTPSnapshot, error) {
+	return s.totpSnapshots(ctx, now, false)
+}
+
+func (s *Saved) totpSnapshots(ctx context.Context, now time.Time, resolve bool) ([]TOTPSnapshot, error) {
 	vals, unreadable, keyUnavailable, ok, err := s.decodedValues(ctx)
 	if err != nil || !ok || keyUnavailable {
 		return nil, err
@@ -62,6 +79,10 @@ func (s *Saved) TOTPCodes(ctx context.Context, now time.Time) ([]TOTPSnapshot, e
 		}
 		raw := vals[f.Name]
 		if onepassword.IsReference(raw) {
+			if !resolve {
+				out = append(out, TOTPSnapshot{Field: f.Name})
+				continue
+			}
 			rctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 			resolved, rerr := s.resolveOP(rctx, raw)
 			cancel()
@@ -147,6 +168,3 @@ func isSixDigitCode(s string) bool {
 	}
 	return true
 }
-
-// ensure store import stays aligned with Saved fields.
-var _ = (*store.Store)(nil)

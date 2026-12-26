@@ -26,6 +26,14 @@ separates saved settings, settings waiting to apply, and a connection that has
 actually been used. Applying client settings waits for active synchronization
 rather than requiring the user to restart a container.
 
+The Accounts page updates its sidebar, details and counts when a sync finishes
+or you return to the tab. It keeps unsaved edits. After a restart, **Last sync
+OK** shows the latest successful quick or full sync within 24 hours, provided
+it started after the relevant settings changed. The credential row shows the
+sync time while the connection awaits its next check. **Connected** requires
+live evidence. For 1Password, **Ready** means the client loaded without reported
+startup errors. **Test connection** checks current vault access on demand.
+
 Account and feature values live in the encrypted `app_settings` table. Existing
 notification connection JSON is also encrypted. Display time zone and polling
 retain their existing preference records. The encryption key is `secret.key`

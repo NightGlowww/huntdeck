@@ -650,3 +650,24 @@ func TestPageFillNativeSetterFallback(t *testing.T) {
 		t.Errorf("Fill on capped field = %v, want doesn't hold what was typed", err)
 	}
 }
+
+func TestCookieCheckUsesOnlyTheNamedSession(t *testing.T) {
+	type jar struct {
+		http.CookieJar
+		fakeSession
+	}
+	expiry := time.Now().Add(14 * 24 * time.Hour)
+	source := jar{fakeSession: fakeSession{
+		"login.example.com": {{Name: "session", Expires: expiry}, {Name: "csrf", Expires: expiry.Add(-time.Hour)}, {Name: "transient"}},
+		"other.example.com": {{Name: "session", Expires: expiry.Add(-24 * time.Hour)}},
+	}}
+	if got := CookieCheckAt(source, "login.example.com", "session"); !got.Equal(expiry.Add(-5 * time.Minute)) {
+		t.Fatal("wrong cookie deadline")
+	}
+	if got := CookieCheckAt(source, "login.example.com", "transient"); !got.IsZero() {
+		t.Fatal("invented a lifetime for a session cookie")
+	}
+	if got := CookieCheckAt(nil, "login.example.com", "session"); !got.IsZero() {
+		t.Fatal("missing jar reported a deadline")
+	}
+}

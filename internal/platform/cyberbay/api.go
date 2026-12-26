@@ -247,8 +247,14 @@ type signInResp struct {
 func splitLoginID(raw string) (phoneCountryCode, loginID string) {
 	s := strings.TrimSpace(raw)
 	if rest, ok := strings.CutPrefix(s, "+"); ok {
-		if cc, num, cutOK := strings.Cut(rest, "-"); cutOK && isDigits(cc) && len(cc) <= 4 && strings.TrimSpace(num) != "" && !strings.Contains(num, "@") {
-			return cc, strings.TrimSpace(num)
+		// A phone saved by 1Password may have a space after the country
+		// code and grouping spaces within the national number.
+		if i := strings.IndexAny(rest, "- "); i > 0 && i <= 4 {
+			cc := rest[:i]
+			num := strings.ReplaceAll(rest[i+1:], " ", "")
+			if isDigits(cc) && isDigits(num) {
+				return cc, num
+			}
 		}
 	}
 	return "", s

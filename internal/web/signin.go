@@ -17,6 +17,7 @@ import (
 type signIn struct {
 	Platform             string     // owning platform key, for website-login actions
 	NameKey              string     // a translation key: "API token", "Website login", "No login"
+	RecentSync           bool       // the listing finished successfully, but this credential is still unverified
 	State                string     // the chip's class: "ok", "failed", or "" not known yet
 	LabelKey             string     // the chip's text, as a translation key
 	Parts                []signPart // what's known, after the name
@@ -37,9 +38,8 @@ type signPart struct {
 	When, In, At *time.Time
 }
 
-// signIns are a platform's credentials' lines. Credentials not used since
-// a restart count as accepted by the last poll that worked, which had to
-// sign in; the website login, if any, reports its own session.
+// A completed listing can explain a pending check after restart. Only the
+// credential reporter or the website session can report a live connection.
 func (s *server) signIns(p PlatformInfo, latest []store.Run, web *webSyncRow) []signIn {
 	return s.signInsWithContext(context.Background(), p, latest, web)
 }
@@ -51,14 +51,36 @@ func (s *server) signInsWithContext(ctx context.Context, p PlatformInfo, latest 
 		}
 	}
 	var changed time.Time
+	historyAvailable := true
 	if s.Accounts != nil {
-		if fields, err := s.accountFields(ctx); err == nil {
-			for _, f := range fields {
-				if f.Group == p.Name && (f.Secret() || strings.HasSuffix(f.Name, "_EMAIL") || strings.HasSuffix(f.Name, "_ACCOUNT") || strings.HasSuffix(f.Name, "_USERNAME")) && f.UpdatedAt.After(changed) {
-					changed = f.UpdatedAt
-				}
+		fields, err := s.accountFields(ctx)
+		historyAvailable = err == nil
+		var vaultChanged time.Time
+		bound := false
+		for _, f := range fields {
+			if f.Group == config.GroupOnePassword && f.UpdatedAt.After(vaultChanged) {
+				vaultChanged = f.UpdatedAt
+			}
+			if f.Group != p.Name {
+				continue
+			}
+			bound = bound || f.FromOnePassword
+			if f.Unreadable || f.KeyUnavailable {
+				historyAvailable = false
+			}
+			credential := f.Secret() || strings.HasSuffix(f.Name, "_EMAIL") || strings.HasSuffix(f.Name, "_ACCOUNT") ||
+				strings.HasSuffix(f.Name, "_USERNAME") || strings.HasSuffix(f.Name, "_PUBLIC_ONLY")
+			if credential && f.UpdatedAt.After(changed) {
+				changed = f.UpdatedAt
 			}
 		}
+		if bound && vaultChanged.After(changed) {
+			changed = vaultChanged
+		}
+	}
+	var poll *time.Time
+	if historyAvailable {
+		poll = recentListing(p.Name, latest, changed, time.Now())
 	}
 	var out []signIn
 	if p.Credentials != nil {
@@ -73,7 +95,13 @@ func (s *server) signInsWithContext(ctx context.Context, p PlatformInfo, latest 
 			if c.LastFail != nil && c.LastFail.Before(changed) {
 				c.Failure, c.Stuck, c.LastFail = "", false, nil
 			}
-			line := credentialLine(c, nil)
+			history := poll
+			// Listings on these two platforms use the API, independently of
+			// their optional website login.
+			if c.Name == "Website login" && (p.Name == config.GroupHackerOne || p.Name == config.GroupIntigriti) {
+				history = nil
+			}
+			line := credentialLine(c, history)
 			connectionProblem(&line, p.Name)
 			line.ActionURL = actionWithAccountReturn(line.ActionURL, accountReturnFromContext(ctx))
 			out = append(out, line)
@@ -106,6 +134,31 @@ func (s *server) signInsWithContext(ctx context.Context, p PlatformInfo, latest 
 	return out
 }
 
+// Choose the latest run first so an older success cannot mask a more
+// recent failure, partial result or unfinished check. Compare the start
+// against configuration changes, and the actual finish against freshness.
+func recentListing(name string, runs []store.Run, changed, now time.Time) *time.Time {
+	var last *store.Run
+	for i := range runs {
+		r := &runs[i]
+		if r.Platform != name || (r.Mode != "quick" && r.Mode != "full") {
+			continue
+		}
+		if last == nil || r.StartedAt.After(last.StartedAt) || (r.StartedAt.Equal(last.StartedAt) && r.ID > last.ID) {
+			last = r
+		}
+	}
+	if last == nil || last.Status != store.RunOK || last.FinishedAt == nil ||
+		last.Trigger == store.TriggerProgram || last.Trigger == store.TriggerEdit || !last.StartedAt.After(changed) {
+		return nil
+	}
+	finished := last.FinishedAt
+	if finished.Before(last.StartedAt) || finished.After(now) || now.Sub(*finished) > 24*time.Hour {
+		return nil
+	}
+	return finished
+}
+
 func credentialLine(c platform.Credential, poll *time.Time) signIn {
 	line := signIn{NameKey: c.Name}
 	switch {
@@ -126,6 +179,9 @@ func credentialLine(c platform.Credential, poll *time.Time) signIn {
 		if c.Expires != nil {
 			line.Parts = append(line.Parts, signPart{TextKey: "expires", In: c.Expires})
 		}
+	case poll != nil && !c.Stuck && c.LastFail == nil && (c.Expires == nil || c.Expires.After(time.Now())):
+		line.RecentSync = true
+		line.LabelKey, line.Parts = "Waiting for verification", []signPart{{TextKey: "Last synced", When: poll}}
 	default:
 		line.LabelKey, line.Parts = "Waiting for verification", []signPart{{TextKey: "The connection will be checked when the next sync starts."}}
 	}

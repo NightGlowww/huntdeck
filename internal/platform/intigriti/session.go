@@ -69,6 +69,14 @@ var ErrNoSession = fmt.Errorf("intigriti: %w (IT_EMAIL, IT_PASSWORD)", platform.
 
 func (c *Client) loggedIn() bool { return c.web != nil }
 
+// NextSessionCheck ignores unrelated CSRF and preference cookies.
+func (c *Client) NextSessionCheck() time.Time {
+	if c.web == nil {
+		return time.Time{}
+	}
+	return weblogin.CookieCheckAt(c.web.jar, c.web.app.Hostname(), appSessionCookie)
+}
+
 // appCookie returns one of the web app's cookies, or "".
 func (s *webSession) appCookie(name string) string {
 	for _, ck := range s.jar.Cookies(s.app) {

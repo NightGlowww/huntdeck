@@ -57,6 +57,19 @@ type onePasswordHubData struct {
 	Inventory         []opInventoryRow
 }
 
+// Use the same local readiness signal for the hub and Accounts. Only an
+// explicit connection test should contact the vault to verify access.
+func (s *server) onePasswordReadiness() (state, key string) {
+	switch {
+	case len(s.OnePasswordErrors) > 0:
+		return "failed", "Needs attention"
+	case s.OnePassword != nil:
+		return "ok", "Ready"
+	default:
+		return "", "Saved"
+	}
+}
+
 func (s *server) onePasswordPage(w http.ResponseWriter, r *http.Request) {
 	if s.ReadOnly {
 		http.NotFound(w, r)
@@ -139,13 +152,17 @@ func (s *server) renderOnePasswordPage(w http.ResponseWriter, r *http.Request, s
 			d.AutoSyncCreds = cfg.OnePassword.AutoSyncCreds
 		}
 	}
-	if d.Configured {
-		d.ConnectionKey = "Ready"
-		d.ConnectionState = "ok"
+	switch {
+	case d.KeyUnavailable:
+		d.ConnectionState, d.ConnectionKey = "failed", "Configuration unavailable"
+	case d.Unreadable:
+		d.ConnectionState, d.ConnectionKey = "failed", "Needs attention"
+	case d.Restart != nil:
+		d.ConnectionKey = "Waiting to apply"
+	case d.Configured || len(s.OnePasswordErrors) > 0:
+		d.ConnectionState, d.ConnectionKey = s.onePasswordReadiness()
 	}
 	if len(s.OnePasswordErrors) > 0 {
-		d.ConnectionKey = "Needs attention"
-		d.ConnectionState = "failed"
 		keys := make([]string, 0, len(s.OnePasswordErrors))
 		for k := range s.OnePasswordErrors {
 			keys = append(keys, k)

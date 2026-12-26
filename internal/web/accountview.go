@@ -99,7 +99,7 @@ func (s *server) populateAccountGroupOTPs(ctx context.Context, groups []accountG
 	if !hasTOTP {
 		return
 	}
-	snaps, err := s.Accounts.TOTPCodes(ctx, time.Now())
+	snaps, err := s.Accounts.TOTPWidgets(ctx, time.Now())
 	if err != nil || len(snaps) == 0 {
 		return
 	}
@@ -261,6 +261,9 @@ func (g *accountGroup) connectionState(pending bool) {
 		}
 	}
 	for _, line := range g.SignIn {
+		if g.Platform && line.RecentSync {
+			g.StateKey = "Last sync OK"
+		}
 		if line.NameKey == "No login" && line.LabelKey == "public" {
 			g.StateKey = "Public access"
 			return

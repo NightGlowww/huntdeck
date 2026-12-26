@@ -84,7 +84,7 @@ func (s *server) browserTab(rows []platformRow) *browserData {
 	var snaps []overrides.TOTPSnapshot
 	var otpByPlatform map[string]overrides.TOTPSnapshot
 	if !s.ReadOnly && s.Accounts != nil {
-		if got, err := s.Accounts.TOTPCodes(context.Background(), time.Now()); err == nil && len(got) > 0 {
+		if got, err := s.Accounts.TOTPWidgets(context.Background(), time.Now()); err == nil && len(got) > 0 {
 			snaps = got
 			otpByPlatform = make(map[string]overrides.TOTPSnapshot, len(snaps))
 			for _, snap := range snaps {

@@ -8,12 +8,6 @@ start) stay compatible within a major version.
 
 ## [Unreleased]
 
-### Added
-
-- **1Password platform logins (SEC-451)** match accounts in one vault and
-  verify the selection before applying it. Website sign-ins pick up rotated
-  passwords and request current authenticator codes when needed.
-
 ### Changed
 
 - **Hunt board (SEC-452)** opens with program totals and the share of open
@@ -29,6 +23,44 @@ start) stay compatible within a major version.
   colour label. Previously the menu could close before applying the choice.
 - **Sign-in (SEC-452)** lets you show and hide the access password using
   the eye button. The field starts masked.
+
+## [2.14.4] - 2026-12-27
+
+### Fixed
+
+- **Account status (SEC-455)** updates the sidebar, details and counts after
+  a sync without replacing drafts. A recent successful sync remains visible
+  after a restart while fresh verification is pending. The Accounts page and
+  1Password hub now share the same readiness check.
+
+## [2.14.3] - 2026-12-27
+
+### Changed
+
+- **1Password requests and idle sessions (SEC-454)**. Viewing settings
+  no longer reads every vault code. Request a single code when needed.
+  Automatic logins still use the current code. Idle checks follow cookie
+  and token expiry, with a daily fallback for unknown lifetimes.
+
+## [2.14.2] - 2026-12-26
+
+### Fixed
+
+- **Platform sign-in (SEC-453)** activates the Google Authenticator control
+  on the Bugcrowd method picker, recognizes the masked HackerOne authenticator
+  field next to a security key option and accepts CyberBay phone numbers
+  with an explicit country code and space-separated digits.
+
+## [2.14.1] - 2026-12-26
+
+### Added
+
+- **1Password platform logins (SEC-451)** match accounts in one vault and
+  verify the selection before applying it. Website sign-ins pick up rotated
+  passwords and request current authenticator codes when needed.
+
+### Fixed
+
 - **Bugcrowd sign-in (SEC-451)** now prefers Google Authenticator when
   Okta starts with a passkey or lists multiple methods. Native 1Password
   OTP bindings fetch a fresh code during verification. Existing setup
@@ -1193,7 +1225,7 @@ The first public release.
   it begins with months of history for the public programs
   (`HUNTDECK_SEED_URL=off` to start empty).
 
-[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.14.0...HEAD
+[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.14.4...HEAD
 [2.12.0]: https://github.com/NightGlowww/huntdeck/compare/v2.11.0...v2.12.0
 [2.11.0]: https://github.com/NightGlowww/huntdeck/compare/v2.10.3...v2.11.0
 [2.10.3]: https://github.com/NightGlowww/huntdeck/compare/v2.10.2...v2.10.3
