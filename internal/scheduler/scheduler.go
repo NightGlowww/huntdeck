@@ -81,8 +81,8 @@ func loginFailed(j Job) bool {
 	return !s.SignedIn && !s.Stuck && s.Failure != ""
 }
 
-// keepAliveEvery is how often idle login sessions are touched.
-const keepAliveEvery = 5 * time.Minute
+// Idle sessions with no known expiry get at most one routine check a day.
+const keepAliveEvery = 24 * time.Hour
 
 // Run starts every job and blocks until ctx is cancelled and all in-flight
 // polls have stopped. Intervals and enabled platforms come from sched and
@@ -287,23 +287,53 @@ func jitter(d time.Duration) time.Duration {
 	return time.Duration(float64(d) * f)
 }
 
-// keepAlive touches a platform's session periodically while the platform is
-// enabled, logging only when its health changes so a dead session doesn't
-// flood the log.
+// sessionDeadline reads local metadata only. Some platforms can perform
+// a silent refresh before the public credential itself would expire.
+func sessionDeadline(ka platform.KeepAliver) time.Time {
+	if planner, ok := ka.(platform.SessionPlanner); ok {
+		return planner.NextSessionCheck()
+	}
+	var earliest time.Time
+	if reporter, ok := ka.(platform.CredentialReporter); ok {
+		for _, c := range reporter.Credentials() {
+			if c.Expires != nil && !c.Expires.IsZero() && (earliest.IsZero() || c.Expires.Before(earliest)) {
+				earliest = *c.Expires
+			}
+		}
+	}
+	return earliest
+}
+
+// Re-read local deadlines after ordinary polls can have changed them.
+// A stale expiry (including a failed renewal) must not cause a retry loop.
 func keepAlive(ctx context.Context, log *slog.Logger, ka platform.KeepAliver, every time.Duration, enabled func() bool) {
-	t := time.NewTicker(every)
-	defer t.Stop()
+	last := time.Now()
+	var handled time.Time
 	healthy := true
+	timer := time.NewTimer(0)
+	defer timer.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-t.C:
+		case <-timer.C:
 		}
+		recheck := min(time.Minute, every)
 		if !enabled() {
+			timer.Reset(recheck)
+			continue
+		}
+		expiry := sessionDeadline(ka)
+		due := last.Add(every)
+		if !expiry.IsZero() && !expiry.Equal(handled) {
+			due = expiry
+		}
+		if wait := time.Until(due); wait > 0 {
+			timer.Reset(min(wait, recheck))
 			continue
 		}
 		err := ka.KeepAlive(ctx)
+		last, handled = time.Now(), expiry
 		switch {
 		case ctx.Err() != nil:
 			return
@@ -313,6 +343,7 @@ func keepAlive(ctx context.Context, log *slog.Logger, ka platform.KeepAliver, ev
 			log.Info("session keepalive working again")
 		}
 		healthy = err == nil
+		timer.Reset(min(recheck, 30*time.Second))
 	}
 }
 

@@ -321,6 +321,13 @@ type AccountNamer interface {
 	Account() string
 }
 
+// SessionPlanner reports a local renewal or expiry deadline without I/O.
+// A zero timestamp means the lifetime is unknown. Ordinary requests still
+// handle early invalidation and manual sign-in remains independent.
+type SessionPlanner interface {
+	NextSessionCheck() time.Time
+}
+
 // KeepAliver is implemented by platforms whose login session expires when
 // idle. The server calls KeepAlive periodically between polls.
 type KeepAliver interface {

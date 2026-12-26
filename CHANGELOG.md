@@ -8,6 +8,15 @@ start) stay compatible within a major version.
 
 ## [Unreleased]
 
+## [2.14.3] - 2026-12-27
+
+### Changed
+
+- **1Password requests and idle sessions (SEC-454)**. Viewing settings
+  no longer reads every vault code. Request a single code when needed.
+  Automatic logins still use the current code. Idle checks follow cookie
+  and token expiry, with a daily fallback for unknown lifetimes.
+
 ## [2.14.2] - 2026-12-26
 
 ### Fixed

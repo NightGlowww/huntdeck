@@ -304,6 +304,16 @@ func (c *Client) Credentials() []platform.Credential {
 	return nil
 }
 
+// NextSessionCheck matches the refresh window in isTokenExpiringSoon.
+func (c *Client) NextSessionCheck() time.Time {
+	c.stateMu.RLock()
+	defer c.stateMu.RUnlock()
+	if c.tokenExpiresAt.IsZero() {
+		return time.Time{}
+	}
+	return c.tokenExpiresAt.Add(-30 * time.Second)
+}
+
 // KeepAlive implements platform.KeepAliver.
 func (c *Client) KeepAlive(ctx context.Context) error {
 	if !c.authenticated() || c.isTokenOnlyExpired() {

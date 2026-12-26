@@ -99,7 +99,7 @@ func (s *server) populateAccountGroupOTPs(ctx context.Context, groups []accountG
 	if !hasTOTP {
 		return
 	}
-	snaps, err := s.Accounts.TOTPCodes(ctx, time.Now())
+	snaps, err := s.Accounts.TOTPWidgets(ctx, time.Now())
 	if err != nil || len(snaps) == 0 {
 		return
 	}

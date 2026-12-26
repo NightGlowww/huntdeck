@@ -43,6 +43,25 @@ type Session interface {
 	Saved(host string) []*http.Cookie
 }
 
+// CookieCheckAt reads just the named session's lifetime. The standard
+// http.CookieJar view strips expiry, so use the persisted jar's metadata.
+func CookieCheckAt(jar http.CookieJar, host, name string) time.Time {
+	s, ok := jar.(Session)
+	if !ok {
+		return time.Time{}
+	}
+	var earliest time.Time
+	for _, ck := range s.Saved(host) {
+		if ck.Name == name && !ck.Expires.IsZero() && (earliest.IsZero() || ck.Expires.Before(earliest)) {
+			earliest = ck.Expires
+		}
+	}
+	if earliest.IsZero() {
+		return time.Time{}
+	}
+	return earliest.Add(-5 * time.Minute)
+}
+
 // StorageSession is a Session a web app also keeps in its origin's
 // localStorage (YesWeHack's token): Show puts the items there too.
 type StorageSession interface {

@@ -216,9 +216,10 @@
   <div class="otp-live otp-preview" data-totp-preview data-label-preview="{{T "Parsed OTP preview"}}" data-label-copy="{{T "Copy code"}}" data-label-copied="{{T "Copied"}}" hidden></div>
   <p class="acct-help acct-parse-status" data-totp-parse-status data-msg-parsing="{{T "Parsing QR code…"}}" data-msg-error="{{T "Could not find a valid 2FA QR code or secret."}}" hidden></p>
   {{end}}
-  {{if and .Secret .OTPCode}}
-  <div class="otp-live" data-otp-live data-otp-platform="{{.OTPPlatform}}" data-otp-field="{{.Name}}" data-otp-remaining="{{.OTPRemaining}}" data-otp-period="30">
+  {{if and .Secret .OTPPlatform}}
+  <div class="otp-live" data-otp-live{{if not .OTPCode}} data-otp-idle{{end}} data-otp-platform="{{.OTPPlatform}}" data-otp-field="{{.Name}}" data-otp-remaining="{{.OTPRemaining}}" data-otp-period="30">
     <span class="otp-label muted small">{{T "2FA code"}}</span>
+    {{if not .OTPCode}}{{template "request-otp" .Group}}{{end}}
     <code class="otp-code" data-otp-code>{{.OTPCode}}</code>
     <span class="otp-timer" data-otp-timer>{{.OTPRemaining}}s</span>
     <span class="otp-track" aria-hidden="true"><i class="otp-bar" data-otp-bar></i></span>
@@ -236,4 +237,9 @@
   <p class="acct-help muted small">{{T "Changing the access password signs you out after the settings take effect."}}</p>
 </div>
 {{end}}
+{{end}}
+
+{{define "request-otp"}}
+<button type="button" class="secondary small" data-otp-request data-label-failed="{{T "Could not get a code. Try again."}}" aria-label="{{T "Get code"}} · {{.}}">{{T "Get code"}}</button>
+<span role="status" class="small muted" data-otp-feedback hidden></span>
 {{end}}

@@ -216,6 +216,9 @@ itself was green for a day of changes.
   browser and IDX paths with local fixtures and a fake provider. HackerOne
   may show a masked authenticator field and a security key on the same page.
   CyberBay accepts an explicit country code separated by a hyphen or space.
+- Account and Browser page renders must not fetch 1Password codes. Explicit
+  previews resolve one field and stop at expiry. Idle session maintenance
+  observes local deadlines, with a daily fallback, independently of polls.
 - Operational readers use `db.OpenReadOnly` / `loadReadOnlyConfig`, never `openApp`
   with its migration, seed and poll-repair side effects. `huntdeck session` writes
   an exclusive private cookie file; scripts do not print credentials or source `.env`.

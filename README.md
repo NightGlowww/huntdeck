@@ -70,7 +70,7 @@ copy adds yours.
   logins, API tokens, integration keys, notification webhooks, and held program
   test credentials in 1Password instead of plaintext SQLite — via immutable
   `op://` Vault references, automatic **1Password Environments** fallback, a
-  dedicated `/1password` hub page, CLI/API/MCP health checks, and the opt-in
+  dedicated `/1password` hub page with request limits and on-demand codes, CLI/API/MCP health checks, and the opt-in
   Chrome 1Password extension for Passkey/WebAuthn sign-ins
   ([guide](docs/1password.md)).
 - **Polite to platforms.** Per-platform rate limits, `Retry-After`, bounded

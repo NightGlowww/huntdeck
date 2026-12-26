@@ -181,3 +181,15 @@ What HuntDeck reads from each platform, and how.
   public, with their scope, stats and history as HuntDeck collected them).
   It's offered so new installs don't start blank; whether reusing that data
   suits a platform's terms is yours to judge, like the polling itself.
+
+
+## Session checks
+
+Poll schedules control data sync. A sync can use an existing session or
+perform a required platform check without requesting a new password. The
+idle scheduler reads expiry metadata locally and uses known cookie or token
+deadlines where available. Short-lived refreshable tokens keep their own
+renewal windows. With no known deadline, an enabled platform gets one routine
+idle check per 24 hours. This is not a forced daily password sign-in. A
+rejected session can still be renewed on demand, and manual sign-in remains
+available. A failed renewal does not start a tight retry loop.

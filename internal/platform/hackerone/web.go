@@ -41,7 +41,7 @@ const (
 	csrfPage = "/opportunities/all"
 	// verifyEvery is how long a checked session is taken as live before
 	// it's checked again (one page and one small query).
-	verifyEvery = time.Hour
+	verifyEvery = 24 * time.Hour
 	// who starts the website login's errors.
 	who = "hackerone: website login"
 )
@@ -72,6 +72,14 @@ func rejected(msg string) error { return &weblogin.Rejection{Who: who, Msg: msg}
 
 func (c *Client) loggedIn() bool { return c.web != nil }
 
+// NextSessionCheck uses the saved website cookie rather than the API token.
+func (c *Client) NextSessionCheck() time.Time {
+	if c.web == nil {
+		return time.Time{}
+	}
+	return weblogin.CookieCheckAt(c.web.jar, c.web.base.Hostname(), sessionCookie)
+}
+
 // hasCookie reports whether the jar holds a session cookie.
 func (s *webSession) hasCookie() bool {
 	for _, ck := range s.jar.Cookies(s.base) {
@@ -96,7 +104,7 @@ func (c *Client) ensureSession(ctx context.Context, force bool) error {
 	if err := s.history.Stuck(); err != nil {
 		return err
 	}
-	if !force && s.csrf != "" && s.now().Sub(s.verifiedAt) < verifyEvery {
+	if !force && s.csrf != "" && s.hasCookie() && s.now().Sub(s.verifiedAt) < verifyEvery {
 		return nil
 	}
 	s.csrf = ""

@@ -256,6 +256,8 @@
   background: var(--accent); transition: width .35s linear, background-color .2s ease; }
 .otp-live.is-expiring .otp-bar,
 .otp-live[data-otp-expiring="1"] .otp-bar { background: var(--warn); }
+:is(.bwr .bwr-otp-list, .acct-field) [data-otp-live][data-otp-idle] :is(.otp-code, .otp-timer, .otp-track, .otp-copy, .otp-acts, .otp-card-code),
+[data-otp-live] [data-otp-request][hidden], [data-otp-live] [data-otp-feedback][hidden] { display: none; }
 .otp-copy { margin-left: auto; }
 .otp-copy[data-copied="1"] { border-color: var(--good); background: var(--good-weak); color: var(--good); }
 .totp-qr-btn { flex: none; height: 38px; padding: 0 12px; }
