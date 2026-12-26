@@ -113,19 +113,19 @@ including on Apple Silicon and ARM servers. No `.env` file is required.
    programs, so the hunt board and charts aren't empty while it catches up.
    The optional starter seed is managed in application settings ([seeds](docs/seeds.md)).
 2. **Connect your accounts** with [1Password › Connect platform logins](docs/1password.md#connect-platform-logins)
-   or choose a connection method under Settings › Accounts. See
+   or choose a connection method under Settings › Account connections. See
    [Platforms](#platforms). HuntDeck signs in,
    imports everything within a few minutes and keeps it fresh from then on.
-   Settings › Accounts updates connection badges as syncs finish. After a
+   Settings › Account connections updates connection badges as syncs finish. After a
    restart, **Last sync OK** shows the previous result until the platform
-   checks the connection again. Settings › Polling lists each credential.
+   checks the connection again. Settings › Polling schedule lists each credential.
 3. **Optional:** add a Discord, Telegram, Bark (iOS) or ServerChan (WeChat)
-   channel in Settings › Notifications.
+   channel in System › Notifications.
 
 HuntDeck has no user accounts and publishes on `127.0.0.1` by default. Use a
 private network such as Tailscale or WireGuard to reach it from other devices,
 preferably over HTTPS. Manage allowed hostnames and the optional access
-password in Settings › Application › Access & security. See
+password in Settings › Application & security › Access & security. See
 [Security](#security).
 
 The repository's [push checks](docs/deploy.md#what-a-push-checks) select tests
@@ -166,12 +166,12 @@ scope tracker, on this machine with Docker Compose, then check it works.
    lists programs per platform (empty if the starter seed couldn't be
    downloaded and I gave no credentials yet: that's fine). If something fails, read
    `docker compose logs --tail 100 huntdeck` and fix it.
-7. Open Settings > Accounts so I can connect a platform. Verify the save,
+7. Open Settings > Account connections so I can connect a platform. Verify the save,
    application and connection states; show the next useful action if a platform
    needs two-factor verification or refuses a login.
 8. Tell me the URL, how many programs it holds, and, if I want to reach it
    from other devices, how to do that over Tailscale or WireGuard
-   (the host port plus Settings > Application > Access & security) without exposing it to
+   (the host port plus Settings > Application & security > Access & security) without exposing it to
    the internet.
 ````
 
@@ -247,15 +247,15 @@ meant to be reached only by you:
 
 - The compose file publishes the port on `127.0.0.1` only. From other
   devices, use a private network such as Tailscale or WireGuard, and add the
-  hostname in Settings › Application › Access & security.
+  hostname in Settings › Application & security › Access & security.
 - **Use HTTPS from other devices.** Plain HTTP across a home or office LAN
   can be read by anyone on that network, private programs and test
   credentials included. With Tailscale, `tailscale serve --bg 8080` gives
   you `https://<machine>.<tailnet>.ts.net` while HuntDeck stays on
-  `127.0.0.1` (add that name in Settings › Application › Access & security);
+  `127.0.0.1` (add that name in Settings › Application & security › Access & security);
   a reverse proxy such as Caddy on your private network does the same. Plain
   HTTP over a tailnet or WireGuard is encrypted by the tunnel and works too.
-- **Enable an access password in Settings › Application › Access & security** as an
+- **Enable an access password in Settings › Application & security › Access & security** as an
   additional gate while keeping network access private. The login page
   asks for the password once, keeps a 30-day signed cookie, and limits one
   address to 8 tries per 10 minutes. Changing the password signs every
@@ -279,7 +279,7 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
   If you have earnings in a currency other than US dollars, it also reads the
   European Central Bank's public exchange rates (`www.ecb.europa.eu`) about
   once a day, to show them in dollars; `HUNTDECK_EXCHANGE_RATES=false` (or
-  Settings › Application) turns that off.
+  Settings › Application & security) turns that off.
 - Account and feature credentials, including notification connections, live
   encrypted in the database. The key is `secret.key` in the data directory.
   Secrets are never logged or returned to forms; legacy environment values

@@ -7,12 +7,16 @@ import (
 )
 
 func TestSystemAndIntegrationsWorkbenches(t *testing.T) {
-	e := newTestEnv(t)
+	_, saved, _ := newAccountsEnv(t)
+	e := newTestEnv(t, func(d *Deps) {
+		d.Accounts = saved
+		d.Browser = &fakeClipboardBrowser{tabs: []string{"fake"}}
+	})
 	for _, tc := range []struct {
 		path string
 		want []string
 	}{
-		{"/system", []string{"System workbench", "Polling schedule", "Platform accounts", "Login browser", "Notifications", "Display settings", "Scoring settings", "Logs"}},
+		{"/system", []string{"System workbench", "Polling schedule", "Account connections", "Login sessions", "Notifications", "Preferences", "Application &amp; security", "Logs"}},
 		{"/integrations", []string{"Integrations workbench", "API", "MCP", "POJIA", "Scan handoff", "AI policy extraction"}},
 	} {
 		res, body := e.do(e.client(), http.MethodGet, tc.path, nil, nil)

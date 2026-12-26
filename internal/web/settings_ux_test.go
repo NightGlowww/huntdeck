@@ -114,7 +114,7 @@ func TestSettingsUX(t *testing.T) {
 		}
 
 		_, zhBody := e.do(c, http.MethodGet, "/settings", nil, http.Header{"Accept-Language": {"zh-CN,zh;q=0.9"}})
-		for _, want := range []string{"轮询周期", "轮询周期与同步说明"} {
+		for _, want := range []string{"快速间隔", "全量间隔", "同步间隔与规则"} {
 			if !strings.Contains(zhBody, want) {
 				t.Errorf("Chinese /settings missing %q", want)
 			}

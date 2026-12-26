@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -23,6 +22,8 @@ type settingsData struct {
 	Tab                string // the open tab's key
 	BackURL            string
 	Tabs               []settingsTab
+	ActiveLabel        string
+	InPreferences      bool
 	Platforms          []platformRow
 	LatestRuns         []store.Run
 	Runs               []store.Run
@@ -41,56 +42,6 @@ type settingsData struct {
 	// AI is the optional model: whether it is wired, and how many policy
 	// readings it has cached. Off is normal; saying so is not.
 	AI aiState
-}
-
-// settingsTab is a tab of the Settings page (?tab=).
-type settingsTab struct {
-	Key, Label string
-	BackURL    string
-	Count      int // shown after the label when not 0
-	On         bool
-}
-
-// settingsTabs are the tabs' keys and labels, the first the default.
-var settingsTabs = []settingsTab{{Key: "polling", Label: "Polling"}, {Key: "accounts", Label: "Accounts"}, {Key: "application", Label: "Application settings"}, {Key: "browser", Label: "Browser"},
-	{Key: "you", Label: "HuntScore"}, {Key: "reports", Label: "Reports"}, {Key: "display", Label: "Display"}}
-
-// URL is the tab's address.
-func (t settingsTab) URL() string {
-	q := url.Values{}
-	if t.Key != settingsTabs[0].Key {
-		q.Set("tab", t.Key)
-	}
-	if back := safeAccountReturn(t.BackURL); back != "" {
-		q.Set("from", back)
-	}
-	if len(q) == 0 {
-		return "/settings"
-	}
-	return "/settings?" + q.Encode()
-
-}
-
-// openTab is the tab a request shows: the one its form is on, for a form
-// shown again with an error, else ?tab=.
-func openTab(r *http.Request) string {
-	switch r.URL.Path {
-	case "/settings/huntscore":
-		return "you"
-	case "/settings/reports", "/settings/reports/content", "/settings/reports/clear-bodies":
-		return "reports"
-	case "/settings/timezone":
-		return "display"
-	case "/settings/accounts", "/settings/accounts/reset":
-		return settingsTabOf(r.PostFormValue("group"))
-	case "/settings/restart":
-		return "accounts"
-	}
-	keys := make([]string, len(settingsTabs))
-	for i, t := range settingsTabs {
-		keys[i] = t.Key
-	}
-	return oneOf(r.URL.Query().Get("tab"), keys...)
 }
 
 // Poll history shows the latest few polls, or more on request.
@@ -173,23 +124,16 @@ func (s *server) renderSettings(w http.ResponseWriter, r *http.Request, status i
 	d.CanSave = s.Accounts != nil
 	d.DemoSeed = s.demoSeedData(r.Context())
 	d.AI = s.aiStateFor(r.Context())
-	hidden := map[string]bool{"browser": !s.hasBrowser(), "accounts": !d.CanSave, "application": !d.CanSave}
-	if s.ReadOnly {
-		hidden = map[string]bool{"reports": true} // a tour: every tab but the user's reports', with nothing in it
+	d.Tabs = s.visibleSettingsTabs()
+	if !slices.ContainsFunc(d.Tabs, func(tab settingsTab) bool { return tab.Key == d.Tab }) {
+		d.Tab = d.Tabs[0].Key
 	}
-	if hidden[d.Tab] {
-		d.Tab = settingsTabs[0].Key
-	}
-	for _, t := range settingsTabs {
-		if hidden[t.Key] {
-			continue
+	for i := range d.Tabs {
+		t := &d.Tabs[i]
+		t.On, t.BackURL = t.Key == d.Tab, d.BackURL
+		if t.On {
+			d.ActiveLabel, d.InPreferences = t.Label, t.Preference
 		}
-		t.On = t.Key == d.Tab
-		t.BackURL = d.BackURL
-		if t.Key == "polling" {
-			t.Count = len(s.Platforms)
-		}
-		d.Tabs = append(d.Tabs, t)
 	}
 	var err error
 	if s.Accounts != nil {
@@ -261,7 +205,7 @@ func (s *server) renderSettings(w http.ResponseWriter, r *http.Request, status i
 		s.serverError(w, r, err)
 		return
 	}
-	s.render(w, r, status, "settings", pageData{Title: "Settings", Nav: "settings", Data: d, FlashErr: flashErr})
+	s.render(w, r, status, "settings", pageData{Title: d.ActiveLabel, Nav: "settings", Data: d, FlashErr: flashErr})
 }
 
 // saveHuntPreset stores the HuntScore weighting and rescores every program

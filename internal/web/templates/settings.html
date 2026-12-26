@@ -1,19 +1,42 @@
-{{define "topbar-title"}}<nav class="trail" aria-label="{{T "Back to"}}"><a href="/system">{{T "System"}}</a><span class="sep">/</span><span class="here">{{T .Title}}</span></nav>{{end}}
+{{define "topbar-title"}}<nav class="trail" aria-label="{{T "Back to"}}"><a href="/system">{{T "System"}}</a><span class="sep">/</span><span class="here">{{T "Settings"}}</span></nav>{{end}}
 
 {{define "content"}}{{with .Data}}
-<header class="page-workbench-head"><div><h1>{{T "Settings"}}</h1></div><a class="button secondary small" href="/system">{{T "System workbench"}}</a></header>
+<script src="{{static "settings.js"}}" defer></script>
+<h1 class="sr-only">{{T .ActiveLabel}}</h1>
 {{if .BackURL}}<p><a class="link" href="{{.BackURL}}">{{T "Back to the selected workflow"}}</a></p>{{end}}
-<nav class="ptabs settings-tabs" aria-label="{{T "Settings sections"}}">
-  {{range .Tabs}}<a href="{{.URL}}"{{if .On}} class="on" aria-current="page"{{end}}>{{T .Label}}{{with .Count}} <span class="count">{{.}}</span>{{end}}</a>{{end}}
+<nav class="settings-tabs" aria-label="{{T "Settings sections"}}" data-settings-nav>
+  <button type="button" class="settings-picker" data-settings-toggle aria-expanded="false" aria-controls="settings-pages" hidden>
+    <span>{{T "Settings"}}</span><strong>{{T .ActiveLabel}}</strong><svg class="i" aria-hidden="true"><use href="#i-chev-down"/></svg>
+  </button>
+  <div id="settings-pages">
+    <div class="settings-main">
+      {{range .Tabs}}{{if not .Preference}}
+      <a href="{{.URL}}"{{if .On}} class="on" aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-{{.Icon}}"/></svg>{{T .Label}}</a>
+      {{else if eq .Key "display"}}
+      <a href="{{.URL}}" class="settings-parent{{if $.Data.InPreferences}} on{{end}}"{{if $.Data.InPreferences}} aria-current="location"{{end}}><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg>{{T "Preferences"}}</a>
+      {{end}}{{end}}
+    </div>
+    <div class="settings-preferences{{if .InPreferences}} selected{{end}}" role="group" aria-label="{{T "Preferences"}}">
+      {{range .Tabs}}{{if .Preference}}<a href="{{.URL}}"{{if .On}} class="on" aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-{{.Icon}}"/></svg>{{T .Label}}</a>{{end}}{{end}}
+    </div>
+  </div>
 </nav>
 
 {{if eq .Tab "polling"}}
 <div class="stack">
 <section class="panel" id="platforms">
-  <div class="panel-head"><h2>{{T "Platforms"}}<span class="count">{{len .Platforms}}</span></h2><span class="aside">{{if .CanSave}}<a class="button secondary small" href="/settings?tab=accounts"><svg class="i" aria-hidden="true"><use href="#i-plug"/></svg><span>{{T "Manage platform connections"}}</span></a>{{else}}{{T "Connection settings are managed by the owner."}}{{end}}</span></div>
+  <div class="panel-head schedule-bar">
+    <h2>{{T "Platforms"}}<span class="count">{{len .Platforms}}</span></h2>
+    {{if .Runs}}<a class="schedule-history link" href="#history"><svg class="i" aria-hidden="true"><use href="#i-activity"/></svg>{{T "Poll history"}}</a>{{end}}
+    {{if .Platforms}}<div class="schedule-actions">
+      <span role="status" aria-live="polite" data-schedule-changes data-message="{{T "%s unsaved changes"}}" data-single="{{T "1 unsaved change"}}" hidden></span>
+      <button type="reset" form="sched" class="secondary small" data-schedule-undo hidden>{{T "Discard edits"}}</button>
+      <button type="submit" form="sched" class="small" data-save-schedule>{{T "Save schedule"}}</button>
+    </div>{{end}}
+  </div>
   {{if .Platforms}}
   <form method="post" action="/settings/platform" id="sched" data-busy="{{T "Saving…"}}">{{range .Platforms}}<input type="hidden" name="platform" value="{{.Name}}">{{with .Web}}<input type="hidden" name="web" value="{{.Name}}">{{end}}{{with .Reports}}<input type="hidden" name="reports" value="{{.Name}}">{{end}}{{with .Terms}}<input type="hidden" name="terms" value="{{.Name}}">{{end}}{{end}}</form>
-  <div class="sched-head" aria-hidden="true"><span>{{T "Platform"}}</span><span>{{T "Sign-in"}}</span><span>{{T "Schedule"}}</span><span class="num">{{T "Poll now"}}</span></div>
+  <div class="sched-head" aria-hidden="true"><span>{{T "Platform"}}</span><span>{{T "Sign-in"}}</span><span class="schedule-labels"><span>{{T "Quick interval"}}</span><span>{{T "Full interval"}}</span></span><span>{{T "Run now"}}</span><span>{{T "Options"}}</span></div>
   <div class="sched-list">
     {{range $p := .Platforms}}
     <article class="sched-row{{if not $p.Enabled}} off{{end}}">
@@ -21,21 +44,21 @@
         <div class="sched-pf">
           <label class="toggle" title="{{TF "Enable %s" $p.Name}}"><input type="checkbox" name="enabled_{{$p.Name}}" value="1" form="sched" aria-label="{{TF "Enable %s" $p.Name}}"{{if $p.Enabled}} checked{{end}}></label>
           <div class="sched-pf-meta">
-            <div class="sched-pf-top">{{template "pf" $p.Name}}{{if not $p.Enabled}} <span class="chip disabled">{{T "disabled"}}</span>{{end}}{{if $p.Overridden}}<form method="post" action="/settings/platform/reset" class="inline" data-busy="{{T "Saving…"}}"><input type="hidden" name="platform" value="{{$p.Name}}"><button type="submit" class="ghost small" title="{{TF "Use the recommended intervals (quick %s, full %s) and enable the platform" (interval $p.Default.Quick) (interval $p.Default.Full)}}">{{T "Reset"}}</button></form>{{end}}</div>
+            <div class="sched-pf-top">{{template "pf" $p.Name}} <span class="chip disabled" data-schedule-off{{if $p.Enabled}} hidden{{end}}>{{T "disabled"}}</span>{{if $p.Overridden}}<form method="post" action="/settings/platform/reset" class="inline" data-busy="{{T "Saving…"}}"><input type="hidden" name="platform" value="{{$p.Name}}"><button type="submit" class="ghost small" title="{{TF "Use the recommended intervals (quick %s, full %s) and enable the platform" (interval $p.Default.Quick) (interval $p.Default.Full)}}">{{T "Reset"}}</button></form>{{end}}</div>
             {{if $p.CapsCap}}<span class="muted small caps-line">{{TF "%d of %d submissions left this week" $p.CapsRemaining $p.CapsCap}}</span>{{end}}
           </div>
         </div>
-        <div class="sched-signin c-wide">{{if $p.SignIn}}<div class="signins">{{range $p.SignIn}}{{template "signin" .}}{{end}}</div>{{else}}<span class="zero">—</span>{{end}}</div>
+        <div class="sched-signin c-wide" id="signin-{{$p.Name}}">{{if $p.SignIn}}<div class="signins">{{range $p.SignIn}}{{template "signin" .}}{{end}}</div>{{else}}<span class="zero">—</span>{{end}}</div>
         <div class="sched-intervals">
           <div class="sched-ival">
-            <label class="sched-ival-label" for="quick-{{$p.Name}}">{{T "Quick poll"}}</label>
+            <label class="sched-ival-label" for="quick-{{$p.Name}}">{{T "Quick interval"}}</label>
             <div class="ival-box"><input type="text" id="quick-{{$p.Name}}" class="interval" data-kind="quick" name="quick_{{$p.Name}}" value="{{interval $p.Quick}}" form="sched" aria-label="{{TF "%s quick poll interval" $p.Name}}" spellcheck="false" autocomplete="off" maxlength="12"
               title="{{TF "every %s" (interval $p.Quick)}}{{if $p.Overridden}}{{TF "; default %s" (interval $p.Default.Quick)}}{{end}}"><span class="ival-hint" aria-live="polite"></span></div>
             {{range $.Data.LatestRuns}}{{if and (eq .Platform $p.Name) (eq .Mode "quick")}}<span class="sched-ival-meta" title="{{datetime .StartedAt}} · {{TF "took %s" (runTook .)}}"><span class="sched-dot {{.DisplayStatus}}" aria-hidden="true"></span>{{ago .StartedAt}}</span>{{end}}{{end}}
             {{with $p.NextQuick}}<span class="sched-ival-meta muted next-due">{{if eq . "now"}}{{T "next about now"}}{{else}}{{TF "next about %s" .}}{{end}}</span>{{end}}
           </div>
           <div class="sched-ival">
-            <label class="sched-ival-label" for="full-{{$p.Name}}">{{T "Full poll"}}</label>
+            <label class="sched-ival-label" for="full-{{$p.Name}}">{{T "Full interval"}}</label>
             <div class="ival-box"><input type="text" id="full-{{$p.Name}}" class="interval" data-kind="full" name="full_{{$p.Name}}" value="{{interval $p.Full}}" form="sched" aria-label="{{TF "%s full poll interval" $p.Name}}" spellcheck="false" autocomplete="off" maxlength="12"
               title="{{TF "every %s" (interval $p.Full)}}{{if $p.Overridden}}{{TF "; default %s" (interval $p.Default.Full)}}{{end}}"><span class="ival-hint" aria-live="polite"></span></div>
             {{range $.Data.LatestRuns}}{{if and (eq .Platform $p.Name) (eq .Mode "full")}}<span class="sched-ival-meta" title="{{datetime .StartedAt}} · {{TF "took %s" (runTook .)}}"><span class="sched-dot {{.DisplayStatus}}" aria-hidden="true"></span>{{ago .StartedAt}}</span>{{end}}{{end}}
@@ -43,14 +66,17 @@
           </div>
         </div>
         <div class="sched-acts">
-          {{if $p.Enabled}}<form method="post" action="/settings/poll" class="inline sched-poll-group" data-busy="{{T "Polling…"}}"><input type="hidden" name="platform" value="{{$p.Name}}"><button name="mode" value="quick" type="submit" class="secondary small" aria-label="{{TF "Quick poll %s" (platformLabel $p.Name)}}" title="{{T "Quick poll now"}}"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg><span class="bl">{{T "Quick"}}</span></button><button name="mode" value="full" type="submit" class="secondary small" aria-label="{{TF "Full poll %s" (platformLabel $p.Name)}}">{{T "Full"}}</button></form>{{else}}<span class="zero" title="{{T "Not configured"}}">—</span>{{end}}
+          {{if $p.Enabled}}<form method="post" action="/settings/poll" class="inline sched-poll-group" data-busy="{{T "Polling…"}}"><input type="hidden" name="platform" value="{{$p.Name}}"><button name="mode" value="quick" type="submit" class="secondary small" aria-label="{{TF "Quick poll %s" (platformLabel $p.Name)}}" title="{{T "Quick poll now"}}"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg><span class="bl">{{T "Quick sync"}}</span></button><button name="mode" value="full" type="submit" class="secondary small" aria-label="{{TF "Full poll %s" (platformLabel $p.Name)}}">{{T "Full sync"}}</button></form>{{else}}<span class="zero" title="{{T "Not configured"}}">—</span>{{end}}
         </div>
+        <button type="button" hidden class="schedule-details" data-schedule-details aria-expanded="true" aria-controls="signin-{{$p.Name}}{{if or $p.Reports $p.Web $p.Terms}} options-{{$p.Name}}{{end}}" aria-label="{{TF "Login and sync options for %s" (platformLabel $p.Name)}}">
+          <svg class="i" aria-hidden="true"><use href="#i-chev-down"/></svg>
+        </button>
       </div>
       {{if or $p.Reports $p.Web $p.Terms}}
-      <div class="sched-extras">
+      <div class="sched-extras" id="options-{{$p.Name}}">
         {{with $y := $p.Reports}}
         <div class="sched-extra{{if not (and $y.Enabled $y.Configured $p.Enabled)}} off{{end}}">
-          <label class="toggle toggle-sm"><input type="checkbox" name="reports_enabled_{{$y.Name}}" value="1" form="sched" aria-label="{{TF "Read your %s reports" $y.Name}}"{{if $y.Enabled}} checked{{end}}><span class="sched-extra-name">{{T "Your reports"}}</span></label>
+          <label class="toggle toggle-sm"><input type="checkbox" name="reports_enabled_{{$y.Name}}" value="1" form="sched" aria-label="{{TF "Read your %s reports" $y.Name}}"{{if $y.Enabled}} checked{{end}}><span class="sched-extra-name">{{T "Sync my reports"}}</span></label>
           {{if $y.Count}}<a class="sched-pill-link" href="/reports?platform={{$y.Name}}">{{num $y.Count}} {{plural $y.Count "report" "reports"}}</a>{{end}}
           {{if not $y.Configured}}<span class="muted small">{{T "Needs website login"}}</span>{{else if $y.SyncedAt}}<span class="muted small" title="{{datetime $y.SyncedAt}}">{{T "Last read"}} {{ago $y.SyncedAt}}</span>{{else}}<span class="muted small">{{T "Synced with polls"}}</span>{{end}}
         </div>
@@ -58,6 +84,7 @@
         {{with $t := $p.Terms}}
         <div class="sched-extra{{if not (and $t.Enabled $p.Enabled)}} off{{end}}">
           <label class="toggle toggle-sm"><input type="checkbox" name="terms_enabled_{{$t.Name}}" value="1" form="sched" aria-label="{{TF "Automatically accept %s rules of engagement" $t.Name}}"{{if $t.Enabled}} checked{{end}}><span class="sched-extra-name">{{T "Auto-accept rules"}}</span></label>
+          <span class="muted small terms-consequence">{{T "When enabled, HuntDeck accepts new program rules on your behalf."}}</span>
           {{if $t.Pending}}<span class="muted small">{{TF "%d pending" $t.Pending}}</span>{{else}}<span class="muted small">{{T "All accepted"}}</span>{{end}}
         </div>
         {{end}}
@@ -76,7 +103,6 @@
     </article>
     {{end}}
   </div>
-  <div class="savebar"><button type="submit" form="sched" class="small">{{T "Save intervals"}}</button></div>
   {{else}}
   <div class="empty-state">
     <h2>{{T "No platforms configured"}}</h2>
@@ -91,17 +117,6 @@
 </section>
 
 {{if .Runs}}
-{{with .DemoSeed}}{{template "demo-seed" .}}{{end}}
-<section class="panel" id="optional">
-  <div class="panel-head"><h2>{{T "Optional capabilities"}}</h2></div>
-  <div class="panel-body">
-    <p class="cap">{{T "AI policy extraction"}}
-      {{if .AI.On}}<span class="chip ok">{{T "on"}}</span> {{TF "%s, %d cached reading(s)" .AI.Model .AI.Readings}}
-      {{else}}<span class="chip">{{T "off"}}</span>{{end}} <a class="link" href="/llm">{{T "Configure model"}}</a></p>
-    {{if .AI.On}}<form method="post" action="/settings/ai/extract" class="inline" data-busy="{{T "Reading…"}}" data-stay-busy><button type="submit" class="small">{{T "Read three policies now"}}</button></form>{{end}}
-  </div>
-</section>
-
 <section class="panel" id="history"{{if .Live}} data-live-refresh="10"{{end}}>
   <div class="panel-head"><h2>{{T "Poll history"}}</h2></div>
   <div class="table-wrap">
@@ -129,6 +144,21 @@
   </div>
   <p class="panel-foot">{{TF "The latest %d polls" (len .Runs)}}{{with .MoreRuns}} · <a class="link" href="{{.}}">{{T "show more"}}</a>{{end}}</p>
 </section>
+<details class="panel schedule-other">
+  <summary class="panel-head"><h2>{{T "Additional tools"}}</h2><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></summary>
+  <div class="panel-body">
+{{with .DemoSeed}}{{template "demo-seed" .}}{{end}}
+<section class="panel" id="optional">
+  <div class="panel-head"><h2>{{T "Optional capabilities"}}</h2></div>
+  <div class="panel-body">
+    <p class="cap">{{T "AI policy extraction"}}
+      {{if .AI.On}}<span class="chip ok">{{T "on"}}</span> {{TF "%s, %d cached reading(s)" .AI.Model .AI.Readings}}
+      {{else}}<span class="chip">{{T "off"}}</span>{{end}} <a class="link" href="/llm">{{T "Configure model"}}</a></p>
+    {{if .AI.On}}<form method="post" action="/settings/ai/extract" class="inline" data-busy="{{T "Reading…"}}" data-stay-busy><button type="submit" class="small">{{T "Read three policies now"}}</button></form>{{end}}
+  </div>
+</section>
+  </div>
+</details>
 {{end}}
 </div>
 
@@ -136,7 +166,7 @@
 
 {{else if eq .Tab "browser"}}{{with .Browser}}
 <section class="panel bwr" id="browser">
-  <div class="panel-head"><h2>{{T "Browser"}}{{template "info-tip" (T "One Chrome instance shared across website logins, one tab per platform; sessions are persisted.")}}</h2></div>
+  <div class="panel-head"><h2>{{T "Login sessions"}}{{template "info-tip" (T "One Chrome instance shared across website logins, one tab per platform; sessions are persisted.")}}</h2>{{if and $.Data.CanSave (not readOnly)}}<a class="link small" href="/settings?tab=application#acct-browser">{{T "Browser settings"}}</a>{{end}}</div>
   <div class="bwr-controls">
     <div class="bwr-state-wrap">
       <span class="bwr-zone-label">{{T "Browser status"}}</span>
@@ -249,19 +279,17 @@
 {{else if eq .Tab "you"}}
 <section class="panel" id="huntscore">
   <div class="panel-head"><h2>{{T "HuntScore weighting"}}</h2></div>
-  <form method="post" action="/settings/huntscore" class="panel-body profile-form" data-busy="{{T "Saving…"}}">
-    <fieldset><legend>{{T "Weighting"}}</legend>
-      {{range huntPresets}}<label class="check" title="{{huntWeights .}}"><input type="radio" name="preset" value="{{.Key}}"{{if eq .Key $.Data.HuntPreset}} checked{{end}}> {{T .Label}}</label>{{end}}</fieldset>
+  <form method="post" action="/settings/huntscore" class="panel-body profile-form scoring-form" data-busy="{{T "Saving…"}}">
+    <fieldset class="score-presets"><legend class="sr-only">{{T "Weighting"}}</legend>
+      {{range huntPresets}}<label><input type="radio" name="preset" value="{{.Key}}"{{if eq .Key $.Data.HuntPreset}} checked{{end}}><b>{{T .Label}}</b><span class="muted small">{{huntWeights .}}</span></label>{{end}}
+    </fieldset>
     <button type="submit" class="small">{{T "Save and rescore"}}</button>
   </form>
-  <ul class="presets muted small">
-    {{range huntPresets}}<li><b>{{T .Label}}</b>: {{huntWeights .}}</li>{{end}}
-  </ul>
   <p class="panel-foot"><a class="link" href="/methodology#huntscore">{{T "How HuntScore is scored"}}</a></p>
 </section>
 
 {{else if eq .Tab "reports"}}
-<div class="stack">
+<div class="settings-reports">
 <section class="panel" id="quiet">
   <div class="panel-head"><h2>{{T "Gone quiet"}}{{template "info-tip" (T "New or triaged reports with no reply for this many days are marked gone quiet in Reports and the API (gone_quiet). Accepted, snoozed, muted, and manual reports are excluded.")}}</h2></div>
   <form method="post" action="/settings/reports" class="panel-body zone-form" data-busy="{{T "Saving…"}}">
@@ -295,18 +323,19 @@
     </div>
   </form>
   <form method="post" action="/settings/reports/clear-bodies" class="panel-body zone-form report-clear-row" data-busy="{{T "Clearing…"}}" data-confirm="{{T "Remove all stored report write-ups (description, PoC, impact) from the database? Your reports and timeline replies stay."}}">
+    <p class="muted small">{{T "Clearing write-ups removes the local copies permanently. Reports, replies and platform originals are kept."}}</p>
     <button type="submit" class="button secondary danger small">{{T "Clear stored write-ups"}}</button>
   </form>
 </section>
 </div>
 
 {{else}}
-<div class="pair2">
+<div class="settings-display">
 <section class="panel" id="timezone">
   <div class="panel-head"><h2>{{T "Time zone"}}{{template "info-tip" (T "Data is stored in UTC and daily charts use UTC days. Notification digests use this time zone.")}}</h2></div>
   <form method="post" action="/settings/timezone" class="panel-body zone-form" data-busy="{{T "Saving…"}}">
     <div class="zone-field">
-      <label for="timezone-input"><span>{{T "Time zone"}}</span></label>
+      <label class="sr-only" for="timezone-input"><span>{{T "Time zone"}}</span></label>
       {{template "zone-picker" .Zone}}
       <span class="muted small" id="timezone-now">{{TF "Now %s." .Zone.Now}}{{if .Zone.Overrode}} {{TF "Default: %s." .Zone.Default}}{{else}} {{T "Using the application default."}}{{end}}
         <button type="button" class="linkish" data-combo-fill-tz="timezone-input" hidden>{{T "Use this browser's:"}} <b></b></button></span>

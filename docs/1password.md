@@ -16,7 +16,7 @@ Three 1Password capabilities fit together inside HuntDeck's single container:
 |---|---|---|
 | **Vaults** (`op://` references) | Store platform logins, TOTP seeds, API tokens, integration keys, notification secrets, and synced program test credentials. Only encrypted `op://` references are saved in SQLite; raw values are resolved in memory. | Service Account or Connect |
 | **Environments** (`HUNTDECK_1PASSWORD_ENVIRONMENT`) | Supply automatic fallback values for unset platform and integration settings using a flat secret map managed in 1Password. Explicit values saved in HuntDeck (including `op://` bindings) always take precedence over Environment values. | Service Account |
-| **Chrome extension** (`HUNTDECK_CHROME_1PASSWORD_EXT`) | Pre-installed inside the login browser (**Settings › Browser**) for interactive autofill and Passkey/WebAuthn sign-ins. Disabled by default so no unexpected outbound calls happen until you opt in. | Optional, independent |
+| **Chrome extension** (`HUNTDECK_CHROME_1PASSWORD_EXT`) | Pre-installed inside the login browser (**Settings › Login sessions**) for interactive autofill and Passkey/WebAuthn sign-ins. Disabled by default so no unexpected outbound calls happen until you opt in. | Optional, independent |
 
 ### Why Service Account / Connect instead of push approval
 
@@ -41,7 +41,7 @@ To connect HuntDeck with full Vault and Environment support:
    so unset allow-listed platform and integration fields can load
    automatically.
 4. **Save service account token** — Copy the generated `ops_…` token, open
-   **/1password** (or **Settings › Accounts › 1Password**), enter the token
+   **/1password** (or **Settings › Account connections › 1Password**), enter the token
    along with any optional default vault, Environment name/ID, or test
    credentials vault, save, and click **Test connection**.
 
@@ -63,7 +63,7 @@ network, switch **Connection mode** to `connect` and supply:
 ## The `/1password` hub page
 
 Open **1Password** in the sidebar under **Integrations** (path `/1password`,
-also linked from the Integrations workbench card and **Settings › Accounts ›
+also linked from the Integrations workbench card and **Settings › Account connections ›
 1Password**) to manage everything in one place:
 
 - **Status strip** — Connection provider and state, total bindings, healthy vs.
@@ -94,7 +94,7 @@ also linked from the Integrations workbench card and **Settings › Accounts ›
   credential sets from SQLite into the target vault in one batch.
 - **Passkey extension card** — Shows whether the pre-installed 1Password
   Chrome extension is enabled (`on`/`off`), linking directly to **Settings ›
-  Application › Login browser** and **Settings › Browser**.
+  Application & security › Login browser** and **Settings › Login sessions**.
 
 ## Connect platform logins
 
@@ -108,7 +108,7 @@ also linked from the Integrations workbench card and **Settings › Accounts ›
    selected accounts**. HuntDeck checks the whole selection before saving
    references, turns off public-only mode for those accounts and requests
    verification after the settings apply. Other integrations stay unchanged.
-3. Review **Settings › Accounts** for the platform's sign-in result. **Verify
+3. Review **Settings › Account connections** for the platform's sign-in result. **Verify
    all bindings** checks access to the vault fields. A successful platform
    sign-in is a separate check.
 
@@ -116,7 +116,7 @@ Use one Login per platform, with a username or email, password and, when
 enrolled, a native one-time password field. Give API fields the names below
 when the platform requires them. Multiple matches, incomplete fields or
 additional saved credentials such as an older session token require a choice
-in **Settings › Accounts › Bind from 1Password**. This keeps two accounts'
+in **Settings › Account connections › Bind from 1Password**. This keeps two accounts'
 credentials separate.
 
 | Platform | Credentials for automatic matching |
@@ -162,7 +162,7 @@ stay off for this flow.
 
 1. Connect a Service Account or Connect server on **/1password**. Read
    access to the vault containing the Login item is enough.
-2. Open **Settings › Accounts › Bugcrowd › Bind from 1Password** and
+2. Open **Settings › Account connections › Bugcrowd › Bind from 1Password** and
    select the vault and Login item.
 3. Check the mappings for email, password and **BC_TOTP_SECRET**. Choose
    the one-time password field for the last one. Click **Apply bindings**,
@@ -179,7 +179,7 @@ paste a changing six-digit code into the setup key field.
 If Okta starts with a passkey, HuntDeck chooses **Verify with something
 else** and selects **Google Authenticator**. Accounts that only offer
 **Bugcrowd Legacy OTP** can still use that method. If neither method is
-offered, complete verification in **Settings › Browser**. If the code
+offered, complete verification in **Settings › Login sessions**. If the code
 cannot be retrieved, check **/1password › Verify all bindings**.
 
 ## Program test credential sync
@@ -212,7 +212,7 @@ are written while preserving existing custom fields, Passkeys, and extra URLs.
 
 ## Configuration reference
 
-Configure 1Password in the web UI (`/1password` or **Settings › Accounts ›
+Configure 1Password in the web UI (`/1password` or **Settings › Account connections ›
 1Password**). Legacy environment variable names exist only for one-time import
 (see [configuration.md](configuration.md)):
 
@@ -226,7 +226,7 @@ Configure 1Password in the web UI (`/1password` or **Settings › Accounts ›
 | `HUNTDECK_1PASSWORD_CREDS_VAULT` | — | Optional dedicated writable vault for synced program test credentials; falls back to `HUNTDECK_1PASSWORD_VAULT` |
 | `HUNTDECK_1PASSWORD_AUTO_SYNC_CREDS` | `false` | Automatically save newly claimed or rotated program test credentials to 1Password |
 | `HUNTDECK_1PASSWORD_PROXY` | — | Optional HTTP(S) or SOCKS5 proxy for 1Password Connect requests |
-| `HUNTDECK_CHROME_1PASSWORD_EXT` | `false` | Enable the pre-installed 1Password Chrome extension in **Settings › Browser** for autofill and Passkey sign-ins |
+| `HUNTDECK_CHROME_1PASSWORD_EXT` | `false` | Enable the pre-installed 1Password Chrome extension in **Settings › Login sessions** for autofill and Passkey sign-ins |
 
 ## Command line
 

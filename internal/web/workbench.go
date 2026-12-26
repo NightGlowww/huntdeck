@@ -36,29 +36,40 @@ func workbenchSummary(ctx context.Context, s *server) (open, programs int) {
 
 func (s *server) systemPage(w http.ResponseWriter, r *http.Request) {
 	open, programs := workbenchSummary(r.Context(), s)
-	pollingStatus := "Ready"
-	if len(s.Platforms) == 0 {
-		pollingStatus = "Review"
+	d := workbenchData{Title: "System workbench"}
+	for _, tab := range s.visibleSettingsTabs() {
+		card := workbenchCard{Title: tab.Label, URL: tab.URL(), Icon: tab.Icon, Status: "Ready"}
+		switch tab.Key {
+		case "polling":
+			card.Description, card.Action = "Schedules, sign-in state and runs.", "Open polling"
+			if len(s.Platforms) == 0 {
+				card.Status = "Review"
+			}
+		case "accounts":
+			card.Description, card.Action = "Platform credentials and connections.", "Manage accounts"
+		case "browser":
+			card.Description, card.Action = "Web sessions and login tabs.", "Open browser"
+			card.Status = "Available"
+			if !s.hasBrowser() {
+				card.Status = "On demand"
+			}
+		case "display":
+			card.Title, card.Icon = "Preferences", "sliders"
+			card.Description, card.Action = "Appearance, time zone, report preferences and program scoring.", "Open preferences"
+			if s.ReadOnly {
+				card.Description = "Appearance, time zone and program scoring."
+			}
+		case "application":
+			card.Description, card.Action = "Access protection, language, custom sources and diagnostics.", "Open application settings"
+		default:
+			continue // reports and scoring are reached through Preferences
+		}
+		d.Cards = append(d.Cards, card)
 	}
-	accountsStatus := "Ready"
-	if s.Accounts == nil {
-		accountsStatus = "Not configured"
-	}
-	browserStatus := "On demand"
-	if s.hasBrowser() {
-		browserStatus = "Available"
-	}
-	d := workbenchData{
-		Title: "System workbench",
-		Cards: []workbenchCard{
-			{Title: "Polling schedule", Description: "Schedules, sign-in state and runs.", URL: "/settings", Action: "Open polling", Status: pollingStatus, Icon: "refresh"},
-			{Title: "Platform accounts", Description: "Platform credentials and connections.", URL: "/settings?tab=accounts", Action: "Manage accounts", Status: accountsStatus, Icon: "key"},
-			{Title: "Login browser", Description: "Web sessions and login tabs.", URL: "/settings?tab=browser", Action: "Open browser", Status: browserStatus, Icon: "browser"},
-			{Title: "Notifications", Description: "Channels, events and deliveries.", URL: "/settings/notifications", Action: "Manage notifications", Status: "Ready", Icon: "bell"},
-			{Title: "Display settings", Description: "Time zone, text size and theme.", URL: "/settings?tab=display", Action: "Customize interface", Status: "Ready", Icon: "palette"},
-			{Title: "Scoring settings", Description: "HuntScore weighting preset.", URL: "/settings?tab=you", Action: "Tune scoring", Status: "Ready", Icon: "gauge"},
-		},
-	}
+	d.Cards = append(d.Cards, workbenchCard{
+		Title: "Notifications", Description: "Channels, events and deliveries.",
+		URL: "/settings/notifications", Action: "Manage notifications", Status: "Ready", Icon: "bell",
+	})
 	if !s.ReadOnly && s.Logs != nil {
 		logsStatus := "Ready"
 		if s.Logs.Counts().Error > 0 {
@@ -70,7 +81,7 @@ func (s *server) systemPage(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	d.Metrics = []workbenchMetric{{Label: "Platforms", Value: strconv.Itoa(len(s.Platforms))}, {Label: "Programs", Value: strconv.Itoa(programs)}, {Label: "Open", Value: strconv.Itoa(open), Hint: "accepting reports"}}
-	if len(s.Platforms) == 0 {
+	if len(s.Platforms) == 0 && s.Accounts != nil && !s.ReadOnly {
 		d.Notices = append(d.Notices, workbenchNotice{Tone: "warn", Title: "No platform is configured", Description: "Add an account before scheduling polls.", URL: "/settings?tab=accounts", Action: "Open accounts"})
 	}
 	if !s.ReadOnly && len(s.OnePasswordErrors) > 0 {

@@ -547,7 +547,7 @@ func TestAccountsWorkbenchAndPollingSignInCSS(t *testing.T) {
 	if !strings.Contains(accounts, `class="acct-sec acct-more"`) || !strings.Contains(accounts, `<svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg>`) {
 		t.Error("accounts.html .acct-more disclosures missing canonical #i-chev icon")
 	}
-	var hasScaledFeedback, hasScaledCategory, hasRailFade bool
+	var hasScaledFeedback, hasScaledCategory, hasAccountPicker bool
 	for _, r := range parseCSS(cssText, "25-accounts.css") {
 		if strings.Contains(r.sel, ".acct-feedback") && strings.Contains(r.props["font-size"], "var(--fs") {
 			hasScaledFeedback = true
@@ -555,11 +555,11 @@ func TestAccountsWorkbenchAndPollingSignInCSS(t *testing.T) {
 		if r.sel == ".acct-category" && strings.Contains(r.props["font-size"], "var(--fs") {
 			hasScaledCategory = true
 		}
-		if r.sel == ".acct-rail::after" && strings.Contains(r.media, "959px") {
-			hasRailFade = true
+		if strings.Contains(r.sel, "[aria-expanded=") && strings.Contains(r.sel, "#account-options") && r.props["display"] == "none" && strings.Contains(r.media, "959px") {
+			hasAccountPicker = true
 		}
 	}
-	if !hasScaledFeedback || !hasScaledCategory || !hasRailFade {
-		t.Errorf("25-accounts.css missing scaling/scroll-fade polish: feedback=%v category=%v railFade=%v", hasScaledFeedback, hasScaledCategory, hasRailFade)
+	if !hasScaledFeedback || !hasScaledCategory || !hasAccountPicker {
+		t.Errorf("25-accounts.css missing scaled labels or the small-screen connection picker: feedback=%v category=%v picker=%v", hasScaledFeedback, hasScaledCategory, hasAccountPicker)
 	}
 }

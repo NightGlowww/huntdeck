@@ -31,13 +31,8 @@
         pick.classList.toggle("on", active);
         if (active) {
           pick.setAttribute("aria-current", "true");
-          const rail = pick.closest(".acct-rail");
-          if (rail && rail.scrollWidth > rail.clientWidth) {
-            const left = pick.offsetLeft - rail.offsetLeft;
-            const right = left + pick.offsetWidth;
-            if (left < rail.scrollLeft) rail.scrollLeft = Math.max(0, left - 8);
-            else if (right > rail.scrollLeft + rail.clientWidth) rail.scrollLeft = right - rail.clientWidth + 8;
-          }
+          const current = workbench.querySelector("[data-current-account]");
+          if (current) current.textContent = pick.querySelector(".acct-nav-label").textContent.trim();
         } else {
           pick.removeAttribute("aria-current");
         }

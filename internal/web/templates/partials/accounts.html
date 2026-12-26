@@ -44,10 +44,17 @@
 </section>{{end}}
 {{if or (eq .Tab "accounts") (eq .Tab "application")}}<div class="acct-workbench" data-acct-workbench>
 <nav class="acct-rail" aria-label="{{if eq .Tab "application"}}{{T "Application settings"}}{{else}}{{T "Platform accounts"}}{{end}}">
+<button type="button" class="settings-picker" data-account-switch hidden aria-expanded="false" aria-controls="account-options">
+  <span>{{if eq .Tab "application"}}{{T "Section"}}{{else}}{{T "Connection"}}{{end}}</span><strong data-current-account></strong><svg class="i" aria-hidden="true"><use href="#i-chev-down"/></svg>
+</button>
+<div id="account-options">
+{{if eq .Tab "accounts"}}<label class="search account-search" hidden data-connection-search><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><input type="search" aria-label="{{T "Find a platform or service"}}" placeholder="{{T "Find a platform or service"}}" autocomplete="off" spellcheck="false"></label>{{end}}
 {{range .Groups}}
 {{if .NewCategory}}<div class="acct-rail-head">{{T .Category}}</div>{{end}}
 <a class="acct-nav-item" href="#acct-{{.Key}}" data-acct-pick="{{.Key}}"><span class="acct-nav-label">{{if .Platform}}{{template "pf" .Key}}{{else if .Icon}}<svg class="i acct-svc-icon" aria-hidden="true"><use href="#i-{{.Icon}}"/></svg><span>{{T .Label}}</span>{{else}}<span class="acct-svc-dot" aria-hidden="true"></span><span>{{T .Label}}</span>{{end}}</span><span class="chip {{.State}}" data-rail-state="{{.Key}}"{{if eq .StateKey "Waiting for verification"}} data-verifying="1"{{end}} title="{{T .StateKey}}">{{T .StateKey}}</span></a>
 {{end}}
+<p class="muted small connection-none" data-no-connections role="status" hidden>{{T "No matching platform or service."}}</p>
+</div>
 </nav>{{end}}
 <div class="acct-grid">
 {{range .Groups}}

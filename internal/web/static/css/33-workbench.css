@@ -86,8 +86,6 @@
   .workbench-notice .button, .page-workbench-head .button { min-height: 40px; height: auto; }
   .workbench-notice { align-items: flex-start; flex-direction: column; }
   .page-workbench-head { align-items: flex-start; flex-direction: column; gap: 10px; }
-  .page-workbench-head:has(+ .settings-tabs) { flex-direction: row; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
-  .settings-tabs { margin-top: 0; }
   .page-workbench-head h1 { font-size: calc(21px * var(--fs, 1)); }
   .integration-empty-grid { grid-template-columns: 1fr; }
   .channel-add .menu { left: 0; right: auto; }

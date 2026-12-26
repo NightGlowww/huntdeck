@@ -19,6 +19,9 @@ start) stay compatible within a major version.
 - **Mobile navigation (SEC-456)** keeps page titles visible when you arrive
   through the menu. Narrow sidebars keep the current destination in view.
 
+- **Settings (SEC-458)** groups controls by task. Search for a platform
+  or service, edit polling intervals together, or discard pending changes.
+  Display, report and scoring preferences retain their direct links.
 - **Hunt board (SEC-452)** opens with program totals and the share of open
   programs that pay bounties. The queue now moves, resizes and hides with
   the other panels in **Customize**.

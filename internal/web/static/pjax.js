@@ -249,7 +249,9 @@
       location.href = rawURL;
       return;
     }
-    if (!isEligibleURL(targetURL)) {
+    // A full navigation gives the browser a chance to protect unsaved
+    // schedule edits. A soft swap would silently discard the form.
+    if (!isEligibleURL(targetURL) || document.querySelector("#sched[data-unsaved]")) {
       location.href = targetURL.href;
       return;
     }
@@ -312,6 +314,8 @@
       }
 
       const prevPath = location.pathname;
+      const changedSettingsTab = prevPath === "/settings" && finalURL.pathname === prevPath &&
+        new URL(location.href).searchParams.get("tab") !== finalURL.searchParams.get("tab");
       const extraScripts = [];
       for (const s of nextMain.querySelectorAll("script[src]")) {
         const src = s.getAttribute("src");
@@ -371,7 +375,7 @@
       if (destHash) {
         const target = document.getElementById(decodeURIComponent(destHash));
         if (target) target.scrollIntoView({ behavior: "auto" });
-      } else if (finalURL.pathname !== prevPath) {
+      } else if (finalURL.pathname !== prevPath || changedSettingsTab) {
         window.scrollTo(0, 0);
       }
     } catch (err) {

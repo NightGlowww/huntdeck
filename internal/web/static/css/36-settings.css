@@ -1,0 +1,151 @@
+/* Five settings destinations, with display, reports and program scoring
+   grouped into Preferences. Mobile uses one picker for all seven URLs. */
+.settings-tabs { margin: -6px 0 20px; }
+.settings-main, .settings-preferences { display: flex; flex-wrap: wrap; align-items: stretch; gap: 4px 10px; }
+.settings-main { border-bottom: 1px solid var(--border-2); }
+.settings-tabs a { display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 10px 14px; min-height: 44px; color: var(--muted); font-size: calc(14px * var(--fs, 1)); font-weight: 540; }
+.settings-main a { border-bottom: 2px solid transparent; }
+.settings-tabs a:hover { color: var(--text); }
+.settings-tabs a.on { color: var(--accent); border-bottom-color: var(--accent); font-weight: 650; }
+.settings-tabs a .i { width: 17px; height: 17px; }
+.settings-preferences { display: none; margin-top: 14px; }
+.settings-preferences.selected { display: flex; }
+.settings-preferences a { min-height: 36px; padding: 7px 12px; border-radius: var(--radius-ctrl); font-size: calc(13px * var(--fs, 1)); }
+.settings-preferences a.on { background: var(--accent-weak); }
+.settings-picker { display: none; }
+
+/* Schedule editing and one-off actions have separate visual groups and POSTs. */
+#platforms .schedule-bar { position: sticky; top: calc(56px + var(--db-h)); z-index: 4; justify-content: flex-start;
+  padding-block: 12px; gap: 8px 18px; background: var(--surface); }
+.schedule-bar h2 { font-size: calc(17px * var(--fs, 1)); }
+.schedule-history { display: inline-flex; align-items: center; gap: 5px; font-size: calc(13px * var(--fs, 1)); }
+.schedule-actions { display: flex; align-items: center; flex-wrap: wrap; margin-left: auto; gap: 8px; }
+.schedule-actions [data-schedule-changes] { color: var(--accent); font-size: calc(12.5px * var(--fs, 1)); font-weight: 550; }
+.schedule-actions button.small { padding-inline: 14px; height: 35px; font-size: calc(13px * var(--fs, 1)); }
+.schedule-actions [data-save-schedule]:disabled { background: var(--surface-3); color: var(--muted); opacity: 1; box-shadow: none; }
+#platforms .sched-main input.interval.edited, #platforms .sched-extras input.interval.edited { border-color: var(--accent); }
+.schedule-details { padding: 0; justify-self: center; width: 34px; height: 34px; border: 0;
+  background: transparent; color: var(--muted); box-shadow: none; }
+button.schedule-details:hover:not(:disabled), button.schedule-details[aria-expanded="true"] { color: var(--accent); background: var(--accent-weak); }
+.schedule-details[aria-expanded="true"] .i { transform: rotate(180deg); }
+.sched-row.compact .signin-acts, .sched-row.compact .signin .sp:not([data-recent-sync]) { display: none; }
+.sched-row.compact .sched-extras:not(:has(.terms-consequence, :target, .ival-hint.bad)) { display: none; }
+.sched-row .sched-extras:has(.terms-consequence) { background: transparent; padding-block: 5px; border: 0; }
+.terms-consequence { display: none; }
+.sched-extra:has(input:checked) > .terms-consequence { display: inline; }
+#platforms .sched-row .signin-acts { margin-left: 0; }
+#platforms .signin-acts { flex-basis: 100%; }
+#platforms .sched-ival .ival-box { min-width: 0; }
+#platforms .sched-pf { align-items: center; padding-top: 0; }
+#platforms .sched-ival-meta { display: flex; gap: 4px; white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }
+#platforms .sched-poll-group button.secondary { border-color: var(--border); }
+#history, #optional, #demo-seed, [id^="websync-"], .settings-reports section { scroll-margin-top: 78px; }
+.schedule-other > .panel-body { display: grid; gap: 12px; }
+.schedule-other .panel-body > .panel { margin: 0; border: 0; border-radius: 0; box-shadow: none; }
+.schedule-other .panel-body > .panel > :is(.panel-head,.panel-body) { padding-inline: 0; }
+@media (min-width: 1201px) {
+  .sched-ival-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (max-width: 1200px) {
+  .sched-head { display: none; }
+  #platforms .sched-main {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    grid-template-areas: "platform state switch" "inputs inputs run";
+    gap: 12px; align-items: center;
+  }
+  .sched-pf { grid-area: platform; }
+  .sched-signin { grid-area: state; }
+  .sched-intervals { grid-area: inputs; }
+  .sched-acts { grid-area: run; align-self: end; }
+  .schedule-details { grid-area: switch; justify-self: end; }
+  #platforms .sched-extras { margin-left: 0; }
+  .sched-acts .sched-poll-group { justify-content: flex-end; }
+}
+@media (max-width: 760px) {
+  #platforms .sched-main { grid-template-columns: minmax(0, 1fr) auto; gap: 8px;
+    grid-template-areas: "platform switch" "state state" "inputs inputs" "run run"; }
+  #platforms .sched-row { padding: 14px; }
+  #platforms .sched-signin .sn { font-size: calc(12.5px * var(--fs, 1)); }
+  #platforms .sched-extras { margin-top: 10px; }
+  .sched-acts .sched-poll-group { gap: 9px; width: 100%; }
+  .sched-acts .sched-poll-group button { flex: 1; min-height: 44px; height: auto; }
+  .schedule-details { width: 44px; height: 44px; }
+  .sched-acts:has(> .zero) { display: none; }
+  #platforms .sched-ival input.interval { height: 42px; font-size: max(16px, calc(14px * var(--fs, 1))); }
+  #platforms .schedule-bar { padding: 9px 14px; gap: 4px 12px; }
+  .schedule-actions button.small { min-height: 44px; padding-inline: 11px; }
+  .schedule-actions:has([data-schedule-undo]:not([hidden])) { width: 100%; margin-left: 0; }
+  .schedule-actions [data-schedule-changes] { margin-right: auto; }
+}
+@media (max-width: 700px) {
+  #platforms .schedule-bar { top: var(--mobile-head); }
+  .schedule-history { min-height: 40px; }
+  .schedule-bar h2 { font-size: calc(15px * var(--fs, 1)); }
+}
+
+@media (min-width: 960px) {
+  .settings-tabs { container: settings-tabs / inline-size; }
+  .settings-main { flex-wrap: nowrap; }
+  .settings-main a { text-align: center; line-height: 1.35; min-width: 0; }
+  @container settings-tabs (max-width: 1030px) {
+    .settings-main { gap: 2px; }
+    .settings-main a { padding-inline: 10px; font-size: calc(13.5px * var(--fs, 1)); }
+    .settings-main a .i { display: none; }
+  }
+}
+
+/* A picker replaces the two independent sideways scrolling strips. */
+@media (max-width: 959px) {
+  .settings-tabs { background: var(--surface); border-radius: var(--radius); border: 1px solid var(--border); margin: 0 0 14px; }
+  .settings-picker, button.settings-picker:hover:not(:disabled) { display: flex; align-items: center; justify-content: flex-start; gap: 12px;
+    color: var(--text); border: 0; width: 100%; min-height: 48px; height: auto; padding: 11px 14px; border-radius: inherit;
+    background: var(--surface); box-shadow: none; font: inherit; white-space: normal; text-align: left; }
+  .settings-picker > span { color: var(--muted); font-size: calc(12.5px * var(--fs, 1)); }
+  .settings-picker strong { min-width: 0; overflow-wrap: anywhere; font-weight: 620; }
+  .settings-picker .i { margin-left: auto; color: var(--muted); }
+  .settings-picker[aria-expanded="true"] .i { transform: rotate(180deg); }
+  .settings-picker:not([hidden])[aria-expanded="false"] + #settings-pages { display: none; }
+  #settings-pages { display: grid; padding: 8px; }
+  .settings-tabs .settings-parent { display: none; }
+  .settings-main, .settings-preferences, .settings-preferences.selected { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+  .settings-main { padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+  .settings-preferences { margin-top: 8px; }
+  .settings-tabs a { justify-content: start; min-height: 44px; padding: 8px 10px; border: 0; border-radius: var(--radius-ctrl);
+    min-width: 0; font-size: calc(13px * var(--fs, 1)); overflow-wrap: anywhere; }
+  .settings-tabs a.on { background: var(--accent-weak); }
+}
+
+/* Independent forms keep their own save actions. */
+.settings-reports { display: grid; gap: 16px; grid-template-columns: minmax(250px, .85fr) minmax(0, 1.7fr); align-items: start; }
+.settings-reports .panel + .panel { margin-top: 0; }
+.settings-reports .report-clear-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; background: color-mix(in srgb, var(--bad-weak) 25%, var(--surface)); }
+.report-clear-row p { flex: 1 1 220px; margin: 0; max-width: 60ch; line-height: 1.6; }
+.settings-display { display: grid; gap: 16px; }
+.settings-display .panel + .panel { margin-top: 0; }
+.settings-display #textsize { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 10px; }
+.settings-display #textsize .panel-head { border: 0; }
+.settings-display #textsize .panel-body { padding-block: 12px; }
+.settings-display #timezone .zone-form { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 12px; }
+.settings-display #timezone .zone-field { min-width: 0; flex: 1 1 340px; }
+.settings-display #timezone .combo { max-width: 100%; }
+@media (max-width: 700px), (pointer: coarse) {
+  #timezone .combo-box input { min-height: 44px; padding-right: 46px; font-size: max(16px, calc(14px * var(--fs, 1))); }
+  #timezone button.combo-toggle { width: 44px; height: 44px; right: 0; }
+  #timezone button.combo-toggle::after { content: none; }
+}
+.settings-display #timezone .zone-actions { margin: 0; }
+.settings-display #timezone .zone-actions button, .settings-reports button.small, .scoring-form button.small { height: auto; min-height: 36px; padding-inline: 15px; }
+.scoring-form.profile-form { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 18px; }
+.scoring-form .score-presets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; gap: 12px; border: 0; padding: 0; margin: 0; }
+.score-presets label { display: grid; grid-template-columns: auto 1fr; gap: 5px 10px; align-items: center;
+  padding: 16px; border: 1px solid var(--border-2); border-radius: var(--radius); cursor: pointer; }
+.score-presets label:has(input:checked) { background: var(--accent-weak); border-color: var(--accent); }
+.score-presets label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.score-presets label input { margin: 0; accent-color: var(--accent); }
+.score-presets label .muted { grid-column: 2; line-height: 1.6; }
+@media (max-width: 900px) {
+  .settings-reports, .scoring-form .score-presets { grid-template-columns: minmax(0, 1fr); }
+  .settings-display #textsize .panel-body { flex: 1 1 280px; padding-block: 8px 14px; }
+  .settings-display #timezone .zone-actions button, .settings-reports button.small, .scoring-form button.small { min-height: 44px; }
+}

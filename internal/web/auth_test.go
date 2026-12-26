@@ -311,7 +311,7 @@ func TestChineseSettingsAndNotifications(t *testing.T) {
 	e := newTestEnv(t)
 	h := http.Header{"Accept-Language": {"zh-CN"}}
 	_, settings := e.do(e.client(), "GET", "/settings", nil, h)
-	for _, want := range []string{"轮询", "显示", "平台", "启用", "立即轮询"} {
+	for _, want := range []string{"同步计划", "外观与时区", "平台", "启用", "立即执行"} {
 		if !strings.Contains(settings, want) {
 			t.Errorf("the Chinese Settings page lacks %q", want)
 		}

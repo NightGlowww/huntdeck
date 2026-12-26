@@ -41,11 +41,19 @@ try {
  const shot=async name=>{const r=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});await writeFile(join(out,name+'.png'),Buffer.from(r.data,'base64'),{mode:0o600});};
  const apply=async()=>{check('fixture safely applies stored configuration',await control('apply'));await wait(3400);};
  if(flag('section','all')==='application') {
+  await viewport(1280);await navigate('/settings');
+  const quick=await ev("document.querySelector('#sched')?.elements.namedItem('quick_fake')?.value");
+  check('fixture exposes a scheduled platform',!!quick);
+  await fill('quick_fake',quick==='31m'?'32m':'31m');
+  check('one change uses a localized singular count',await ev(`document.querySelector('[data-schedule-changes]').textContent==='1 unsaved change'&&!document.querySelector('[data-save-schedule]').disabled`));
+  await click('[data-schedule-undo]');
+  check('discard resets the form and status together',await ev(`document.querySelector('[name=quick_fake]').value===${JSON.stringify(quick)}&&document.querySelector('[data-schedule-changes]').hidden&&document.querySelector('[data-save-schedule]').disabled&&!document.querySelector('#sched[data-unsaved]')`));
   const back='/scan?program=fake%2Facme&target=*.acme.example&from=%2Fqueue%3Fone%3D1';
   await viewport(390,844);await navigate('/settings?tab=accounts&from='+encodeURIComponent(back));
   await ev("document.cookie='hd_lang=zh;path=/';location.reload()");await until("document.readyState==='complete' && !!document.querySelector('#config-gobugfree')");await wait(150);
   check('accounts retain platform and service connections without application controls',await ev("!!document.querySelector('#config-gobugfree')&&!!document.querySelector('#config-network')&&!!document.querySelector('#config-scan')&&!document.querySelector('#config-access')&&!document.querySelector('[name=HUNTDECK_LANGUAGE]')"));
-  await click('.ptabs a[href*=application]');await until("new URLSearchParams(location.search).get('tab')==='application'&&!!document.querySelector('#config-access')");
+  await click('[data-settings-toggle]');
+  await click('.settings-tabs a[href*=application]');await until("new URLSearchParams(location.search).get('tab')==='application'&&!!document.querySelector('#config-access')");
   check('application tab keeps the selected workflow',await ev(`new URLSearchParams(location.search).get('from')===${JSON.stringify(back)}`));
   check('application settings show access first and only the five application groups',await ev("JSON.stringify([...document.querySelectorAll('.acct-grid > .acct')].map(e=>e.id))===JSON.stringify(['acct-access','acct-display','acct-browser','acct-sources','acct-deployment'])"));
   check('access password is reachable in the first mobile screen',await ev("(()=>{const r=document.querySelector('[name=HUNTDECK_PASSWORD]').getBoundingClientRect();return r.top>0&&r.bottom<innerHeight;})()"));
@@ -58,6 +66,7 @@ try {
   const accessState=await state();check('saving access password does not leave a pending restart',accessState.password_saved&&!accessState.pending);
   await ev("document.querySelector('[name=password]').value='fixture access password'");await click('form button[type=submit]');
   check('sign-in restores application settings and the selected workflow',await until("location.pathname==='/settings'&&document.readyState==='complete'")&&await ev(`new URLSearchParams(location.search).get('tab')==='application'&&new URLSearchParams(location.search).get('from')===${JSON.stringify(back)}&&document.querySelector('#acct-access').dataset.configState==='Password protection enabled'`));
+  await click('[data-account-switch]');await click('[data-acct-pick=display]');
   await fill('HUNTDECK_LANGUAGE','zh');await click('#config-display button[type=submit]');await until("location.search.includes('accounts-saved')&&document.readyState==='complete'");
   check('application preference save stays on its own tab',await ev("new URLSearchParams(location.search).get('tab')==='application'&&location.hash==='#acct-display'&&document.querySelector('[name=HUNTDECK_LANGUAGE]').value==='zh'"));
   await apply();
@@ -66,7 +75,11 @@ try {
  await viewport(390);await navigate('/settings?tab=accounts');
  await ev("document.cookie='hd_lang=zh;path=/';location.reload()");await until("document.readyState==='complete' && !!document.querySelector('#config-gobugfree')");await wait(250);
  check('mobile settings fit the viewport',await ev('document.documentElement.scrollWidth<=391'));
- if(await ev("!!document.querySelector('[data-acct-pick=gobugfree]')"))await click('[data-acct-pick="gobugfree"]');
+ await click('[data-account-switch]');
+ await ev(`{const field=document.querySelector('[data-connection-search] input');field.value='gobug';field.dispatchEvent(new Event('input',{bubbles:true}));}`);
+ check('account search narrows the visible choices',await ev("document.querySelectorAll('[data-acct-pick]:not([hidden])').length===1"));
+ await click('[data-acct-pick="gobugfree"]');
+ check('account picker shows the selected platform and closes',await ev("document.querySelector('[data-account-switch]').getAttribute('aria-expanded')==='false' && !document.querySelector('#acct-gobugfree').hidden"));
  check('normal configuration copy contains no environment instructions',await ev("!(/\\.env|GBF_EMAIL|INS_TOKEN|HUNTDECK_PASSWORD/.test(document.body.innerText))"));
  check('stored secondary login is hidden without losing its values',await ev("document.querySelector('#config-gobugfree [data-connection-panel=login]').hidden"));
  await ev("document.querySelector('#config-gobugfree .acct-more').open=true");

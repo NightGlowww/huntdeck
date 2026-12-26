@@ -6,18 +6,18 @@ restarts and upgrades.
 
 | What you want to do | Where to do it |
 |---|---|
-| Connect a bounty platform | Settings › Accounts: choose a connection method, enter its details, then save and connect |
-| Connect 1Password for platform credentials | Settings › Accounts › 1Password |
-| Set the access password and allowed hostnames | Settings › Application › Access & security |
-| Choose the default language | Settings › Application › Application preferences |
-| Choose the display time zone | Settings › Display |
-| Configure the platform proxy | Settings › Accounts › Proxy and login browser |
-| Choose browser behavior | Settings › Application › Login browser |
+| Connect a bounty platform | Settings › Account connections: choose a connection method, enter its details, then save and connect |
+| Connect 1Password for platform credentials | Settings › Account connections › 1Password |
+| Set the access password and allowed hostnames | Settings › Application & security › Access & security |
+| Choose the default language | Settings › Application & security › Application preferences |
+| Choose the display time zone | Settings › Preferences › Appearance & time zone |
+| Configure the platform proxy | Settings › Account connections › Proxy and login browser |
+| Choose browser behavior | Settings › Application & security › Login browser |
 | Configure policy extraction | Integrations › AI policy extraction |
 | Connect the scanner, decision service or report library | Their integration settings |
-| Configure notifications | Settings › Notifications |
+| Configure notifications | System › Notifications |
 | Set up the catch-all inbox | Email › HuntMail › Setup |
-| Change sync frequency or pause a platform | Settings › Polling |
+| Change sync frequency or pause a platform | Settings › Polling schedule |
 
 A blank saved-secret input keeps the existing value. Replacing it changes the
 stored value; an explicit clear or disconnect removes it. Configuration saved
@@ -108,7 +108,7 @@ above for routine configuration; do not put new account credentials in `.env`.
 | `H1_RATE` | `5` | Requests per second (HackerOne allows 10) |
 | `H1_CONCURRENCY` | `4` | Parallel scope fetches |
 | `H1_AUTO_ACCEPT` | `false` | Accept HackerOne invitations by themselves: a few minutes after a poll finds one, HuntDeck accepts it (as **Accept** does), refreshes the program and asks for its test credentials, reading them again an hour later if they're on their way. Ignored programs are skipped; one the platform refuses is tried again after 6 hours. Off: you accept them yourself (needs the website login) |
-| `BC_EMAIL`, `BC_PASSWORD` | — | Bugcrowd login, for private programs and pending invitations (listed with their scope, and accepted from HuntDeck). It runs in the login browser (a Bugcrowd tab in Settings › Browser), ticking Okta's "remember me" boxes; the session is saved in the data directory, and HuntDeck signs in again by itself when it ends; it also reads your own reports (Reports, Analytics) |
+| `BC_EMAIL`, `BC_PASSWORD` | — | Bugcrowd login, for private programs and pending invitations (listed with their scope, and accepted from HuntDeck). It runs in the login browser (a Bugcrowd tab in Settings › Login sessions), ticking Okta's "remember me" boxes; the session is saved in the data directory, and HuntDeck signs in again by itself when it ends; it also reads your own reports (Reports, Analytics) |
 | `BC_TOTP_SECRET` | — | Bugcrowd authenticator setup key, `otpauth://totp/` URI, or [1Password binding](1password.md#bugcrowd-sign-in). A reference with `?attribute=otp` or `?attribute=totp` retrieves the current code at verification time. |
 | `BC_SESSION` | — | Alternative to a password: the `_bugcrowd_session` cookie from your browser (lasts about 14 days) |
 | `BC_PUBLIC_ONLY` | `false` | Poll Bugcrowd's public programs without credentials |
@@ -121,11 +121,11 @@ above for routine configuration; do not put new account credentials in `.env`.
 | `IT_FULL_INTERVAL`, `IT_QUICK_INTERVAL` | `6h`, `15m` | Intigriti polling (`0` disables) |
 | `IT_RATE`, `IT_CONCURRENCY` | `2`, `2` | Intigriti request rate and parallel fetches |
 | `IT_AUTO_ACCEPT` | `false` | Accept Intigriti invitations by themselves: a few minutes after a poll finds one, HuntDeck accepts it (as **Accept** does), refreshes the program and asks for its test credentials, reading them again an hour later if they're on their way. Ignored programs are skipped; one the platform refuses is tried again after 6 hours. Off: you accept them yourself (needs the web login) |
-| `IT_EMAIL`, `IT_PASSWORD`, `IT_TOTP_SECRET` | — | Optional Intigriti web login, for what the API lacks (hunters, response times, payouts, updates, the brief's out-of-scope, severity and FAQ sections, test credentials, terms and collaboration, and which invitations you haven't accepted yet). It runs as a browser sync, once a day by default (Settings › Polling, the browser sync under Intigriti). The first login runs a windowed Chrome; use a residential `HUNTDECK_PROXY`, as the login page scores visitors with reCAPTCHA. The session is saved in the data directory (`sessions/`, owner-only), so restarts don't log in again; changing `IT_EMAIL` clears it, and the new account signs in afresh. `IT_TOKEN` must be the same account's. Quote values containing `#` or `$` in single quotes; it is also what reads your own reports (Reports, Analytics) |
+| `IT_EMAIL`, `IT_PASSWORD`, `IT_TOTP_SECRET` | — | Optional Intigriti web login, for what the API lacks (hunters, response times, payouts, updates, the brief's out-of-scope, severity and FAQ sections, test credentials, terms and collaboration, and which invitations you haven't accepted yet). It runs as a browser sync, once a day by default (Settings › Polling schedule, the browser sync under Intigriti). The first login runs a windowed Chrome; use a residential `HUNTDECK_PROXY`, as the login page scores visitors with reCAPTCHA. The session is saved in the data directory (`sessions/`, owner-only), so restarts don't log in again; changing `IT_EMAIL` clears it, and the new account signs in afresh. `IT_TOKEN` must be the same account's. Quote values containing `#` or `$` in single quotes; it is also what reads your own reports (Reports, Analytics) |
 | `HUNTDECK_CHROME` | on `PATH` | The Chrome or Chromium for that login (the image includes Google Chrome; Chromium when built for arm64) |
 | `HUNTDECK_CHROME_TIMEZONE` | `HUNTDECK_TIMEZONE` | The browser's clock: match it to the proxy's country |
 | `HUNTDECK_CHROME_HEADLESS` | `false` | Run the browser without a window (login pages trust that less) |
-| `HUNTDECK_CHROME_1PASSWORD_EXT` | `false` | Enable the pre-installed 1Password Chrome extension in Settings › Browser for autofill and Passkey sign-ins |
+| `HUNTDECK_CHROME_1PASSWORD_EXT` | `false` | Enable the pre-installed 1Password Chrome extension in Settings › Login sessions for autofill and Passkey sign-ins |
 
 ### The login browser and its sandbox
 
@@ -142,7 +142,7 @@ proxy is the same one API calls use. If you run HuntDeck in a setup that does
 provide user namespaces, give the browser its sandbox back by adding
 `--no-sandbox`'s opposite to your deployment (Chrome has no flag for that: it is
 on unless passed).
-| `HUNTDECK_VNC` | on-demand | Show the login browser (one Chrome, a tab per platform) live in Settings › Browser and at `/novnc/` (noVNC, in the image), to see a login or finish one by hand. Unset (default): starts `x11vnc` on demand only while watching; `true`: keeps one persistent display for the whole run; `false`: disables live viewing completely. Loopback-only, over HuntDeck's TLS/auth session |
+| `HUNTDECK_VNC` | on-demand | Show the login browser (one Chrome, a tab per platform) live in Settings › Login sessions and at `/novnc/` (noVNC, in the image), to see a login or finish one by hand. Unset (default): starts `x11vnc` on demand only while watching; `true`: keeps one persistent display for the whole run; `false`: disables live viewing completely. Loopback-only, over HuntDeck's TLS/auth session |
 | `HUNTDECK_NOVNC_DIR` | `/usr/share/novnc` (the image's) | Where the noVNC client for `HUNTDECK_VNC` is served from; only needed outside the image |
 | `HUNTDECK_PUBLIC_URL` | — | Where a **read-only** copy is published, such as `https://huntdeck.example`: with it the copy may be indexed, and its pages carry canonical links, a sitemap and link previews. A full install is never indexed |
 | `HUNTDECK_FEEDBACK_EMAIL` | — | Where the UI's "Send feedback" links mail to; unset hides them |
@@ -151,13 +151,13 @@ on unless passed).
 | `HUNTDECK_X_ACCOUNT` | — | An X account to follow for news (e.g. `huntdeck`): a read-only copy links to it and its link previews name it |
 | `HUNTDECK_REPO_URL` | the project's | HuntDeck's source repository as the UI links it, for a fork that would rather point home |
 | `HUNTDECK_TURNSTILE_SITEKEY` | — | Optional Cloudflare Turnstile site key (e.g. `0x4AAAAAAA…`) in pre-clearance mode, for a **read-only** copy whose API sits behind a Cloudflare challenge. Empty leaves Turnstile off |
-| `YWH_EMAIL`, `YWH_PASSWORD` | — | YesWeHack login. It runs in the login browser (a YesWeHack tab in Settings › Browser); HuntDeck takes the web app's token, saves it in the data directory and renews it as the web app does, signing in again only when it can't; it also reads your own reports (Reports, Analytics) |
+| `YWH_EMAIL`, `YWH_PASSWORD` | — | YesWeHack login. It runs in the login browser (a YesWeHack tab in Settings › Login sessions); HuntDeck takes the web app's token, saves it in the data directory and renews it as the web app does, signing in again only when it can't; it also reads your own reports (Reports, Analytics) |
 | `YWH_TOTP_SECRET` | — | Base32 secret of your YesWeHack authenticator app (if 2FA is on) |
 | `YWH_TOKEN` | — | Alternative: a bearer token from your browser (expires within hours); also reads your own reports (Reports, Analytics) |
 | `YWH_PUBLIC_ONLY` | `false` | Poll YesWeHack's public programs without an account |
 | `YWH_FULL_INTERVAL`, `YWH_QUICK_INTERVAL` | `6h`, `30m` | YesWeHack polling (`0` disables) |
 | `YWH_RATE`, `YWH_CONCURRENCY` | `2`, `2` | YesWeHack request rate and parallel fetches |
-| `VB_ACCOUNT`, `VB_PASSWORD` | — | VulBox (漏洞盒子) login (username, phone or email). Runs in the login browser (Settings › Browser); because fresh logins often require an image CAPTCHA, enable `HUNTDECK_VNC=true` to complete it interactively. Also reads your own CNY reports (Reports, Analytics) and pending invitations |
+| `VB_ACCOUNT`, `VB_PASSWORD` | — | VulBox (漏洞盒子) login (username, phone or email). Runs in the login browser (Settings › Login sessions); because fresh logins often require an image CAPTCHA, enable `HUNTDECK_VNC=true` to complete it interactively. Also reads your own CNY reports (Reports, Analytics) and pending invitations |
 | `VB_TOTP_SECRET` | — | Base32 secret of your VulBox 6-digit MFA authenticator app (if 2FA is on) |
 | `VB_SESSION` | — | Alternative to a browser login: the `vulbox_token` cookie (or `Bearer` token / `Cookie` header) copied from your browser. Reusing an existing browser token avoids single-session eviction (`code: 401004`) |
 | `VB_AUTO_JOIN` | `true` | Automatically confirm/join eligible VulBox projects and sign participation agreements so scope unlocks. Projects requiring a cash deposit (`take_margin`) or entry ticket (`use_ticket`) are never auto-joined |
@@ -178,7 +178,7 @@ on unless passed).
 | `INS_TOKEN` | — | Alternative to a browser login: the 40-hex DRF API token from your browser (`localStorage.getItem("inspectiv")`), as 40 hex digits or `Token <hex>` |
 | `INS_FULL_INTERVAL`, `INS_QUICK_INTERVAL` | `6h`, `30m` | Inspectiv polling (`0` disables) |
 | `INS_RATE`, `INS_CONCURRENCY` | `1.5`, `2` | Inspectiv request rate (`0.1`–`5`) and parallel scope fetches (`1`–`4`) |
-| `CB_EMAIL`, `CB_PASSWORD` | — | CyberBay login (`community.cyberbay.tech`), email or `+<country>-<phone>`, run in the login browser (open Settings › Browser to solve any reCAPTCHA live). Also reads invited programs, program stats, standing, and your own reports (Reports, Analytics) |
+| `CB_EMAIL`, `CB_PASSWORD` | — | CyberBay login (`community.cyberbay.tech`), email or `+<country>-<phone>`, run in the login browser (open Settings › Login sessions to solve any reCAPTCHA live). Also reads invited programs, program stats, standing, and your own reports (Reports, Analytics) |
 | `CB_TOTP_SECRET` | — | Base32 secret of your CyberBay 2FA authenticator app (if 2FA is on) |
 | `CB_TOKEN` | — | Alternative to a browser login: `accessToken` (raw or `Bearer <tok>`) or `Cookie` header copied from your browser |
 | `CB_FULL_INTERVAL`, `CB_QUICK_INTERVAL` | `6h`, `30m` | CyberBay polling (`0` disables) |
@@ -346,7 +346,7 @@ and Business plans inside HuntDeck's single container without an extra daemon.
    only the platform accounts you want HuntDeck to read.
 2. Issue a **read-only** Service Account token (`ops_…`) scoped strictly to
    that vault.
-3. Open **Settings › Accounts › 1Password**, enter the token (and optional
+3. Open **Settings › Account connections › 1Password**, enter the token (and optional
    default vault), save, and click **Test connection**.
 4. Click **Bind from 1Password** on any platform card to pick an item's fields,
    or enter a reference manually using
@@ -410,9 +410,9 @@ If you already operate a self-hosted 1Password Connect HTTP server, switch
 
 ### Login browser extension (Passkey / WebAuthn)
 
-Enable `HUNTDECK_CHROME_1PASSWORD_EXT` in **Settings › Application › Login
+Enable `HUNTDECK_CHROME_1PASSWORD_EXT` in **Settings › Application & security › Login
 browser** to activate the pre-installed 1Password Chrome extension in
-**Settings › Browser** for autofill and Passkey sign-ins. It is off by default
+**Settings › Login sessions** for autofill and Passkey sign-ins. It is off by default
 (HuntDeck launches Chrome with `--disable-extensions`) so no unexpected outbound
 calls happen until you opt in.
 
