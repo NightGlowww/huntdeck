@@ -122,6 +122,8 @@ including on Apple Silicon and ARM servers. No `.env` file is required.
    [Account status](docs/api.md#account-and-sync-health) and the
    `huntdeck_accounts` MCP tool show each platform's sign-in checks, report
    coverage and saved researcher metrics without a fresh login.
+   [GObugfree sign-in](docs/1password.md#gobugfree-sign-in) also supports
+   accounts with a separate local authenticator.
 3. **Optional:** add a Discord, Telegram, Bark (iOS) or ServerChan (WeChat)
    channel in System › Notifications.
 

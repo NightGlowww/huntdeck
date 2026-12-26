@@ -225,12 +225,8 @@ func clickKeycloakSubmit(ctx context.Context, p weblogin.Page) error {
 	return p.Press(ctx)
 }
 
-// otpDeviceLabel is the name this install gives the authenticator whose secret
-// it holds: the Device Name field of GObugfree's setup page. Keycloak lists
-// every authenticator of the account on the one-time-code page and checks the
-// code only against the selected one, so with a second app enrolled the
-// default selection is that other app and a code from HuntDeck's secret reads
-// as "This code is not valid".
+// Older local sign-ins enrolled a device named HuntDeck. A vault-backed
+// code belongs to the account's existing authenticator instead.
 const otpDeviceLabel = "HuntDeck"
 
 type pageEvaluator interface {
@@ -246,18 +242,13 @@ func (c *Client) chooseOTPCredential(ctx context.Context, p weblogin.Page) error
 }
 
 func (c *Client) chooseOTPCredentialOn(ctx context.Context, p pageEvaluator) error {
-	var out struct {
-		Chosen string   `json:"chosen"`
-		Labels []string `json:"labels"`
+	target := otpDeviceLabel
+	if c.account != nil && c.account.Sources.Code != nil {
+		target = "1Password"
 	}
-	expr := chooseOTPCredentialScript(otpDeviceLabel)
-	if err := p.Eval(ctx, expr, &out); err != nil {
-		c.log.Debug("gobugfree: the 2FA page's authenticator list is unreadable", "err", err)
-		return nil
-	}
-	if out.Chosen != "" {
-		c.log.Info("gobugfree: chose the authenticator for the 2FA code",
-			"device", out.Chosen, "offered", strings.Join(out.Labels, " | "))
+	// Device names are private. Neither return them to Go nor log them.
+	if err := p.Eval(ctx, chooseOTPCredentialScript(target), nil); err != nil {
+		c.log.Debug("gobugfree: could not inspect the authenticator selector")
 	}
 	return nil
 }
@@ -279,26 +270,33 @@ func chooseOTPCredentialScript(target string) string {
 			el.click();
 			if (!el.checked) el.checked = true;
 			el.dispatchEvent(new Event('change', {bubbles: true}));
-			return labelOf(el);
 		};
 		const choose = (sel, option) => {
 			option.selected = true;
 			sel.value = option.value;
 			sel.dispatchEvent(new Event('change', {bubbles: true}));
-			return norm(option.textContent);
 		};
-		const radios = [...document.querySelectorAll('input[type=radio][name*=redential]')];
-		const select = document.querySelector('select[name*=redential]');
-		const labels = radios.map(labelOf).concat(select ? [...select.options].map(o => norm(o.textContent)) : []).filter(Boolean);
-		const namedRadio = want ? radios.find(el => labelOf(el).includes(want)) : null;
-		if (namedRadio) return {chosen: pick(namedRadio), labels: labels};
-		const namedOption = want && select ? [...select.options].find(o => norm(o.textContent).includes(want)) : null;
-		if (namedOption) return {chosen: choose(select, namedOption), labels: labels};
-		if (!radios.length && !(select && select.options.length)) return {chosen: '', labels: labels};
-		// The page lists authenticators but none carries our name: the newest
-		// enrollment is the last listed, and the one this install made.
-		if (radios.length) return {chosen: pick(radios[radios.length - 1]), labels: labels};
-		return {chosen: choose(select, select.options[select.options.length - 1]), labels: labels};
+		const radios = [...document.querySelectorAll('input[type=radio][name*=redential]:not(:disabled)')];
+		const select = document.querySelector('select[name*=redential]:not(:disabled)');
+		const options = radios.length ? radios : [...(select?.options || [])].filter(e => !e.disabled && e.value);
+		if (!options.length) return;
+		const label = el => radios.length ? labelOf(el) : norm(el.textContent);
+		let selected;
+		if (want === '1password') {
+			const named = options.filter(el => /\b1\s*password\b/.test(label(el)));
+			if (named.length === 1) selected = named[0];
+			// A single other enrollment alongside the old local device is
+			// unambiguous. Otherwise leave the user's selection untouched.
+			if (!named.length && options.length === 2) {
+				const other = options.filter(el => !/\bhuntdeck\b/.test(label(el)));
+				if (other.length === 1) selected = other[0];
+			}
+		} else {
+			selected = options.find(el => label(el).includes(want)) || options[options.length - 1];
+		}
+		if (!selected || selected.checked || selected.selected) return;
+		if (radios.length) pick(selected);
+		else choose(select, selected);
 	})()`
 }
 

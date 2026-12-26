@@ -223,6 +223,8 @@ itself was green for a day of changes.
 - Operational readers use `db.OpenReadOnly` / `loadReadOnlyConfig`, never `openApp`
   with its migration, seed and poll-repair side effects. `huntdeck session` writes
   an exclusive private cookie file; scripts do not print credentials or source `.env`.
+- GObugfree can offer several authenticators. Match the device to the code
+  source. Keep labels in the browser and never cycle through devices.
 - Keep `GET /api/v1/accounts` and `huntdeck_accounts` metadata-only and
   private. Reuse Settings connection decisions without querying providers.
   Treat incomplete report lists as partial reads. Never mark reports gone

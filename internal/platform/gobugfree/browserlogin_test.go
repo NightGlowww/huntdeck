@@ -7,7 +7,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/mdpsec/huntdeck/internal/browser"
 	"github.com/mdpsec/huntdeck/internal/platform"
@@ -15,9 +17,9 @@ import (
 )
 
 type fakePageEval struct {
-	expr string
-	err  error
-	out  map[string]any
+	expr           string
+	err            error
+	returnedLabels bool
 }
 
 func (f *fakePageEval) Eval(_ context.Context, expr string, result any) error {
@@ -25,16 +27,8 @@ func (f *fakePageEval) Eval(_ context.Context, expr string, result any) error {
 	if f.err != nil {
 		return f.err
 	}
-	if ptr, ok := result.(*struct {
-		Chosen string   `json:"chosen"`
-		Labels []string `json:"labels"`
-	}); ok && f.out != nil {
-		if v, ok := f.out["chosen"].(string); ok {
-			ptr.Chosen = v
-		}
-		if v, ok := f.out["labels"].([]string); ok {
-			ptr.Labels = v
-		}
+	if result != nil {
+		f.returnedLabels = true
 	}
 	return nil
 }
@@ -62,12 +56,12 @@ func TestChooseOTPCredentialHelper(t *testing.T) {
 	}
 
 	// Normal Eval captures script and returns nil.
-	fp := &fakePageEval{out: map[string]any{
-		"chosen": "huntdeck",
-		"labels": []string{"phone", "huntdeck"},
-	}}
+	fp := &fakePageEval{}
 	if err := c.chooseOTPCredentialOn(context.Background(), fp); err != nil {
 		t.Fatalf("chooseOTPCredentialOn: %v", err)
+	}
+	if fp.returnedLabels {
+		t.Fatal("device labels must stay in the login page")
 	}
 	if !strings.Contains(fp.expr, `const want = "huntdeck"`) {
 		t.Errorf("unexpected script passed to Eval: %s", fp.expr)
@@ -79,10 +73,10 @@ func TestChooseOTPCredentialDOM(t *testing.T) {
 		t.Skip("no Chrome:", err)
 	}
 
-	var bodyHTML string
+	var bodyHTML atomic.Value
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html")
-		_, _ = fmt.Fprint(w, bodyHTML)
+		_, _ = fmt.Fprint(w, bodyHTML.Load())
 	}))
 	defer srv.Close()
 
@@ -101,8 +95,36 @@ func TestChooseOTPCredentialDOM(t *testing.T) {
 		html      string
 		wantVal   string
 		wantEvent bool
+		vault     bool
 	}{
 		{
+			name:    "vault code skips the old local authenticator",
+			vault:   true,
+			html:    `<form><label><input type="radio" name="selectedCredentialId" value="primary" checked>Primary</label><label><input type="radio" name="selectedCredentialId" value="old">HuntDeck</label></form>`,
+			wantVal: "primary",
+		}, {
+			name:  "vault code picks a named option instead of the legacy device",
+			vault: true,
+			html: `<form><select name="selectedCredentialId"><option selected value="old">HuntDeck</option><option value="backup">Backup</option><option value="new">1Password</option></select></form>
+    <script>document.querySelector('select').onchange=()=>window.__changed=true;</script>`,
+			wantVal: "new", wantEvent: true,
+		}, {
+			name:    "vault code with multiple unlabelled options leaves selection alone",
+			vault:   true,
+			html:    `<form><select name="selectedCredentialId"><option selected value="default">Primary</option><option value="other">Backup</option></select></form>`,
+			wantVal: "default",
+		}, {
+			name:  "vault only alternate can be second",
+			vault: true,
+			html: `<form><label><input type="radio" name="selectedCredentialId" value="old" checked>HuntDeck</label><label><input type="radio" name="selectedCredentialId" value="alt">Primary</label></form>
+    <script>document.querySelector('form').onchange=()=>window.__changed=true;</script>`,
+			wantVal: "alt", wantEvent: true,
+		}, {
+			name:    "only one authenticator selected",
+			vault:   true,
+			html:    `<form><label><input type="radio" name="selectedCredentialId" value="only" checked>HuntDeck</label></form>`,
+			wantVal: "only",
+		}, {
 			name: "radio matching HuntDeck with special characters in id",
 			html: `<!doctype html><html><body><form>
 				<input type="radio" name="selectedCredentialId" id="otp-0" value="phone" checked>
@@ -148,11 +170,22 @@ func TestChooseOTPCredentialDOM(t *testing.T) {
 		},
 	}
 
-	for _, tc := range tests {
+	for i, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			bodyHTML = tc.html
-			if err := p.Navigate(ctx, srv.URL); err != nil {
+			bodyHTML.Store(tc.html)
+			c.account.Sources.Code = nil
+			if tc.vault {
+				c.account.Sources.Code = func(context.Context, time.Time) (string, error) {
+					t.Fatal("selection must not fetch a code")
+					return "", nil
+				}
+			}
+			if err := p.Navigate(ctx, fmt.Sprintf("%s/?case=%d", srv.URL, i)); err != nil {
 				t.Fatalf("Navigate: %v", err)
+			}
+			ready := fmt.Sprintf(`location.search === '?case=%d' && document.readyState==='complete' && !!document.querySelector('form') ? 'yes' : ''`, i)
+			if _, err := bp.WaitFor(ctx, ready, 5*time.Second); err != nil {
+				t.Fatal(err)
 			}
 			if err := c.chooseOTPCredential(ctx, p); err != nil {
 				t.Fatalf("chooseOTPCredential: %v", err)

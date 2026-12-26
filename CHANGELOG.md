@@ -8,6 +8,14 @@ start) stay compatible within a major version.
 
 ## [Unreleased]
 
+## [2.15.2] - 2026-12-27
+
+### Fixed
+
+- **GObugfree (SEC-460)** selects the enrolled authenticator according to
+  the source of the one-time code. Vault logins no longer force the old
+  local device. Authenticator names stay in the browser.
+
 ## [2.15.1] - 2026-12-27
 
 ### Fixed

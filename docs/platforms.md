@@ -112,6 +112,8 @@ What HuntDeck reads from each platform, and how.
   (`GBF_PUBLIC_ONLY=true`). Bounties are typically in `CHF` (as well as `EUR`
   and `USD`). Pending invitations can be accepted from HuntDeck, and locked
   programs withhold scope until verification or NDA requirements are met.
+  Keycloak can offer multiple authenticators. See
+  [GObugfree sign-in](1password.md#gobugfree-sign-in) for device selection.
 - **Inspectiv** uses the researcher DRF JSON API behind `app.inspectiv.com`
   (`api.bounty.inspectiv.com/api`). It has no public listing; authenticate via
   the login browser (`INS_EMAIL`, `INS_PASSWORD` — turn on `HUNTDECK_VNC=true`

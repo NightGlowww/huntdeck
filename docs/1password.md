@@ -258,6 +258,15 @@ codes, tokens, or Environment values. See [api.md](api.md) for examples.
 | `/api/v1/1password/status` | `GET` | Local client state, provider, configured vault and Environment flags, binding counts and redacted startup errors |
 | `/api/v1/1password/verify` | `POST` | Live verification. Use `?platform=bugcrowd` to check only one platform. Without a selector, checks all settings and notification bindings |
 
+## GObugfree sign-in
+
+When a one-time code comes from 1Password, HuntDeck prefers the unique
+authenticator labeled **1Password**. If the only choices are a legacy
+**HuntDeck** device and one other enrollment, it selects the latter.
+For ambiguous lists it keeps the site's selection. With a local setup key
+it keeps the existing HuntDeck device preference. The login submits one
+code and never cycles through enrollments.
+
 ## MCP tools
 
 The HTTP and stdio transports expose [the same tools](mcp.md).
