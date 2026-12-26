@@ -54,7 +54,8 @@ A stdio-capable client can instead launch `huntdeck-mcp` with the arguments abov
 
 | Tool | What it answers |
 |---|---|
-| `huntdeck_status` | Programs and scope entries per platform, last poll |
+| `huntdeck_status` | Program counts, per-mode poll results, warnings, request and failure counters |
+| `huntdeck_accounts` | Local account health, per-method verification, per-mode sync outcomes, report counts and standing. Optional `platform` |
 | `huntdeck_invites` | Private programs you were invited to (`platform`, `sort`, `limit`, `offset`) |
 | `huntdeck_programs` | Search programs (`q`, `platform`, `state`, `bounty`, `sort`, `limit`, `offset`) |
 | `huntdeck_program` | One program in full, by `platform` and `handle`, `parts` picks the projection (default `facts,brief,rules`; `scope_limit`/`scope_offset` page the scope: a full program with 5,000 disclosures is a megabyte); includes deterministic `testability` Go/No-Go preflight fields (`artex_ready`, `authorized_hosts_and_paths` for exact host/path ARTEX scope verification after filtering candidates with `huntdeck_queue` `{artex: true}`, `authorized_roots` for wildcard suffixes only — never use `authorized_roots` equality to reject single-domain targets, plus `staging_only_scope`, `verified_payout_90d`, `zero_valid_history`, `captcha_or_bot_block`) |
@@ -66,9 +67,9 @@ A stdio-capable client can instead launch `huntdeck-mcp` with the arguments abov
 | `huntdeck_changes_text` | The same changes as text: date, program, what happened, asset |
 | `huntdeck_disclosed` | Disclosed reports (`q`, `platform`, `severity`, `cve`, `sort`, `limit`) |
 | `huntdeck_paid` | Paid reports feed across platforms (`q`, `platform`, `visibility`, `min`, `disclosed`, `since`, `sort`, `limit`, `offset`) |
-| `huntdeck_reports` | Your own submitted reports, titles and bounties only (`q`, `platform`, `status`, `state`, `severity`, `year`, `since`, `sort`, `limit`, `offset`) |
+| `huntdeck_reports` | Personal reports, with optional `platform`, numeric `program`, `q`, `status` (including `duplicate`), `state`, `severity`, `year`, `since`, `sort`, `limit` and `offset` |
 | `huntdeck_report` | One of your own reports in full detail (`id`): timeline events and synced replies (author, role, body), excluding write-ups, PoCs and internal notes |
-| `huntdeck_reports_analytics` | Analytics across your own reports: acceptance/duplicate rates, monthly earnings and triage times (`range`, `from`, `to`) |
+| `huntdeck_reports_analytics` | Personal report analytics for a single `platform` or all platforms, with `range`, `from` and `to` |
 | `huntdeck_scope_text` | A program's scope entries as plain text, one per line |
 | `huntdeck_export` | The scope as a Burp, ZAP or Caido import file (the body to save) |
 | `huntdeck_queue` | Relative target priority (v8 testability-first and strict ARTEX execution readiness) with filtered pagination (`program=platform/handle`, `platform`, `kind`, `added`, `paying`, `bounty`, `ready`, `artex`, `one`, `scanned`, `limit`, `offset`) and optional `explain`; each row includes `artex_ready` (hard-gated on verified 90d payouts, production non-staging HTTP/API surface excluding static/installer downloads and binaries, no CAPTCHA/OTP gates even with held credentials, healthy competition density, and no 0-valid personal history). Treat `artex: true` as the execution-ready candidate pool, then verify concrete host/path scope against `huntdeck_program` `testability.authorized_hosts_and_paths`; evidence/coverage status, not an earnings forecast |
@@ -76,8 +77,8 @@ A stdio-capable client can instead launch `huntdeck-mcp` with the arguments abov
 | `huntdeck_stats` | Program public stats and currency totals (`q`, `platform`, `bounty`, `sort`, `limit`, `offset`) |
 | `huntdeck_platform_stats` | Platform-level totals and 12-month time series (`platform`, `visibility`, `q`, `bounty`, `sort`, `rev`, `limit`, `offset`) |
 | `huntdeck_onepassword_status` | 1Password integration status: provider, vault and Environment metadata, auto-sync and Chrome extension flags, and binding health summary (never secret values) |
-| `huntdeck_onepassword_verify` | Verify every stored `op://` reference across `app_settings` and `notify_channels`, returning per-reference pass/fail status and redacted errors (never secret values) |
-| `huntdeck_poll` | Ask the instance to poll a platform now (`platform`, optional `mode`: `quick`, `full`, `web`; at most once a minute per session) |
+| `huntdeck_onepassword_verify` | Live verification using 1Password quota. Optional `platform` limits checks to one platform. Omission checks all references |
+| `huntdeck_poll` | Request a sync with `platform` and optional `mode` (`quick`, `full`, `web` or `reports`). Once per minute per platform |
 
 Each returns the API's JSON as text; a failure (wrong password, unknown
 program) comes back as a tool error the agent can read, not as a crash.
@@ -109,9 +110,8 @@ left to hammer the instance's database.
 
 It does not change settings, credentials, channels or scope — the only
 write is `huntdeck_poll`, which asks for a poll the scheduler could have run
-anyway, and even that is capped at one a minute: a tool an agent can loop is
-a load test on platforms we share with everyone else. Everything else is the
-same read the web UI does.
+anyway, at most once a minute per platform. Use local status tools for
+monitoring. Live binding verification contacts 1Password and consumes quota.
 
 ### From inside the container
 
@@ -148,17 +148,22 @@ supplied artefacts prove the impact. Configure the decision model in HuntDeck.
 Arguments: `title`, `in_scope`, `impact`, `evidence` (required), `target`,
 `steps` (optional). It changes nothing on the instance.
 
+### huntdeck_accounts
+
+Pass `{"platform":"bugcrowd"}` to inspect one platform, or omit the argument
+for all built-in platforms. The answer includes the latest saved standing,
+outstanding standing failures and separate report attempt, read and completion
+times. It loads no vault values and never starts a poll. See
+[account and sync health](api.md#account-and-sync-health).
+
 ### huntdeck_onepassword_status
 
-Inspect the instance's 1Password integration (provider, configured/connected
-state, default and test-credentials vault metadata, Environment name, auto-sync
-and Chrome extension flags, and binding counts). Never returns raw tokens,
-field values, or Environment secrets. Takes no arguments.
+Read configuration flags, the local readiness state, binding counts and
+redacted startup errors. Vault names, Environment names and secrets stay
+private. Takes no arguments.
 
 ### huntdeck_onepassword_verify
 
-Resolve and verify every `op://` reference stored in `app_settings` and
-`notify_channels`. Returns per-reference pass/fail status and redacted errors
-without exposing secret values. Takes no arguments. See
-[docs/1password.md](1password.md).
-
+Use `{"platform":"bugcrowd"}` to verify only that platform's saved bindings.
+With no arguments this verifies all stored references, including notification
+channels. Both forms consume provider quota. See [1Password](1password.md).

@@ -222,6 +222,10 @@ itself was green for a day of changes.
 - Operational readers use `db.OpenReadOnly` / `loadReadOnlyConfig`, never `openApp`
   with its migration, seed and poll-repair side effects. `huntdeck session` writes
   an exclusive private cookie file; scripts do not print credentials or source `.env`.
+- Keep `GET /api/v1/accounts` and `huntdeck_accounts` metadata-only and
+  private. Reuse Settings connection decisions without querying providers.
+  Treat incomplete report lists as partial reads. Never mark reports gone
+  based on missing arrays, duplicate pages or truncated listings.
 - A recent successful listing may show **Last sync OK** after restart.
   Only live credential or session evidence may show **Connected**. Keep the
   Accounts rail, details and counts in sync without reading the vault.

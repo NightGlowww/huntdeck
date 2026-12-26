@@ -735,6 +735,9 @@ func refreshPlatformStanding(ctx context.Context, platforms []configured, sched 
 				if errors.Is(err, platform.ErrNoWebLogin) || errors.Is(err, weblogin.ErrWaiting) {
 					return
 				}
+				if recordErr := st.RecordStandingFailure(rctx, name); recordErr != nil && rctx.Err() == nil {
+					log.Warn("researcher status not saved", "platform", name, "err", recordErr)
+				}
 				log.Warn("researcher standing refresh failed", "platform", name, "err", err)
 				mu.Lock()
 				failed++

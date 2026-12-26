@@ -38,6 +38,8 @@ func TestEveryJSONToolParsesAgainstTheFake(t *testing.T) {
 // argsFor gives each tool the one required argument it insists on.
 func argsFor(name string) map[string]any {
 	switch name {
+	case "huntdeck_accounts", "huntdeck_onepassword_verify":
+		return nil
 	case "huntdeck_program":
 		return map[string]any{"platform": "hackerone", "handle": "acme"}
 	case "huntdeck_programs":

@@ -40,6 +40,7 @@ type apiStatusJSON struct {
 // apiStatusOnePassword is a metadata-only summary of the 1Password integration
 // included in /api/v1/status when configured or when startup errors exist.
 type apiStatusOnePassword struct {
+	State             string `json:"state"`
 	Configured        bool   `json:"configured"`
 	Provider          string `json:"provider"`
 	Connected         bool   `json:"connected"`
@@ -68,15 +69,23 @@ type apiStatusPlatform struct {
 }
 
 type apiStatusRun struct {
-	Platform     string     `json:"platform"`
-	Mode         string     `json:"mode"`
-	Status       string     `json:"status"`
-	StartedAt    time.Time  `json:"started_at"`
-	FinishedAt   *time.Time `json:"finished_at"`
-	ProgramsSeen int        `json:"programs_seen"`
-	Changes      int        `json:"changes"`
-	Requests     int64      `json:"requests"`
-	Error        string     `json:"error,omitempty"`
+	ListingComplete bool       `json:"listing_complete"`
+	ListingRecent   bool       `json:"listing_recent"`
+	ScopesFetched   int        `json:"scopes_fetched"`
+	ScopesFailed    int        `json:"scopes_failed"`
+	StatsFetched    int        `json:"stats_fetched"`
+	StatsFailed     int        `json:"stats_failed"`
+	RateLimited     int64      `json:"rate_limited"`
+	Warning         bool       `json:"warning"`
+	Platform        string     `json:"platform"`
+	Mode            string     `json:"mode"`
+	Status          string     `json:"status"`
+	StartedAt       time.Time  `json:"started_at"`
+	FinishedAt      *time.Time `json:"finished_at"`
+	ProgramsSeen    int        `json:"programs_seen"`
+	Changes         int        `json:"changes"`
+	Requests        int64      `json:"requests"`
+	Error           string     `json:"error,omitempty"`
 	// Progress is set only while the run is running: the fields above arrive
 	// when it ends.
 	Progress *apiRunProgress `json:"progress,omitempty"`
@@ -593,4 +602,10 @@ type apiTestCredential struct {
 	ChangedAt    *time.Time                   `json:"changed_at,omitempty"` // the values last changed (rotated)
 	GoneAt       *time.Time                   `json:"gone_at,omitempty"`    // the set was revoked or taken back
 	Source       string                       `json:"source"`               // the platform it came from
+}
+
+// Account snapshots are private even when the MCP client is read-only.
+type apiAccountListJSON struct {
+	Accounts         []apiAccountJSON `json:"accounts"`
+	OnePasswordState string           `json:"onepassword_state"`
 }

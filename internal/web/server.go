@@ -559,6 +559,7 @@ func (s *server) apiRoutes() []apiRoute {
 		{"GET /api/v1/stats/platforms", s.apiStatsPlatforms},
 		{"GET /api/v1/stats/platforms/{platform}", s.apiStatsPlatform},
 		{"GET /api/v1/status", s.apiStatus},
+		{"GET /api/v1/accounts", s.apiAccounts},
 		{"GET /api/v1/1password/status", s.apiOnePasswordStatus},
 		{"POST /api/v1/1password/verify", s.apiOnePasswordVerify},
 		{"POST /api/v1/poll/{platform}", s.apiPoll},

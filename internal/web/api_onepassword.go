@@ -1,7 +1,10 @@
 package web
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"io"
 	"net/http"
 	"regexp"
 	"slices"
@@ -17,6 +20,7 @@ import (
 // status and per-group storage summary. It never carries tokens, vault or
 // Environment names/IDs, op:// references, or secret values.
 type apiOnePasswordStatusJSON struct {
+	State                string                    `json:"state"`
 	Configured           bool                      `json:"configured"`
 	Provider             string                    `json:"provider"`
 	Connected            bool                      `json:"connected"`
@@ -228,6 +232,16 @@ func (s *server) collectOnePasswordStatus(ctx context.Context, includeHeldCreds 
 			})
 		}
 	}
+	out.State = "not_configured"
+	if out.Configured || len(out.StartupErrors) > 0 {
+		_, key := s.onePasswordReadiness()
+		out.State = accountStateCode(key)
+	}
+	if s.Restart != nil {
+		if pending, _ := s.Restart.Pending(ctx); pending {
+			out.State = "waiting_to_apply"
+		}
+	}
 	return out, nil
 }
 
@@ -267,6 +281,19 @@ func (s *server) apiOnePasswordVerify(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	selected, ok := accountSelector(r)
+	// This endpoint takes its selector in the URL. Never mistake a misplaced
+	// body selector for a request to spend quota on all bindings.
+	body, bodyErr := io.ReadAll(http.MaxBytesReader(w, r.Body, 1024))
+	var empty map[string]json.RawMessage
+	if bodyErr != nil || (len(bytes.TrimSpace(body)) > 0 && (json.Unmarshal(body, &empty) != nil || empty == nil || len(empty) > 0)) {
+		writeJSONError(w, http.StatusBadRequest, "use the platform query parameter")
+		return
+	}
+	if !ok {
+		writeJSONError(w, http.StatusBadRequest, "expected one built-in platform")
+		return
+	}
 	type target struct {
 		scope, group, field, ref string
 	}
@@ -277,6 +304,9 @@ func (s *server) apiOnePasswordVerify(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, g := range allOnePasswordGroups {
+		if selected != "" && g != selected {
+			continue
+		}
 		for _, fieldName := range onepassword.GroupBindableFields(g) {
 			mf, exists := config.ManagedField(fieldName)
 			if !exists {
@@ -288,7 +318,7 @@ func (s *server) apiOnePasswordVerify(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	if s.Store != nil {
+	if selected == "" && s.Store != nil {
 		chans, err := s.Store.NotifyChannels(r.Context())
 		if err != nil {
 			s.apiServerError(w, r, err)
@@ -337,7 +367,7 @@ func (s *server) apiOnePasswordVerify(w http.ResponseWriter, r *http.Request) {
 			})
 			continue
 		}
-		if _, hasVal := vals[t.ref]; !hasVal {
+		if value, hasVal := vals[t.ref]; !hasVal || value == "" {
 			failed++
 			results = append(results, apiOnePasswordVerifyItemJSON{
 				Scope: t.scope,

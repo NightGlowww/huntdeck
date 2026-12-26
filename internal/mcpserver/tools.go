@@ -24,19 +24,44 @@ type tool struct {
 	Call  func(ctx context.Context, s *Server, args map[string]any) (string, error)
 }
 
+const accountPlatformArg = "One built-in platform, for example bugcrowd. Omit to include all."
+
+func accountQuery(args map[string]any) (url.Values, error) {
+	if len(args) == 0 {
+		return nil, nil
+	}
+	name, ok := args["platform"].(string)
+	if len(args) != 1 || !ok || strings.TrimSpace(name) == "" {
+		return nil, fmt.Errorf("expected a single platform")
+	}
+	return url.Values{"platform": {strings.TrimSpace(name)}}, nil
+}
+
 // tools is the list an agent sees, in the order they're offered.
 var tools = []tool{
 	{
 		Name:        "huntdeck_status",
-		Description: "What the instance holds: programs and scope entries per platform, and when it last polled.",
+		Description: "Read program counts and polling outcomes, including warnings and failed fetch counts.",
 		Schema:      object(nil),
 		Call: func(ctx context.Context, s *Server, _ map[string]any) (string, error) {
 			return s.get(ctx, "/api/v1/status", nil)
 		},
 	},
 	{
+		Name:        "huntdeck_accounts",
+		Description: "Read account and sync health without contacting a platform or 1Password. Shows login state, report coverage and saved standing.",
+		Schema:      object(map[string]any{"platform": prop("string", accountPlatformArg)}),
+		Call: func(ctx context.Context, s *Server, args map[string]any) (string, error) {
+			q, err := accountQuery(args)
+			if err != nil {
+				return "", err
+			}
+			return s.get(ctx, "/api/v1/accounts", q)
+		},
+	},
+	{
 		Name:        "huntdeck_onepassword_status",
-		Description: "1Password integration status: provider, configured/connected state, default and test-credentials vault flags, Environment flag, auto-sync and browser extension flags, binding counts, held test-credential program count, redacted startup errors, and per-group storage summary (never secret values).",
+		Description: "Provider readiness and binding counts without a live vault check. No secrets or vault names.",
 		Schema:      object(nil),
 		Call: func(ctx context.Context, s *Server, _ map[string]any) (string, error) {
 			return s.get(ctx, "/api/v1/1password/status", nil)
@@ -44,10 +69,18 @@ var tools = []tool{
 	},
 	{
 		Name:        "huntdeck_onepassword_verify",
-		Description: "Verify every op:// reference currently stored in app_settings and notify_channels, returning per-reference pass/fail state and redacted errors (never secret values or raw op:// references).",
-		Schema:      object(nil),
-		Call: func(ctx context.Context, s *Server, _ map[string]any) (string, error) {
-			return s.postText(ctx, "/api/v1/1password/verify", "application/json", "{}")
+		Description: "Verify 1Password bindings on demand. This uses provider quota. Specify a platform to check only its bindings. Omit it to check every stored reference.",
+		Schema:      object(map[string]any{"platform": prop("string", accountPlatformArg)}),
+		Call: func(ctx context.Context, s *Server, args map[string]any) (string, error) {
+			q, err := accountQuery(args)
+			if err != nil {
+				return "", err
+			}
+			path := "/api/v1/1password/verify"
+			if len(q) > 0 {
+				path += "?" + q.Encode()
+			}
+			return s.postText(ctx, path, "application/json", "{}")
 		},
 	},
 	{
@@ -432,8 +465,9 @@ var tools = []tool{
 		Description: "Your own submitted reports (titles, states, dates and bounties only — never write-ups).",
 		Schema: object(map[string]any{
 			"q":        prop("string", "words to match in the title or program"),
-			"platform": prop("string", "keep one platform"),
-			"status":   prop("string", "open, you, stale, unpaid, valid, closed, paid or all"),
+			"platform": prop("string", "One platform or a comma-separated list of platforms."),
+			"program":  prop("integer", "Positive HuntDeck program ID."),
+			"status":   prop("string", "open, you, stale, unpaid, valid, duplicate, closed, paid or all"),
 			"state":    prop("string", "comma-separated report states"),
 			"severity": prop("string", "comma-separated severities"),
 			"year":     prop("string", "comma-separated submission years"),
@@ -444,6 +478,13 @@ var tools = []tool{
 		}),
 		Call: func(ctx context.Context, s *Server, args map[string]any) (string, error) {
 			q := query(args, "q", "platform", "status", "state", "severity", "year", "since", "sort")
+			if _, given := args["program"]; given {
+				id, err := strconv.ParseInt(stringArg(args, "program"), 10, 64)
+				if err != nil || id <= 0 {
+					return "", fmt.Errorf("expected a positive program ID")
+				}
+				q.Set("program", strconv.FormatInt(id, 10))
+			}
 			q.Set("limit", strconv.Itoa(numberArg(args, "limit", 50)))
 			if n := numberArg(args, "offset", 0); n > 0 {
 				q.Set("offset", strconv.Itoa(n))
@@ -469,21 +510,26 @@ var tools = []tool{
 		Name:        "huntdeck_reports_analytics",
 		Description: "Analytics across your own reports: acceptance and duplicate rates, monthly earnings, triage and bounty times.",
 		Schema: object(map[string]any{
-			"range": prop("string", "all (default), month, 3m, 12m, year or lastyear"),
-			"from":  prop("string", "custom start date (YYYY-MM-DD or YYYY-MM)"),
-			"to":    prop("string", "custom end date (YYYY-MM-DD or YYYY-MM)"),
+			"platform": prop("string", "One platform for report analytics."),
+			"range":    prop("string", "all (default), month, 3m, 12m, year or lastyear"),
+			"from":     prop("string", "custom start date (YYYY-MM-DD or YYYY-MM)"),
+			"to":       prop("string", "custom end date (YYYY-MM-DD or YYYY-MM)"),
 		}),
 		Call: func(ctx context.Context, s *Server, args map[string]any) (string, error) {
-			return s.get(ctx, "/api/v1/reports/analytics", query(args, "range", "from", "to"))
+			q := query(args, "range", "from", "to", "platform")
+			if _, given := args["platform"]; given && q.Get("platform") == "" {
+				return "", fmt.Errorf("expected a single platform")
+			}
+			return s.get(ctx, "/api/v1/reports/analytics", q)
 		},
 	},
 	{
 		Name:        "huntdeck_poll",
 		Write:       true,
-		Description: "Ask the instance to poll a platform now: a quick poll lists programs, a full one fetches every scope. At most once a minute — polls cost the platform.",
+		Description: "Request a sync of a configured platform. Use reports for personal reports only. Once per minute per platform.",
 		Schema: object(map[string]any{
 			"platform": prop("string", "hackerone, bugcrowd, intigriti, yeswehack, vulbox, issuehunt, gobugfree, inspectiv, cyberbay or custom"),
-			"mode":     prop("string", "quick (default), full or web"),
+			"mode":     prop("string", "quick (default), full, web or reports"),
 		}, "platform"),
 		Call: func(ctx context.Context, s *Server, args map[string]any) (string, error) {
 			platform := stringArg(args, "platform")

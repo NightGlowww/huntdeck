@@ -3,8 +3,7 @@
 The API page in the sidebar documents every endpoint and can send GETs for
 you; `/api/v1/openapi.json` is the same as an OpenAPI 3.1 description.
 
-With no access password set there's no login and no token: scripts and curl
-work as they are. With `HUNTDECK_PASSWORD` set, a browser sends the session
+With access protection enabled in Settings, a browser sends the session
 cookie it gets at the login page, and a script sends either that cookie or an
 API token (`Authorization: Bearer …`, minted on the API page).
 
@@ -46,7 +45,7 @@ curl -s "http://127.0.0.1:8080/api/v1/reports/1"              # one report with 
 curl -s "http://127.0.0.1:8080/api/v1/reports/analytics?range=year"   # your numbers this year
 curl -s "http://127.0.0.1:8080/api/v1/status"
 curl -s "http://127.0.0.1:8080/api/v1/1password/status"                    # 1Password metadata & binding summary
-curl -s -X POST "http://127.0.0.1:8080/api/v1/1password/verify"            # verify all stored op:// references
+curl -s -X POST "http://127.0.0.1:8080/api/v1/1password/verify?platform=bugcrowd"
 curl -s -X POST "http://127.0.0.1:8080/api/v1/poll/hackerone?mode=quick"
 curl -s -X POST "http://127.0.0.1:8080/api/v1/poll/bugcrowd?mode=reports"   # only your reports, now (Update all)
 ```
@@ -269,6 +268,35 @@ huntdeck queue --program bugcrowd/example --one --scanned no --explain
 huntdeck queue --platform intigriti --bounty --added 7d --fresh
 ```
 
+## Account and sync health
+
+`GET /api/v1/accounts` shows the nine built-in platforms, including accounts
+without stored programs. Use `?platform=bugcrowd` to narrow the result.
+This private endpoint reads the current process and saved data without
+contacting a platform or 1Password. Public demo instances return 404.
+
+- `state` follows Settings. `last_sync_ok` is recent historical evidence.
+  `connected` uses live credential or session evidence. `sign_ins` separates
+  API and website checks. A null time means there is no observation.
+- `polls` shows the latest outcome by mode. `warning` indicates a successful
+  primary listing with a secondary error. The same counters are available
+  in `/api/v1/status`. Older full and web attempts retain their own timestamps.
+- `reports.stored` includes manual and previously removed reports. `manual`
+  and `gone` give those counts separately. `last_read_at` is the scheduler's
+  read clock. `last_result` is `ok`, `partial`, `failed` or `unknown`.
+  `last_attempt_at` records the last finished attempt. `last_complete_at`
+  advances only for a complete listing without fetch errors. Details can
+  still be paged over multiple syncs. Historical reads without recorded
+  outcomes remain unknown.
+- `standing` contains the most recent saved numeric profile metrics and
+  `captured_at`. `standing_failed_at` records an outstanding retrieval
+  failure until a successful capture. Each platform defines its own report
+  count, which can differ from HuntDeck's stored rows.
+
+`GET /api/v1/reports/analytics?platform=bugcrowd` filters before computing
+totals, currencies and rates. `GET /api/v1/reports?program=42` filters by
+the local numeric program ID.
+
 ## 1Password (`/api/v1/1password/*`)
 
 1Password status and binding verification endpoints return `Cache-Control: no-store`
@@ -276,20 +304,19 @@ and never expose raw tokens, field values, TOTP codes, or Environment secrets.
 On read-only copies (`HUNTDECK_READ_ONLY`), they are unavailable. See
 [docs/1password.md](1password.md) for the full integration guide.
 
-- **`GET /api/v1/status`** includes an optional **`onepassword`** summary
-  object when 1Password is configured (provider, connection state, Environment
-  name, auto-sync and Chrome extension flags, and binding counts).
-- **`GET /api/v1/1password/status`** returns detailed 1Password metadata:
-  provider (`service_account` or `connect`), default and test-credentials vault
-  configuration, Environment name, auto-sync flag, Chrome Passkey extension
-  flag, and binding counts/health summary.
-- **`POST /api/v1/1password/verify`** resolves every `op://` reference stored
-  in `app_settings` and `notify_channels` and returns `{ok, total, passed,
-  failed, results}` with per-reference pass/fail state and redacted errors.
+- `GET /api/v1/status` includes the optional provider summary.
+- `GET /api/v1/1password/status` returns local readiness, configuration
+  flags, binding counts and redacted startup errors. The original
+  `connected` flag describes the loaded client. Use `state` for pending
+  configuration changes or startup errors.
+- `POST /api/v1/1password/verify?platform=bugcrowd` reads only Bugcrowd's
+  vault bindings. Omitting the selector checks all saved settings and
+  notification references. Put the selector in the URL and leave the body
+  empty. Invalid selectors return 400. This operation consumes provider quota.
 
 ```sh
 curl -s "http://127.0.0.1:8080/api/v1/1password/status"
-curl -s -X POST "http://127.0.0.1:8080/api/v1/1password/verify"
+curl -s -X POST "http://127.0.0.1:8080/api/v1/1password/verify?platform=bugcrowd"
 ```
 
 ## Metrics (`/metrics`)

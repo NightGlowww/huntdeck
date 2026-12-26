@@ -163,9 +163,14 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 
 	seen := make(map[string]bool, len(hunterItems)+len(collabItems))
 	var list []listedReport
+	var listErr error
 	for _, rj := range append(hunterItems, collabItems...) {
 		lr := convertReport(rj)
-		if lr.report.Key == "" || lr.report.SubmittedAt.IsZero() || seen[lr.report.Key] {
+		if lr.report.Key == "" || lr.report.SubmittedAt.IsZero() {
+			listErr = errors.New("yeswehack: invalid submitted report")
+			continue
+		}
+		if seen[lr.report.Key] {
 			continue
 		}
 		seen[lr.report.Key] = true
@@ -206,35 +211,30 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 			return false, err
 		}
 	}
-	return !hunterTrunc && !collabTrunc, detailErr
+	return !hunterTrunc && !collabTrunc && listErr == nil, errors.Join(listErr, detailErr)
 }
 
 func (c *Client) listReportPages(ctx context.Context, fetch func(page int, dst *reportListPageJSON) error) ([]reportJSON, bool, error) {
 	var items []reportJSON
-	pages := 1
-	truncated := false
-	for page := 1; page <= pages; page++ {
-		if page > maxPages {
-			truncated = true
-			break
+	var pages platform.ReportPages
+	for page := 1; page <= maxPages; page++ {
+		if ctx.Err() != nil {
+			return nil, false, ctx.Err()
 		}
 		var p reportListPageJSON
 		if err := fetch(page, &p); err != nil {
 			return nil, false, err
 		}
-		items = append(items, p.Items...)
-		if page == 1 {
-			pages = p.Pagination.NbPages
-			if pages > maxPages {
-				pages = maxPages
-				truncated = true
-			}
+		more, err := platform.CheckReportPage(&pages, p.Items, func(r reportJSON) string { return r.ID.String() }, platform.ReportPageInfo{Pages: p.Pagination.NbPages})
+		if err != nil {
+			return items, true, err
 		}
-		if ctx.Err() != nil {
-			return nil, false, ctx.Err()
+		items = append(items, p.Items...)
+		if !more {
+			return items, false, nil
 		}
 	}
-	return items, truncated, nil
+	return items, true, fmt.Errorf("yeswehack: reports exceeded %d pages", maxPages)
 }
 
 func (c *Client) fetchReportDetails(ctx context.Context, id string) (reportDetailJSON, []reportLogJSON, error) {

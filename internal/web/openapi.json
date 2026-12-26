@@ -3,7 +3,7 @@
   "info": {
     "title": "HuntDeck API",
     "version": "1",
-    "description": "Everything HuntDeck shows, as JSON or plain text. There is no login and no token: HuntDeck is reached only from your own machine or private network. Lists come a page at a time (limit and offset) with the total; errors are JSON with a sentence in error."
+    "description": "HuntDeck exposes JSON and plain text on your own machine or private network. If access protection is enabled, send a session cookie or an API bearer token. Paged lists accept limit and offset and return a total."
   },
   "tags": [
     {
@@ -3381,7 +3381,7 @@
         ],
         "operationId": "status",
         "summary": "Status",
-        "description": "HuntDeck's version, what it holds per platform, and each platform's latest poll.",
+        "description": "Instance version, program counts, and the latest poll per platform and mode. The warning flag identifies a successful listing with secondary errors. Use accounts for sign-in and personal sync status.",
         "parameters": [],
         "responses": {
           "200": {
@@ -3390,6 +3390,73 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Status"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/v1/accounts": {
+      "get": {
+        "tags": [
+          "HuntDeck"
+        ],
+        "operationId": "accounts",
+        "summary": "Account and sync health",
+        "description": "Local connection evidence for the nine built-in platforms, by sign-in method and sync mode. Includes report counts, read outcomes and the latest saved researcher metrics. No sign-in, vault lookup or platform request. Unavailable on public copies.",
+        "parameters": [
+          {
+            "name": "platform",
+            "in": "query",
+            "description": "One built-in platform. Omit to include all.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "hackerone",
+                "bugcrowd",
+                "intigriti",
+                "yeswehack",
+                "vulbox",
+                "issuehunt",
+                "gobugfree",
+                "inspectiv",
+                "cyberbay"
+              ]
+            },
+            "example": "bugcrowd"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Private account metadata.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid platform selector.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not available on public copies.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -3420,28 +3487,18 @@
               }
             }
           },
-          "400": {
-            "description": "1Password is not configured.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "Could not connect to 1Password.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "500": {
             "$ref": "#/components/responses/ServerError"
+          },
+          "404": {
+            "description": "Not available on public copies.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       }
@@ -3453,8 +3510,29 @@
         ],
         "operationId": "onePasswordVerify",
         "summary": "Verify 1Password bindings",
-        "description": "Resolves every op:// reference currently stored in app_settings and notify_channels in a batched check and returns per-reference pass/fail state with redacted errors. Never returns secret values or raw op:// references.",
-        "parameters": [],
+        "description": "Uses 1Password quota. Supply platform to check its saved references only. With no selector, checks all saved settings and notification bindings. Returns redacted results.",
+        "parameters": [
+          {
+            "name": "platform",
+            "in": "query",
+            "description": "One built-in platform. Omit to include all.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "hackerone",
+                "bugcrowd",
+                "intigriti",
+                "yeswehack",
+                "vulbox",
+                "issuehunt",
+                "gobugfree",
+                "inspectiv",
+                "cyberbay"
+              ]
+            },
+            "example": "bugcrowd"
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -3467,7 +3545,7 @@
             }
           },
           "400": {
-            "description": "1Password is not configured.",
+            "description": "Invalid platform selector or missing 1Password configuration.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3499,7 +3577,7 @@
         ],
         "operationId": "poll",
         "summary": "Start a poll",
-        "description": "Polls a platform now, in the background; Status shows how it went. A quick poll reads the program listing and changed programs; a full one reads every program; reports reads only your own reports (the list, and again the details of those that changed), as the Reports page's Update all does.",
+        "description": "Start a supported sync in the background. Use status to read the outcome for each mode.",
         "parameters": [
           {
             "name": "platform",
@@ -3525,12 +3603,13 @@
           {
             "name": "mode",
             "in": "query",
-            "description": "How thoroughly.",
+            "description": "Quick poll (default), full poll, configured website sync or personal reports only.",
             "schema": {
               "type": "string",
               "enum": [
                 "quick",
                 "full",
+                "web",
                 "reports"
               ],
               "default": "quick"
@@ -4244,6 +4323,15 @@
               "default": 0,
               "minimum": 0
             }
+          },
+          {
+            "name": "program",
+            "in": "query",
+            "description": "HuntDeck numeric program ID.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
           }
         ],
         "responses": {
@@ -4374,6 +4462,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "platform",
+            "in": "query",
+            "description": "Filter by a single platform before aggregating reports.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "bugcrowd"
           }
         ],
         "responses": {
@@ -4389,6 +4486,16 @@
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
+          },
+          "400": {
+            "description": "Invalid platform selector.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       }

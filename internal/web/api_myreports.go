@@ -5,6 +5,7 @@ import (
 	"math"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/mdpsec/huntdeck/internal/reports"
@@ -200,6 +201,13 @@ func (s *server) apiMyReports(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	if q.Has("program") {
+		id, err := strconv.ParseInt(q.Get("program"), 10, 64)
+		if len(q["program"]) != 1 || err != nil || id <= 0 {
+			writeJSONError(w, http.StatusBadRequest, "expected a positive program ID")
+			return
+		}
+	}
 	if g := q.Get("status"); g != "" && g != "all" && reportGroupOf(g) == nil {
 		writeJSONError(w, http.StatusBadRequest, "status must be one of open, you, stale, unpaid, valid, duplicate, closed, paid or all")
 		return
@@ -366,7 +374,12 @@ func timesJSON(t reports.Times) apiReportTimes {
 
 func (s *server) apiReportsAnalytics(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	all, err := s.Store.MyReports(ctx, store.ReportFilter{})
+	q := r.URL.Query()
+	if q.Has("platform") && (len(q["platform"]) != 1 || q.Get("platform") == "" || strings.Contains(q.Get("platform"), ",")) {
+		writeJSONError(w, http.StatusBadRequest, "expected a single platform")
+		return
+	}
+	all, err := s.Store.MyReports(ctx, store.ReportFilter{Platform: q.Get("platform")})
 	if err != nil {
 		s.apiServerError(w, r, err)
 		return

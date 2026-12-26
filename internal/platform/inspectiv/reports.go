@@ -91,14 +91,15 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 		return false, fmt.Errorf("inspectiv: reports: %w", err)
 	}
 
-	txns, err := c.fetchTransactions(ctx)
-	if err != nil {
-		return false, fmt.Errorf("inspectiv: transactions: %w", err)
+	txns, txnErr := c.fetchTransactions(ctx)
+	if txnErr != nil && (errors.Is(txnErr, ErrSessionExpired) || ctx.Err() != nil) {
+		return false, fmt.Errorf("inspectiv: transactions: %w", txnErr)
 	}
 	txnIndex := buildTxnIndex(txns)
 
 	opt := platform.ReportSyncOptionsFrom(ctx)
-	seen := map[string]bool{}
+	var pages platform.ReportPages
+	var listErr error
 	var all []platform.Report
 	flushAll := func(fetchComments bool) error {
 		titleCounts := map[string]int{}
@@ -115,7 +116,13 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 		myUser := strings.TrimSpace(c.username)
 		c.stateMu.RUnlock()
 		for i := range all {
-			enrichSubmissionPayments(&all[i], txnIndex, titleCounts)
+			if txnErr == nil {
+				enrichSubmissionPayments(&all[i], txnIndex, titleCounts)
+			} else {
+				// Never replace previously observed payments with an incomplete feed.
+				all[i].PaymentsKnown = false
+				all[i].Payments = nil
+			}
 			if fetchComments && known[all[i].Key] != all[i].Marker && details < maxDetails {
 				details++
 				msgs, writeup, ok, cerr := c.fetchSubmissionComments(ctx, all[i].Key)
@@ -155,26 +162,20 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 			return false, fmt.Errorf("inspectiv: reports page %d: %w", pageNo, err)
 		}
 
+		more, err := platform.CheckReportPage(&pages, page.Results, func(r submissionItemJSON) string { return r.UUID }, platform.ReportPageInfo{Total: page.Count, Pages: page.TotalPages, Next: page.Next != nil && *page.Next != ""})
+		if err != nil {
+			return false, errors.Join(fmt.Errorf("inspectiv: reports page %d: %w", pageNo, err), flushAll(false))
+		}
 		for _, item := range page.Results {
-			uuid := strings.TrimSpace(item.UUID)
-			if uuid == "" || seen[uuid] {
-				continue
-			}
-			seen[uuid] = true
 			r := c.convertSubmission(item)
 			if r.Key == "" || r.SubmittedAt.IsZero() {
+				listErr = errors.New("inspectiv: invalid submitted report")
 				continue
 			}
 			all = append(all, r)
 		}
 
-		if len(page.Results) == 0 {
-			break
-		}
-		if page.TotalPages > 0 && pageNo >= page.TotalPages && page.Next == nil {
-			break
-		}
-		if page.TotalPages == 0 && page.Next == nil {
+		if !more {
 			break
 		}
 	}
@@ -182,7 +183,7 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 	if err := flushAll(true); err != nil {
 		return false, err
 	}
-	return true, nil
+	return listErr == nil, errors.Join(listErr, txnErr)
 }
 
 type txnIndex struct {
@@ -196,6 +197,7 @@ func (c *Client) fetchTransactions(ctx context.Context) ([]transactionItemJSON, 
 		"/transactions/researcher-pending/?page=%d&sort_direction=desc&sort_field=title&title=",
 	}
 	var out []transactionItemJSON
+	var txnErr error
 	seen := map[string]bool{}
 	for _, tmpl := range paths {
 		items, err := c.fetchTransactionEndpoint(ctx, tmpl)
@@ -203,7 +205,7 @@ func (c *Client) fetchTransactions(ctx context.Context) ([]transactionItemJSON, 
 			if errors.Is(err, ErrSessionExpired) || ctx.Err() != nil {
 				return nil, err
 			}
-			c.log.Debug("inspectiv: transactions fetch skipped", "path", tmpl, "err", err)
+			txnErr = errors.Join(txnErr, fmt.Errorf("inspectiv: incomplete transactions: %w", err))
 			continue
 		}
 		for _, it := range items {
@@ -218,11 +220,12 @@ func (c *Client) fetchTransactions(ctx context.Context) ([]transactionItemJSON, 
 			out = append(out, it)
 		}
 	}
-	return out, nil
+	return out, txnErr
 }
 
 func (c *Client) fetchTransactionEndpoint(ctx context.Context, tmpl string) ([]transactionItemJSON, error) {
 	var out []transactionItemJSON
+	var pages platform.ReportPages
 	for pageNo := 1; pageNo <= maxPages; pageNo++ {
 		var page transactionsPageJSON
 		if err := c.getJSON(ctx, fmt.Sprintf(tmpl, pageNo), &page); err != nil {
@@ -232,12 +235,16 @@ func (c *Client) fetchTransactionEndpoint(ctx context.Context, tmpl string) ([]t
 			}
 			return nil, err
 		}
+		more, err := platform.CheckReportPage(&pages, page.Results, nil, platform.ReportPageInfo{Pages: page.TotalPages, Next: page.Next != nil && *page.Next != ""})
+		if err != nil {
+			return nil, err
+		}
 		out = append(out, page.Results...)
-		if len(page.Results) == 0 || page.Next == nil || (page.TotalPages > 0 && pageNo >= page.TotalPages) {
-			break
+		if !more {
+			return out, nil
 		}
 	}
-	return out, nil
+	return nil, fmt.Errorf("inspectiv: transactions exceeded %d pages", maxPages)
 }
 
 func buildTxnIndex(txns []transactionItemJSON) txnIndex {

@@ -49,6 +49,9 @@ func instance(t *testing.T, password string) *httptest.Server {
 	mux.HandleFunc("/api/v1/status", auth(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `{"programs":1328,"platforms":["hackerone"]}`)
 	}))
+	mux.HandleFunc("/api/v1/accounts", auth(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"accounts":[],"onepassword_state":"not_configured"}`)
+	}))
 	mux.HandleFunc("/api/v1/1password/status", auth(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `{"configured":false,"provider":"service_account","connected":false,"default_vault_set":false,"creds_vault_set":false,"environment_set":false,"auto_sync_creds":false,"browser_extension":false,"bindings":0,"local_secret_groups":0,"held_test_cred_programs":0,"startup_errors":[],"groups":[]}`)
 	}))

@@ -120,6 +120,12 @@ func accountsURL(group, msg string) string {
 // accountsTab gathers the Accounts tab, or (tab "email") HuntMail's box
 // for its Setup tab.
 func (s *server) accountsTab(ctx context.Context, rows []platformRow, tab string) (*accountsData, error) {
+	return s.accountData(ctx, rows, tab, true)
+}
+
+// accountData uses the same connection decisions for API and page reads.
+// Only a form needs note flags, additional service panels or OTP widgets.
+func (s *server) accountData(ctx context.Context, rows []platformRow, tab string, form bool) (*accountsData, error) {
 	var fields []overrides.FieldState
 	if s.Accounts == nil { // a read-only copy: every field, none set
 		for _, f := range config.Editable {
@@ -153,7 +159,7 @@ func (s *server) accountsTab(ctx context.Context, rows []platformRow, tab string
 		}
 	}
 	var noteFlags map[string]bool
-	if s.Accounts != nil {
+	if form && s.Accounts != nil {
 		var err error
 		noteFlags, err = s.Accounts.AccountNoteFlags(ctx)
 		if err != nil && !errors.Is(err, overrides.ErrNotInitialized) && s.Log != nil {
@@ -162,7 +168,7 @@ func (s *server) accountsTab(ctx context.Context, rows []platformRow, tab string
 	}
 	lastCategory := ""
 	for _, key := range groups {
-		if settingsTabOf(key) != tab {
+		if (form && settingsTabOf(key) != tab) || (!form && !isAccountPlatform(key) && key != config.GroupOnePassword) {
 			continue
 		}
 		g := accountGroup{Key: key, Label: accountGroupLabel(key), Icon: accountGroupIcon(key), Aside: "", Platform: slices.Contains(accountPlatforms, key), HasNotes: noteFlags[key], OnePasswordBindable: isOnePasswordBindableGroup(key)}
@@ -246,10 +252,12 @@ func (s *server) accountsTab(ctx context.Context, rows []platformRow, tab string
 			d.Saved++
 		}
 	}
-	if s.onePasswordConfigured(ctx) {
-		d.OnePasswordConfigured = true
+	if form {
+		if s.onePasswordConfigured(ctx) {
+			d.OnePasswordConfigured = true
+		}
+		s.populateAccountGroupOTPs(ctx, d.Groups)
 	}
-	s.populateAccountGroupOTPs(ctx, d.Groups)
 	return d, nil
 }
 

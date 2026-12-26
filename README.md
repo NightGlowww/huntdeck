@@ -112,6 +112,9 @@ including on Apple Silicon and ARM servers. No `.env` file is required.
    Settings › Accounts updates connection badges as syncs finish. After a
    restart, **Last sync OK** shows the previous result until the platform
    checks the connection again. Settings › Polling lists each credential.
+   [Account status](docs/api.md#account-and-sync-health) and the
+   `huntdeck_accounts` MCP tool show each platform's sign-in checks, report
+   coverage and saved researcher metrics without a fresh login.
 3. **Optional:** add a Discord, Telegram, Bark (iOS) or ServerChan (WeChat)
    channel in Settings › Notifications.
 

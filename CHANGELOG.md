@@ -8,6 +8,18 @@ start) stay compatible within a major version.
 
 ## [Unreleased]
 
+## [2.14.5] - 2026-12-27
+
+### Fixed
+
+- **Personal data sync (SEC-459)** detects incomplete report lists and preserves
+  historical rows. Intigriti follows short payout pages. Inspectiv keeps previous
+  payment data when transaction history is incomplete.
+- The private `/api/v1/accounts` endpoint and `huntdeck_accounts` report sign-in
+  status, per-mode sync results, report coverage and saved standing. Report
+  analytics can filter by platform. 1Password verification can check a single
+  platform without reading other bindings.
+
 ## [2.14.4] - 2026-12-27
 
 ### Fixed

@@ -162,6 +162,8 @@ func TestAPIResponsesFitSchemas(t *testing.T) {
 		{"GET", "/api/v1/stats/platforms/fake?sort=name&q=acme&limit=1", "", 200, "StatsPlatform"},
 		{"GET", "/api/v1/stats/platforms/nowhere", "", 404, "Error"},
 		{"GET", "/api/v1/status", "", 200, "Status"},
+		{"GET", "/api/v1/accounts", "", 200, "AccountList"},
+		{"GET", "/api/v1/accounts?platform=not-real", "", 400, "Error"},
 		{"GET", "/api/v1/1password/status", "", 200, "OnePasswordStatus"},
 		{"POST", "/api/v1/poll/fake?mode=quick", "", 202, "OK"},
 		{"GET", "/healthz", "", 200, "OK"},

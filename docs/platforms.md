@@ -128,7 +128,7 @@ What HuntDeck reads from each platform, and how.
   browser). Pending invitations and program rules/terms can be accepted from
   HuntDeck (`participate` / `instruction`). Bounties, program stats, standing,
   and reports are stored in the program/payout currency (typically `USD`).
-- **Your own reports** are read in polls, at most once an hour (Settings ›
+- **Your own reports** are read on full syncs and at most hourly on quick syncs (Settings ›
   Polling switches them off per platform). HackerOne: the Hacker API's list
   of your reports (100 a page), a report's activities when it changed, and
   your earnings. Bugcrowd: your submissions as the website lists them (25 a
@@ -152,23 +152,21 @@ What HuntDeck reads from each platform, and how.
   the logged-in web app's submissions (so they need `IT_EMAIL` and
   `IT_PASSWORD`), a submission when it changed, and with the API token your
   payouts' dates. At most 100 reports' details a poll, so a long history is
-  read over the first few. Only titles, states, severities, dates, who spoke
-  last, the number of comments and payments are kept; never the write-up or
-  what anyone wrote. YesWeHack reads your own and collaborator reports plus
-  timeline logs (`/v2/hunter/reports`, `/collaborator/reports`, `/reports/{id}`
-  and `/reports/{id}/logs`, metadata and EUR bounties only). VulBox reads your
-  submitted vulnerabilities across all project category tabs (metadata and
-  CNY bounties only; never write-ups or comments). IssueHunt reads your
-  submitted reports and rewarded activities (metadata and JPY bounties only;
-  never `/messages`). GObugfree reads your submitted reports and payouts
-  (metadata and bounties only). Inspectiv reads your submissions list and
-  payout transactions (`/submissions/list/`, `/transactions/list/`,
-  `/transactions/researcher-pending/`, metadata and USD payout dates/statuses
-  only; never `/submissions/{uuid}/` or `/threads/{uuid}/`). CyberBay reads your
-  submitted reports (`/bountyservice/reports`), payout transactions
-  (`/rewardservice/payment/transactions`), comments, and unique-issue metadata
-  (plus opt-in write-ups when enabled in Settings › Reports; internal notes are
-  never kept).
+  read over the first few. A payout page shorter than requested advances
+  the offset by its actual length when the reported total indicates more.
+  YesWeHack combines your reports and collaborator reports. VulBox merges
+  submissions across category tabs. IssueHunt pairs reports with reward
+  activity. GObugfree matches submitted reports to payouts. Inspectiv joins
+  submissions with transaction history and pending payouts. CyberBay links
+  reports to payments and issue metadata. Detail and comment support varies
+  by platform. Settings › Reports controls comment and write-up storage.
+  Internal notes stay out of the database.
+
+  Missing collections, repeated report pages and unexpectedly short listings
+  are incomplete reads. These cannot mark older reports gone. An incomplete
+  Inspectiv transaction feed preserves earlier payment data. The
+  [account endpoint](api.md#account-and-sync-health) distinguishes these
+  outcomes from the last complete read and the separate program poll.
 - **Other platforms** (HackenProof, Immunefi, a company's own portal…) can be
   added as custom sources: a script of yours reads the platform and writes a
   JSON document, which HuntDeck polls (`HUNTDECK_SOURCES`;
@@ -193,3 +191,27 @@ renewal windows. With no known deadline, an enabled platform gets one routine
 idle check per 24 hours. This is not a forced daily password sign-in. A
 rejected session can still be renewed on demand, and manual sign-in remains
 available. A failed renewal does not start a tight retry loop.
+
+## Personal report coverage
+
+Each adapter has an offline regression case in
+`internal/platform/<platform>/report_pages_test.go`. A complete list can
+still have a detail or payment warning. Only the list determines whether
+a previously stored report is gone.
+
+| Platform | What the reader checks |
+|---|---|
+| HackerOne | Report and earning collections, same-host next links, repeated pages and submission dates |
+| Bugcrowd | Submissions, unique IDs and the total reported by the list |
+| Intigriti | Submissions and payout dates, with the actual number received as the next offset |
+| YesWeHack | Hunter and collaborator lists separately before combining shared reports |
+| VulBox | Page numbers and totals for each category before combining duplicate reports across tabs |
+| IssueHunt | Reports and reward activities, with separate totals and page sizes |
+| GObugfree | IDs across report pages, including repeated full pages |
+| Inspectiv | Submission counts, transaction pages and outstanding payment history |
+| CyberBay | Supported list envelopes, report IDs, offsets and totals |
+
+The account endpoint reports stored rows separately from a platform's
+profile counters. Differences can arise from collaborators, historical
+removals and manual reports. Compare a filtered list with the relevant
+platform's own count before concluding that a report is missing.

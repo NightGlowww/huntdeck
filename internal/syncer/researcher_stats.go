@@ -48,6 +48,9 @@ func (s *Syncer) syncResearcherStats(ctx context.Context, log *slog.Logger, rf p
 		if errors.Is(err, platform.ErrNoWebLogin) || errors.Is(err, weblogin.ErrWaiting) {
 			return
 		}
+		if recordErr := s.store.RecordStandingFailure(ctx, platformName); recordErr != nil && ctx.Err() == nil {
+			log.Warn("researcher status not saved", "err", recordErr)
+		}
 		log.Warn("researcher stats not read", "err", err)
 		return
 	}

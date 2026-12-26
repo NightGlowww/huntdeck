@@ -132,7 +132,9 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 
 	opt := platform.ReportSyncOptionsFrom(ctx)
 	details := 0
+	var listErr error
 	for _, tab := range reportTabs {
+		var pages platform.ReportPages
 		for pageNo := 1; ; pageNo++ {
 			if pageNo > maxPages {
 				_ = flush()
@@ -145,6 +147,19 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 				return false, fmt.Errorf("vulbox: reports tab %d page %d: %w", tab, pageNo, err)
 			}
 
+			pageSize := page.PerPage
+			if pageSize <= 0 {
+				pageSize = 50
+			}
+			more, err := platform.CheckReportPage(&pages, page.Data, func(item reportItemJSON) string {
+				if item.ID.Int64() <= 0 {
+					return ""
+				}
+				return strconv.FormatInt(item.ID.Int64(), 10)
+			}, platform.ReportPageInfo{Total: page.Total, Pages: page.LastPage, PerPage: pageSize})
+			if err != nil || (page.CurrentPage > 0 && page.CurrentPage != pageNo) {
+				return false, errors.Join(fmt.Errorf("vulbox: incomplete report list for tab %d page %d", tab, pageNo), err, flush())
+			}
 			// Resolve missing program titles (especially Enterprise SRC tab 9 where
 			// bug_firm_name is often empty) using /hacker/vulnerability/projects/submitted.
 			if !loadedSubmitted[tab] && needsTitleLookup(page.Data, titles) {
@@ -160,6 +175,7 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 				seen[id] = true
 				r := c.convertReport(item, titles)
 				if r.Key == "" || r.SubmittedAt.IsZero() {
+					listErr = errors.New("vulbox: invalid submitted report")
 					continue
 				}
 				if known[r.Key] != r.Marker && details < maxDetails {
@@ -195,7 +211,7 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 				}
 			}
 
-			if len(page.Data) == 0 || page.LastPage <= 0 || pageNo >= page.LastPage {
+			if !more {
 				break
 			}
 		}
@@ -204,7 +220,7 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 	if err := flush(); err != nil {
 		return false, err
 	}
-	return true, nil
+	return listErr == nil, listErr
 }
 
 func needsTitleLookup(items []reportItemJSON, titles map[int64]string) bool {

@@ -37,6 +37,14 @@ func (s *server) apiServerError(w http.ResponseWriter, r *http.Request, err erro
 	writeJSONError(w, http.StatusInternalServerError, "internal error; see server log")
 }
 
+func statusRun(r store.Run) apiStatusRun {
+	return apiStatusRun{Platform: r.Platform, Mode: r.Mode, Status: r.Status, StartedAt: r.StartedAt,
+		FinishedAt: r.FinishedAt, ProgramsSeen: r.ProgramsSeen, Changes: r.Changes, Requests: r.Requests, Error: r.Error,
+		ListingComplete: r.ListingComplete, ListingRecent: r.ListingRecent, ScopesFetched: r.ScopesFetched, ScopesFailed: r.ScopesFailed,
+		StatsFetched: r.StatsFetched, StatsFailed: r.StatsFailed, RateLimited: r.RateLimited,
+		Warning: r.Status == store.RunOK && (r.Error != "" || r.StatsFailed > 0 || r.ScopesFailed > 0)}
+}
+
 func (s *server) apiStatus(w http.ResponseWriter, r *http.Request) {
 	sum, err := s.Store.Summary(r.Context())
 	if err != nil {
@@ -63,9 +71,7 @@ func (s *server) apiStatus(w http.ResponseWriter, r *http.Request) {
 		out.Platforms = append(out.Platforms, row)
 	}
 	for _, r := range runs {
-		row := apiStatusRun{Platform: r.Platform, Mode: r.Mode, Status: r.Status, StartedAt: r.StartedAt,
-			FinishedAt: r.FinishedAt, ProgramsSeen: r.ProgramsSeen, Changes: r.Changes, Requests: r.Requests,
-			Error: r.Error}
+		row := statusRun(r)
 		// A running poll's stored counters are still zero - they are written when
 		// it ends - so ask the syncer what it is doing instead of reporting nothing.
 		if r.Status == store.RunRunning && s.Progress != nil {
@@ -83,6 +89,7 @@ func (s *server) apiStatus(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		out.OnePassword = &apiStatusOnePassword{
+			State:             snap.State,
 			Configured:        snap.Configured,
 			Provider:          snap.Provider,
 			Connected:         snap.Connected,
