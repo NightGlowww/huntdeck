@@ -59,8 +59,6 @@ func (f *accountField) prepareControl() {
 		f.Provider = "connect"
 	case "HUNTDECK_1PASSWORD_VAULT":
 		f.PlaceholderKey = "All accessible vaults"
-	case "HUNTDECK_CHROME_1PASSWORD_EXT":
-		f.HintKey = "Use the 1Password extension for autofill and passkey sign-ins."
 	}
 	matched := false
 	for _, pair := range pairs {
