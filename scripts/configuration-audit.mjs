@@ -46,6 +46,12 @@ try {
   check('fixture exposes a scheduled platform',!!quick);
   await fill('quick_fake',quick==='31m'?'32m':'31m');
   check('one change uses a localized singular count',await ev(`document.querySelector('[data-schedule-changes]').textContent==='1 unsaved change'&&!document.querySelector('[data-save-schedule]').disabled`));
+  await fill('full_fake','8h');await fill('quick_fake','1m');
+  check('invalid intervals stop submission without losing other edits',await ev(`!document.querySelector('#sched').checkValidity()&&document.querySelector('[name=quick_fake]').getAttribute('aria-invalid')==='true'&&document.querySelector('[name=full_fake]').value==='8h'`));
+  await fill('quick_fake','1h30m');
+  check('compound intervals clear the error and preserve the current value',await ev(`document.querySelector('#sched').checkValidity()&&!document.querySelector('[name=quick_fake]').title&&!document.querySelector('.ival-hint.bad')`));
+  await fill('full_fake','1h');
+  check('the quick interval must be shorter than the full interval',await ev(`!document.querySelector('#sched').checkValidity()`));
   await click('[data-schedule-undo]');
   check('discard resets the form and status together',await ev(`document.querySelector('[name=quick_fake]').value===${JSON.stringify(quick)}&&document.querySelector('[data-schedule-changes]').hidden&&document.querySelector('[data-save-schedule]').disabled&&!document.querySelector('#sched[data-unsaved]')`));
   const back='/scan?program=fake%2Facme&target=*.acme.example&from=%2Fqueue%3Fone%3D1';

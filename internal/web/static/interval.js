@@ -1,69 +1,71 @@
-// A poll interval is typed as "30m" or "6h" or "off". The number is easy; the
-// unit is where a typo hides, and the limits (quick 5m or slower, full 1h or
-// slower) are in a paragraph far from the field. So the field says back what it
-// heard, as it is typed: "every 30 minutes", "off: no scheduled polls", or the
-// limit it breaks.
+// Check the draft before a native form submit can replace the other rows.
+// The scheduler remains authoritative. Keep its compound durations (1h30m)
+// and zero/off spellings usable alongside the short examples in the UI.
 (() => {
   const units = { m: "minute", h: "hour", d: "day" };
-  const limits = { quick: 5, full: 60 }; // minutes
-
-  const parse = (raw) => {
+  const seconds = { h: 3600, m: 60, s: 1, ms: 1e-3, us: 1e-6, "µs": 1e-6, "μs": 1e-6, ns: 1e-9 };
+  const duration = raw => {
     const s = raw.trim().toLowerCase();
-    if (s === "off") return { off: true };
-    const m = /^(\d+)([mhd])$/.exec(s);
-    if (!m) return null;
+    if (["", "off", "none", "never", "0", "+0", "-0"].includes(s)) return 0;
+    if (/^\+?\d+d$/.test(s)) return Number(s.slice(0, -1)) * 86400;
+    const part = /(\d+(?:\.\d*)?|\.\d+)(ns|us|µs|μs|ms|s|m|h)/gy;
+    let total = 0, pos = s.startsWith("+") ? 1 : 0;
+    if (pos === s.length) return NaN;
+    while (pos < s.length) {
+      part.lastIndex = pos;
+      const m = part.exec(s);
+      if (!m) return NaN;
+      total += Number(m[1]) * seconds[m[2]];
+      pos = part.lastIndex;
+    }
+    return total;
+  };
+
+  const phrase = (raw, value) => {
+    if (!value) return t("off: no scheduled polls");
+    const m = /^(\d+)([mhd])$/i.exec(raw);
+    if (!m) return t("every %s", raw);
+    const unit = units[m[2].toLowerCase()];
     const n = Number(m[1]);
-    if (n <= 0) return null;
-    const unit = units[m[2]];
-    return { minutes: m[2] === "m" ? n : m[2] === "h" ? n * 60 : n * 1440, n, unit };
+    return t("every %s %s", n, t(n === 1 ? unit : unit + "s"));
   };
 
-  const phrase = (p) => {
-    if (p.off) return t("off: no scheduled polls");
-    const plural = p.n === 1 ? p.unit : p.unit + "s";
-    return t("every %s %s", p.n, t(plural));
+  const problem = (kind, value, full) => {
+    if (Number.isNaN(value)) return t("Use 30m, 6h, 1d or off.");
+    if (!value) return "";
+    if (value > 7 * 86400) return t("Use an interval of 7 days or less.");
+    if (kind === "quick" && value < 300) return t("Allow at least 5 minutes between quick syncs.");
+    if (kind === "full" && value < 3600) return t("Allow at least 1 hour between full syncs.");
+    if (kind === "web" && value < 21600) return t("Allow at least 6 hours between browser syncs.");
+    if (kind === "quick" && full >= 3600 && value >= full) return t("Choose a shorter interval than the full sync.");
+    return "";
   };
 
-  const describe = (input) => {
-    const hint = input.parentElement && input.parentElement.querySelector(".ival-hint");
-    if (!hint) return;
-    const raw = input.value.trim();
-    if (!raw) {
-      hint.textContent = "";
-      hint.className = "ival-hint";
-      return;
-    }
-    const p = parse(raw);
-    if (!p) {
-      hint.textContent = t("not an interval: try 30m, 6h, 1d or off");
-      hint.className = "ival-hint bad";
-      return;
-    }
-    const kind = input.dataset.kind;
-    const floor = limits[kind];
-    if (floor && !p.off && p.minutes < floor) {
-      hint.textContent = t("%s is faster than the %s floor", phrase(p), kind === "quick" ? "5m" : "1h");
-      hint.className = "ival-hint bad";
-      return;
-    }
-    hint.textContent = phrase(p);
-    hint.className = "ival-hint";
-  };
-
-  const init = () => {
-    for (const input of document.querySelectorAll("input.interval")) {
-      if (input.dataset.parsed) continue;
-      input.dataset.parsed = "1";
-      describe(input);
-      input.addEventListener("input", () => describe(input));
+  const init = (root, signal) => {
+    for (const row of root.querySelectorAll(".sched-row")) {
+      const fields = [...row.querySelectorAll(".ival-box input.interval")];
+      const fullInput = fields.find(input => input.dataset.kind === "full");
+      if (!fullInput) continue;
+      const describe = () => {
+        const full = duration(fullInput.value);
+        for (const input of fields) {
+          const hint = input.parentElement.querySelector(".ival-hint");
+          const raw = input.value.trim();
+          const value = duration(raw);
+          const error = problem(input.dataset.kind, value, full);
+          input.setCustomValidity(error);
+          if (error) input.setAttribute("aria-invalid", "true");
+          else input.removeAttribute("aria-invalid");
+          hint.classList.toggle("bad", !!error);
+          const message = error || phrase(raw, value);
+          if (hint.textContent !== message) hint.textContent = message;
+        }
+      };
+      describe();
+      for (const input of fields) input.addEventListener("input", describe, { signal });
     }
   };
 
-  if (window.HuntDeck) {
-    window.HuntDeck.onMount(init);
-  } else if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", init);
-  } else {
-    init();
-  }
+  if (window.HuntDeck) window.HuntDeck.onMount(init);
+  else init(document, new AbortController().signal);
 })();

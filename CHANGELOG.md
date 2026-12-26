@@ -30,6 +30,8 @@ start) stay compatible within a major version.
 
 ### Fixed
 
+- **Polling intervals (SEC-458)** show errors beside the field and keep the
+  other edits in place. Compound values such as `1h30m` no longer show an error.
 - **Theme menu (SEC-452)** keeps a selection when you click the mode or
   colour label. Previously the menu could close before applying the choice.
 - **Sign-in (SEC-452)** lets you show and hide the access password using

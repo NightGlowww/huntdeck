@@ -45,7 +45,7 @@ Links to individual settings, platform accounts and fields still work.
 
 | Destination | URL | What you can change |
 |---|---|---|
-| Polling schedule | `/settings` | Turn scheduled checks on or off and edit quick and full intervals. Row options contain login and report controls. **Run now** uses its own action. **Save schedule** applies the edited schedule across platforms. **Discard edits** restores the values you opened. |
+| Polling schedule | `/settings` | Turn scheduled checks on or off and edit quick and full intervals. Row options contain login and report controls. **Run now** uses its own action. The interval fields flag invalid values before you leave the page. Compound intervals such as `1h30m` are supported. **Save schedule** applies the edited schedule across platforms. **Discard edits** restores the values you opened. |
 | Account connections | `/settings?tab=accounts` | Search platforms and services, then edit one connection at a time. Switching entries on this page preserves unsaved fields in the open form. |
 | Login sessions | `/settings?tab=browser` | Open or check the login browser when available. **Browser settings** opens the separate configuration form. |
 | Preferences | `/settings?tab=display` | Appearance and time zone. **Report preferences** (`?tab=reports`) controls follow-up timing, replies and local write-ups. **Program scoring** (`?tab=you`) selects the weighting preset. |
