@@ -71,10 +71,6 @@ try {
   await send('Page.enable');
   await send('Runtime.enable');
   await send('Network.enable');
-  for (const cookie of access.cookies) {
-    const result = await send('Network.setCookie', cookie);
-    if (!result.success) throw new Error('The browser could not import the private access session');
-  }
   const ev = async expression => {
     const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
     if (result.exceptionDetails) throw new Error('Browser probe failed');
@@ -152,6 +148,26 @@ try {
   })()`);
   const closed = state => !state.open && !state.locked && !state.expanded && !state.mainInert && !state.backdropVisible;
 
+  // Exercise the empty login form before importing the private session.
+  // No value is read, entered, submitted or captured.
+  if (access.required) {
+    await viewport(390);
+    await navigate('/login');
+    const masked = await ev('document.querySelector("#password")?.type === "password"');
+    const clicked = await click('[data-auth-reveal]');
+    const revealed = await ev(`document.querySelector('#password')?.type === 'text'
+      && document.querySelector('[data-eye-off]:not([hidden])') !== null`);
+    await click('[data-auth-reveal]');
+    check('login: reveal and mask the password field', masked && clicked && revealed && await ev(
+      "document.querySelector('#password')?.type === 'password' && document.querySelector('[data-eye]:not([hidden])') !== null"));
+    await viewport(768);
+    const word = await hit('.auth-brand .word');
+    check('login: tablet keeps the brand name', word.width > 0 && word.inViewport);
+  }
+  for (const cookie of access.cookies) {
+    const result = await send('Network.setCookie', cookie);
+    if (!result.success) throw new Error('The browser could not import the private access session');
+  }
   await send('Page.navigate', { url: base + '/login' });
   await until("document.readyState === 'complete' && location.origin !== 'null'");
   await ev("document.cookie='hd_lang=zh;path=/;max-age=31536000'; localStorage.setItem('huntdeck-theme','dark')");
@@ -170,7 +186,15 @@ try {
     await screenshot(`home-${width}-closed`);
     if (width >= 700) {
       check(`${width}: no mobile overlay`, closed(before));
-      if (width <= 1100) check(`${width}: redundant fold button hidden`, !before.foldVisible);
+      if (width <= 1100) {
+        check(`${width}: redundant fold button hidden`, !before.foldVisible);
+        // An icon can overflow an 8px-wide link and look clickable while
+        // the section toggle takes the rest of the rail.
+        for (const section of ['system', 'integrations']) {
+          const link = await hit(`.nav-group-link[href="/${section}"]`);
+          check(`${width}: ${section} gets a full icon target`, link.hit && link.width >= 40, link);
+        }
+      }
       continue;
     }
     await click('[data-nav-toggle]');
@@ -358,6 +382,23 @@ try {
     await screenshot(`${name}-popup-bottom`);
     await key('Escape');
   }
+
+  // A label can be visible and hit-test correctly but still close the menu
+  // on pointer-down, before the click reaches its radio.
+  await viewport(390);
+  await navigate('/');
+  await click('[data-theme-toggle]');
+  const choseLight = await click('.tm-modes label:has(input[value="light"])');
+  check('theme: clicking a mode applies it', choseLight && await ev(
+    'document.documentElement.dataset.theme === "light" && document.querySelector(".tm-modes input:checked").value === "light"'));
+  const choseNord = await click('.tm-pals label:has(input[value="nord"])');
+  check('theme: clicking a palette applies it', choseNord && await ev(
+    'document.documentElement.dataset.palette === "nord" && document.querySelector(".tm-pals input:checked").value === "nord"'));
+  await key('Escape');
+  await navigate('/programs');
+  check('theme: mode and palette survive navigation', await ev(
+    'document.documentElement.dataset.theme === "light" && document.documentElement.dataset.palette === "nord"'));
+  await ev("localStorage.setItem('huntdeck-theme','dark');localStorage.removeItem('huntdeck-palette')");
 
   // Common phone widths between the 320 floor and the 700 breakpoint: Pixel 7
   // portrait (412), compact (360), a wide phone or folded foldable (560) and a

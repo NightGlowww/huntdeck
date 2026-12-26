@@ -14,8 +14,21 @@ start) stay compatible within a major version.
   verify the selection before applying it. Website sign-ins pick up rotated
   passwords and request current authenticator codes when needed.
 
+### Changed
+
+- **Hunt board (SEC-452)** opens with program totals and the share of open
+  programs that pay bounties. The queue now moves, resizes and hides with
+  the other panels in **Customize**.
+- **Navigation and lists (SEC-452)** use clearer headings and lighter
+  dividers. Phone layouts group related values, and each System or
+  Integrations card opens with a single tap.
+
 ### Fixed
 
+- **Theme menu (SEC-452)** keeps a selection when you click the mode or
+  colour label. Previously the menu could close before applying the choice.
+- **Sign-in (SEC-452)** lets you show and hide the access password using
+  the eye button. The field starts masked.
 - **Bugcrowd sign-in (SEC-451)** now prefers Google Authenticator when
   Okta starts with a passkey or lists multiple methods. Native 1Password
   OTP bindings fetch a fresh code during verification. Existing setup
@@ -1180,7 +1193,7 @@ The first public release.
   it begins with months of history for the public programs
   (`HUNTDECK_SEED_URL=off` to start empty).
 
-[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.12.0...HEAD
+[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.14.0...HEAD
 [2.12.0]: https://github.com/NightGlowww/huntdeck/compare/v2.11.0...v2.12.0
 [2.11.0]: https://github.com/NightGlowww/huntdeck/compare/v2.10.3...v2.11.0
 [2.10.3]: https://github.com/NightGlowww/huntdeck/compare/v2.10.2...v2.10.3

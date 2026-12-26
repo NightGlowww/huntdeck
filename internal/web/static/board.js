@@ -56,6 +56,9 @@
     const d = defaults(m);
     if (!l || !Array.isArray(l.order)) return d;
     const order = [...new Set(l.order.filter((id) => byId[id]))];
+    // The queue used to sit outside the saved layout. Keep it near the
+    // top on upgrade, without reordering or unhiding any saved box.
+    if (byId.queue && !order.includes("queue")) order.splice(order[0] === "totals" ? 1 : 0, 0, "queue");
     for (const id of d.order) if (!order.includes(id)) order.push(id);
     const place = {};
     for (const id of order) {

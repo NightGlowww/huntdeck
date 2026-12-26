@@ -4,9 +4,9 @@ table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nu
 th, td { padding: 7px 12px; text-align: left; vertical-align: middle; }
 th:first-child, td:first-child { padding-left: 16px; }
 th:last-child, td:last-child { padding-right: 16px; }
-thead th { height: 34px; background: var(--surface-2); border-bottom: 1px solid var(--border);
-  color: var(--muted); font-size: calc(10.5px * var(--fs, 1)); font-weight: 650; letter-spacing: .07em; text-transform: uppercase; white-space: nowrap; }
-tbody tr { border-bottom: 1px solid var(--border); transition: background-color .1s ease; }
+thead th { height: 37px; background: var(--surface-2); border-bottom: 1px solid var(--border);
+  color: var(--muted); font-size: calc(11.5px * var(--fs, 1)); font-weight: 580; letter-spacing: .005em; white-space: nowrap; }
+tbody tr { border-bottom: 1px solid color-mix(in srgb, var(--border) 74%, transparent); transition: background-color .1s ease; }
 tbody tr:last-child { border-bottom: 0; }
 tbody tr:hover { background: var(--row-hover); }
 td.num, th.num { text-align: right; }

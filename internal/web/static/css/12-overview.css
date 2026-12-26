@@ -1,0 +1,71 @@
+/* The paying share compares two open-program counts. Keep it together
+   with those counts, even when the panel is resized. */
+.board-overview {
+  grid-template-columns: minmax(365px, 37%) minmax(0, 1fr);
+  gap: 0; background: var(--surface);
+}
+.board-overview .stat { min-width: 0; overflow-wrap: anywhere; grid-template-rows: auto auto 1fr; align-items: start; gap: 6px; padding: 19px clamp(14px, 1.7cqi, 26px); }
+.board-overview .stat:focus-visible { outline-offset: -3px; }
+.board-overview .stat .v { font-size: calc(clamp(25px, 2.5cqi, 34px) * var(--fs, 1)); }
+.board-overview .stat .l, .board-overview .stat .h { line-height: 1.4; text-wrap: balance; }
+.program-overview {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: stretch;
+  --ink: light-dark(var(--text), var(--bg));
+  color: #fff; background: linear-gradient(115deg, color-mix(in srgb, var(--accent) 9%, var(--ink)),
+    color-mix(in srgb, var(--accent) 32%, var(--ink)));
+}
+.program-overview .stat { background: transparent; padding-right: 8px; }
+.program-overview .stat:hover { background: rgb(0 0 0 / .15); }
+.program-overview .stat:focus-visible { outline-color: #fff; }
+.program-overview .stat .l { color: #f5f6ff; }
+.program-overview .stat .h { color: #d3d9f4; }
+.program-overview .stat .h .up { color: #94efda; }
+.paying-share { display: grid; align-self: center; position: relative; place-items: center;
+  align-content: center; gap: 3px; width: calc(88px * var(--fs, 1)); aspect-ratio: 1; margin: 14px 18px 14px 6px;
+  color: #f5f6ff; font-size: calc(10.5px * var(--fs, 1)); line-height: 1.2; }
+.paying-share svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg);
+  fill: none; stroke-width: 6; stroke: #9ae9db; }
+.paying-share .track { stroke: rgb(238 242 255 / .19); }
+.paying-share b { font-size: calc(17px * var(--fs, 1)); font-weight: 620; letter-spacing: -.025em; font-variant-numeric: tabular-nums; }
+.board-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.board-metrics .stat { position: relative; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; }
+.board-metrics .stat > .i { color: var(--muted); align-self: center; }
+.board-metrics .stat.hot > .i { color: var(--accent); }
+.board-metrics .stat :is(.v, .h) { grid-column: 1 / -1; }
+.board-metrics .stat + .stat::before { content: ""; position: absolute; inset: 20px auto 20px 0; border-left: 1px solid var(--border); }
+.board-overview + .board-status { padding: 10px 20px; background: var(--surface); }
+.board-overview + .board-status > span[title] { display: inline-block; }
+.board-overview + .board-status .sep { margin-inline: 6px; }
+.board-overview + .board-status .when { font: inherit; margin-left: 3px; }
+@container (max-width: 970px) {
+  .board-overview { grid-template-columns: minmax(0, 1fr); }
+  .board-overview .stat { padding-block: 14px; }
+  .board-overview + .board-status { padding: 9px 14px; }
+}
+@container (max-width: 560px) {
+  .board-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* Keep a large count intact. The weekly change can sit beside it if it fits. */
+  .board-metrics .stat { display: flex; flex-wrap: wrap; align-content: start; align-items: baseline; }
+  .board-metrics .stat .l { flex: 1 0 calc(100% - 23px); }
+  .board-metrics .stat :is(.v, .h) { max-width: 100%; }
+  .board-metrics .stat:nth-child(odd)::before { display: none; }
+  .board-metrics .stat:nth-child(n+3) { border-top: 1px solid var(--border); }
+  .board-overview .stat { padding: 13px 14px; gap: 4px 7px; }
+  .board-overview .stat .v { font-size: calc(22px * var(--fs, 1)); }
+  .program-overview .stat { padding-right: 4px; }
+  .paying-share { width: calc(79px * var(--fs, 1)); margin: 10px 12px 10px 2px; font-size: calc(9.5px * var(--fs, 1)); }
+  .paying-share b { font-size: calc(15px * var(--fs, 1)); }
+  .board-overview + .board-status .sep { margin-inline: 2px; }
+}
+@container (max-width: 332px) {
+  .program-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .paying-share { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center;
+    width: auto; aspect-ratio: auto; gap: 6px; margin: 0; padding: 9px; font-size: calc(12px * var(--fs, 1)); background: rgb(0 0 0 / .12); }
+  .paying-share svg { position: static; width: 21px; height: 21px; stroke-width: 8; }
+  .paying-share b { order: 1; font-size: inherit; }
+}
+@container (max-width: 240px) {
+  .program-overview, .board-metrics { grid-template-columns: minmax(0, 1fr); }
+  .board-metrics .stat::before { display: none; }
+  .board-metrics .stat + .stat { border-top: 1px solid var(--border); }
+}

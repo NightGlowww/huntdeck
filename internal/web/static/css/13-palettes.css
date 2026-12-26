@@ -1,5 +1,5 @@
 /* Theme pickers: Settings' cards, each wearing its own palette in the current light or dark, and the top bar's menu. */
-.palettes { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; padding: 14px 16px 16px; }
+.palettes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 184px), 1fr)); gap: 12px; padding: 14px 16px 16px; }
 .palette { position: relative; display: grid; align-content: start; gap: 3px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-lg);
   background: var(--surface); color: var(--text); cursor: pointer; box-shadow: var(--shadow-xs);
   transition: border-color .15s ease, box-shadow .15s ease; }
@@ -8,7 +8,7 @@
 .palette:has(input:checked) .pal-name { color: var(--accent); }
 .palette:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .palette input { position: absolute; opacity: 0; pointer-events: none; }
-.pal-name { margin-top: 6px; font-size: calc(13.5px * var(--fs, 1)); font-weight: 600; }
+.pal-name { margin-top: 9px; font-size: calc(13.5px * var(--fs, 1)); font-weight: 600; }
 .pal-desc { color: var(--muted); font-size: calc(12.5px * var(--fs, 1)); line-height: 1.4; }
 .pv { display: flex; min-height: 92px; height: auto; overflow: hidden; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); box-shadow: var(--shadow-xs); }
 .pv-side { display: grid; align-content: start; gap: 6px; width: 22%; padding: 10px 6px; border-right: 1px solid var(--border); background: var(--side); }
@@ -37,7 +37,12 @@
 .tm-pop[hidden] { display: none; }
 .tm-pop fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .tm-pop legend { padding: 4px 6px 6px; color: var(--muted); font-size: calc(11px * var(--fs, 1)); font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
-.tm-pop input { position: absolute; opacity: 0; pointer-events: none; }
+/* Make the radio the hit target. A pointer-down on a non-focusable
+   label otherwise focuses #main and dismisses the menu before click. */
+.tm-pop label { position: relative; }
+.tm-pop fieldset label input[type="radio"] {
+  position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer;
+}
 .tm-pop .tm-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
 .tm-modes legend { grid-column: 1 / -1; }
 .tm-modes label { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 7px 0; border: 1px solid var(--border); border-radius: 8px;

@@ -25,7 +25,7 @@ table.rlist :is(.c-triaged, .c-closed):not(.col-show) { display: none !important
 .c-report .ext:hover, .rhead .ext:hover { color: var(--accent); }
 .c-report .ext .i { width: 13px; height: 13px; }
 @media (max-width: 1600px) {
-  .rlist th.c-prog { width: 180px; }
+  .rlist th.c-prog { width: 216px; }
   .rlist th.c-sev { width: 100px; }
   .rlist th.c-state { width: 94px; }
   .rlist th.c-bounty { width: 84px; }
@@ -51,7 +51,15 @@ table.rlist :is(.c-triaged, .c-closed):not(.col-show) { display: none !important
 .c-sev .arrow, .rfacts .arrow, .rsev .arrow { display: inline-flex; align-items: center; vertical-align: middle; color: var(--faint); }
 .c-sev .arrow .i, .rfacts .arrow .i, .rsev .arrow .i { width: 12px; height: 12px; vertical-align: 0; }
 
+.report-nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; }
+.report-nav .rsubnav { margin-bottom: 0; }
+.report-sync button.small { min-height: 34px; padding-inline: 12px; }
 .rstats { margin-bottom: 16px; }
+.rtop .stat { gap: 4px; padding: 14px 18px; }
+.rtop .stat .v { font-size: calc(26px * var(--fs, 1)); }
+.rtop .stat.hot { background: color-mix(in srgb, var(--accent) 5%, var(--surface)); }
+.rtop .stat.hot:hover { background: var(--row-hover); }
+.rtop .stat:focus-visible { outline-offset: -3px; }
 .rsubnav { margin-bottom: 14px; }
 .plist > .ptable > .rdist { flex: none; }
 .rdist { display: grid; gap: 10px; padding: 13px 16px; border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--surface-2) 62%, var(--surface)); }
@@ -269,9 +277,23 @@ html:not(.js) .rthread-controls { display: none; }
   .rsubnav { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
   .rsubnav::-webkit-scrollbar { display: none; }
   .rdist { padding: 12px 14px; gap: 10px; }
+  .rtop .stat { display: flex; flex-wrap: wrap; gap: 3px 9px; align-items: baseline; align-content: start;
+    padding: 12px 14px; min-width: 0; overflow-wrap: anywhere; }
+  .rtop .stat .v { order: -1; }
+  .rtop .stat .h { flex-basis: 100%; }
+  .rtop .stat :is(.l, .h) { max-width: 100%; }
+  .rtop .stat .v { font-size: calc(22px * var(--fs, 1)); }
+  .rstatus-segs { order: 2; }
+  .activef a.link.rview-all { margin-left: auto; padding-inline: 0; }
+  .report-nav .rsubnav a { padding-inline: 10px; }
+  .report-nav .report-sync button { min-height: 44px; }
+  .report-nav, .rtop .stats { margin-bottom: 12px; }
+  .rtop + .plist { gap: 12px; }
+  .rtop + .plist .activef { row-gap: 4px; }
+  .rtop + .plist .rdist { gap: 8px; padding-block: 10px; }
   .rdist-legend { gap: 8px 14px; }
-  .rdist-plats { gap: 8px; }
-  .rplat-badge { height: 30px; padding: 0 10px 0 5px; }
+  .rdist-plats { gap: 6px; }
+  .rplat-badge { height: 32px; padding: 0 6px 0 4px; }
   .kv th, .kv td { padding: 8px 14px; }
   .rpay-kv td.rpay-meta { text-align: left; }
 }
@@ -726,7 +748,7 @@ svg.agree { display: block; width: 100%; height: 12px; margin-bottom: 10px; bord
   .arange { width: 100%; }
   .drp { width: 100%; padding: 0 4px 0 8px; gap: 2px; }
   .drp input[type="text"] { flex: 1 1 0; width: 0; min-width: 0; padding: 0 2px; }
-  .rstats .stat { padding: 12px 12px; }
+  .rstats .stat { padding: 11px 12px; }
   .rstats .stat .v { font-size: calc(21px * var(--fs, 1)); overflow-wrap: anywhere; }
   .st-summary .stat .v { font-size: calc(20px * var(--fs, 1)); overflow-wrap: anywhere; }
   .h1s-lbl { white-space: normal; }

@@ -291,3 +291,36 @@ func TestHuntBoardNewToYou(t *testing.T) {
 		t.Errorf("Targets page marks %d targets joined, want Initech's 5", n)
 	}
 }
+
+// A closed paying program contributes to neither side of the ring. With
+// nothing open, the share is unknown, which differs from a genuine zero.
+func TestBoardPayingShare(t *testing.T) {
+	for _, tc := range []struct{ acme, other, share string }{
+		{platform.StateOpen, platform.StateOpen, "50%"},
+		{platform.StateClosed, platform.StateOpen, "0%"},
+		{platform.StateOpen, platform.StatePaused, "100%"},
+		{platform.StateClosed, platform.StatePaused, ""},
+	} {
+		t.Run(tc.acme+"/"+tc.other, func(t *testing.T) {
+			e := newTestEnv(t)
+			e.fake.SetPrograms(
+				platform.Program{Handle: "acme", Name: "Acme", State: tc.acme, OffersBounty: true},
+				platform.Program{Handle: "evil", Name: "Other", State: tc.other},
+			)
+			if _, err := e.syncer.Poll(t.Context(), e.fake, syncer.Options{Mode: syncer.ModeFull, Trigger: "manual"}); err != nil {
+				t.Fatal(err)
+			}
+			res, body := e.do(e.client(), http.MethodGet, "/", nil, nil)
+			if res.StatusCode != http.StatusOK || !strings.Contains(body, "Open programs") {
+				t.Fatal("missing program overview")
+			}
+			if tc.share == "" {
+				if strings.Contains(body, "of open programs pay bounties") {
+					t.Error("reported a share with no open programs")
+				}
+			} else if !strings.Contains(body, tc.share+" of open programs pay bounties") {
+				t.Errorf("missing accessible share of %s", tc.share)
+			}
+		})
+	}
+}

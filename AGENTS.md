@@ -183,6 +183,7 @@ scripts/deploy.sh --host <ssh-host> [--mode binary|full] [--dry-run]   # ship a 
 python3 scripts/ci.py --base HEAD~1 --dry-run   # preview the latest commit's push checks and deployment decision
 python3 -B scripts/ci_test.py                   # verify the push selection rules
 node scripts/ui-audit.mjs --base URL --sizes 390,1280,1400 --out /tmp/ui   # screenshots for a visual check
+node scripts/mobile-audit.mjs --base URL --out /tmp/hd-mobile   # navigation, search width, touch targets and theme persistence
 HUNTDECK_PERF_DB=/path/to/copy.db go test ./internal/store/ -run TestPerf -v   # time the hot queries on real data
 scripts/bench.sh [--check] [--cold]  # page latencies; --check enforces the budgets, --cold adds a restart's first hits (docs/performance.md)
 scripts/perf-snapshot.sh -o FILE     # one record of pages + probes, to compare two releases

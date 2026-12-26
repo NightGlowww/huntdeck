@@ -9,15 +9,13 @@
 @media (max-width: 900px) {
   table.cards { display: block; }
   table.cards thead { display: none; }
-  table.cards tbody { display: grid; gap: 8px; padding: 10px 12px 12px; }
+  table.cards tbody { display: grid; }
   table.cards tbody tr {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px;
-    padding: 12px 13px; border: 1px solid var(--border); border-radius: var(--radius);
-    background: var(--surface-2); box-shadow: var(--shadow-xs);
-    transition: border-color .14s ease, background-color .14s ease;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 9px 16px; padding: 16px;
+    border-bottom: 1px solid var(--border); transition: background-color .14s ease;
   }
-  table.cards tbody tr:last-child { border-bottom: 1px solid var(--border); }
-  table.cards tbody tr:hover { background: var(--row-hover); border-color: var(--border-2); }
+  table.cards tbody tr:last-child { border-bottom: 0; }
+  table.cards tbody tr:hover { background: var(--row-hover); }
   /* :nth-child(n) outweighs the tables' own cell rules (td.c-open, td.charted). */
   table.cards tbody td:nth-child(n) { width: auto; height: auto; min-width: 0; max-width: 100%; padding: 0; text-align: left; }
   table.cards td.c-check { order: -3; flex: none; margin-right: -2px; }
@@ -34,18 +32,24 @@
   table.cards tbody tr:not(:has(> :is(.c-target, .c-detail, .c-report, .c-wide, .c-subj, .c-what)))::before { content: ""; flex-basis: 100%; }
   table.cards td:is(:empty, :has(> .zero:only-child), :has(> .chips:only-child:empty)) { display: none; }
   table.cards td[data-label] {
-    display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%;
-    padding: 3px 8px; border: 1px solid var(--border); border-radius: var(--radius-badge);
-    background: var(--surface); font-size: calc(12px * var(--fs, 1)); line-height: 1.35; overflow-wrap: anywhere;
+    display: inline-flex; align-items: baseline; gap: 6px; min-width: 0; max-width: 100%;
+    font: 550 calc(12.5px * var(--fs, 1))/1.45 var(--sans); overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
   }
-  table.cards td[data-label]::before { content: attr(data-label); color: var(--muted); font: 500 calc(11px * var(--fs, 1)) var(--sans); flex: none; }
-  /* A badge value (state, project, type, verdict) is already a pill: the cell around it
-     drops its own border so the card doesn't show a pill inside a pill. */
-  table.cards td[data-label]:has(> .chip:only-child),
-  table.cards td[data-label]:has(> .rstate:only-child),
-  table.cards td[data-label]:has(> .verdict:only-child),
-  table.cards td[data-label]:has(> .tag:only-child),
-  table.cards td[data-label]:has(> .ptag:only-child) { border-color: transparent; background: transparent; padding: 2px 0; gap: 6px; }
+  table.cards td[data-label]::before { content: attr(data-label); color: var(--muted);
+    font: 450 calc(12px * var(--fs, 1))/1.45 var(--sans); white-space: normal; }
+  /* Keep related values aligned without wrapping each number in its own box. */
+  .plist-table.cards tbody tr { gap: 8px 16px; }
+  .plist-table.cards td[data-label] { flex: 1 1 max(calc(120px * var(--fs, 1)), 28%); white-space: normal;
+    flex-wrap: wrap; row-gap: 2px; }
+  .plist-table.cards td[data-label]:is(.c-bounty, .c-req) { flex: 1 1 100%; }
+  .plist-table.cards td.c-hunt[data-label] { order: -1; flex: none; color: var(--accent); }
+  .plist-table.cards tbody tr:has(> td.c-hunt)::before { display: none; }
+  .plist-table.cards td.c-bounty[data-label] { padding-block: 3px; }
+  .plist-table.cards .pn { flex-wrap: wrap; }
+  .plist-table.cards .pn .name { flex-grow: 1; }
+  .plist-table.cards td.c-prog { flex-basis: 130px; }
+  .plist-table.cards .pn .name { font-size: calc(15px * var(--fs, 1)); }
 }
 
 /* Mobile shell alignment, comfortable touch targets, and horizontally scrollable rails. */

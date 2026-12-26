@@ -19,6 +19,9 @@ copy adds yours.
 
 ## Why hunters use it
 
+- **A board you can arrange.** Start with open programs, the share that pay
+  bounties and recent changes. On a wide screen, use **Customize** to move,
+  resize or hide panels, including the queue. Your browser remembers the layout.
 - **See new scope first.** Quick polls every 15 to 30 minutes catch new programs,
   invites and scope; the hunt board ranks the fresh attack surface of the
   last 7, 14 or 30 days by how promising it is.

@@ -3,7 +3,7 @@
 {{define "content"}}{{with .Data}}
 
 {{if not .Summaries}}
-<section class="panel">
+<section class="board-welcome">
   <div class="empty-state">
     <svg class="i big-i" aria-hidden="true"><use href="#i-logo"/></svg>
     <h2>{{T "No programs yet"}}</h2>
@@ -18,34 +18,48 @@
 
 {{template "board-editbar"}}
 
-{{if .QueueErr}}<section class="panel queue-strip"><div class="panel-head"><h2>{{T "Hunt queue"}}</h2></div><p class="empty-state">{{T "The queue could not be read just now; it is rebuilt every half hour."}}</p></section>{{end}}
-{{if .Queue}}
-<section class="panel queue-strip">
-  <div class="panel-head"><h2>{{T "Hunt queue"}}</h2><span class="aside"><a class="link" href="/queue?one=1">{{T "Open full queue"}} →</a></span></div>
-  <ol class="qstrip">
-  {{range .Queue}}
-    <li>
-      <span class="qs-score">{{printf "%.1f" .Score}}</span>
-      <div class="qs-prog"><a class="link" href="{{.ProgramURL}}">{{or .Name .Handle}}</a><span class="muted small prog-platform">{{platformLabel .Platform}}</span></div>
-      <span class="qtarget"><a class="qtarget-link" href="{{.ScopeURL}}" title="{{T "View this target in its current scope"}}"><span class="qkind">{{template "kind-name" .Kind}}</span><code class="mono small">{{.Value}}</code></a><button type="button" class="icon-btn qcopy" data-copy-text="{{.Value}}" title="{{T "Copy"}}: {{.Value}}" aria-label="{{T "Copy"}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg></button></span>
-      {{template "qtags" .Tags}}
-    </li>
-  {{end}}
-  </ol>
-</section>
-{{end}}
+{{if .QueueErr}}<section class="panel queue-error" role="alert"><div class="panel-head"><h2>{{T "Hunt queue"}}</h2></div><p class="empty-state">{{T "The queue could not be read just now; it is rebuilt every half hour."}}</p></section>{{end}}
 <div class="board" data-board>
   <section class="bx" data-box="totals" data-place="0 12" data-place-wide="0 12" data-title="{{T "Totals"}}">
-    <div class="stats">
-      <a class="stat" href="/programs" title="{{TF "%s listed, counting paused and closed ones" (num .Totals.Programs)}}"><span class="l">{{T "Open programs"}}</span><span class="v">{{num .Totals.Open}}</span><span class="h" title="{{T "In the last 7 days"}}">{{template "wk" .Week.Programs}} {{T "new"}} · {{len .Status.Reopened}} {{T "reopened"}}<span class="tail"> {{T "this week"}}</span></span></a>
-      <a class="stat" href="/programs?bounty=1" title="{{T "Programs that offer bounties"}}"><span class="l">{{T "Paying"}}</span><span class="v">{{num .Totals.Bounty}}</span><span class="h" title="{{T "In the last 7 days"}}">{{num .Week.Bounty}} {{plural .Week.Bounty "bounty change" "bounty changes"}}<span class="tail"> {{T "this week"}}</span></span></a>
-      <a class="stat" href="/programs?visibility=private&amp;state=all" title="{{T "Private programs you're invited to, on every platform"}}"><span class="l">{{T "Private invites"}}</span><span class="v{{if not .Totals.Private}} zero{{end}}">{{num .Totals.Private}}</span><span class="h" title="{{T "In the last 7 days"}}">{{template "wk" .Week.Invites}} {{T "this week"}}</span></a>
-      <a class="stat" href="/targets?kind=wildcard" title="{{T "In-scope wildcards"}}"><span class="l">{{T "Wildcards"}}</span><span class="v">{{num .Totals.Wildcards}}</span><span class="h" title="{{T "Added in the last 7 days, as Targets › Added › Last 7 days counts them"}}">{{template "wk" .Week.Wildcards}} {{T "this week"}}</span></a>
-      <a class="stat" href="/targets?kind=domain" title="{{T "In-scope domains"}}"><span class="l">{{T "Domains"}}</span><span class="v">{{num .Totals.Domains}}</span><span class="h" title="{{T "Added in the last 7 days, as Targets › Added › Last 7 days counts them"}}">{{template "wk" .Week.Domains}} {{T "this week"}}</span></a>
-      <a class="stat{{if .Changes24h}} hot{{end}}" href="/changes?since=24h"><span class="l">{{T "Changes 24h"}}</span><span class="v{{if not .Changes24h}} zero{{end}}">{{num .Changes24h}}</span><span class="h" title="{{TF "%s changes and %s new in-scope entries in the last 7 days" (num .Changes7d) (num .Week.ScopeAdded)}}">{{num .Changes7d}} {{T "in 7 days"}}<span class="tail"> · {{template "wk" .Week.ScopeAdded}} {{T "in scope"}}</span></span></a>
+    <div class="stats board-overview">
+      <div class="program-overview">
+        <a class="stat" href="/programs" title="{{TF "%s listed, counting paused and closed ones" (num .Totals.Programs)}}"><span class="l">{{T "Open programs"}}</span><span class="v">{{num .Totals.Open}}</span><span class="h" title="{{T "In the last 7 days"}}">{{template "wk" .Week.Programs}} {{T "new"}}{{with .Status.Reopened}} · {{len .}} {{T "reopened"}}{{end}}<span class="tail"> {{T "this week"}}</span></span></a>
+        <a class="stat" href="/programs?bounty=1" title="{{T "Programs that offer bounties"}}"><span class="l">{{T "Paying programs"}}</span><span class="v">{{num .Totals.Bounty}}</span><span class="h" title="{{T "In the last 7 days"}}">{{num .Week.Bounty}} {{plural .Week.Bounty "bounty change" "bounty changes"}}<span class="tail"> {{T "this week"}}</span></span></a>
+        {{with .Totals.PayingShare}}
+        <div class="paying-share" role="img" aria-label="{{TF "%s of open programs pay bounties" .}}">
+          <svg viewBox="0 0 100 100" aria-hidden="true">
+            <circle class="track" cx="50" cy="50" r="46"/>
+            <circle cx="50" cy="50" r="46" pathLength="{{$.Data.Totals.Open}}" stroke-dasharray="{{$.Data.Totals.Bounty}} {{$.Data.Totals.Open}}"/>
+          </svg>
+          <b>{{.}}</b><span>{{T "Paying share"}}</span>
+        </div>
+        {{end}}
+      </div>
+      <div class="board-metrics">
+        <a class="stat" href="/programs?visibility=private&amp;state=all" title="{{T "Private programs you're invited to, on every platform"}}"><svg class="i" aria-hidden="true"><use href="#i-mail"/></svg><span class="l">{{T "Private invites"}}</span><span class="v{{if not .Totals.Private}} zero{{end}}">{{num .Totals.Private}}</span><span class="h" title="{{T "In the last 7 days"}}">{{template "wk" .Week.Invites}} {{T "this week"}}</span></a>
+        <a class="stat" href="/targets?kind=wildcard" title="{{T "In-scope wildcards"}}"><svg class="i" aria-hidden="true"><use href="#i-layers"/></svg><span class="l">{{T "Wildcards"}}</span><span class="v">{{num .Totals.Wildcards}}</span><span class="h" title="{{T "Added in the last 7 days, as Targets › Added › Last 7 days counts them"}}">{{template "wk" .Week.Wildcards}} {{T "this week"}}</span></a>
+        <a class="stat" href="/targets?kind=domain" title="{{T "In-scope domains"}}"><svg class="i" aria-hidden="true"><use href="#i-globe"/></svg><span class="l">{{T "Domains"}}</span><span class="v">{{num .Totals.Domains}}</span><span class="h" title="{{T "Added in the last 7 days, as Targets › Added › Last 7 days counts them"}}">{{template "wk" .Week.Domains}} {{T "this week"}}</span></a>
+        <a class="stat{{if .Changes24h}} hot{{end}}" href="/changes?since=24h"><svg class="i" aria-hidden="true"><use href="#i-activity"/></svg><span class="l">{{T "Changes 24h"}}</span><span class="v{{if not .Changes24h}} zero{{end}}">{{num .Changes24h}}</span><span class="h" title="{{TF "%s changes and %s new in-scope entries in the last 7 days" (num .Changes7d) (num .Week.ScopeAdded)}}">{{TF "%s in 7 days" (num .Changes7d)}}<span class="tail"> · {{template "wk" .Week.ScopeAdded}} {{T "in scope"}}</span></span></a>
+      </div>
     </div>
     {{if .NoPollsYet}}<p class="board-status">{{T "Nothing here has been polled yet: this is the starter seed."}} <a class="link" href="/settings">{{T "Add credentials to poll your platforms"}}</a></p>{{else}}{{with .Checked}}<p class="board-status">{{T "Platforms last checked"}}{{range .}} <span class="sep">·</span> <span title="{{datetime .At}}" data-at="{{iso .At}}">{{platformLabel .Platform}} <span class="when" data-ago>{{ago .At}}</span></span>{{end}}</p>{{end}}{{end}}
   </section>
+
+  {{if .Queue}}
+  <section class="panel bx queue-strip" data-box="queue" data-place="0 12" data-place-wide="0 12" data-title="{{T "Hunt queue"}}">
+    <div class="panel-head"><h2>{{T "Hunt queue"}}</h2><span class="aside"><a class="link" href="/queue?one=1">{{T "Open full queue"}}<svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg></a></span></div>
+    <ol class="qstrip">
+    {{range .Queue}}
+      <li>
+        <span class="qs-score">{{printf "%.1f" .Score}}</span>
+        <div class="qs-prog"><a class="link" href="{{.ProgramURL}}">{{or .Name .Handle}}</a><span class="muted small prog-platform">{{template "pf" .Platform}}</span></div>
+        <span class="qtarget"><a class="qtarget-link" href="{{.ScopeURL}}" title="{{T "View this target in its current scope"}}"><span class="qkind">{{template "kind-name" .Kind}}</span><code class="mono small">{{.Value}}</code></a><button type="button" class="icon-btn qcopy" data-copy-text="{{.Value}}" title="{{T "Copy"}}: {{.Value}}" aria-label="{{T "Copy"}} {{.Value}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg></button></span>
+        {{template "qtags" .Tags}}
+      </li>
+    {{end}}
+    </ol>
+  </section>
+  {{end}}
 
   <section class="panel bx" id="fresh" data-box="fresh" data-place="0 9" data-place-wide="0 6" data-title="{{T "Fresh attack surface"}}">
     <div class="panel-head"><h2>{{T "Fresh attack surface"}}</h2>

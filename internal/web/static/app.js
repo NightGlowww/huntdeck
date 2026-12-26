@@ -475,10 +475,14 @@ mount((_root, signal) => {
     if (q) box.value = q;
   }
   const long = box.placeholder;
-  const narrow = matchMedia("(max-width: 700px)");
-  const fit = () => { box.placeholder = narrow.matches ? t("Search, or paste a host") : long; };
-  fit();
-  narrow.addEventListener("change", fit, { signal });
+  // Page actions, the sidebar and text size change the room for the hint
+  // independently of the viewport. Keep the full accessible name.
+  const fit = new ResizeObserver(([entry]) => {
+    const em = entry.contentRect.width / parseFloat(getComputedStyle(box).fontSize);
+    box.placeholder = em < 11 ? t("Search") : em < 25 ? t("Search, or paste a host") : long;
+  });
+  fit.observe(box);
+  signal.addEventListener("abort", () => fit.disconnect(), { once: true });
   // Escape inside #omni clears typed text first; pressing it again blurs.
   box.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;

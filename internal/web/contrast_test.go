@@ -36,6 +36,7 @@ func TestPaletteContrast(t *testing.T) {
 	pairs := [][2]string{
 		{"text", "surface"}, {"text", "bg"}, {"text-2", "surface"},
 		{"muted", "surface"}, {"faint", "surface"}, {"accent", "surface"},
+		{"muted", "surface-2"}, {"faint", "surface-2"}, {"accent", "surface-2"},
 		{"on-accent", "accent"}, {"good", "surface"}, {"info", "surface"},
 		{"warn", "surface"}, {"bad", "surface"}, {"priv", "surface"},
 		{"pf-hackenproof", "surface"}, {"pf-hackenproof", "bg"},

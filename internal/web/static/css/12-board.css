@@ -3,10 +3,7 @@
    data-place, or a layout saved in the browser) and sets it just under whatever is above
    it in those columns. Without the script the boxes simply stack. Each box is a size
    container, so what's inside fits whatever width it's given. */
-/* The board's blocks are groups, not neighbours: the queue strip, the totals and
-   the attack surface each begin a new thought, so they sit further apart than the
-   panels inside them. */
-.board { position: relative; display: flex; flex-direction: column; gap: 28px; }
+.board { position: relative; display: flex; flex-direction: column; gap: 16px; }
 .board.packed { display: block; }
 .board.packed > .bx { position: absolute; top: 0; left: 0; }
 /* Hidden until placed, so a half-loaded page doesn't flash the boxes stacked; shown anyway
@@ -28,23 +25,26 @@
 .board .stats { margin-bottom: 0; }
 .board .stat { min-width: 0; }
 .board .empty-state.small p:last-child { margin-bottom: 0; }
-.board .panel-head, .queue-strip .panel-head { padding: 11px 18px; background: color-mix(in srgb, var(--surface-2) 55%, var(--surface)); }
-.board .panel-head h2, .queue-strip .panel-head h2 { color: var(--text); font-size: calc(14.5px * var(--fs, 1)); font-weight: 650; letter-spacing: -0.01em; text-transform: none; }
-.board .panel-head .sub, .queue-strip .panel-head .sub { margin-right: auto; color: var(--muted); font-size: calc(12.5px * var(--fs, 1)); }
+.board .panel-head { padding: 12px 20px; }
+.board .panel-head h2 { font-size: calc(16px * var(--fs, 1)); }
+.board .panel-head .sub { margin-right: auto; color: var(--muted); font-size: calc(12.5px * var(--fs, 1)); }
 .board .panel-head .aside a { display: inline-flex; align-items: center; gap: 4px; font-weight: 550; }
 .board .panel-head .aside a .i { width: 13px; height: 13px; }
 
-.chipbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 16px; border-bottom: 1px solid var(--border); background: var(--surface); }
-.chipgroup { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: 100%; }
+.chipbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 18px; border-bottom: 1px solid var(--border); background: var(--surface); }
+.chipgroup { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px; max-width: 100%; }
 .chipbar .sep { width: 1px; height: 18px; margin: 0 2px; background: var(--border-2); }
 .chipbar .grow { flex: 1; }
 .chipbar .fnot { width: 204px; max-width: 100%; }
 .chipbar .fnot input { min-height: 28px; height: calc(28px * var(--fs, 1)); font-size: calc(12.5px * var(--fs, 1)); }
-.fchip { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; height: auto; padding: 4px 11px; border: 1px solid var(--border-input); border-radius: 999px; background: var(--surface); color: var(--text-2); font-size: calc(12px * var(--fs, 1)); font-weight: 500; white-space: nowrap;
-  transition: border-color .14s ease, background-color .14s ease, color .14s ease, box-shadow .14s ease; }
-.fchip:hover { border-color: var(--accent); color: var(--text); background: var(--surface-2); }
-.fchip.on { border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: var(--accent-weak); color: var(--accent); font-weight: 600;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent); }
+.fchip { display: inline-flex; align-items: center; gap: 5px; min-height: 29px; height: auto; padding: 4px 10px; border: 1px solid transparent;
+  border-radius: 7px; color: var(--text-2); font-size: calc(12.5px * var(--fs, 1)); font-weight: 500; white-space: nowrap;
+  transition: background-color .14s ease, color .14s ease; }
+.fchip:hover { color: var(--text); background: var(--surface-3); }
+.fchip.on { color: var(--accent); background: var(--accent-weak); font-weight: 650; }
+.chipgroup:has(.fnot) { gap: 9px; }
+.chipgroup:has(.fnot) .fchip { border-color: var(--border-2); }
+.chipgroup:has(.fnot) .fchip.on { border-color: currentColor; }
 
 /* Added holds "joined 25h ago", a chip of about 103px; Program gives it the room. */
 table.surface th.c-check { width: 48px; } table.surface th.c-kind { width: 90px; } table.surface th.c-prog { width: 264px; }
@@ -183,7 +183,7 @@ tr.xl, li.xl, .dcard.xl { display: none; }
   .picks li:nth-child(odd) { border-right: 1px solid var(--border); }
 }
 @container (max-width: 1400px) { .stats .tail { display: none; } }
-@container (max-width: 920px) { .stats .stat { margin-top: -1px; border-top: 1px solid var(--border); } }
+
 /* The hunt board's link to the program on its platform, sized like the copy button. */
 td.acts .open-ext { width: 28px; height: 28px; }
 /* When each platform was last checked: a strip joined to the bottom of
@@ -204,8 +204,8 @@ td.acts .open-ext { width: 28px; height: 28px; }
 .selbar { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
 /* Phones: horizontal scrollable chipbar, crisp diff/pick cards, and selbar above mobile dock. */
 @media (max-width: 700px) {
-  .board { gap: 20px; }
-  .board .panel-head, .queue-strip .panel-head { padding: 11px 14px; }
+  .board { gap: 14px; }
+  .board .panel-head { padding: 11px 15px; }
   .board-status { padding: 8px 14px; font-size: calc(12px * var(--fs, 1)); }
   .chipbar { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; gap: 8px; padding: 10px 14px; }
   .chipbar::-webkit-scrollbar { display: none; }
@@ -231,38 +231,57 @@ td.acts .open-ext { width: 28px; height: 28px; }
   .bx-edge.br { width: 22px; height: 22px; }
 }
 
-/* HuntQueue on the board: five rows, above the configurable grid, so the
-   first screen answers "what now" without a click. */
-.queue-strip { margin: 0 0 16px; border-radius: var(--radius-lg, var(--radius)); }
-.qstrip { display: grid; gap: 0; margin: 0; padding: 4px 0; list-style: none; }
-.qstrip li { display: grid; grid-template-columns: 52px minmax(140px, 210px) minmax(0, 1.15fr) minmax(0, 1.35fr); gap: 8px 14px; align-items: center; padding: 10px 16px;
-  transition: background-color .14s ease; }
-.qstrip li + li { border-top: 1px solid var(--border); }
-.qstrip li:hover { background: var(--row-hover); }
-.qstrip .qs-score { display: inline-grid; place-items: center; min-width: 46px; height: 28px; padding: 0 7px; border: 1px solid color-mix(in srgb, var(--accent) 24%, transparent); border-radius: var(--radius-badge); background: var(--accent-weak); color: var(--accent); font: 700 calc(13px * var(--fs, 1))/1 var(--mono); font-variant-numeric: tabular-nums; box-shadow: var(--shadow-xs); }
-.qstrip .qs-prog { min-width: 0; }
-.qstrip .qs-prog .link { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-/* A grid item stretches to its column, so the pill was as wide as the
-   column whatever the value was: short targets wore a long empty pill and
-   long ones were cut at the column edge rather than at their own. */
+/* The queue is a resizable panel. Reflow by panel width, even on a
+   wide desktop with a custom narrow column. */
+.queue-error { margin-bottom: 16px; }
+.queue-error .empty-state { margin: 0; padding: 18px; color: var(--warn); }
+.qstrip { display: grid; margin: 0; padding: 0; list-style: none; }
+.qstrip li { display: grid; grid-template-columns: 46px minmax(130px, 17%) minmax(0, 1fr) minmax(0, 1.55fr);
+  align-items: center; gap: 6px 16px; padding: 10px 20px; transition: background-color .14s ease; }
+.qstrip li + li { border-top: 1px solid color-mix(in srgb, var(--border) 75%, transparent); }
+.qstrip li:last-child { border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
+.qstrip li:hover, .qstrip li:focus-within { background: var(--row-hover); }
+.qs-score { color: var(--accent); font-size: calc(16px * var(--fs, 1)); font-weight: 650; letter-spacing: -.025em;
+  font-variant-numeric: tabular-nums; text-align: center; }
+.qs-prog { display: grid; min-width: 0; line-height: 1.4; gap: 3px; }
+.qs-prog .link { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 610; color: var(--text); }
+.qs-prog .link:hover { color: var(--accent); }
+.qs-prog .prog-platform { line-height: 1.35; }
+.qs-prog .pf .dot { width: 6px; height: 6px; border-radius: 50%; }
 .qstrip .qtarget { justify-self: start; }
-.qstrip code { max-width: 100%; overflow: hidden;
-  text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 900px) {
-  .qstrip li { grid-template-columns: 48px minmax(0, 1fr); align-items: start; gap: 6px 12px; padding: 11px 14px; }
-  .qstrip .qtarget, .qstrip .qtags { grid-column: 2; }
-  .qstrip .qtags { margin-top: 2px; }
+.qstrip .qtarget code { padding: 0; background: transparent; font-size: calc(12.5px * var(--fs, 1)); }
+.qstrip .qtarget-link:hover code { color: var(--accent); }
+.qstrip .qtags { gap: 4px 12px; line-height: 1.45; }
+/* Supporting evidence reads as text. Preserve explicit warnings, amounts
+   and the dashed treatment for estimates. */
+.qstrip .qtags .qtag:not(.tag-money, .tag-money-est, .tag-warn) {
+  padding: 0; border: 0; background: transparent; font-size: calc(12px * var(--fs, 1)); font-weight: 480;
 }
-@media (max-width: 700px) {
-  .qstrip .qtarget { display: flex; align-items: flex-start; gap: 6px; width: 100%; max-width: 100%; }
-  .qstrip .qtarget-link { flex: 1 1 auto; align-items: flex-start; min-width: 0; }
-  .qstrip .qtarget code { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
-  .qstrip .qcopy { width: 38px; height: 38px; }
+.qstrip .qtags .tag-speed { color: var(--muted); }
+@container (max-width: 920px) {
+  .qstrip li { grid-template-columns: 46px minmax(140px, 27%) minmax(0, 1fr); }
+  .qstrip .qs-score, .qstrip .qs-prog { grid-row: span 2; }
+  .qstrip .qtarget, .qstrip .qtags { grid-column: 3; }
+}
+@container (max-width: 625px) {
+  .qstrip li { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 3px 12px; padding: 13px 15px; }
+  .qstrip .qs-score, .qstrip .qs-prog { grid-row: auto; }
+  .qstrip .qs-prog { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 3px 8px; }
+  .qs-prog .link { white-space: normal; overflow-wrap: anywhere; }
+  .qstrip .qtarget, .qstrip .qtags { grid-column: 1 / -1; }
+  .qstrip .qtarget { width: 100%; }
+  .qstrip .qtarget-link { flex: 1 1 auto; }
+  .qstrip .qtarget-link code.mono { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
+  .qstrip .qtags { row-gap: 5px; }
+}
+@container (max-width: 290px) {
+  .qstrip li { padding-inline: 10px; gap: 6px 9px; }
+  .qstrip .qtarget-link { flex-wrap: wrap; }
+  .qstrip .qtags .qtag { white-space: normal; overflow-wrap: anywhere; }
 }
 @media (max-width: 420px) {
   .board .stat { padding: 12px; }
   .board .stat .v { font-size: calc(21px * var(--fs, 1)); }
-  .qstrip .qs-prog .link { white-space: normal; overflow-wrap: anywhere; }
 }
 
 /* A long URL is one unbreakable token: at phone width it has to wrap inside its

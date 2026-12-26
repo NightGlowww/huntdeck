@@ -70,12 +70,12 @@
 .fc em { flex: none; margin-left: auto; text-align: right; color: var(--muted); font: calc(12px * var(--fs, 1)) var(--mono); font-style: normal; font-variant-numeric: tabular-nums; }
 
 .activef { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-height: 48px; padding: 10px 16px; border-bottom: 1px solid var(--border);
-  background: color-mix(in srgb, var(--surface-2) 55%, var(--surface)); }
+  background: var(--surface); }
 .af { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; min-height: 26px; padding: 3px 10px; border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent); border-radius: 999px; background: var(--accent-weak); color: var(--accent); font-size: calc(12px * var(--fs, 1)); font-weight: 600; line-height: 1.2; overflow-wrap: anywhere;
   transition: box-shadow .14s ease, border-color .14s ease; }
 .af:hover { border-color: var(--accent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 20%, transparent); }
 .activef .grow { flex: 1; }
-.activef .total { margin-right: 2px; color: var(--text); font-size: calc(13.5px * var(--fs, 1)); font-weight: 650; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.activef .total { margin-right: 2px; color: var(--text); font-size: calc(15px * var(--fs, 1)); font-weight: 620; line-height: 1.3; font-variant-numeric: tabular-nums; }
 /* The bar heading every list: its count, what it shows, active filters,
    and on some pages quick sorts at the right. */
 .activef .what { color: var(--muted); font-size: calc(12.5px * var(--fs, 1)); line-height: 1.3; }
@@ -255,6 +255,7 @@
   .facets { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0 20px; padding: 10px 14px 4px; }
   .fhead { grid-column: 1 / -1; margin-bottom: 0; }
   .fhead .fsearch { max-width: 420px; }
+  .ffold[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); background: var(--accent-weak); }
   .facet, .fgroups > .facet:first-child { padding: 6px 0; border-top: 0; }
   .js .ffold { display: inline-flex; }
   :root.js:not([data-filters="open"]) .fgroups { display: none; }
@@ -262,6 +263,13 @@
   :root[data-filters="open"] .ffold .show { display: none; }
   :root[data-filters="open"] .ffold .hide { display: inline; }
   :root[data-filters="open"] .ffold .chev { transform: rotate(-90deg); }
+}
+/* In a horizontal toolbar the include/exclude pair shares the same baseline. */
+@media (min-width: 701px) and (max-width: 1600px) {
+  .fhead { gap: 12px; }
+  .fhead .fsearch:has(.fnot) { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 10px; max-width: 700px; }
+  .fsearch .fnot { margin-top: 0; }
+  .fsearch input[type="search"], .fsearch .fnot input[type="search"], .fhead .ffold { height: 36px; font-size: calc(13px * var(--fs, 1)); }
 }
 /* A group of long labels (weaknesses): one line each, cut short. */
 .facet.long .fl { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -318,7 +326,8 @@
 @media (max-width: 700px) {
   .facets { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 12px; }
   .fhead { flex-wrap: wrap; gap: 8px; }
-  .fhead .fsearch { flex: 1 1 180px; max-width: none; }
+  .fhead .fsearch { flex: 1 1 144px; max-width: none; }
+  .fhead .fsearch:has(.fnot) { flex-basis: 176px; }
   .fsearch input[type="search"], .fsearch .fnot input[type="search"], .fform input { height: 40px; font-size: max(16px, calc(13px * var(--fs, 1))); }
   .ffold { min-height: 44px; padding: 0 12px; }
   .fc { min-height: 38px; padding: 6px 8px; }
@@ -332,13 +341,7 @@
   .open-ext { width: 34px; height: 34px; }
   .plist-table .accept-btn { min-height: 36px; padding: 4px 11px; }
   .plist-table tbody td { padding-block: 0; }
-  .plist-table.cards tbody tr { gap: 8px 10px; padding: 14px; }
   .plist-table.cards .pn .name { max-width: none; overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
-  .plist-table.cards td[data-label] { padding: 4px 8px; border: 1px solid var(--border); border-radius: var(--radius-badge); background: var(--surface-2); font-size: calc(12px * var(--fs, 1)); }
-  .plist-table.cards td[data-label]::before { font-size: calc(11px * var(--fs, 1)); font-weight: 600; }
-  .plist-table.cards td.c-hunt[data-label] { border-color: color-mix(in srgb, var(--accent) 26%, transparent); background: var(--accent-weak); }
-  .plist-table.cards td.c-bounty { padding: 4px 8px; border: 1px solid var(--border); border-radius: var(--radius-badge); background: var(--surface-2); font-size: calc(12px * var(--fs, 1)); }
-  .plist-table.cards td.c-req { padding: 2px 0; }
   .hp-note { padding-inline: 14px; }
 }
 

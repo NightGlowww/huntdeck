@@ -162,9 +162,18 @@
 .account-status > div.stat-ok .status-icon { color: var(--good); opacity: 1; }
 .account-status > div.stat-warn .status-icon { color: var(--warn); opacity: 1; }
 .account-status .status-val { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-width: 0; }
-.account-status b { font-family: var(--mono); font-size: calc(20px * var(--fs, 1)); font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.account-status b { font-family: var(--sans); font-size: calc(22px * var(--fs, 1)); font-weight: 650; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .account-status > div.stat-warn b { color: var(--warn); }
 .account-status .status-hint { line-height: 1.35; }
+.account-status .status-label { font-size: calc(12px * var(--fs, 1)); font-weight: 550; letter-spacing: 0; text-transform: none; }
+.account-status .stat-clear .status-hint { display: none; }
+@media (max-width: 700px) {
+  .account-status { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .account-status > div { padding: 12px; gap: 6px; align-content: start; }
+  .account-status .status-icon { display: none; }
+  .account-status .status-top { align-items: start; }
+  .account-status .status-val { align-self: start; }
+}
 .acct-workbench { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 16px; align-items: start; margin-top: 12px; }
 .acct-rail { position: sticky; top: calc(72px + var(--db-h)); display: grid; gap: 3px; min-width: 0; padding: 8px;
   border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-card); }
@@ -178,8 +187,7 @@
 .acct-nav-item:hover { background: var(--surface-2); color: var(--text); }
 .acct-nav-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .acct-nav-item.on,
-.acct-nav-item[aria-current="true"] { background: var(--accent-weak); border-color: color-mix(in srgb, var(--accent) 28%, var(--border));
-  color: var(--text); font-weight: 600; }
+.acct-nav-item[aria-current="true"] { background: var(--accent-weak); color: var(--accent); font-weight: 600; }
 .acct-nav-label { display: inline-flex; align-items: center; gap: 7px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .acct-nav-label > span,
 .acct-nav-label .pf { min-width: 0; overflow: hidden; text-overflow: ellipsis; }

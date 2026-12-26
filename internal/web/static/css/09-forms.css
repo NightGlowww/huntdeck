@@ -32,6 +32,7 @@ input[type="search"]:focus-visible, input[type="text"]:focus-visible, input[type
 input[aria-invalid="true"]:focus-visible, textarea[aria-invalid="true"]:focus-visible, select[aria-invalid="true"]:focus-visible {
   border-color: var(--bad); box-shadow: 0 0 0 3px var(--bad-weak);
 }
+input::placeholder, textarea::placeholder { color: var(--faint); opacity: 1; }
 input[type="checkbox"] { width: 15px; height: 15px; margin: 0; accent-color: var(--accent); }
 button, .button {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 32px; padding: 0 13px; border: 1px solid transparent;
@@ -176,3 +177,14 @@ pre.code code { padding: 0; background: none; color: var(--text); }
   :root[data-fs="lg"] button.small:not(.link), :root[data-fs="xl"] button.small:not(.link),
   :root[data-fs="lg"] .button.small:not(.link), :root[data-fs="xl"] .button.small:not(.link) { min-height: 32px; height: auto; padding-block: 5px; }
 }
+
+/* A first visit and a failed navigation both need a clear path forward. */
+.board-welcome, .page-error { display: grid; place-items: center; min-height: 60dvh; }
+:is(.board-welcome, .page-error) .empty-state .big-i { width: 68px; height: 68px; padding: 16px; color: var(--accent);
+  background: var(--accent-weak); border-radius: 21px; margin-bottom: 16px; }
+.page-error .empty-state .big-i { color: var(--warn); background: var(--warn-weak); }
+:is(.board-welcome, .page-error) h2 { font-size: calc(24px * var(--fs, 1)); margin-bottom: 20px; }
+.page-error h2 { margin-bottom: 8px; }
+.page-error .empty-state p { margin-bottom: 22px; }
+:is(.board-welcome, .page-error) .button { min-height: 44px; height: auto; padding: 8px 22px; white-space: normal; }
+.page-error .empty-actions .link { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 7px; }

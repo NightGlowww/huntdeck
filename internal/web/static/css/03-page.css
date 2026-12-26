@@ -14,11 +14,11 @@
 /* ---------- stat strip ---------- */
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px; margin-bottom: 16px;
   border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--border); box-shadow: var(--shadow-card); overflow: hidden; }
-.stat { display: grid; grid-template-rows: auto 1fr auto; align-content: start; gap: 3px; padding: 14px 18px 15px;
+.stat { display: grid; grid-template-rows: auto 1fr auto; align-content: start; gap: 5px; padding: 17px 20px;
   border-left: 0; margin-left: 0; background: var(--surface); transition: background-color .15s ease; }
 a.stat:hover { background: var(--surface-2); color: inherit; }
-.stat .l { color: var(--muted); font-size: calc(11px * var(--fs, 1)); font-weight: 650; letter-spacing: .06em; text-transform: uppercase; }
-.stat .v { font: 700 calc(25px * var(--fs, 1))/1.18 var(--mono); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.stat .l { color: var(--muted); font-size: calc(12.5px * var(--fs, 1)); font-weight: 550; }
+.stat .v { font: 650 calc(28px * var(--fs, 1))/1.18 var(--sans); letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
 .stat .h { color: var(--muted); font-size: calc(12px * var(--fs, 1)); }
 .stat.hot .v { color: var(--accent); }
 .stat .v.zero { color: var(--faint); }
@@ -31,10 +31,10 @@ a.stat:hover { background: var(--surface-2); color: inherit; }
    group reads as one block; the groups themselves are further apart (see .board
    and .content). One gap everywhere made every page a stack of equals. */
 .panel + .panel, .stack > * + * { margin-top: 12px; }
-.panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; min-height: 48px; padding: 10px 18px;
+.panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; min-height: 52px; padding: 12px 18px;
   border-bottom: 1px solid var(--border); }
 .panel-head h2.nocaps, .kpi .l.nocaps { text-transform: none; letter-spacing: 0; }
-.panel-head h2 { display: flex; align-items: center; gap: 8px; color: var(--text-2); font-size: calc(11.5px * var(--fs, 1)); font-weight: 650; letter-spacing: .07em; text-transform: uppercase; }
+.panel-head h2 { display: flex; align-items: center; gap: 8px; color: var(--text); font-size: calc(15px * var(--fs, 1)); font-weight: 620; letter-spacing: -.012em; }
 .panel-head .aside { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; color: var(--muted); font-size: calc(12px * var(--fs, 1)); }
 .panel-head .aside a { color: var(--accent); }
 .panel-head .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
@@ -51,6 +51,11 @@ a.stat:hover { background: var(--surface-2); color: inherit; }
 .rsubnav + .ptabs { margin-top: 4px; }
 /* The body's left edge matches the head's, so a panel has one inner gutter. */
 .panel-body { padding: 16px 18px; }
+/* Keep filled headings inside the outline without clipping menus or sticky children. */
+.panel > :is(.panel-head, .rdist, .activef):first-child,
+.panel > .bx-body:first-child, .bx-body > .panel-head:first-child {
+  border-start-start-radius: inherit; border-start-end-radius: inherit;
+}
 .panel > :last-child { border-bottom-left-radius: inherit; border-bottom-right-radius: inherit; }
 details.panel > summary { list-style: none; cursor: pointer; transition: background-color .14s ease; }
 details.panel > summary:hover { background: color-mix(in srgb, var(--text) 2.5%, transparent); }

@@ -16,7 +16,6 @@
 .savebar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; padding: 12px 18px;
   border-top: 1px solid var(--border); background: var(--surface-2); }
 #theme { grid-column: 1 / -1; }
-#theme .palettes { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
 /* Platforms: each platform is one cohesive card/row with its toggle, sign-in
    health, compact quick/full schedule, poll buttons, and a recessed strip for
    reports & browser sync underneath. */

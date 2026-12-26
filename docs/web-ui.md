@@ -2,7 +2,7 @@
 
 | Page | Path | What it is for |
 |---|---|---|
-| Hunt board | `/` | today at a glance: the head of the hunt queue, what changed, invites |
+| Hunt board | `/` | program totals, paying share, the queue, recent changes and invites |
 | Hunt queue | `/queue` | targets ranked by "can I start today, what is it worth"; the full section is below |
 | Programs | `/programs` | every program, filterable by platform, status and bounty |
 | Targets | `/targets` | every in-scope asset, one row per wildcard, domain, URL or CIDR |
@@ -283,6 +283,16 @@ buttons work the same as with a mouse.
 Copying says so on the button ("Copied" / "已复制"), and a download (CSV,
 Atom feed, targets as text) shows a short "Download started" line at the
 bottom of the screen; both are announced to screen readers (role="status").
+The default hunt board starts with totals, followed by the queue when it has
+rows. **Paying share** counts open programs that offer bounties divided by
+all open programs. Paused and closed programs do not enter either count.
+The ring disappears when no programs are open.
+
+On screens wider than 1300 px, **Customize** lets you move, resize or hide
+the queue just like the other panels. Older saved layouts keep their
+existing panel order, sizes and hidden panels. A queue read error stays
+visible even if you have hidden the queue.
+
 The layout editor on the hunt board announces entering and leaving, confirms
 resetting the layout, and keeps the keyboard on the box handles: the arrow
 keys move a box, Shift with the arrow keys resizes it, Esc leaves the editor.

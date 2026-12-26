@@ -1,14 +1,14 @@
 {{define "content"}}
-<section class="panel">
+<section class="page-error">
   <div class="empty-state">
     <svg class="i big-i" aria-hidden="true"><use href="#i-alert"/></svg>
     <h2>{{T .Title}}</h2>
     <p>{{T .Data}}</p>
+    <a class="button" href="/">{{T "Back to the hunt board"}}</a>
     <div class="empty-actions">
-      <a class="button" href="/">{{T "Back to the hunt board"}}</a>
-      <a class="button secondary" href="/programs">{{T "Programs"}}</a>
-      <a class="button secondary" href="/queue">{{T "Hunt queue"}}</a>
-      <a class="button secondary" href="/settings">{{T "Settings"}}</a>
+      <a class="link" href="/programs">{{T "Programs"}}</a>
+      <a class="link" href="/queue">{{T "Hunt queue"}}</a>
+      <a class="link" href="/settings">{{T "Settings"}}</a>
     </div>
   </div>
 </section>

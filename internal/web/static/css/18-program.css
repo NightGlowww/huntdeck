@@ -95,9 +95,9 @@
   transition: background-color .16s ease, border-color .18s ease, color .16s ease; }
 .ptabs a:hover { color: var(--text); background: color-mix(in srgb, var(--surface-2) 70%, transparent); }
 .ptabs a:focus-visible { outline-offset: -2px; }
-.ptabs a.on { border-bottom-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); color: var(--accent); }
+.ptabs a.on { border-bottom-color: var(--accent); color: var(--accent); }
 .ptabs .count { min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--surface-3); color: var(--muted); font: 600 calc(11px * var(--fs, 1))/18px var(--mono); font-variant-numeric: tabular-nums; text-align: center; }
-.ptabs a.on .count { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
+.ptabs a.on .count { background: var(--accent-weak); color: var(--accent); }
 /* Phones: horizontally swipeable tab strip with comfortable touch targets and sticky edge fades. */
 @media (max-width: 700px) {
   .ptabs { gap: 4px; flex-wrap: nowrap; overflow-x: auto; scroll-padding-inline: 24px; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }

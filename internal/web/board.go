@@ -55,7 +55,7 @@ type dashboardData struct {
 	// Independent too, once there are programs added by hand.
 	FilterPlatforms []string
 
-	// Queue is HuntQueue's top rows: what to hunt today, above the grid.
+	// Queue holds the rows for the dashboard's queue panel.
 	Queue []queueRowView
 	// QueueErr says the read failed, so the strip can say that instead of
 	// disappearing as if there were nothing to show.
@@ -77,6 +77,14 @@ type dashboardData struct {
 // totals sums the platform summaries for the dashboard's headline numbers.
 type totals struct {
 	Programs, Private, Open, Bounty, InScope, Wildcards, Domains int
+}
+
+// PayingShare has no denominator when every program is paused or closed.
+func (t totals) PayingShare() string {
+	if t.Open == 0 {
+		return ""
+	}
+	return pct(float64(t.Bounty) / float64(t.Open))
 }
 
 // boardFilter is the fresh attack surface's filter, from the query string.
