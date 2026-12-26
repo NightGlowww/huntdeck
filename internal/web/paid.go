@@ -209,7 +209,7 @@ func (s *server) paid(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	s.render(w, r, http.StatusOK, "paid", pageData{Title: "Paid reports", Nav: "paid", Data: paidData{
+	s.render(w, r, http.StatusOK, "paid", pageData{Title: "Bounty payouts", Nav: "paid", Data: paidData{
 		Filter: f, Rows: rows, Pager: newPager(r, paidPerPage, total), Facets: facets, Platforms: s.platformNames(), query: q,
 	}})
 }

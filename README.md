@@ -22,6 +22,10 @@ copy adds yours.
 - **A board you can arrange.** Start with open programs, the share that pay
   bounties and recent changes. On a wide screen, use **Customize** to move,
   resize or hide panels, including the queue. Your browser remembers the layout.
+- **Platform activity and personal reports.** Disclosed reports and bounty
+  payouts have separate lists. A payout can be public while the report remains
+  private. Your own reports, analytics, standing and project inbox live under
+  **My work**.
 - **See new scope first.** Quick polls every 15 to 30 minutes catch new programs,
   invites and scope; the hunt board ranks the fresh attack surface of the
   last 7, 14 or 30 days by how promising it is.

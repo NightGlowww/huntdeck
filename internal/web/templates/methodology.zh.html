@@ -3,7 +3,7 @@
   <div class="mhero-top">
     <div>
       <span class="mhero-kicker">指标口径、估算与评分模型</span>
-      <p class="mhero-lead">这些数字是怎么算出来的：每个数字的来源、各平台的差异、哪些是估算，以及狩猎评分与狩猎队列如何评估项目和目标。</p>
+      <p class="mhero-lead">这些数字是怎么算出来的：每个数字的来源、各平台的差异、哪些是估算，以及狩猎评分与优先队列如何评估项目和目标。</p>
     </div>
   </div>
   <div class="mtrust-grid">
@@ -27,7 +27,7 @@
   <nav class="mjump" aria-label="本页小节">
     <a class="core" href="#glance">一览</a>
     <a class="core" href="#huntscore">狩猎评分</a>
-    <a class="core" href="#huntqueue">狩猎队列</a>
+    <a class="core" href="#huntqueue">优先队列</a>
     <span class="mjump-sep" aria-hidden="true"></span>
     <a href="#sources">公开、统计与估算</a>
     <a href="#total-paid">累计支付</a>
@@ -202,12 +202,12 @@
 
 <section class="panel msection" id="huntqueue">
   <div class="panel-head">
-    <h2>狩猎队列</h2>
-    <span class="aside">目标级优先级 · 狩猎面板前 5 条，<code>/queue</code> 展示 50 条 · 每 30 分钟重建</span>
+    <h2>优先队列</h2>
+    <span class="aside">目标级优先级 · 总览前 5 条，<code>/queue</code> 展示 50 条 · 每 30 分钟重建</span>
   </div>
   <div class="panel-body mqueue-wrap">
     <div class="mq-arch">
-      <svg class="mq-svg" viewBox="0 0 920 148" role="img" aria-label="狩猎队列三阶段架构：候选目标 → 硬性准入闸门 → 八因子乘法评分 → 今日 Top 50 队列">
+      <svg class="mq-svg" viewBox="0 0 920 148" role="img" aria-label="优先队列三阶段架构：候选目标 → 硬性准入闸门 → 八因子乘法评分 → 今日 Top 50 队列">
         <defs>
           <marker id="mq-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
             <path d="M 1 2 L 8 5 L 1 8 z" fill="currentColor"/>
@@ -421,7 +421,7 @@
         <li><b>YesWeHack</b>：项目的致谢（Thanks）列表列出每位猎人与其中有效报告数，加总即该项目全部时间的有效报告。HuntDeck 每天保存该累计值并统计增量。首次保存之前的月份为估算（≈）：项目当月收到的报告数（YesWeHack 自带的自然月计数）× 其有效占比（有效报告 ÷ 收到的全部报告）。隐藏致谢列表的项目不计入，Dojo（练习挑战）不计入。</li>
       </ul>
       <p>与之并列的是<b>每月赏金</b>：HackerOne 用 Hacktivity 显示的金额（隐藏金额的项目按平均赏金计，≈），Bugcrowd 用 CrowdStream 显示的金额，Intigriti 用项目实际支付：首次保存之后为公开累计支付的增量，之前（≈）为当月估算的已接受报告数乘以每份被接受报告的收入。各币种分开显示，取最常见支付币种，其余列在旁边。只计入当前仍在付赏金的项目（与 90 天支出一致）：已停止付费的项目其报告仍计入有效数，但赏金不计入。</p>
-      <p><b>哪些项目计入。</b>按月数字（有效报告、赏金、新增范围资产、新增范围的项目、上线、披露）计入当前列出的所有项目，包括暂停与关闭的：它们描述的是平台活跃度，今天暂停的项目上个月同样有报告。「开放项目」「付费项目」按各月月末的状态计；范围内资产与通配符按各月月末开放项目的状态计。范围内通配符按 Targets 页与狩猎面板的口径去重（每项目每个值一次，不论以何种范围条目列出）。90 天数字（收到报告、已付）等于 Programs 列表里开放项目的数字之和，两者一致；它们的日线在两天都有保存的项目之间逐日衔接，并折算到该总数。被忽略的项目在 Stats 页仍然计入（这里描述平台，而不是你的清单；狩猎面板与 Targets 页会排除它们）。</p>
+      <p><b>哪些项目计入。</b>按月数字（有效报告、赏金、新增范围资产、新增范围的项目、上线、披露）计入当前列出的所有项目，包括暂停与关闭的：它们描述的是平台活跃度，今天暂停的项目上个月同样有报告。「开放项目」「付费项目」按各月月末的状态计；范围内资产与通配符按各月月末开放项目的状态计。范围内通配符按 Targets 页与总览的口径去重（每项目每个值一次，不论以何种范围条目列出）。90 天数字（收到报告、已付）等于 Programs 列表里开放项目的数字之和，两者一致；它们的日线在两天都有保存的项目之间逐日衔接，并折算到该总数。被忽略的项目在 Stats 页仍然计入（这里描述平台，而不是你的清单；总览与 Targets 页会排除它们）。</p>
       <p>平台自己的页面按「90 天支出」或「赏金」排序时，先列以主币种（该页折线所用币种）付款的项目，再列其他币种，各自内部排序，因为欧元与美元无法直接比较。</p>
       <p>折线从 HuntDeck 拥有的第一个月或第一天开始。只有几周历史或是估算的数字，在覆盖半年之前不计入「全部平台」行。标题旁的「全部 / 公开 / 私有」把每个数字限定到对应项目（私有指你受邀的项目）；项目按其当前状态归类，因此后来转为私有的项目在所有月份都算私有。</p>
     </div>

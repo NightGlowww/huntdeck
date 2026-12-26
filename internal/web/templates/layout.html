@@ -136,29 +136,30 @@
 <div class="shell">
   <aside class="sidebar">
     <a class="brand" href="/" aria-label="HuntDeck"><span class="logo"><svg class="i" aria-hidden="true"><use href="#i-logo"/></svg></span><span class="word" aria-hidden="true">Hunt<b>Deck</b></span></a>
-    <button type="button" class="nav-toggle" data-nav-toggle aria-expanded="false" aria-controls="sidebar-panel" hidden><svg class="i" aria-hidden="true"><use href="#i-menu"/></svg><span>{{T "Menu"}}</span><span class="nav-close-icon" aria-hidden="true"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg></span></button>
-    <button type="button" class="nav-backdrop" data-nav-close tabindex="-1" aria-label="{{T "Close menu"}}" hidden></button>
+    <button type="button" class="nav-toggle" data-nav-toggle aria-label="{{T "Open navigation menu"}}" aria-expanded="false" aria-controls="sidebar-panel" hidden><svg class="i" aria-hidden="true"><use href="#i-menu"/></svg><span>{{T "Menu"}}</span><span class="nav-close-icon" aria-hidden="true"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg></span></button>
+    <button type="button" class="nav-backdrop" data-nav-close tabindex="-1" aria-label="{{T "Close navigation menu"}}" hidden></button>
     <div class="sidebar-panel" id="sidebar-panel">
     <nav class="nav" id="main-nav" aria-label="{{T "Main"}}">
-      <div class="group">{{T "Hunt"}}</div>
       <a href="/"{{if eq .Nav "dashboard"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-grid"/></svg><span class="label">{{T "Hunt board"}}</span></a>
+      <div class="group" role="heading" aria-level="2">{{T "Programs & assets"}}</div>
       <a href="/queue"{{if eq .Nav "queue"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-compass"/></svg><span class="label">{{T "Hunt queue"}}</span></a>
       <a href="/programs"{{if eq .Nav "programs"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-list"/></svg><span class="label">{{T "Programs"}}</span></a>
       <a href="/targets"{{if eq .Nav "targets"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-target"/></svg><span class="label">{{T "Targets"}}</span></a>
       <a href="/invites"{{if eq .Nav "invites"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-mail"/></svg><span class="label">{{T "Invites"}}</span></a>
-      <div class="group">{{T "Intelligence"}}</div>
-      <a href="/changes"{{if eq .Nav "changes"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-activity"/></svg><span class="label">{{T "Changes"}}</span></a>
-      <a href="/disclosed"{{if eq .Nav "disclosed"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-archive"/></svg><span class="label">{{T "Disclosed"}}</span></a>
-      <a class="sub" href="/paid"{{if eq .Nav "paid"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-coin"/></svg><span class="label">{{T "Paid"}}</span></a>
+      <div class="group" role="heading" aria-level="2">{{T "Platform activity"}}</div>
+      <a href="/changes"{{if eq .Nav "changes"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-activity"/></svg><span class="label">{{T "Program changes"}}</span></a>
+      <a href="/disclosed"{{if eq .Nav "disclosed"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-archive"/></svg><span class="label">{{T "Disclosed reports"}}</span></a>
+      <a href="/paid"{{if eq .Nav "paid"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-coin"/></svg><span class="label">{{T "Bounty payouts"}}</span></a>
       <a href="/stats"{{if eq .Nav "stats"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-chart"/></svg><span class="label">{{T "Stats"}}</span></a>
-      <div class="group">{{T "Workspace"}}</div>
+      <div class="group" role="heading" aria-level="2">{{T "My work"}}</div>
       <a href="/reports"{{if or (eq .Nav "reports") (eq .Nav "analytics")}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-flag"/></svg><span class="label">{{T "Reports"}}</span></a>
       <a href="/standing"{{if eq .Nav "standing"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-gauge"/></svg><span class="label">{{T "Standing"}}</span></a>
-      <a href="/email"{{if or (eq .Nav "email") (eq .Nav "emailstats")}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-inbox"/></svg><span class="label">{{T "Email"}}</span></a>
+      <a href="/email"{{if or (eq .Nav "email") (eq .Nav "emailstats")}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-inbox"/></svg><span class="label">{{T "Project inbox"}}</span></a>
+      <div class="group" role="heading" aria-level="2">{{T "Administration"}}</div>
       {{- $sysOpen := or (eq .Nav "system") (eq .Nav "settings") (eq .Nav "notifications") (eq .Nav "methodology") (eq .Nav "logs")}}
       <div class="nav-group-head">
         <a class="nav-group-link" href="/system"{{if eq .Nav "system"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-cog"/></svg><span class="group-label">{{T "System"}}</span></a>
-        <button type="button" class="nav-group-toggle" data-nav-toggle-section="system" aria-expanded="{{if $sysOpen}}true{{else}}false{{end}}" aria-controls="nav-sec-system" aria-label="{{T "Toggle section"}}"><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button>
+        <button type="button" class="nav-group-toggle" data-nav-toggle-section="system" aria-expanded="{{if $sysOpen}}true{{else}}false{{end}}" aria-controls="nav-sec-system" aria-label="{{T "Toggle System menu"}}"><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button>
       </div>
       <div class="nav-section" id="nav-sec-system" data-nav-section="system"{{if not $sysOpen}} hidden{{end}}>
         <a href="/settings"{{if eq .Nav "settings"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg><span class="label">{{T "Settings"}}</span></a>
@@ -171,14 +172,14 @@
       {{- $intOpen := or (eq .Nav "integrations") (eq .Nav "api") (eq .Nav "mcp") (eq .Nav "pojia") (eq .Nav "scan") (eq .Nav "llm") (eq .Nav "onepassword")}}
       <div class="nav-group-head">
         <a class="nav-group-link" href="/integrations"{{if eq .Nav "integrations"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-layers"/></svg><span class="group-label">{{T "Integrations"}}</span></a>
-        <button type="button" class="nav-group-toggle" data-nav-toggle-section="integrations" aria-expanded="{{if $intOpen}}true{{else}}false{{end}}" aria-controls="nav-sec-integrations" aria-label="{{T "Toggle section"}}"><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button>
+        <button type="button" class="nav-group-toggle" data-nav-toggle-section="integrations" aria-expanded="{{if $intOpen}}true{{else}}false{{end}}" aria-controls="nav-sec-integrations" aria-label="{{T "Toggle Integrations menu"}}"><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button>
       </div>
       <div class="nav-section" id="nav-sec-integrations" data-nav-section="integrations"{{if not $intOpen}} hidden{{end}}>
         <a href="/api"{{if eq .Nav "api"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-code"/></svg><span class="label">{{T "API"}}</span></a>
         <a href="/mcp"{{if eq .Nav "mcp"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-plug"/></svg><span class="label">{{T "MCP"}}</span></a>
         <a href="/pojia"{{if eq .Nav "pojia"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg><span class="label">{{T "POJIA"}}</span></a>
-        <a href="/scan"{{if eq .Nav "scan"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-radar"/></svg><span class="label">{{T "Scan"}}</span></a>
-        <a href="/llm"{{if eq .Nav "llm"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg><span class="label">{{T "LLM"}}</span></a>
+        <a href="/scan"{{if eq .Nav "scan"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-radar"/></svg><span class="label">{{T "Scan handoff"}}</span></a>
+        <a href="/llm"{{if eq .Nav "llm"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg><span class="label">{{T "AI policy extraction"}}</span></a>
         {{- if not readOnly}}
         <a href="/1password"{{if eq .Nav "onepassword"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-key"/></svg><span class="label">{{T "1Password"}}</span></a>
         {{- end}}
@@ -235,11 +236,11 @@
   </main>
 </div>
 <nav class="mob-dock" aria-label="{{T "Mobile navigation"}}">
-  <a href="/"{{if eq .Nav "dashboard"}} aria-current="page"{{end}}><span class="mob-dock-ico"><svg class="i" aria-hidden="true"><use href="#i-grid"/></svg></span><span class="mob-dock-lbl">{{T "Hunt board"}}</span></a>
-  <a href="/queue"{{if eq .Nav "queue"}} aria-current="page"{{end}}><span class="mob-dock-ico"><svg class="i" aria-hidden="true"><use href="#i-compass"/></svg></span><span class="mob-dock-lbl">{{T "Hunt queue"}}</span></a>
+  <a href="/"{{if eq .Nav "dashboard"}} aria-current="page"{{end}}><span class="mob-dock-ico"><svg class="i" aria-hidden="true"><use href="#i-grid"/></svg></span><span class="mob-dock-lbl">{{T "Dashboard"}}</span></a>
+  <a href="/queue"{{if eq .Nav "queue"}} aria-current="page"{{end}}><span class="mob-dock-ico"><svg class="i" aria-hidden="true"><use href="#i-compass"/></svg></span><span class="mob-dock-lbl">{{T "Queue"}}</span></a>
   <a href="/programs"{{if eq .Nav "programs"}} aria-current="page"{{end}}><span class="mob-dock-ico"><svg class="i" aria-hidden="true"><use href="#i-list"/></svg></span><span class="mob-dock-lbl">{{T "Programs"}}</span></a>
   <a href="/reports"{{if or (eq .Nav "reports") (eq .Nav "analytics")}} aria-current="page"{{end}}><span class="mob-dock-ico"><svg class="i" aria-hidden="true"><use href="#i-flag"/></svg></span><span class="mob-dock-lbl">{{T "Reports"}}</span></a>
-  <button type="button" class="mob-dock-more{{if and (ne .Nav "dashboard") (ne .Nav "queue") (ne .Nav "programs") (ne .Nav "reports") (ne .Nav "analytics")}} has-active{{end}}" data-nav-toggle-dock aria-controls="sidebar-panel" aria-expanded="false"><span class="mob-dock-ico"><svg class="i" aria-hidden="true"><use href="#i-menu"/></svg></span><span class="mob-dock-lbl">{{T "Menu"}}</span></button>
+  <button type="button" class="mob-dock-more{{if and (ne .Nav "dashboard") (ne .Nav "queue") (ne .Nav "programs") (ne .Nav "reports") (ne .Nav "analytics")}} has-active{{end}}" data-nav-toggle-dock aria-label="{{T "Open navigation menu"}}" aria-controls="sidebar-panel" aria-expanded="false"><span class="mob-dock-ico"><svg class="i" aria-hidden="true"><use href="#i-menu"/></svg></span><span class="mob-dock-lbl">{{T "Menu"}}</span></button>
 </nav>
 </body>
 </html>

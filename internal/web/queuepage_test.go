@@ -528,7 +528,7 @@ func TestQueueAndDashboardRenderTagsAndEvidence(t *testing.T) {
 		t.Fatalf("GET / (zh): %d", res.StatusCode)
 	}
 	for _, want := range []string{
-		`打开完整队列`,
+		`查看完整队列`,
 		`class="qtags"`,
 		`class="qtag `,
 	} {

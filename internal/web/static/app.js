@@ -501,6 +501,7 @@ mount((_root, signal) => {
   const btn = document.querySelector("[data-nav-toggle]");
   if (!btn) return;
   const dockBtn = document.querySelector("[data-nav-toggle-dock]");
+  const menuLabel = btn.getAttribute("aria-label");
   const bar = btn.closest(".sidebar");
   const panel = bar.querySelector(".sidebar-panel");
   const backdrop = bar.querySelector("[data-nav-close]");
@@ -522,8 +523,8 @@ mount((_root, signal) => {
     bar.removeAttribute("aria-modal");
     bar.removeAttribute("aria-label");
     syncExpanded(false);
-    btn.removeAttribute("aria-label");
-    if (dockBtn) dockBtn.removeAttribute("aria-label");
+    btn.setAttribute("aria-label", menuLabel);
+    if (dockBtn) dockBtn.setAttribute("aria-label", menuLabel);
     backdrop.hidden = true;
     blocked.forEach((el) => { el.inert = false; });
     blocked = [];
@@ -1517,6 +1518,17 @@ mount((root) => {
   });
 })();
 
+// A nested destination can sit below the fold when the rail is short.
+// Scroll only the navigation, leaving the content and its anchor untouched.
+function revealNavItem(item) {
+  const nav = document.getElementById("main-nav");
+  if (!nav || !item || !item.offsetHeight || nav.scrollHeight <= nav.clientHeight) return;
+  const bounds = nav.getBoundingClientRect();
+  const row = item.getBoundingClientRect();
+  if (row.bottom > bounds.bottom) nav.scrollTop += row.bottom - bounds.bottom + 8;
+  else if (row.top < bounds.top) nav.scrollTop -= bounds.top - row.top + 8;
+}
+
 // Collapsible sidebar sections (System, Integrations): server renders active
 // section open and others collapsed; manual toggles persist in localStorage.
 (() => {
@@ -1552,8 +1564,16 @@ mount((root) => {
       const next = sec.hidden;
       sync(next);
       write(name, next ? "open" : "closed");
+      if (next) revealNavItem(sec.lastElementChild);
     });
   }
+  const revealCurrent = () => {
+    const current = document.querySelector('#main-nav [aria-current="page"]');
+    const section = current?.closest(".nav-group-head")?.nextElementSibling;
+    revealNavItem(section?.matches(".nav-section:not([hidden])") ? section.lastElementChild : current);
+  };
+  mount(revealCurrent);
+  window.addEventListener("resize", revealCurrent);
 })();
 
 // Both normal polls and explicit sign-ins use the same server-rendered

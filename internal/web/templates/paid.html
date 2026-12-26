@@ -5,8 +5,9 @@
 <section class="panel ptable">
   <div class="activef">
     <span class="total" role="status" aria-live="polite">{{num .Pager.Total}} {{plural .Pager.Total "report" "reports"}}</span>
-    <span class="what">{{T "paid"}}{{with .Sum}} <span title="{{$.Data.SumFull}}{{if $.Data.Hidden}}{{if eq $.Data.Hidden 1}}{{TF ", and %s bounty whose amount isn't shown" (num $.Data.Hidden)}}{{else}}{{TF ", and %s bounties whose amount isn't shown" (num $.Data.Hidden)}}{{end}}{{end}}">{{.}}</span> {{T "in all"}}{{end}}
-      {{- if not .Filter.Platform}} {{T "on HackerOne and Bugcrowd"}}{{end}}{{if not .Filter.DisclosedOnly}}{{T ", disclosed or not"}}{{end}}</span>
+    <span class="what">{{with .Sum}}{{T "Known total"}} <span title="{{$.Data.SumFull}}{{if $.Data.Hidden}}{{if eq $.Data.Hidden 1}}{{TF ", and %s bounty whose amount isn't shown" (num $.Data.Hidden)}}{{else}}{{TF ", and %s bounties whose amount isn't shown" (num $.Data.Hidden)}}{{end}}{{end}}">{{.}}</span>{{end}}
+      {{- if not .Filter.Platform}}{{if .Sum}} · {{end}}HackerOne / Bugcrowd{{end}}
+      {{- if not .Filter.DisclosedOnly}}{{if or .Sum (not .Filter.Platform)}} · {{end}}{{T "Includes undisclosed reports"}}{{end}}</span>
     {{template "pills" .}}
     <span class="quick">
       <a class="qv{{if eq .Filter.Sort "new"}} on{{end}}" href="{{.SortURL "new"}}"{{if eq .Filter.Sort "new"}} aria-current="true"{{end}}>{{T "Newest"}}</a>
@@ -23,7 +24,7 @@
       <th class="c-sev" title="{{T "Bugcrowd's priorities as severities: P1 critical, P2 high, P3 medium, P4 low, P5 none"}}">{{T "Severity"}}</th>
       <th class="c-bounty num"{{if eq .Filter.Sort "bounty"}} aria-sort="descending"{{end}}><a class="sort{{if eq .Filter.Sort "bounty"}} on{{end}}" href="{{.SortURL "bounty"}}">{{T "Bounty"}}</a></th>
       <th class="c-took num"{{if eq .Filter.Sort "took"}} aria-sort="descending"{{end}}><a class="sort{{if eq .Filter.Sort "took"}} on{{end}}" href="{{.SortURL "took"}}" title="{{T "Days from submission to the date under Paid. ≤ marks an undisclosed HackerOne report dated by its resolution: it was paid on or before, so it took at most that. Longest first lists known payment dates, then the ≤ ones"}}">{{T "Took"}}</a></th>
-      <th class="c-date"{{if eq .Filter.Sort "new"}} aria-sort="descending"{{end}}><a class="sort{{if eq .Filter.Sort "new"}} on{{end}}" href="{{.SortURL "new"}}" title="{{T "A disclosed HackerOne report: its first bounty awarded, from its timeline. Undisclosed: its latest bounty awarded, or its resolution, which it was paid on or before. Bugcrowd: accepted"}}">{{T "Paid"}}</a></th>
+      <th class="c-date"{{if eq .Filter.Sort "new"}} aria-sort="descending"{{end}}><a class="sort{{if eq .Filter.Sort "new"}} on{{end}}" href="{{.SortURL "new"}}" title="{{T "A disclosed HackerOne report: its first bounty awarded, from its timeline. Undisclosed: its latest bounty awarded, or its resolution, which it was paid on or before. Bugcrowd: accepted"}}">{{T "Payout date"}}</a></th>
     </tr></thead>
     <tbody>
     {{range .Rows}}{{$r := .}}
@@ -33,7 +34,7 @@
         <td class="c-sev" data-label="{{T "Severity"}}">{{with .SevKey}}<span class="sev {{.}}"{{if not $r.Severity}} title="{{TF "Bugcrowd P%d" $r.Priority}}"{{end}}>{{T .}}</span>{{else}}<span class="zero">—</span>{{end}}</td>
         <td class="c-bounty num nowrap" data-label="{{T "Bounty"}}">{{with amount .Bounty .Currency}}<span title="{{amountFull $r.Bounty $r.Currency}}">{{.}}</span>{{else}}<span class="zero" title="{{T "Bounty paid; the program doesn't show how much"}}">—</span>{{end}}</td>
         <td class="c-took num" data-label="{{T "Took"}}">{{if ge .Days 0}}{{if .ByResolution}}<span title="{{T "At most: dated by its resolution, and it was paid on or before"}}">{{TF "≤ %sd" (num .Days)}}</span>{{else}}{{TF "%sd" (num .Days)}}{{end}}{{else if .ByDisclosure}}<span class="zero" title="{{T "Not known: the platform shows when it was disclosed, not when it was paid"}}">—</span>{{else}}<span class="zero" title="{{T "Submission date not shown"}}">—</span>{{end}}</td>
-        <td class="c-date nowrap" data-label="{{T "Paid"}}"><span class="when{{if fresh .PaidAt}} fresh{{end}}" title="{{if .ByDisclosure}}{{TF "disclosed %s: when it was paid isn't shown, only that it was" (datetime .PaidAt)}}{{else if .ByResolution}}{{TF "resolved %s: paid on or before" (datetime .PaidAt)}}{{else}}{{TF "paid %s" (datetime .PaidAt)}}{{end}}{{with .SubmittedAt}}&#10;{{TF "submitted %s" (datetime .)}}{{end}}">{{date .PaidAt}}</span></td>
+        <td class="c-date nowrap" data-label="{{T "Payout date"}}"><span class="when{{if fresh .PaidAt}} fresh{{end}}" title="{{if .ByDisclosure}}{{TF "disclosed %s: when it was paid isn't shown, only that it was" (datetime .PaidAt)}}{{else if .ByResolution}}{{TF "resolved %s: paid on or before" (datetime .PaidAt)}}{{else}}{{TF "paid %s" (datetime .PaidAt)}}{{end}}{{with .SubmittedAt}}&#10;{{TF "submitted %s" (datetime .)}}{{end}}">{{date .PaidAt}}</span></td>
       </tr>
     {{end}}
     </tbody>

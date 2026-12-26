@@ -1,6 +1,6 @@
 {{/* Email › HuntMail › Setup (mailsetup.go): HuntMail's address and key,
    and setting it up on Cloudflare or updating it. */}}
-{{define "topbar-title"}}<nav class="trail" aria-label="{{T "Back to"}}"><a href="/email">{{T "Email"}}</a><span class="sep">/</span><span class="here">{{T "HuntMail"}}</span></nav>{{end}}
+{{define "topbar-title"}}<nav class="trail" aria-label="{{T "Back to"}}"><a href="/email">{{T "Project inbox"}}</a><span class="sep">/</span><span class="here">{{T "HuntMail"}}</span></nav>{{end}}
 {{define "content"}}{{with .Data}}
 <h1 class="m-heading">{{T "HuntMail"}}</h1>
 <nav class="seg rsubnav" aria-label="{{T "Email sections"}}"><a href="/email">{{T "Inbox"}}</a><a class="on" aria-current="page" href="/email/stats">{{T "HuntMail"}}</a></nav>
@@ -19,7 +19,7 @@
   <p class="msetup-note">{{TF "HuntMail %s runs at" .Version}} <code>{{.Origin}}</code>{{with .Domains}}{{T ", receiving mail for"}} {{range $i, $d := .}}{{if $i}}, {{end}}<b>{{$d}}</b>{{end}}{{end}}.
     {{if $.Data.Saved}}{{T "Its private address and API key are saved here, encrypted: HuntDeck restarts to use them."}}{{end}}
     {{if not .Healthy}}{{T "It isn't answering yet: a new workers.dev address can take a few minutes."}}{{end}}</p>
-  <p class="msetup-note msetup-done-acts"><a class="button small" href="/email">{{T "Email"}}</a> <a class="button secondary small" href="/email/stats">{{T "Overview"}}</a></p>
+  <p class="msetup-note msetup-done-acts"><a class="button small" href="/email">{{T "Project inbox"}}</a> <a class="button secondary small" href="/email/stats">{{T "Overview"}}</a></p>
   {{end}}{{end}}
 </section>
 {{end}}

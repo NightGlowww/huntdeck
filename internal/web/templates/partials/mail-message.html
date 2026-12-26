@@ -8,7 +8,7 @@
 {{define "mail-message"}}
 <div class="page-head rhead mhead">
   <div>
-    {{if not .Pane}}<div class="crumbs"><a href="/email">{{T "Email"}}</a>{{with .Program}} › <a href="/programs/{{.Platform}}/{{.Handle}}?tab=email">{{.Name}}</a>{{end}}</div>
+    {{if not .Pane}}<div class="crumbs"><a href="/email">{{T "Project inbox"}}</a>{{with .Program}} › <a href="/programs/{{.Platform}}/{{.Handle}}?tab=email">{{.Name}}</a>{{end}}</div>
     <h1>{{or .Subject (T "(no subject)")}}</h1>{{else}}<h2 class="mpane-title">{{or .Subject (T "(no subject)")}}</h2>{{end}}
     <div class="sub title-row">
       <span>{{.Sender}}</span>

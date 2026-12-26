@@ -213,7 +213,7 @@ func (s *server) mailInbox(w http.ResponseWriter, r *http.Request) {
 	}
 	v.From = (v.Page-1)*v.Size + 1
 	v.Here = r.URL.RequestURI()
-	page := pageData{Title: "Email", Nav: "email", Data: &v}
+	page := pageData{Title: "Project inbox", Nav: "email", Data: &v}
 	if s.Mail == nil {
 		s.render(w, r, http.StatusOK, "email", page)
 		return
@@ -407,7 +407,7 @@ func (s *server) mailMessage(w http.ResponseWriter, r *http.Request) {
 	if title == "" {
 		title = "(no subject)"
 	}
-	s.render(w, r, http.StatusOK, "emailmsg", pageData{Title: title, Nav: "email", Crumbs: []crumb{{"Email", "/email"}}, Data: v})
+	s.render(w, r, http.StatusOK, "emailmsg", pageData{Title: title, Nav: "email", Crumbs: []crumb{{"Project inbox", "/email"}}, Data: v})
 }
 
 // mailPane serves one message for the Email page's pane (mailpane.js).

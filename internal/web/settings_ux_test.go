@@ -233,7 +233,7 @@ func TestSettingsUX(t *testing.T) {
 		}
 
 		_, zhWebhook := e.do(c, http.MethodGet, "/settings/notifications/new?kind=webhook", nil, http.Header{"Accept-Language": {"zh-CN,zh;q=0.9"}})
-		if !strings.Contains(zhWebhook, "<title>添加 Webhook 渠道 · 通知 · HuntDeck</title>") {
+		if !strings.Contains(zhWebhook, "<title>添加 Webhook 渠道 · 消息通知 · HuntDeck</title>") {
 			t.Errorf("zh webhook form title not localized cleanly")
 		}
 

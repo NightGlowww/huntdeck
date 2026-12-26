@@ -176,7 +176,7 @@ func TestReportsAndAnalyticsRenderCleanChinese(t *testing.T) {
 		}
 	}
 	_, st := e.do(e.client(), "GET", "/standing", nil, h)
-	for _, want := range []string{"个人中心", "已同步平台", "声望与积分", "账户"} {
+	for _, want := range []string{"平台声望", "已同步平台", "声望与积分", "账户"} {
 		if !strings.Contains(st, want) {
 			t.Errorf("/standing missing %q", want)
 		}
@@ -260,7 +260,7 @@ func TestReportsAndAnalyticsRenderCleanChinese(t *testing.T) {
 		}
 	}
 	_, stPop := e.do(e.client(), "GET", "/standing", nil, h)
-	for _, want := range []string{"个人中心", "已同步平台", "声望与积分", "剩余试投机会", "分诊或解决后重置", "下个配额恢复", "下次重评时间", "90 天 · 最低 5 份"} {
+	for _, want := range []string{"平台声望", "已同步平台", "声望与积分", "剩余试投机会", "分诊或解决后重置", "下个配额恢复", "下次重评时间", "90 天 · 最低 5 份"} {
 		if !strings.Contains(stPop, want) {
 			t.Errorf("/standing populated (zh) missing %q", want)
 		}

@@ -355,7 +355,7 @@ func (s *server) changes(w http.ResponseWriter, r *http.Request) {
 		Since: cp.since, Group: cp.group, Scope: cp.scope, Change: cp.change, Sort: f.Order, Reverse: f.Reverse, Bounty: cp.bounty, Platform: f.Platform, Changes: list, Pager: newPager(r, perPage, total),
 		Platforms: s.listPlatforms(r.Context()), Counts: counts, query: q,
 	}
-	s.render(w, r, http.StatusOK, "changes", pageData{Title: "Changes", Nav: "changes", Feed: d.FeedURL(), FeedTitle: "HuntDeck: changes", Data: d})
+	s.render(w, r, http.StatusOK, "changes", pageData{Title: "Program changes", Nav: "changes", Feed: d.FeedURL(), FeedTitle: "HuntDeck: changes", Data: d})
 }
 
 // ShowingScope reports whether the page keeps only scope changes.

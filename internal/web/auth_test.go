@@ -170,7 +170,7 @@ func TestLanguageByHeaderAndCookie(t *testing.T) {
 	c := e.client()
 	h := http.Header{"Accept-Language": {"zh-CN,zh;q=0.9"}}
 	_, body := e.do(c, "GET", "/programs", nil, h)
-	if !strings.Contains(body, "狩猎面板") || strings.Contains(body, ">Hunt board<") {
+	if !strings.Contains(body, "总览") || strings.Contains(body, ">Hunt board<") {
 		t.Error("a Chinese browser didn't get the Chinese interface")
 	}
 	if !strings.Contains(body, "<html lang=\"zh\"") {
@@ -203,7 +203,7 @@ func TestChineseDashboard(t *testing.T) {
 	if res.StatusCode != http.StatusOK {
 		t.Fatalf("GET / = %d", res.StatusCode)
 	}
-	for _, want := range []string{"狩猎面板", "最新攻击面", "开放项目", "私有邀请", "全部平台", "精选推荐"} {
+	for _, want := range []string{"总览", "最新攻击面", "开放项目", "私有项目邀请", "全部平台", "精选推荐"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("the Chinese dashboard lacks %q", want)
 		}
@@ -214,7 +214,7 @@ func TestChineseDashboard(t *testing.T) {
 		}
 	}
 	// A page title is a message too.
-	if !strings.Contains(body, "<title>狩猎面板 · HuntDeck</title>") {
+	if !strings.Contains(body, "<title>总览 · HuntDeck</title>") {
 		t.Error("page title not translated")
 	}
 }
@@ -330,7 +330,7 @@ func TestChineseDisclosedMatchAPI(t *testing.T) {
 	e := newTestEnv(t)
 	h := http.Header{"Accept-Language": {"zh-CN"}}
 	_, disc := e.do(e.client(), "GET", "/disclosed", nil, h)
-	for _, want := range []string{"已披露报告", "报告", "赞同", "最高赏金"} {
+	for _, want := range []string{"公开报告", "报告", "赞同", "最高赏金"} {
 		if !strings.Contains(disc, want) {
 			t.Errorf("the Chinese Disclosed page lacks %q", want)
 		}
@@ -351,7 +351,7 @@ func TestChineseDisclosedMatchAPI(t *testing.T) {
 func TestChineseMethodologyPage(t *testing.T) {
 	e := newTestEnv(t)
 	_, zh := e.do(e.client(), "GET", "/methodology", nil, http.Header{"Accept-Language": {"zh-CN"}})
-	for _, want := range []string{"一览", "公开、统计与估算", "累计支付", "狩猎评分", "狩猎队列", "API 中：估算与新鲜度"} {
+	for _, want := range []string{"一览", "公开、统计与估算", "累计支付", "狩猎评分", "优先队列", "API 中：估算与新鲜度"} {
 		if !strings.Contains(zh, want) {
 			t.Errorf("the Chinese Methodology page lacks %q", want)
 		}
@@ -421,7 +421,7 @@ func TestChineseChannelForm(t *testing.T) {
 func TestChineseAPIPage(t *testing.T) {
 	e := newTestEnv(t)
 	_, body := e.do(e.client(), "GET", "/api", nil, http.Header{"Accept-Language": {"zh-CN"}})
-	for _, want := range []string{"列出项目", "检查单个主机", "狩猎面板的汇总", "项目列表、单个项目的完整信息"} {
+	for _, want := range []string{"列出项目", "检查单个主机", "总览数据包括项目统计", "项目列表、单个项目的完整信息"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("the Chinese API page lacks %q", want)
 		}

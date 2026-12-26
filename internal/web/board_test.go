@@ -237,12 +237,12 @@ func TestHuntBoard(t *testing.T) {
 	if _, body = e.do(c, http.MethodGet, "/", nil, nil); strings.Contains(body, `<td class="c-target asset" title="*.new.evil.example"><div class="tv-row"><div class="tv">*.new.evil.example</div>`) {
 		t.Error("the board's default bounty-only list shows a target of a program that pays nothing")
 	}
-	if !regexp.MustCompile(`<span class="l">Wildcards</span><span class="v">\d+</span><span class="h" title="Added in the last 7 days, as Targets › Added › Last 7 days counts them"><b class="up">\+1</b> this week</span>`).MatchString(body) ||
+	if !regexp.MustCompile(`<span class="l">Wildcards</span><span class="v">\d+</span><span class="h" title="Added in the last 7 days, as Targets › Added › Last 7 days counts them">Last 7 days <b class="up">\+1</b></span>`).MatchString(body) ||
 		strings.Contains(body, `data-box="week"`) {
 		t.Error("the totals don't count the week's new wildcard")
 	}
 	e.do(c, http.MethodPost, "/programs/fake/evil/ignore", url.Values{"ignored": {"1"}}, nil)
-	if _, body = e.do(c, http.MethodGet, "/?bounty=0", nil, nil); !regexp.MustCompile(`<span class="l">Wildcards</span><span class="v">\d+</span><span class="h" title="Added in the last 7 days, as Targets › Added › Last 7 days counts them"><b class="none">\+0</b>`).MatchString(body) ||
+	if _, body = e.do(c, http.MethodGet, "/?bounty=0", nil, nil); !regexp.MustCompile(`<span class="l">Wildcards</span><span class="v">\d+</span><span class="h" title="Added in the last 7 days, as Targets › Added › Last 7 days counts them">Last 7 days <b class="none">\+0</b>`).MatchString(body) ||
 		strings.Contains(body, "*.new.evil.example") {
 		t.Error("the board still shows an ignored program's changes")
 	}

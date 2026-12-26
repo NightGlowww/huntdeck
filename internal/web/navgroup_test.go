@@ -210,3 +210,71 @@ func TestNoInlineStylesInTemplates(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A payout can be undisclosed. It must remain a peer of the disclosure
+// feed, and the researcher's reports and standing belong in a separate group.
+func TestNavigationBoundaries(t *testing.T) {
+	e := newTestEnv(t)
+	for _, tc := range []struct{ route, current string }{
+		{"/paid", "/paid"},
+		{"/disclosed", "/disclosed"},
+		{"/reports/analytics", "/reports"},
+		{"/standing", "/standing"},
+		{"/settings", "/settings"},
+	} {
+		t.Run(strings.TrimPrefix(tc.route, "/"), func(t *testing.T) {
+			res, body := e.do(e.client(), http.MethodGet, tc.route, nil, http.Header{"Accept-Language": {"zh-CN"}})
+			if res.StatusCode != http.StatusOK {
+				t.Fatalf("GET %s: %d", tc.route, res.StatusCode)
+			}
+			doc, err := html.Parse(strings.NewReader(body))
+			if err != nil {
+				t.Fatal(err)
+			}
+			nav := findNodes(doc, func(n *html.Node) bool { return attrVal(n, "id") == "main-nav" })
+			if len(nav) != 1 {
+				t.Fatalf("found %d main navigation regions", len(nav))
+			}
+			groups := map[string]string{}
+			var section string
+			var current []string
+			walkHTML(nav[0], func(n *html.Node) {
+				if n.Type != html.ElementNode {
+					return
+				}
+				if hasClass(n, "group") {
+					section = strings.TrimSpace(htmlNodeText(n))
+				}
+				if n.Data != "a" {
+					return
+				}
+				path := attrVal(n, "href")
+				groups[path] = section
+				if attrVal(n, "aria-current") == "page" {
+					current = append(current, path)
+				}
+				if path == "/paid" && (hasClass(n, "sub") || n.Parent != nav[0]) {
+					t.Error("the payout feed is nested")
+				}
+			})
+			if len(current) != 1 || current[0] != tc.current {
+				t.Errorf("current links %v, want only %s", current, tc.current)
+			}
+			for _, paths := range [][]string{
+				{"/programs", "/targets", "/invites", "/queue"},
+				{"/paid", "/disclosed", "/stats", "/changes"},
+				{"/reports", "/standing", "/email"},
+				{"/system", "/integrations"},
+			} {
+				for _, path := range paths {
+					if groups[path] == "" || groups[path] != groups[paths[0]] {
+						t.Errorf("%s and %s must share a labelled section", path, paths[0])
+					}
+				}
+			}
+			if groups["/"] != "" || groups["/reports"] == groups["/paid"] || groups["/reports"] == groups["/system"] {
+				t.Errorf("expected an independent overview, distinct platform, personal and administration sections: %v", groups)
+			}
+		})
+	}
+}

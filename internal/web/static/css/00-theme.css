@@ -15,7 +15,7 @@
   --radius-ctrl: 8px;
   --radius-badge: 6px;
   /* Preserve the table's column breakpoints on 1440px and 1920px displays. */
-  --sidebar: clamp(200px, 14.7vw, 212px);
+  --sidebar: max(calc(198px * var(--fs, 1)), clamp(200px, 14.7vw, 212px));
   --gutter: clamp(20px, 1.9vw, 28px);
   --shadow-xs: 0 1px 2px light-dark(rgb(22 30 55 / .045), rgb(0 0 0 / .14));
   --shadow-card: 0 1px 2px light-dark(rgb(22 30 55 / .035), rgb(0 0 0 / .12)),

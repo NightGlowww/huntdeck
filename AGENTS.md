@@ -255,6 +255,13 @@ itself was green for a day of changes.
   provenance by inventing dates or model revisions. Observed report amounts
   are not a complete payout ledger.
 
+### Navigation
+
+Navigation labels are shared across the sidebar, page headings, keyboard
+help and mobile dock. Keep disclosed reports and bounty payouts as peers.
+Report analytics belongs under the user's own Reports. See
+[Navigation](docs/web-ui.md#navigation) and `TestNavigationBoundaries`.
+
 ### Performance
 
 The numbers, the budgets and the history are in

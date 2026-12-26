@@ -67,7 +67,7 @@ func (s *server) renderLLM(w http.ResponseWriter, r *http.Request, status int, p
 		d.Checked = true
 		d.CheckError = llmCheckProblem(v)
 	}
-	s.render(w, r, status, "llm", pageData{Title: "Optional model", Nav: "llm", Data: d, FlashErr: problem})
+	s.render(w, r, status, "llm", pageData{Title: "AI policy extraction", Nav: "llm", Data: d, FlashErr: problem})
 }
 
 // llmTest asks the configured model one question, the same way the ai-check

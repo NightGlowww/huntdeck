@@ -51,12 +51,12 @@ func (s *server) systemPage(w http.ResponseWriter, r *http.Request) {
 	d := workbenchData{
 		Title: "System workbench",
 		Cards: []workbenchCard{
-			{Title: "Polling", Description: "Schedules, sign-in state and runs.", URL: "/settings", Action: "Open polling", Status: pollingStatus, Icon: "refresh"},
-			{Title: "Accounts", Description: "Platform credentials and connections.", URL: "/settings?tab=accounts", Action: "Manage accounts", Status: accountsStatus, Icon: "key"},
-			{Title: "Browser", Description: "Web sessions and login tabs.", URL: "/settings?tab=browser", Action: "Open browser", Status: browserStatus, Icon: "browser"},
+			{Title: "Polling schedule", Description: "Schedules, sign-in state and runs.", URL: "/settings", Action: "Open polling", Status: pollingStatus, Icon: "refresh"},
+			{Title: "Platform accounts", Description: "Platform credentials and connections.", URL: "/settings?tab=accounts", Action: "Manage accounts", Status: accountsStatus, Icon: "key"},
+			{Title: "Login browser", Description: "Web sessions and login tabs.", URL: "/settings?tab=browser", Action: "Open browser", Status: browserStatus, Icon: "browser"},
 			{Title: "Notifications", Description: "Channels, events and deliveries.", URL: "/settings/notifications", Action: "Manage notifications", Status: "Ready", Icon: "bell"},
-			{Title: "Interface", Description: "Time zone, text size and theme.", URL: "/settings?tab=display", Action: "Customize interface", Status: "Ready", Icon: "palette"},
-			{Title: "Scoring", Description: "HuntScore weighting preset.", URL: "/settings?tab=you", Action: "Tune scoring", Status: "Ready", Icon: "gauge"},
+			{Title: "Display settings", Description: "Time zone, text size and theme.", URL: "/settings?tab=display", Action: "Customize interface", Status: "Ready", Icon: "palette"},
+			{Title: "Scoring settings", Description: "HuntScore weighting preset.", URL: "/settings?tab=you", Action: "Tune scoring", Status: "Ready", Icon: "gauge"},
 		},
 	}
 	if !s.ReadOnly && s.Logs != nil {

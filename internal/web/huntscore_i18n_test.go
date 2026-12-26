@@ -92,9 +92,9 @@ func TestChinesePagesHuntScoreNoUntranslated(t *testing.T) {
 		{"/", []string{"狩猎评分"}, []string{"HuntScore", "HuntQueue"}},
 		{"/programs", []string{"狩猎评分"}, []string{"HuntScore"}},
 		{"/programs/fake/acme", []string{"狩猎评分", "新鲜度", "竞争度", "赏金", "响应"}, []string{"HuntScore"}},
-		{"/queue", []string{"狩猎评分", "狩猎队列"}, []string{"HuntScore", "HuntQueue"}},
+		{"/queue", []string{"狩猎评分", "优先队列"}, []string{"HuntScore", "HuntQueue"}},
 		{"/settings?tab=you", []string{"狩猎评分权重", "新鲜度 35% · 竞争度 30% · 赏金 25% · 响应 10%"}, []string{"HuntScore"}},
-		{"/methodology", []string{"狩猎评分", "狩猎队列", "新鲜度", "竞争度", `href="#huntscore"`, `href="#huntqueue"`}, []string{"HuntScore", "HuntQueue"}},
+		{"/methodology", []string{"狩猎评分", "优先队列", "新鲜度", "竞争度", `href="#huntscore"`, `href="#huntqueue"`}, []string{"HuntScore", "HuntQueue"}},
 	}
 
 	for _, tc := range pages {
