@@ -46,7 +46,7 @@ browser through `Accept-Language`).
 
 Messages are keyed by their English source text (gettext-style), so a page
 reads `{{T "Hunt board"}}` and the catalog `internal/i18n/catalog/zh.json`
-maps that exact sentence to `狩猎面板`. A message a catalog doesn't have
+maps that exact sentence to `总览`. A message a catalog doesn't have
 falls back to the English, which is why pages can be translated one at a
 time: a half-translated language still renders correctly. Template sets are
 built once per language at startup (`loadTemplates`), and `render` picks the

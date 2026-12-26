@@ -26,7 +26,7 @@ func TestShippedCatalogs(t *testing.T) {
 	if b.Name("en") != "English" {
 		t.Errorf("en name = %q", b.Name("en"))
 	}
-	if got := b.T("zh", "Hunt board"); got != "狩猎面板" {
+	if got := b.T("zh", "Hunt board"); got != "总览" {
 		t.Errorf("T(zh, Hunt board) = %q", got)
 	}
 	// A message the catalog doesn't have reads as its English source.

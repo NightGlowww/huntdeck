@@ -9,7 +9,7 @@
 // A catalog is one JSON file per language under catalog/, named after the
 // language ("zh.json"), with the language's own name and its messages:
 //
-//	{"name": "中文", "messages": {"Hunt board": "狩猎面板"}}
+//	{"name": "中文", "messages": {"Hunt board": "总览"}}
 package i18n
 
 import (
