@@ -57,7 +57,7 @@
           if (error) input.setAttribute("aria-invalid", "true");
           else input.removeAttribute("aria-invalid");
           hint.classList.toggle("bad", !!error);
-          const message = error || phrase(raw, value);
+          const message = error || phrase(raw, value) + (hint.dataset.defaultNote || "");
           if (hint.textContent !== message) hint.textContent = message;
         }
       };

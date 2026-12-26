@@ -53,14 +53,14 @@
           <div class="sched-ival">
             <label class="sched-ival-label" for="quick-{{$p.Name}}">{{T "Quick interval"}}</label>
             <div class="ival-box"><input type="text" id="quick-{{$p.Name}}" class="interval" data-kind="quick" name="quick_{{$p.Name}}" value="{{interval $p.Quick}}" form="sched" aria-label="{{TF "%s quick poll interval" $p.Name}}" spellcheck="false" autocomplete="off" maxlength="12"
-              aria-describedby="quick-hint-{{$p.Name}}"><span class="ival-hint" id="quick-hint-{{$p.Name}}" aria-live="polite"></span></div>
+              aria-describedby="quick-hint-{{$p.Name}}"><span class="ival-hint" id="quick-hint-{{$p.Name}}" aria-live="polite"{{if $p.Overridden}} data-default-note="{{TF "; default %s" (interval $p.Default.Quick)}}"{{end}}></span></div>
             {{range $.Data.LatestRuns}}{{if and (eq .Platform $p.Name) (eq .Mode "quick")}}<span class="sched-ival-meta" title="{{datetime .StartedAt}} · {{TF "took %s" (runTook .)}}"><span class="sched-dot {{.DisplayStatus}}" aria-hidden="true"></span>{{ago .StartedAt}}</span>{{end}}{{end}}
             {{with $p.NextQuick}}<span class="sched-ival-meta muted next-due">{{if eq . "now"}}{{T "next about now"}}{{else}}{{TF "next about %s" .}}{{end}}</span>{{end}}
           </div>
           <div class="sched-ival">
             <label class="sched-ival-label" for="full-{{$p.Name}}">{{T "Full interval"}}</label>
             <div class="ival-box"><input type="text" id="full-{{$p.Name}}" class="interval" data-kind="full" name="full_{{$p.Name}}" value="{{interval $p.Full}}" form="sched" aria-label="{{TF "%s full poll interval" $p.Name}}" spellcheck="false" autocomplete="off" maxlength="12"
-              aria-describedby="full-hint-{{$p.Name}}"><span class="ival-hint" id="full-hint-{{$p.Name}}" aria-live="polite"></span></div>
+              aria-describedby="full-hint-{{$p.Name}}"><span class="ival-hint" id="full-hint-{{$p.Name}}" aria-live="polite"{{if $p.Overridden}} data-default-note="{{TF "; default %s" (interval $p.Default.Full)}}"{{end}}></span></div>
             {{range $.Data.LatestRuns}}{{if and (eq .Platform $p.Name) (eq .Mode "full")}}<span class="sched-ival-meta" title="{{datetime .StartedAt}} · {{TF "took %s" (runTook .)}}"><span class="sched-dot {{.DisplayStatus}}" aria-hidden="true"></span>{{ago .StartedAt}}</span>{{end}}{{end}}
             {{with $p.NextFull}}<span class="sched-ival-meta muted next-due">{{if eq . "now"}}{{T "next about now"}}{{else}}{{TF "next about %s" .}}{{end}}</span>{{end}}
           </div>
