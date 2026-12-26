@@ -274,8 +274,19 @@ func (s *Syncer) poll(ctx context.Context, log *slog.Logger, p platform.Platform
 		}
 		return listErr, statsErr
 	}
+	// Read personal data before optional bulk statistics can use the rest
+	// of a full poll. Limited and single-program refreshes stay scoped.
+	if rf, due := s.reportsDue(ctx, p, o.Mode); due && o.Limit == 0 && ctx.Err() == nil {
+		s.step(run.ID, "Your reports", 0)
+		statsErr = errors.Join(statsErr, s.syncReports(ctx, log, rf, p.Name()))
+	}
+	if rf, ok := p.(platform.ResearcherStatsFetcher); ok && o.Limit == 0 && ctx.Err() == nil {
+		s.syncResearcherStats(ctx, log, rf, p.Name(), o.Mode)
+	}
 	if sf, ok := p.(platform.StatsFetcher); ok && o.Mode == ModeFull && ctx.Err() == nil && !s.webSyncOn(ctx, p) {
-		run.StatsFetched, run.StatsFailed, statsErr = s.syncStats(ctx, log, sf, p.Name(), run.ID, ids)
+		var err error
+		run.StatsFetched, run.StatsFailed, err = s.syncStats(ctx, log, sf, p.Name(), run.ID, ids)
+		statsErr = errors.Join(statsErr, err)
 	}
 	if sh, ok := p.(platform.ScopeHistorian); ok && o.Mode == ModeFull && o.Limit == 0 && ctx.Err() == nil {
 		s.step(run.ID, "Scope history", 0)
@@ -307,13 +318,6 @@ func (s *Syncer) poll(ctx context.Context, log *slog.Logger, p platform.Platform
 		var err error
 		run.AcceptedNew, err = s.syncAccepted(ctx, log, af, p.Name(), ids, o.Mode == ModeFull)
 		statsErr = errors.Join(statsErr, err)
-	}
-	if rf, due := s.reportsDue(ctx, p, o.Mode); due && o.Limit == 0 && ctx.Err() == nil {
-		s.step(run.ID, "Your reports", 0)
-		statsErr = errors.Join(statsErr, s.syncReports(ctx, log, rf, p.Name()))
-	}
-	if rf, ok := p.(platform.ResearcherStatsFetcher); ok && o.Limit == 0 && ctx.Err() == nil {
-		s.syncResearcherStats(ctx, log, rf, p.Name(), o.Mode)
 	}
 	return listErr, statsErr
 }

@@ -151,7 +151,8 @@ Arguments: `title`, `in_scope`, `impact`, `evidence` (required), `target`,
 ### huntdeck_accounts
 
 Pass `{"platform":"bugcrowd"}` to inspect one platform, or omit the argument
-for all built-in platforms. The answer includes the latest saved standing,
+for all built-in platforms. The answer includes the optional
+website sync schedule, latest saved standing,
 outstanding standing failures and separate report attempt, read and completion
 times. It loads no vault values and never starts a poll. See
 [account and sync health](api.md#account-and-sync-health).

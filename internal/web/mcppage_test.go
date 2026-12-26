@@ -91,8 +91,20 @@ func TestMCPPageListsEveryTool(t *testing.T) {
 			t.Errorf("the page does not carry %s description", tool.Name)
 		}
 	}
-	if len(catalog) != 27 {
-		t.Errorf("catalog has %d tools, want 27", len(catalog))
+	if len(catalog) != 27 || len(byName) != len(catalog) {
+		t.Errorf("catalog has %d entries and %d names, want 27 distinct tools", len(catalog), len(byName))
+	}
+	for _, key := range []string{"huntdeck_accounts", "huntdeck_onepassword_verify", "huntdeck_reports_analytics"} {
+		tool, found := byName[key]
+		scoped := false
+		for _, a := range tool.Arguments {
+			if a.Name == "platform" && a.Type == "string" && !a.Required {
+				scoped = true
+			}
+		}
+		if !found || tool.Write || !scoped {
+			t.Errorf("%s should be a lookup with an optional platform", key)
+		}
 	}
 	if strings.Contains(plain, `id="other"`) {
 		t.Error("one or more MCP tools fell into the uncategorized Other group")

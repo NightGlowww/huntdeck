@@ -33,7 +33,21 @@ func (s *Syncer) syncStats(ctx context.Context, log *slog.Logger, sf platform.St
 	}
 	log.Info("fetching program stats", "programs", len(handles))
 	tf, _ := sf.(platform.ThanksFetcher)
-	fetched, failed, err = s.fetchStats(ctx, sf.FetchProgramStats, tf, runID, handles, ids)
+	// Keep time for the remainder of the poll and its final writes. This
+	// deadline never extends an existing deadline or changes request rates.
+	statsCtx := ctx
+	if deadline, ok := ctx.Deadline(); ok {
+		reserve := min(2*time.Minute, time.Until(deadline)/5)
+		if reserve > 0 {
+			var cancel context.CancelFunc
+			statsCtx, cancel = context.WithDeadline(ctx, deadline.Add(-reserve))
+			defer cancel()
+		}
+	}
+	fetched, failed, err = s.fetchStats(statsCtx, sf.FetchProgramStats, tf, runID, handles, ids)
+	if statsCtx.Err() != nil && ctx.Err() == nil && (err != nil || failed > 0) {
+		err = fmt.Errorf("program stats: time budget reached with %d pending", failed)
+	}
 	if err != nil {
 		log.Warn("program stats incomplete", "err", err, "fetched", fetched, "due", len(handles))
 	}
@@ -225,6 +239,9 @@ func (s *Syncer) fetchStats(ctx context.Context, fetch func(context.Context, []s
 		fetched += len(stats)
 		return nil
 	})
+	if err == nil && covered < len(handles) {
+		err = ctx.Err()
+	}
 	if err != nil {
 		return fetched, len(handles) - covered, fmt.Errorf("program stats: %w", err)
 	}

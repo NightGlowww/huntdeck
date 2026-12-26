@@ -281,6 +281,10 @@ contacting a platform or 1Password. Public demo instances return 404.
 - `polls` shows the latest outcome by mode. `warning` indicates a successful
   primary listing with a secondary error. The same counters are available
   in `/api/v1/status`. Older full and web attempts retain their own timestamps.
+- `web_sync` is null for accounts without a separate website sync. Otherwise
+  it reports the independent switch and interval in seconds. A disabled
+  schedule can retain an old failed attempt in `polls`. Regular polling and
+  personal report sync have separate switches.
 - `reports.stored` includes manual and previously removed reports. `manual`
   and `gone` give those counts separately. `last_read_at` is the scheduler's
   read clock. `last_result` is `ok`, `partial`, `failed` or `unknown`.

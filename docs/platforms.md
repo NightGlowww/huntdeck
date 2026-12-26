@@ -194,6 +194,13 @@ available. A failed renewal does not start a tight retry loop.
 
 ## Personal report coverage
 
+Normal polls read due personal reports and researcher stats before the
+optional bulk statistics pass. The overall full-poll limit stays at 45
+minutes. The statistics pass reserves one fifth of the remaining time,
+capped at two minutes, for the rest of the poll. Completed batches persist.
+A budget warning and the missing count identify unfinished work for the
+next scheduled full poll.
+
 Each adapter has an offline regression case in
 `internal/platform/<platform>/report_pages_test.go`. A complete list can
 still have a detail or payment warning. Only the list determines whether

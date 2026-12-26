@@ -8,6 +8,17 @@ start) stay compatible within a major version.
 
 ## [Unreleased]
 
+## [2.15.1] - 2026-12-27
+
+### Fixed
+
+- **Account sync (SEC-459)** reports the separate website sync switch and
+  interval in the private API and MCP. The catalog check verifies the optional
+  platform selectors and 27 unique tools.
+- Due personal reports and researcher metrics now run before optional bulk
+  statistics. The latter has its own deadline within the existing 45-minute
+  limit. Completed batches stay saved and unfinished work raises a warning.
+
 ## [2.15.0] - 2026-12-27
 
 ### Changed

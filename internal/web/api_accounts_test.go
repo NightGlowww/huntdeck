@@ -14,6 +14,12 @@ import (
 	"github.com/mdpsec/huntdeck/internal/store"
 )
 
+type pausedWebSchedule struct{ Schedule }
+
+func (pausedWebSchedule) Web(string) store.WebSyncSettings {
+	return store.WebSyncSettings{Enabled: false, Interval: 24 * time.Hour}
+}
+
 type accountProbeClient struct {
 	*fakeOnePasswordClient
 	reads atomic.Int32
@@ -38,7 +44,9 @@ func TestAccountsAPIAndScopedVerification(t *testing.T) {
 		"IH_API_KEY": "op://fixture/other/api-key",
 	}, func(d *Deps) {
 		d.OnePassword = vault
-		d.Platforms = []PlatformInfo{{Name: "bugcrowd", Credentials: func() []platform.Credential { return []platform.Credential{cred.Report("Website login")} }, Reports: func() bool { return true }}}
+		d.WebSyncs["intigriti"] = d.WebSyncs["fake"]
+		d.Schedule = pausedWebSchedule{d.Schedule}
+		d.Platforms = []PlatformInfo{{Name: "bugcrowd", Credentials: func() []platform.Credential { return []platform.Credential{cred.Report("Website login")} }, Reports: func() bool { return true }}, {Name: "intigriti"}}
 	})
 	saved.SetOnePasswordResolver(vault.Resolve)
 	ctx := t.Context()
@@ -101,6 +109,18 @@ func TestAccountsAPIAndScopedVerification(t *testing.T) {
 		}
 	}
 	read("/api/v1/accounts?platform=typo", 400)
+	web := read("/api/v1/accounts?platform=intigriti", 200)
+	var schedule struct {
+		Accounts []struct {
+			Web *struct {
+				Enabled bool
+				Seconds int64 `json:"interval_seconds"`
+			} `json:"web_sync"`
+		} `json:"accounts"`
+	}
+	if err := json.Unmarshal([]byte(web), &schedule); err != nil || len(schedule.Accounts) != 1 || schedule.Accounts[0].Web == nil || schedule.Accounts[0].Web.Enabled || schedule.Accounts[0].Web.Seconds != 86400 {
+		t.Error("independent browser sync schedule is missing or wrong")
+	}
 	if err := json.Unmarshal([]byte(read("/api/v1/accounts", 200)), &out); err != nil || len(out.Accounts) != len(accountPlatforms) {
 		t.Error("unconfigured platforms missing")
 	}

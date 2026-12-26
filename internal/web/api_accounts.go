@@ -14,7 +14,15 @@ import (
 	"github.com/mdpsec/huntdeck/internal/store"
 )
 
+// WebSync is optional and runs separately from normal polls. Its last
+// recorded outcome can be much older than a newer disabled schedule.
+type apiAccountWebSync struct {
+	Enabled         bool  `json:"enabled"`
+	IntervalSeconds int64 `json:"interval_seconds"`
+}
+
 type apiAccountJSON struct {
+	WebSync          *apiAccountWebSync  `json:"web_sync"`
 	StandingFailedAt *time.Time          `json:"standing_failed_at"`
 	Platform         string              `json:"platform"`
 	Configured       bool                `json:"configured"`
@@ -177,6 +185,7 @@ func (s *server) accountSnapshot(ctx context.Context, name string) (apiAccountLi
 	}
 	var rows []platformRow
 	configured := map[string]PlatformInfo{}
+	webSchedules := map[string]*apiAccountWebSync{}
 	webs := s.webSyncRows(latest)
 	for _, p := range s.Platforms {
 		if !isAccountPlatform(p.Name) || (name != "" && p.Name != name) {
@@ -186,6 +195,7 @@ func (s *server) accountSnapshot(ctx context.Context, name string) (apiAccountLi
 		var web *webSyncRow
 		if i := slices.IndexFunc(webs, func(w webSyncRow) bool { return w.Name == p.Name }); i >= 0 {
 			web = &webs[i]
+			webSchedules[p.Name] = &apiAccountWebSync{Enabled: web.Enabled, IntervalSeconds: int64(web.Interval / time.Second)}
 		}
 		rows = append(rows, platformRow{Name: p.Name, SignIn: s.signInsWithContext(ctx, p, latest, web)})
 	}
@@ -211,7 +221,7 @@ func (s *server) accountSnapshot(ctx context.Context, name string) (apiAccountLi
 		}
 		p, loaded := configured[g.Key]
 		schedule := s.platformSettings(g.Key)
-		a := apiAccountJSON{Platform: g.Key, StandingFailedAt: failures[g.Key], Configured: g.Configured, State: accountStateCode(g.StateKey), PollingEnabled: loaded && schedule.Enabled,
+		a := apiAccountJSON{Platform: g.Key, WebSync: webSchedules[g.Key], StandingFailedAt: failures[g.Key], Configured: g.Configured, State: accountStateCode(g.StateKey), PollingEnabled: loaded && schedule.Enabled,
 			QuickSeconds: int64(schedule.Quick / time.Second), FullSeconds: int64(schedule.Full / time.Second), SignIns: []apiAccountSignIn{}, Polls: []apiStatusRun{}}
 		local := 0
 		bindable := onepassword.GroupBindableFields(g.Key)
