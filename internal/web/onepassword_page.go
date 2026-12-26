@@ -157,9 +157,10 @@ func (s *server) renderOnePasswordPage(w http.ResponseWriter, r *http.Request, s
 				continue
 			}
 			targetURL := "/settings?tab=accounts#acct-" + k
-			if k == config.GroupAI {
+			switch k {
+			case config.GroupAI:
 				targetURL = "/llm"
-			} else if k == config.GroupHuntMail {
+			case config.GroupHuntMail:
 				targetURL = "/email/setup#acct-huntmail"
 			}
 			d.StartupErrors = append(d.StartupErrors, opStartupError{

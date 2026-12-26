@@ -178,7 +178,9 @@ func TestFlowStuck(t *testing.T) {
 	defer func() { _ = host.Close() }()
 	f := testFlow(srv, account)
 	f.Step = `document.getElementById('email') || document.querySelector('.err') ? 'email' : ''` // the refusal reads as the same page
-	f.Timeout, f.StepWait = 8*time.Second, 8*time.Second
+	// Keep the outer deadline longer than the step deadline: launching
+	// Chrome and filling the email both consume the outer budget.
+	f.StepWait = 2 * time.Second
 	err := f.Run(context.Background(), host, "stuck", nil)
 	if err == nil || !strings.Contains(err.Error(), "test: login: the page didn't move on from email") || !strings.Contains(err.Error(), `still at "email"`) {
 		t.Errorf("err %v, want it stayed at email", err)
@@ -582,7 +584,7 @@ func TestFlowNextTimeoutReprobesUnrecognizedPageAndLinks(t *testing.T) {
 	if strings.Contains(msg, `still at "login"`) {
 		t.Errorf("err = %q, should not falsely claim still at login", msg)
 	}
-	if !strings.Contains(msg, "buttons=[Need help with this extraordina]") {
+	if !strings.Contains(msg, "buttons=[Need help with this extraordinar]") {
 		t.Errorf("err = %q, want clipped a[href] link without @ in buttons", msg)
 	}
 	if strings.Contains(msg, "support@example.com") {

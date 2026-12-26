@@ -21,7 +21,7 @@ import (
 	"github.com/mdpsec/huntdeck/internal/testcreds"
 )
 
-const onePasswordCLIUsage = `usage: huntdeck onepassword <subcommand> [flags]
+const opCLIUsage = `usage: huntdeck onepassword <subcommand> [flags]
 
 Subcommands:
   status        [--data DIR] [--json]
@@ -51,13 +51,13 @@ func onepasswordCmd(args []string, stdout, stderr io.Writer) int {
 
 func runOnePassword(ctx context.Context, args []string, stdout, stderr io.Writer, factory onePasswordClientFactory) int {
 	if len(args) == 0 {
-		fmt.Fprint(stderr, onePasswordCLIUsage)
+		fmt.Fprint(stderr, opCLIUsage)
 		return 2
 	}
 	sub, rest := args[0], args[1:]
 	switch sub {
 	case "-h", "--help", "help":
-		fmt.Fprint(stdout, onePasswordCLIUsage)
+		fmt.Fprint(stdout, opCLIUsage)
 		return 0
 	case "status":
 		return opStatusCmd(ctx, rest, stdout, stderr)
@@ -70,7 +70,7 @@ func runOnePassword(ctx context.Context, args []string, stdout, stderr io.Writer
 	case "sync-creds":
 		return opSyncCredsCmd(ctx, rest, stdout, stderr, factory)
 	default:
-		fmt.Fprintf(stderr, "onepassword: unknown subcommand %q\n\n%s", sub, onePasswordCLIUsage)
+		fmt.Fprintf(stderr, "onepassword: unknown subcommand %q\n\n%s", sub, opCLIUsage)
 		return 2
 	}
 }

@@ -81,6 +81,16 @@ type groupFieldSpec struct {
 	ordered     []string
 }
 
+// Setting names shared by the field picker and its display order.
+const (
+	issueHuntAPIField = "IH_API_KEY"
+	huntMailAPIField  = "HUNTMAIL_API_KEY"
+	aiAPIField        = "HUNTDECK_AI_KEY"
+	pojiaAPIField     = "HUNTDECK_POJIA_KEY"
+	scanAPIField      = "HUNTDECK_SCAN_KEY"
+	jevAPIField       = "HUNTDECK_JEV_KEY"
+)
+
 var groupBindings = map[string]groupFieldSpec{
 	"hackerone": {
 		apiUsername: "H1_USERNAME",
@@ -119,8 +129,8 @@ var groupBindings = map[string]groupFieldSpec{
 		ordered:  []string{"VB_ACCOUNT", "VB_PASSWORD", "VB_TOTP_SECRET", "VB_SESSION"},
 	},
 	"issuehunt": {
-		token:   "IH_API_KEY",
-		ordered: []string{"IH_API_KEY"},
+		token:   issueHuntAPIField,
+		ordered: []string{issueHuntAPIField},
 	},
 	"gobugfree": {
 		email:    "GBF_EMAIL",
@@ -144,29 +154,29 @@ var groupBindings = map[string]groupFieldSpec{
 	},
 	"huntmail": {
 		url:     "HUNTMAIL_URL",
-		token:   "HUNTMAIL_API_KEY",
-		ordered: []string{"HUNTMAIL_URL", "HUNTMAIL_API_KEY"},
+		token:   huntMailAPIField,
+		ordered: []string{"HUNTMAIL_URL", huntMailAPIField},
 	},
 	"network": {
 		proxy:   "HUNTDECK_PROXY",
 		ordered: []string{"HUNTDECK_PROXY"},
 	},
 	"ai": {
-		token:   "HUNTDECK_AI_KEY",
-		ordered: []string{"HUNTDECK_AI_KEY"},
+		token:   aiAPIField,
+		ordered: []string{aiAPIField},
 	},
 	"pojia": {
-		token:   "HUNTDECK_POJIA_KEY",
-		ordered: []string{"HUNTDECK_POJIA_KEY"},
+		token:   pojiaAPIField,
+		ordered: []string{pojiaAPIField},
 	},
 	"scan": {
-		token:   "HUNTDECK_SCAN_KEY",
-		ordered: []string{"HUNTDECK_SCAN_KEY"},
+		token:   scanAPIField,
+		ordered: []string{scanAPIField},
 	},
 	"jev": {
-		token:   "HUNTDECK_JEV_KEY",
+		token:   jevAPIField,
 		proxy:   "HUNTDECK_JEV_PROXY",
-		ordered: []string{"HUNTDECK_JEV_KEY", "HUNTDECK_JEV_PROXY"},
+		ordered: []string{jevAPIField, "HUNTDECK_JEV_PROXY"},
 	},
 	"notify-discord": {
 		url:     "url",

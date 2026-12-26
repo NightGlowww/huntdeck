@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"net/url"
 	"slices"
@@ -22,13 +21,6 @@ const (
 	onePasswordFieldTimeout  = 12 * time.Second
 	maxOnePasswordBodyBytes  = 32 << 10
 )
-
-type onePasswordStatus struct {
-	OK       bool
-	Vaults   int
-	Provider string
-	Problem  string
-}
 
 type onePasswordTestRequest struct {
 	Provider      *string `json:"HUNTDECK_1PASSWORD_PROVIDER"`
@@ -613,6 +605,6 @@ func (s *server) onePasswordErrorText(r *http.Request, err error, secrets ...str
 	case strings.Contains(lower, "access token is required"):
 		return s.translateOrRaw(r, "Enter a 1Password access token before testing the connection.")
 	default:
-		return fmt.Sprintf("%s", s.translateOrRaw(r, "Could not connect to 1Password. Check the connection settings and try again."))
+		return s.translateOrRaw(r, "Could not connect to 1Password. Check the connection settings and try again.")
 	}
 }

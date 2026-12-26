@@ -48,9 +48,7 @@ func DeriveScopeURL(scope string) string {
 		}
 		return s
 	}
-	if strings.HasPrefix(s, "*.") {
-		s = strings.TrimPrefix(s, "*.")
-	}
+	s = strings.TrimPrefix(s, "*.")
 	if strings.Contains(s, "*") {
 		return ""
 	}
