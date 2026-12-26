@@ -391,7 +391,7 @@ func accountGroupLabel(group string) string {
 	case "security", "access":
 		return "Access and security"
 	case "application", "preferences", "display":
-		return "Application preferences"
+		return "Language & currency"
 	case "browser":
 		return "Login browser"
 	case "sources":

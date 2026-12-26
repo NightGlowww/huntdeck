@@ -21,9 +21,9 @@ func TestSignInLines(t *testing.T) {
 		want  []string // "state label name: parts | problem"
 	}{
 		{"accepted", []platform.Credential{{Name: "API token", LastOK: ago(time.Minute)}}, nil, nil,
-			[]string{"ok ok API token: accepted"}},
+			[]string{"ok ok API token: verified"}},
 		{"a login's session", []platform.Credential{{Name: "Login", LastOK: ago(time.Minute), SignedIn: ago(3 * time.Hour), Expires: ago(-time.Hour)}}, nil, nil,
-			[]string{"ok ok Login: accepted, signed in, expires"}},
+			[]string{"ok ok Login: verified, signed in, expires"}},
 		{"refused since", []platform.Credential{{Name: "Login", LastOK: ago(time.Hour), LastFail: ago(time.Minute), Failure: "password not accepted", Stuck: true}}, nil, nil,
 			[]string{"failed rejected Login: refused, save the connection settings to retry | The service did not accept these credentials. Check the account details and save to retry."}},
 		{"old polls do not verify current credentials", []platform.Credential{{Name: "API token"}}, nil, runs,
@@ -33,7 +33,7 @@ func TestSignInLines(t *testing.T) {
 		{"public only", []platform.Credential{}, nil, nil, []string{" public No login: public programs only"}},
 		{"website signed in", []platform.Credential{{Name: "API token", LastOK: ago(time.Minute)}},
 			&platform.WebSession{SignedIn: true, LastRenewal: ago(time.Hour)}, nil,
-			[]string{"ok ok API token: accepted", "ok ok Website login: signed in, renewed"}},
+			[]string{"ok ok API token: verified", "ok ok Website login: signed in, renewed"}},
 		{"website rejected", nil, &platform.WebSession{Stuck: true, Failure: "bad password.", LastFailure: ago(time.Hour)}, nil,
 			[]string{"failed rejected Website login: refused | The service did not accept these credentials. Check the account details and save to retry."}},
 		{"website login stalled", []platform.Credential{{Name: "Website login", LastFail: ago(time.Minute), Failure: `hackerone: website login: the page didn't move on from login (still at "login" after 1m30s)`}}, nil, nil,

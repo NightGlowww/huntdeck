@@ -31,7 +31,7 @@ type signIn struct {
 	SigningIn bool // true while an immediate sign-in is running right now
 }
 
-// signPart is "accepted 4m ago": text, then how long ago When, how long
+// signPart is "verified 4m ago": text, then how long ago When, how long
 // until In, or the date and time At.
 type signPart struct {
 	TextKey      string
@@ -169,7 +169,7 @@ func credentialLine(c platform.Credential, poll *time.Time) signIn {
 		line.State, line.LabelKey, line.Problem = "failed", "failed", c.Failure
 		line.Parts = []signPart{{TextKey: "failed", When: c.LastFail}}
 	case c.LastOK != nil:
-		line.State, line.LabelKey, line.Parts = "ok", "ok", []signPart{{TextKey: "accepted", When: c.LastOK}}
+		line.State, line.LabelKey, line.Parts = "ok", "ok", []signPart{{TextKey: "verified", When: c.LastOK}}
 		if c.SignedIn != nil {
 			line.Parts = append(line.Parts, signPart{TextKey: "signed in", When: c.SignedIn})
 		}

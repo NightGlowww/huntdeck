@@ -38,7 +38,7 @@ func (f *accountField) prepareControl() {
 		f.HintKey = "Run the login browser without a visible window. Keep off when using the live browser viewer."
 	case "HUNTDECK_VNC":
 		pairs = [][2]string{{"", "Open when needed"}, {"true", "Keep available"}, {"false", "Disabled"}}
-		f.HintKey = "Controls the live browser viewer on Settings › Browser for inspecting or finishing website logins."
+		f.HintKey = "View or complete website sign-ins in Settings › Login sessions."
 	case "HUNTDECK_CLIENT_IP_HEADER":
 		f.HintKey = "Only choose a client IP header when your trusted reverse proxy supplies it."
 	case "HUNTDECK_ALLOWED_HOSTS":
@@ -60,7 +60,7 @@ func (f *accountField) prepareControl() {
 	case "HUNTDECK_1PASSWORD_VAULT":
 		f.PlaceholderKey = "All accessible vaults"
 	case "HUNTDECK_CHROME_1PASSWORD_EXT":
-		f.HintKey = "Enable the pre-installed 1Password Chrome extension in Settings › Browser for autofill and Passkey sign-ins."
+		f.HintKey = "Use the 1Password extension for autofill and passkey sign-ins."
 	}
 	matched := false
 	for _, pair := range pairs {
