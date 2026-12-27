@@ -8,6 +8,36 @@ start) stay compatible within a major version.
 
 ## [Unreleased]
 
+## [2.16.0] - 2026-12-27
+
+### Added
+
+- **Comment notifications (SEC-462)** can send a count and the latest
+  comment time without including comment text. Select **New comment**
+  in a channel and optionally **Skip automated comments** to exclude
+  recognized bot messages. Both switches start off.
+- Report events on webhooks now include `platform_state` when known.
+  The optional `report_comment` event also carries the comment count.
+
+### Changed
+
+- **Polling schedule (SEC-461)** shows one summary row per platform.
+  **Edit** opens its intervals, sign-in details and options. The save bar
+  appears when something changes. **Sync now** offers separate quick
+  and full actions without changing the schedule.
+- **Reports (SEC-462)** show HackerOne's original state names. The
+  **Passed triage** date marks the handoff to the program. Filters,
+  Analytics, API groups and the CSV column name `triaged` stay compatible.
+- Public read-only installations allow link previews for filtered lists
+  and searches. Private installations retain the existing access controls.
+
+### Fixed
+
+- A HackerOne retest is announced as Retesting and its completion as
+  Resolved. Digests keep updates from different reports separate.
+- The 90-day valid report count for Bugcrowd includes accepted reports
+  awaiting resolution. Lists, charts, sorting and CSV use the same dates.
+
 ## [2.15.2] - 2026-12-27
 
 ### Fixed
@@ -1269,7 +1299,10 @@ The first public release.
   it begins with months of history for the public programs
   (`HUNTDECK_SEED_URL=off` to start empty).
 
-[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.15.0...HEAD
+[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.16.0...HEAD
+[2.16.0]: https://github.com/NightGlowww/huntdeck/compare/v2.15.2...v2.16.0
+[2.15.2]: https://github.com/NightGlowww/huntdeck/compare/v2.15.1...v2.15.2
+[2.15.1]: https://github.com/NightGlowww/huntdeck/compare/v2.15.0...v2.15.1
 [2.15.0]: https://github.com/NightGlowww/huntdeck/compare/v2.14.5...v2.15.0
 [2.14.5]: https://github.com/NightGlowww/huntdeck/compare/v2.14.4...v2.14.5
 [2.12.0]: https://github.com/NightGlowww/huntdeck/compare/v2.11.0...v2.12.0
