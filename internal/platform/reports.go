@@ -156,7 +156,7 @@ type ReportPayment struct {
 type ReportEvent struct {
 	At         time.Time
 	Kind       string // state, severity, bounty, comment_program, comment_you
-	From       string
+	From       string // CommentAutomated for an automated program comment
 	To         string
 	Author     string // platform username/handle when available (never email/IP)
 	AuthorRole string // EventRole* or ""
@@ -247,6 +247,10 @@ func ReportSyncOptionsFrom(ctx context.Context) ReportSyncOptions {
 	}
 	return ReportSyncOptions{IncludeComments: true}
 }
+
+// CommentAutomated is the From of a comment the platform's or program's
+// bot made, where the platform shows it.
+const CommentAutomated = "automated"
 
 // ReportsSaver stores a batch of reports as they're read.
 type ReportsSaver func(ctx context.Context, reports []Report) error

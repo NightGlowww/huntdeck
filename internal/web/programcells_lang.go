@@ -79,7 +79,7 @@ func validTitleLang(lang string, messages *i18n.Bundle, platform string) string 
 	case "hackerone":
 		key = "Valid reports in the last 90 days: reports resolved on HackerOne Hacktivity"
 	case "bugcrowd":
-		key = "Valid reports in the last 90 days: accepted reports resolved on Bugcrowd CrowdStream"
+		key = "Valid reports in the last 90 days: reports accepted on Bugcrowd CrowdStream"
 	}
 	return messages.T(lang, key)
 }
@@ -210,6 +210,7 @@ func trendValueLang(value string) string {
 		{" paid in 90 days (estimate)", " 近 90 天支付赏金（估算）"},
 		{" paid in 90 days", " 近 90 天支付赏金"},
 		{" resolved in 90 days", " 近 90 天解决报告"},
+		{" accepted in 90 days", " 近 90 天已接受报告"},
 		{" valid in 90 days (estimate)", " 近 90 天有效报告（估算）"},
 	} {
 		if strings.HasSuffix(value, pair.from) {
@@ -245,6 +246,7 @@ func translateChartText(lang string, messages *i18n.Bundle, value string) string
 		{"reports received in 90 days", "近 90 天收到报告"},
 		{"paid in 90 days", "近 90 天支付赏金"},
 		{"resolved in 90 days", "近 90 天解决报告"},
+		{"accepted in 90 days", "近 90 天已接受报告"},
 		{"valid in 90 days", "近 90 天有效报告"},
 		{"none resolved", "无已解决"},
 		{"bounties × the average", "份赏金 × 平均值"},

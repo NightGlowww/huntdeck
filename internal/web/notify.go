@@ -186,7 +186,10 @@ func filtersText(r notify.Rules) string {
 		out = append(out, "not tagged "+strings.Join(r.ExcludeTags, ", "))
 	}
 	if len(out) == 0 {
-		return "all programs"
+		out = append(out, "all programs")
+	}
+	if r.SkipAutomated && r.Has(notify.EventReportComment) {
+		out = append(out, "no automated comments")
 	}
 	return strings.Join(out, " · ")
 }

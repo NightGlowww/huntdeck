@@ -67,7 +67,10 @@ func filtersTextLang(lang string, m *i18n.Bundle, r notify.Rules) string {
 		out = append(out, m.TF(lang, "not tagged %s", strings.Join(r.ExcludeTags, "、")))
 	}
 	if len(out) == 0 {
-		return m.T(lang, "all programs")
+		out = append(out, m.T(lang, "all programs"))
+	}
+	if r.SkipAutomated && r.Has(notify.EventReportComment) {
+		out = append(out, m.T(lang, "no automated comments"))
 	}
 	return strings.Join(out, " · ")
 }

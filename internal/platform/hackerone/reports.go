@@ -183,7 +183,7 @@ func (c *Client) FetchReports(ctx context.Context, known map[string]string, maxD
 				// keep saving what the listing says.
 				detailErr = fmt.Errorf("hackerone: report %s: %w", r.Key, err)
 			} else {
-				addReportDetail(&r, d.Data, opt)
+				addReportDetail(&r, d.Data, c.account, opt)
 				if r.State == platform.ReportDuplicate && c.loggedIn() {
 					if origErr == nil {
 						if err := c.addOriginal(ctx, &r); err != nil {
@@ -306,9 +306,10 @@ var hackerOneEvents = map[string]string{
 }
 
 // addReportDetail adds what a report's activities say: its timeline, the
-// severity it was submitted with, comments and who spoke last. When
-// opt.IncludeBody is enabled, it also extracts the submitted report write-up.
-func addReportDetail(r *platform.Report, d reportJSON, opt platform.ReportSyncOptions) {
+// severity it was submitted with, comments and who spoke last. On shared
+// reports the account can differ from the reporter. IncludeBody opts in to
+// keeping the submitted report write-up.
+func addReportDetail(r *platform.Report, d reportJSON, account string, opt platform.ReportSyncOptions) {
 	reporter := d.Relationships.Reporter.Data.ID
 	if opt.IncludeBody {
 		r.Body = platform.TrimReportBody(d.Attributes.VulnerabilityInformation)
@@ -329,7 +330,7 @@ func addReportDetail(r *platform.Report, d reportJSON, opt platform.ReportSyncOp
 			continue
 		}
 		actorData := a.Relationships.Actor.Data
-		mine := reporter != "" && actorData.ID == reporter
+		mine := reporter != "" && actorData.ID == reporter || account != "" && strings.EqualFold(actorData.Attributes.Username, account)
 		if a.Type == "activity-bug-duplicate" {
 			if id := strings.Trim(string(a.Attributes.OriginalReportID), `"`); id != "" && id != "null" {
 				r.DuplicateOf = id
@@ -344,14 +345,17 @@ func addReportDetail(r *platform.Report, d reportJSON, opt platform.ReportSyncOp
 		switch a.Type {
 		case "activity-comment":
 			r.Comments++
-			kind := platform.EventCommentProgram
+			kind, from := platform.EventCommentProgram, ""
+			if !mine && role == platform.EventRoleBot {
+				from = platform.CommentAutomated
+			}
 			if mine {
 				kind, lastComment = platform.EventCommentYou, "you"
 			} else {
 				lastComment = "program"
 			}
 			r.Events = append(r.Events, platform.ReportEvent{
-				At: *at, Kind: kind,
+				At: *at, Kind: kind, From: from,
 				Author: author, AuthorRole: role, Body: body, ExternalID: a.ID,
 			})
 		case "activity-report-severity-updated":
@@ -389,14 +393,17 @@ func addReportDetail(r *platform.Report, d reportJSON, opt platform.ReportSyncOp
 				}
 			} else if body != "" {
 				r.Comments++
-				kind := platform.EventCommentProgram
+				kind, from := platform.EventCommentProgram, ""
+				if role == platform.EventRoleBot {
+					from = platform.CommentAutomated
+				}
 				if mine {
 					kind, lastComment = platform.EventCommentYou, "you"
 				} else {
 					lastComment = "program"
 				}
 				r.Events = append(r.Events, platform.ReportEvent{
-					At: *at, Kind: kind,
+					At: *at, Kind: kind, From: from,
 					Author: author, AuthorRole: role, Body: body, ExternalID: a.ID,
 				})
 			}
@@ -407,6 +414,14 @@ func addReportDetail(r *platform.Report, d reportJSON, opt platform.ReportSyncOp
 	if r.WaitingOn == "" && lastComment == "you" && isOpen(r.State) {
 		r.WaitingOn = "program"
 	}
+}
+
+// isBot reports whether a username is a bot's: HackerOne's own, which
+// posts its preliminary reviews, or a program's, named so by custom (the
+// API marks neither).
+func isBot(username string) bool {
+	u := strings.ToLower(username)
+	return u == "hackerone-agent" || strings.HasSuffix(u, "-bot") || strings.HasSuffix(u, "_bot")
 }
 
 // isOpen reports whether nobody has closed the report yet.
@@ -544,13 +559,8 @@ func h1ActorRole(mine bool, actorType, username string) string {
 	}
 	t := strings.ToLower(strings.TrimSpace(actorType))
 	u := strings.ToLower(strings.TrimSpace(username))
-	for _, s := range []string{t, u} {
-		if s == "" {
-			continue
-		}
-		if s == "bot" || s == "system" || strings.Contains(s, "bot") {
-			return platform.EventRoleBot
-		}
+	if t == "bot" || t == "system" || isBot(u) {
+		return platform.EventRoleBot
 	}
 	for _, s := range []string{t, u} {
 		if s == "" {

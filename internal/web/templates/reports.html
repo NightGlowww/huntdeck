@@ -49,7 +49,7 @@
       <th class="c-bounty num"><a class="{{.SortClass "bounty"}}" href="{{.SortURL "bounty"}}">{{T "Earned"}}</a></th>
       <th class="c-submitted"><a class="{{.SortClass "submitted"}}" href="{{.SortURL "submitted"}}">{{T "Submitted"}}</a></th>
       <th class="c-activity"><a class="{{.SortClass "activity"}}" href="{{.SortURL "activity"}}">{{T "Activity"}}</a></th>
-      <th class="c-triaged">{{T "Triaged"}}</th>
+      <th class="c-triaged">{{T "Passed triage"}}</th>
       <th class="c-closed">{{T "Closed"}}</th>
     </tr></thead>
     <tbody>
@@ -69,7 +69,7 @@
         <td class="c-bounty num nowrap" data-label="{{T "Earned"}}">{{range $i, $a := .Earned}}{{if $i}}<br>{{end}}<span title="{{moneyFull $a.Value $a.Currency}}">{{money $a.Value $a.Currency}}</span>{{else}}<span class="zero">—</span>{{end}}</td>
         <td class="c-submitted nowrap" data-label="{{T "Submitted"}}"><span class="when" title="{{datetime .SubmittedAt}}">{{date .SubmittedAt}}</span></td>
         <td class="c-activity nowrap" data-label="{{T "Activity"}}">{{with .LastActivityAt}}<span class="when" title="{{datetime .}}">{{ago .}}</span>{{else}}<span class="zero">—</span>{{end}}{{if .Comments}} <span class="rcomments muted small" title="{{num .Comments}} {{T (plural .Comments "reply" "replies")}}"><span aria-hidden="true">·</span><span>{{num .Comments}}</span><svg class="i ic" aria-hidden="true"><use href="#i-chat"/></svg></span>{{end}}</td>
-        <td class="c-triaged nowrap" data-label="{{T "Triaged"}}">{{with .TriagedAt}}<span class="when" title="{{datetime .}}">{{date .}}</span>{{else}}<span class="zero">—</span>{{end}}</td>
+        <td class="c-triaged nowrap" data-label="{{T "Passed triage"}}">{{with .TriagedAt}}<span class="when" title="{{datetime .}}">{{date .}}</span>{{else}}<span class="zero">—</span>{{end}}</td>
         <td class="c-closed nowrap" data-label="{{T "Closed"}}">{{with .ClosedAt}}<span class="when" title="{{datetime .}}">{{date .}}</span>{{else}}<span class="zero">—</span>{{end}}</td>
       </tr>
     {{end}}

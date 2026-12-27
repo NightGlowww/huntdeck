@@ -69,7 +69,8 @@
     <div class="panel-head"><h2>{{T "What"}}</h2></div>
     <div class="panel-body evgroups">
       {{range .Groups}}<fieldset class="evg"><legend>{{T .Title}}</legend><div class="events-grid">
-        {{range .Kinds}}<label class="check"{{with .Hint}} title="{{.}}"{{end}}><input type="checkbox" name="event_{{.Key}}" value="1"{{if $.Data.HasEvent .Key}} checked{{end}}> <span>{{T .Label}}{{with .Hint}}<span class="hint muted small">{{T .}}</span>{{end}}</span></label>{{end}}
+        {{range .Kinds}}<label class="check"{{with .Hint}} title="{{T .}}"{{end}}><input type="checkbox" name="event_{{.Key}}" value="1"{{if $.Data.HasEvent .Key}} checked{{end}}> <span>{{T .Label}}{{with .Hint}}<span class="hint muted small">{{T .}}</span>{{end}}</span></label>{{end}}
+        {{if .Reports}}<label class="check"><input type="checkbox" name="skip_automated_comments" value="1"{{if $.Data.Rules.SkipAutomated}} checked{{end}}> <span>{{T "Skip automated comments"}}<span class="hint muted small">{{T "Exclude bot comments, including HackerOne preliminary reviews."}}</span></span></label>{{end}}
       </div></fieldset>{{end}}
     </div>
   </section>

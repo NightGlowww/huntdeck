@@ -92,7 +92,7 @@
       <tr>
         <td>Valid · 90 days</td>
         <td data-label="HackerOne"><span class="src acc">Counted</span><span class="srcd">from Hacktivity (resolved)</span></td>
-        <td data-label="Bugcrowd"><span class="src acc">Counted</span><span class="srcd">from CrowdStream (public programs listing reports)</span></td>
+        <td data-label="Bugcrowd"><span class="src acc">Counted</span><span class="srcd">from CrowdStream, accepted (public programs listing reports)</span></td>
         <td data-label="YesWeHack"><span class="src warn">≈ Estimate</span><span class="srcd">90d received × accepted share</span></td>
         <td data-label="Intigriti"><span class="src warn">≈ Estimate</span><span class="srcd">90d received × accepted share</span></td>
       </tr>
@@ -436,10 +436,10 @@
       <svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg>
     </summary>
     <div class="panel-body md">
-      <p>Reports a program accepted as valid in the last 90 days. Where a platform lists its reports, HuntDeck keeps every resolved one, with its date, and counts those resolved in the 90 days up to each day.</p>
+      <p>Reports a program accepted as valid in the last 90 days. Where a platform lists its reports, HuntDeck keeps every one, with its dates, and counts those in the 90 days up to each day: resolved on HackerOne, accepted on Bugcrowd.</p>
       <ul>
         <li><b>HackerOne</b>: the undisclosed reports on Hacktivity, dated by their latest public activity (usually the resolution, sometimes a bounty awarded later). Disclosed reports are kept separately and not counted, about 3% of resolutions. A program's history is read back up to 5,000 reports when HuntDeck first sees it, which only shortens the oldest history of the very largest programs.</li>
-        <li><b>Bugcrowd</b>: CrowdStream, dated by when each accepted report was closed. It covers the last six months of accepted reports and only public programs, so a report accepted earlier than that and resolved recently isn't counted.</li>
+        <li><b>Bugcrowd</b>: CrowdStream, dated by when each report was accepted, resolved or not: programs often accept reports weeks or months before they resolve them, so counting resolutions would miss most of the recent valid ones. It covers the last six months of accepted reports and only public programs. The program page shows the resolved ones as well.</li>
       </ul>
       <p><b>YesWeHack</b> and <b>Intigriti</b> list no reports, but publish how many reports each program has received and how many it accepted, all time (YesWeHack's adds up the program's Thanks list). The column shows an estimate instead, marked ≈: reports received in 90 days (as above) times the share of all the program's reports it accepted. Its line is each day's reports received times that day's accepted share, so it follows the reports-received line; the program page shows the share as <b>Accepted share</b>.</p>
     </div>

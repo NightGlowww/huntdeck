@@ -9,7 +9,7 @@
   form.dataset.channelReady = "1";
 
   // The preview gets the form's choices, never its address or secrets.
-  const choice = /^(event_|platform_)|^(bounty_only|private_only|major_scope_only|min_bounty|tags|exclude_tags|instant|digest_at|enabled)$/;
+  const choice = /^(event_|platform_)|^(bounty_only|private_only|major_scope_only|skip_automated_comments|min_bounty|tags|exclude_tags|instant|digest_at|enabled)$/;
   const body = document.querySelector("[data-preview-body]");
   let timer = 0, latest = 0;
   const refresh = () => {

@@ -560,3 +560,144 @@ func TestReportEventRendering(t *testing.T) {
 		t.Errorf("without an address, not linked to the platform:\n%s", msg)
 	}
 }
+
+// New comments go only to channels that choose them, saying how many and
+// when; a digest adds up one report's and keeps two reports' news apart.
+func TestReportComments(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	chat, defaults, digest := newSink(t), newSink(t), newSink(t)
+	only := Rules{Events: []string{EventReportComment, EventReportState}}
+	e.channel("chat", store.NotifyWebhook, Config{URL: chat.srv.URL}, only, true, "")
+	e.channel("defaults", store.NotifyWebhook, Config{URL: defaults.srv.URL}, DefaultRules(), true, "")
+	e.channel("digest", store.NotifyWebhook, Config{URL: digest.srv.URL}, only, false, "09:00")
+	rs := []platform.Report{
+		{Key: "r1", ProgramName: "Acme", Title: "XSS", State: platform.ReportNew, SubmittedAt: e.clock.Add(-48 * time.Hour), Detailed: true},
+		{Key: "r2", ProgramName: "Globex", Title: "IDOR", State: platform.ReportNew, SubmittedAt: e.clock.Add(-48 * time.Hour), Detailed: true},
+	}
+	save := func() {
+		t.Helper()
+		if _, err := e.store.SaveReports(ctx, "fake", rs); err != nil {
+			t.Fatal(err)
+		}
+		e.tick()
+	}
+	save()
+	if err := e.store.SetReportsSynced(ctx, "fake"); err != nil {
+		t.Fatal(err)
+	}
+	comment := func(i int, at time.Time) {
+		rs[i].Events = append(rs[i].Events, platform.ReportEvent{At: at, Kind: platform.EventCommentProgram})
+	}
+	events := func(body string) []Event {
+		t.Helper()
+		var p struct {
+			Events []Event `json:"events"`
+		}
+		if err := json.Unmarshal([]byte(body), &p); err != nil {
+			t.Fatal(err)
+		}
+		return p.Events
+	}
+	start := e.clock
+	comment(0, start.Add(time.Minute))
+	comment(0, start.Add(2*time.Minute))
+	e.clock = start.Add(5 * time.Minute)
+	save()
+	got := chat.got()
+	if len(got) != 1 {
+		t.Fatalf("messages: %q", got)
+	}
+	if ev := events(got[0]); len(ev) != 1 || ev[0].Kind != EventReportComment || ev[0].Report.NewComments != 2 ||
+		!ev[0].At.Equal(start.Add(2*time.Minute)) || ev[0].Report.Title != "XSS" {
+		t.Errorf("events: %+v", ev)
+	}
+	if got := defaults.got(); len(got) != 0 {
+		t.Errorf("on by default: %q", got)
+	}
+
+	comment(0, start.Add(6*time.Minute))
+	comment(1, start.Add(7*time.Minute))
+	rs[0].State, rs[1].State = platform.ReportTriaged, platform.ReportTriaged
+	e.clock = start.Add(10 * time.Minute)
+	save()
+	e.clock = start.Add(24 * time.Hour)
+	e.tick()
+	if got = digest.got(); len(got) != 1 {
+		t.Fatalf("digests: %d", len(got))
+	}
+	var lines []string
+	for _, ev := range events(got[0]) {
+		lines = append(lines, ev.Report.Title+": "+title(ev, nil))
+	}
+	if got, want := strings.Join(lines, ", "), "XSS: 3 new comments, XSS: Report triaged, IDOR: Report triaged, IDOR: New comment"; got != want {
+		t.Errorf("digest %q, want %q", got, want)
+	}
+}
+
+// A comment's message says when it was made, in the user's time zone.
+func TestReportCommentRendering(t *testing.T) {
+	at := time.Date(2026, 3, 5, 10, 0, 0, 0, time.UTC)
+	for _, tt := range []struct {
+		n    int
+		bot  bool
+		want string
+	}{
+		{1, false, "**New comment** · HackerOne\n**Acme** · XSS\nThe program commented · 5 Mar 12:00"},
+		{3, false, "**3 new comments** · HackerOne\n**Acme** · XSS\nThe program commented 3 times · 5 Mar 12:00"},
+		{1, true, "**New automated comment** · HackerOne\n**Acme** · XSS\nA bot commented · 5 Mar 12:00"},
+		{2, true, "**2 new automated comments** · HackerOne\n**Acme** · XSS\nA bot commented 2 times · 5 Mar 12:00"},
+	} {
+		rep := &Report{ID: 7, Title: "XSS", ProgramName: "Acme", NewComments: tt.n, Automated: tt.bot}
+		e := Event{Kind: EventReportComment, At: at, Platform: "hackerone", Detail: commentDetail(rep), Report: rep}
+		if got := (renderer{st: discordStyle{}, loc: time.FixedZone("", 7200)}).event(e); !strings.HasSuffix(got, tt.want) {
+			t.Errorf("message %q, want %q", got, tt.want)
+		}
+	}
+}
+
+// "Skip automated comments" leaves out a bot's comments, not a person's.
+func TestSkipAutomatedComments(t *testing.T) {
+	bot := Event{Kind: EventReportComment, Platform: "hackerone", Report: &Report{ID: 7, NewComments: 1, Automated: true}}
+	person := Event{Kind: EventReportComment, Platform: "hackerone", Report: &Report{ID: 7, NewComments: 1}}
+	all := Rules{Events: []string{EventReportComment}}
+	skip := ParseRules(Rules{Events: all.Events, SkipAutomated: true}.JSON())
+	for _, tt := range []struct {
+		name  string
+		rules Rules
+		e     Event
+		want  bool
+	}{{"all, bot", all, bot, true}, {"all, person", all, person, true}, {"skip, bot", skip, bot, false}, {"skip, person", skip, person, true}} {
+		if _, ok := tt.rules.Match(tt.e); ok != tt.want {
+			t.Errorf("%s: sent %v", tt.name, ok)
+		}
+	}
+	if got := merge([]Event{person, bot, person}); len(got) != 2 || got[0].Report.NewComments != 2 || !got[1].Report.Automated {
+		t.Errorf("a digest mixes a bot's comments with people's: %+v", got)
+	}
+}
+
+// A HackerOne report's state is announced by HackerOne's name for it, as it
+// was at the change even if the report has moved on; the event's own
+// fields keep the shared states.
+func TestReportStateNames(t *testing.T) {
+	notice := func(from, fromRaw, to, toRaw string) store.ReportNotice {
+		return store.ReportNotice{Kind: store.ReportChangeState, From: from, FromRaw: fromRaw, To: to, ToRaw: toRaw,
+			Report: store.MyReport{ID: 7, Platform: "hackerone", ProgramName: "Acme", Title: "XSS", State: platform.ReportResolved, RawState: "resolved"}}
+	}
+	for _, tt := range []struct {
+		n             store.ReportNotice
+		title, detail string
+	}{
+		{notice("new", "new", "triaged", "pending-program-review"), "Report pending program review", "New → Pending program review"},
+		{notice("triaged", "pending-program-review", "accepted", "triaged"), "Report triaged", "Pending program review → Triaged"},
+		{notice("accepted", "triaged", "resolved", "retesting"), "Report retesting", "Triaged → Retesting"},
+		{notice("resolved", "retesting", "resolved", "resolved"), "Report resolved", "Retesting → Resolved"},
+	} {
+		ev := FromReportNotices([]store.ReportNotice{tt.n})
+		if len(ev) != 1 || title(ev[0], nil) != tt.title || ev[0].Detail != tt.detail || ev[0].New != tt.n.To || ev[0].Report.State != tt.n.To ||
+			ev[0].Report.PlatformState != tt.n.ToRaw {
+			t.Errorf("event %+v, want %q, %q", ev, tt.title, tt.detail)
+		}
+	}
+}

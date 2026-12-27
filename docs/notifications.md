@@ -1,7 +1,7 @@
 # Notifications
 
-Settings › Notifications sends changes to **Discord**, **Telegram** or any
-**webhook**. Add as many channels as you like; each picks its events, which
+System › Notifications can deliver changes to **Discord**, **Telegram**,
+**Bark**, **ServerChan** or a **webhook**. Add as many channels as you like; each picks its events, which
 programs count, and when it's sent.
 
 - **Events:** new private invites, new programs, scope added, programs
@@ -11,9 +11,19 @@ programs count, and when it's sent.
   other bounty table changes, rules edits and program announcements
   (Bugcrowd) can be turned on. On your own reports, a bounty awarded, a
   new state and a program waiting on your reply are on for new channels;
-  a severity change and a new report found can be turned on (a report you
-  muted never notifies, and the first time HuntDeck reads a platform's
-  reports is their past, not news). Programs that
+  a new comment from the program or triage, a severity change and a new
+  report found can be turned on (a report you muted never notifies, and the
+  first time HuntDeck reads a platform's reports is their past, not news).
+  New comments from supported platforms, including HackerOne, Bugcrowd and
+  Intigriti, carry a count and the latest comment time. Deliveries exclude the
+  comment body even if local text sync is enabled. Your own replies never trigger
+  this event. Both comment notifications and bot filtering start disabled.
+  A HackerOne report's state has HackerOne's own name: "New → Pending
+  program review", and Triaged once HackerOne says so.
+  "Skip automated comments" leaves out the ones a bot made on HackerOne: its
+  own (`hackerone-agent`, which posts the preliminary reviews) and a
+  program's whose username ends in `-bot` or `_bot`. Bugcrowd doesn't say
+  which comments are automated, so they all count there. Programs that
   pause and reopen again and again (3+ times a week: Intigriti pauses at its
   report limit) aren't notified for each flip: a pause is sent once it has
   lasted a day, and the reopening after it.
@@ -59,11 +69,14 @@ Setting up a channel:
   `scope_added`, `scope_removed`, `scope_out`, `scope_changed`, `reopened`,
   `paused`, `removed`, `bounty_raised`, `rewards_changed`, `policy_changed`,
   `announcement`, `platform_problem`, `platform_recovered`, `report_state`,
-  `report_bounty`, `report_waiting`, `report_severity`, `report_new` and `test`, with `old`, `new`,
+  `report_bounty`, `report_waiting`, `report_comment`, `report_severity`, `report_new`, `report_quiet` and `test`, with `old`, `new`,
   `detail` and `change_id` where they apply. The `report_*` kinds carry
   `report` instead of `program`: `id`, `title`, `url` (on the platform),
-  `state`, `severity`, `program_name`, `program_handle`, `private`, a
-  bounty's `amount` and `currency`, and `huntdeck_url`. New fields may be added;
+  `state`, `platform_state` (the platform's name for it), `severity`, `program_name`, `program_handle`, `private`, a
+  bounty's `amount` and `currency`, how many `new_comments` a
+  `report_comment` is about (its `at` is when the last was made) and
+  whether they're `automated`, and
+  `huntdeck_url`. New fields may be added;
   existing ones keep their meaning. With a signing secret, each request
   carries `X-HuntDeck-Signature: sha256=<hex HMAC-SHA256 of the body>`.
 

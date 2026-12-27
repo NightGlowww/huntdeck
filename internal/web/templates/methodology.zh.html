@@ -92,7 +92,7 @@
       <tr>
         <td>有效 · 90 天</td>
         <td data-label="HackerOne"><span class="src acc">统计</span><span class="srcd">来自 Hacktivity（已解决）</span></td>
-        <td data-label="Bugcrowd"><span class="src acc">统计</span><span class="srcd">来自 CrowdStream（公开且列出报告的项目）</span></td>
+        <td data-label="Bugcrowd"><span class="src acc">统计</span><span class="srcd">按 CrowdStream 报告接受日期统计（仅公开项目）</span></td>
         <td data-label="YesWeHack"><span class="src warn">≈ 估算</span><span class="srcd">90 天收到数 × 接受比例</span></td>
         <td data-label="Intigriti"><span class="src warn">≈ 估算</span><span class="srcd">90 天收到数 × 接受比例</span></td>
       </tr>
@@ -436,10 +436,10 @@
       <svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg>
     </summary>
     <div class="panel-body md">
-      <p>项目在近 90 天内判定为有效的报告数。平台列出报告时，HuntDeck 保存每一份已解决报告及其日期，并统计截至每一天的近 90 天解决数。</p>
+      <p>按每一天往前推 90 天，HackerOne 统计已解决的报告，Bugcrowd 统计已接受的报告。</p>
       <ul>
         <li><b>HackerOne</b>：Hacktivity 上未披露（undisclosed）的报告，按其最近一次公开活动的日期（通常是解决，有时是之后发放赏金）。已披露报告单独保存且不重复计入（约占解决量的 3%）。项目首次出现时，最多回读 5,000 份报告，这只影响极少数超大项目的最早历史。</li>
-        <li><b>Bugcrowd</b>：CrowdStream，按每份被接受报告的关闭时间。它只覆盖近六个月的已接受报告，且仅公开项目，因此更早接受、最近才解决的报告不会被计入。</li>
+        <li><b>Bugcrowd</b>：按 CrowdStream 中的接受日期统计，包含已接受但尚未解决的报告。数据仅覆盖公开项目近六个月接受的报告。项目详情页另列已解决的报告数。</li>
       </ul>
       <p><b>YesWeHack</b> 与 <b>Intigriti</b> 不列出报告，但公开每个项目收到与接受的全部时间计数（YesWeHack 由致谢列表加总）。此列改为显示估算（标 ≈）：近 90 天收到的报告数（同上）× 项目全部报告中被接受的比例。其折线为「每天的收到数 × 当天接受比例」，因此跟随「收到报告」线；项目页把该比例显示为 <b>接受率</b>。</p>
     </div>

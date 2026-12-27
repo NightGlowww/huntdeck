@@ -2,7 +2,8 @@
    reportsanalytics.html): private pages of the user's own reports. */
 .rlist th.c-prog { width: 210px; }
 .rlist th.c-sev { width: 108px; }
-.rlist th.c-state { width: 100px; }
+.rlist th.c-state { width: 120px; }
+:lang(en) .rlist th.c-state { width: 192px; }
 .rlist th.c-bounty { width: 88px; }
 .rlist th:is(.c-submitted, .c-triaged, .c-closed) { width: 104px; }
 .rlist th.c-activity { width: 118px; }
@@ -27,13 +28,15 @@ table.rlist :is(.c-triaged, .c-closed):not(.col-show) { display: none !important
 @media (max-width: 1600px) {
   .rlist th.c-prog { width: 216px; }
   .rlist th.c-sev { width: 100px; }
-  .rlist th.c-state { width: 94px; }
+  .rlist th.c-state { width: 108px; }
+  :lang(en) .rlist th.c-state { width: 148px; }
   .rlist th.c-bounty { width: 84px; }
 }
 @media (max-width: 1320px) {
   .rlist th.c-prog { width: 150px; }
   .rlist th.c-sev { width: 88px; }
-  .rlist th.c-state { width: 86px; }
+  .rlist th.c-state { width: 100px; }
+  :lang(en) .rlist th.c-state { width: 122px; }
   .rlist th.c-bounty { width: 76px; }
   .rlist th:is(.c-submitted, .c-triaged, .c-closed) { width: 94px; }
   .rlist th.c-activity { width: 104px; }
@@ -542,6 +545,7 @@ svg.agree { display: block; width: 100%; height: 12px; margin-bottom: 10px; bord
 .mine-list td { padding: 8px 16px; border-top: 1px solid var(--border); }
 .mine-list .ml-when { width: 80px; padding-right: 8px; color: var(--muted); white-space: nowrap; }
 .mine-list .ml-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:lang(en) .mine-list .ml-state { width: 146px; }
 .mine-list .ml-state { width: 112px; padding-left: 6px; text-align: right; white-space: nowrap; }
 
 /* Settings › Reports: a number of days. */
@@ -753,3 +757,8 @@ svg.agree { display: block; width: 100%; height: 12px; margin-bottom: 10px; bord
   .st-summary .stat .v { font-size: calc(20px * var(--fs, 1)); overflow-wrap: anywhere; }
   .h1s-lbl { white-space: normal; }
 }
+
+/* Platform labels and the date heading can be longer than the normalized state. */
+:lang(en) .rlist th.c-triaged { width: 132px; }
+:is(.rlist, .mine-list) .rstate { height: auto; min-height: 22px; padding-block: 2px; line-height: 1.25; white-space: normal; }
+.mine-list .rstate { text-align: left; }

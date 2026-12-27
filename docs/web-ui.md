@@ -55,6 +55,18 @@ Links to individual settings, platform accounts and fields still work.
 contains optional features. A previous successful sync and a currently verified
 login have distinct labels.
 
+### Report states and program activity
+
+HackerOne reports show their platform status in the list, detail view and
+notifications. For filtering, Analytics and API grouping, Pending program review
+counts as triaged, Triaged as accepted, Needs more info as new and Retesting
+as resolved. **Passed triage** records when platform triage passed the report
+to the program. The CSV column keeps its original key, `triaged`.
+
+In Programs, Bugcrowd's **Valid reports** uses the acceptance date from
+CrowdStream, including reports the program has yet to resolve. HackerOne
+uses the resolution date. The API keeps separate accepted and resolved counts.
+
 ## Languages
 
 The interface ships in English (the source language) and Chinese, and a

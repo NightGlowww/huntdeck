@@ -47,6 +47,7 @@ const (
 	EventReportState    = "report_state"
 	EventReportBounty   = "report_bounty"
 	EventReportWaiting  = "report_waiting"
+	EventReportComment  = "report_comment"
 	EventReportSeverity = "report_severity"
 	EventReportNew      = "report_new"
 	// EventReportQuiet is derived, not a change: a report still undecided after
@@ -93,6 +94,7 @@ var EventKinds = []EventKind{
 	{EventReportBounty, "Bounty awarded", "bounties awarded", "A bounty, bonus or retest payment on one of your reports", GroupReports, true},
 	{EventReportState, "Report state changed", "report states", "One of your reports was triaged, resolved, closed as a duplicate…", GroupReports, true},
 	{EventReportWaiting, "Waiting on you", "waiting on you", "A program asked you something on one of your reports", GroupReports, true},
+	{EventReportComment, "New comment", "new comments", "The program or the platform's triage commented on one of your reports", GroupReports, false},
 	{EventReportSeverity, "Report severity changed", "report severities", "Triage rated one of your reports higher or lower", GroupReports, false},
 	{EventReportNew, "New report found", "new reports", "A report you submitted, once HuntDeck has read it", GroupReports, false},
 	{EventReportQuiet, "Report gone quiet", "reports gone quiet", "A report still undecided after the days Settings › Reports sets with no word from the program", GroupReports, true},
@@ -300,12 +302,21 @@ func tableTop(raw string) float64 {
 }
 
 // merge combines events of the same program and kind (a day's polls, for
-// a digest), keeping the latest program details.
+// a digest), keeping the latest program details. News on the user's
+// reports stays apart, save for one report's comments, which add up
+// (a bot's apart from people's).
 func merge(events []Event) []Event {
 	var out []Event
 	index := map[string]int{}
 	for _, e := range events {
+		if e.Report != nil && e.Kind != EventReportComment {
+			out = append(out, e)
+			continue
+		}
 		key := e.Kind + "\x00" + e.Platform
+		if e.Report != nil {
+			key += "\x00" + strconv.FormatInt(e.Report.ID, 10) + "\x00" + strconv.FormatBool(e.Report.Automated)
+		}
 		if e.Program != nil {
 			key += "\x00" + e.Program.Handle
 		}
@@ -316,6 +327,12 @@ func merge(events []Event) []Event {
 			continue
 		}
 		m := &out[i]
+		if e.Report != nil {
+			rep := *e.Report
+			rep.NewComments += m.Report.NewComments
+			m.At, m.Report, m.Detail = e.At, &rep, commentDetail(&rep)
+			continue
+		}
 		total := m.count() + e.count()
 		for _, a := range e.Assets {
 			if len(m.Assets) < maxAssets {

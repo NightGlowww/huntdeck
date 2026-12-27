@@ -193,7 +193,8 @@ func TestNotificationChannels(t *testing.T) {
 	}
 
 	form := url.Values{"kind": {"discord"}, "name": {"<b>Phone</b>"}, "url": {"https://evil.example/api/webhooks/1/x"},
-		"event_invite": {"1"}, "event_scope_added": {"1"}, "instant": {"1"}, "enabled": {"1"}, "tags": {"focus"}}
+		"event_invite": {"1"}, "event_scope_added": {"1"}, "instant": {"1"}, "enabled": {"1"}, "tags": {"focus"},
+		"event_report_comment": {"1"}, "skip_automated_comments": {"1"}}
 	res, body := e.do(c, http.MethodPost, "/settings/notifications", form, nil)
 	if res.StatusCode != http.StatusBadRequest || !strings.Contains(body, "Discord webhook URL should look like") || strings.Contains(body, "<b>Phone") {
 		t.Errorf("bad Discord URL: %d", res.StatusCode)
@@ -208,7 +209,7 @@ func TestNotificationChannels(t *testing.T) {
 	}
 	id := strconv.FormatInt(chans[0].ID, 10)
 	rules := notify.ParseRules(chans[0].Rules)
-	if !slices.Equal(rules.Events, []string{"invite", "scope_added"}) || !slices.Equal(rules.Tags, []string{"focus"}) {
+	if !slices.Equal(rules.Events, []string{"invite", "scope_added", "report_comment"}) || !rules.SkipAutomated || !slices.Equal(rules.Tags, []string{"focus"}) {
 		t.Errorf("rules = %+v", rules)
 	}
 	for _, path := range []string{"/settings/notifications", "/settings/notifications/" + id} {
@@ -294,7 +295,7 @@ func TestNotificationChannels(t *testing.T) {
 		t.Errorf("testing saved a channel: %d channels", len(all))
 	}
 	_, body = e.do(c, http.MethodGet, "/settings/notifications", nil, nil)
-	if !strings.Contains(body, "Invites, scope added · tagged focus") || !strings.Contains(body, `data-href="/settings/notifications/`+ok+`"`) {
+	if !strings.Contains(body, "Invites, scope added, new comments · tagged focus · no automated comments") || !strings.Contains(body, `data-href="/settings/notifications/`+ok+`"`) {
 		t.Error("channel rows don't say what they send")
 	}
 

@@ -3,19 +3,25 @@ package store
 import (
 	"context"
 	"database/sql"
+	"strconv"
+	"strings"
 	"time"
 )
 
 // ReportNotice is news on one of the user's reports, waiting for the
 // notifier (my_report_changes), with the report as it is now.
 type ReportNotice struct {
-	ID         int64
-	Kind       string // ReportChange kinds
-	From, To   string
-	Amount     *float64 // a bounty's
-	Currency   string
-	OccurredAt time.Time
-	Report     MyReport
+	ID       int64
+	Kind     string // ReportChange kinds
+	From, To string
+	// FromRaw and ToRaw are a state's names on the platform.
+	FromRaw, ToRaw string
+	Comments       int        // a comment notice's: how many are new
+	CommentAt      *time.Time // and when the last was made
+	Amount         *float64   // a bounty's
+	Currency       string
+	OccurredAt     time.Time
+	Report         MyReport
 }
 
 // reportNoticesAtOnce caps the notices read at a time.
@@ -43,6 +49,16 @@ func (s *Store) ReportNotices(ctx context.Context) ([]ReportNotice, error) {
 			n.Amount = &amount.Float64
 		}
 		n.OccurredAt = parseTS(at)
+		if n.Kind == ReportChangeState || n.Kind == ReportChangeNew {
+			n.From, n.FromRaw, _ = strings.Cut(n.From, " ")
+			n.To, n.ToRaw, _ = strings.Cut(n.To, " ")
+		}
+		if n.Kind == ReportChangeComment || n.Kind == ReportChangeBotComment {
+			last := parseTS(n.From)
+			n.CommentAt = &last
+			n.Comments, _ = strconv.Atoi(n.To) // written by reportChanges
+			n.From, n.To = "", ""
+		}
 		out = append(out, n)
 		ids = append(ids, n.Report.ID)
 	}

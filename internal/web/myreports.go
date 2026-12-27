@@ -338,7 +338,7 @@ func (s *server) myReports(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, st := range reports.States {
 		if n := count("state", func(rep store.MyReport) bool { return rep.State == st.Key }); n > 0 || slices.Contains(f.states, st.Key) {
-			stateOpts = append(stateOpts, multiOption(lq, st.Label, "", "state", st.Key, f.states, stateKeys, n))
+			stateOpts = append(stateOpts, multiOption(lq, st.Label, reports.StateHint(st.Key), "state", st.Key, f.states, stateKeys, n))
 		}
 	}
 	plats := reportPlatforms(all)
@@ -422,7 +422,7 @@ func effectiveSeverity(rep store.MyReport) string {
 }
 
 func (s *server) reportRow(rep store.MyReport, now time.Time, quiet time.Duration) reportRow {
-	row := reportRow{MyReport: rep, StateLabel: reports.Label(rep.State), StateClass: reports.Class(rep.State),
+	row := reportRow{MyReport: rep, StateLabel: reports.PlatformLabel(rep.Platform, rep.State, rep.RawState), StateClass: reports.Class(rep.State),
 		Earned: reports.ReportEarned(rep), NeedsYou: reports.NeedsYou(rep, now), Stale: reports.Stale(rep, now, quiet),
 		Quiet: reports.Quiet(rep, now), Decided: reports.Decided(rep.State), Agreement: reports.AgreementOf(rep)}
 	if rep.ProgramID != nil {

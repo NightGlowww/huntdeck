@@ -50,6 +50,10 @@ type eventGroup struct {
 	Kinds []notify.EventKind
 }
 
+// Reports reports whether these are the user's own reports' events, whose
+// comments have an option of their own.
+func (g eventGroup) Reports() bool { return g.Title == notify.GroupReports }
+
 // Title is the form's heading: the channel's name, or what's being added.
 func (f channelForm) Title() string {
 	if f.ID != 0 {
@@ -149,7 +153,7 @@ func (s *server) channelFromPath(w http.ResponseWriter, r *http.Request) (*store
 // wrong with them, if anything.
 func (s *server) rulesFrom(form url.Values) (notify.Rules, string) {
 	r := notify.Rules{BountyOnly: isTrue(form.Get("bounty_only")), PrivateOnly: isTrue(form.Get("private_only")),
-		MajorScopeOnly: isTrue(form.Get("major_scope_only"))}
+		MajorScopeOnly: isTrue(form.Get("major_scope_only")), SkipAutomated: isTrue(form.Get("skip_automated_comments"))}
 	for _, k := range notify.EventKinds {
 		if isTrue(form.Get("event_" + k.Key)) {
 			r.Events = append(r.Events, k.Key)

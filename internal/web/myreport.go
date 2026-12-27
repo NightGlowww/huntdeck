@@ -79,10 +79,7 @@ type reportView struct {
 
 // OriginalState names the state of the report this one duplicates.
 func (v reportView) OriginalState() string {
-	if v.Original == nil || v.Original.State == "" {
-		return ""
-	}
-	return reports.Label(v.Original.State)
+	return reports.OriginalLabel(v.MyReport)
 }
 
 // DuplicateOfURL is where the original is: one of the user's own reports'
@@ -170,7 +167,7 @@ func (s *server) myReport(w http.ResponseWriter, r *http.Request) {
 	v.Steps = []reportStep{
 		{Label: "Submitted", At: &submitted, Reached: true},
 		{Label: "First response", At: rep.FirstResponseAt, After: after(rep.FirstResponseAt), Reached: rep.FirstResponseAt != nil},
-		{Label: "Triaged", At: rep.TriagedAt, After: after(rep.TriagedAt), Reached: rep.TriagedAt != nil},
+		{Label: "Passed triage", At: rep.TriagedAt, After: after(rep.TriagedAt), Reached: rep.TriagedAt != nil},
 		{Label: "First bounty", At: rep.FirstBountyAt, After: after(rep.FirstBountyAt), Reached: rep.FirstBountyAt != nil},
 		{Label: "Closed", At: rep.ClosedAt, After: after(rep.ClosedAt), Reached: rep.ClosedAt != nil},
 	}

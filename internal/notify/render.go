@@ -67,7 +67,7 @@ var emoji = map[string]string{
 	EventInvite: "🔒", EventLaunch: "🚀", EventScopeAdded: "🎯", EventScopeRemoved: "➖", EventScopeOut: "🚫",
 	EventScopeChanged: "✏️", EventReopened: "▶️", EventPaused: "⏸️", EventRemoved: "🗑️", EventBountyRaised: "💰",
 	EventRewardsChanged: "💱", EventPolicyChanged: "📝", EventAnnouncement: "📣", EventScanHandoff: "🛰️", EventScanBlocked: "🛑", EventPlatformProblem: "⚠️", EventPlatformRecovered: "✅", EventTest: "🔔",
-	EventReportBounty: "💵", EventReportState: "📄", EventReportWaiting: "💬", EventReportSeverity: "🎚️", EventReportNew: "📨", EventReportQuiet: "📭",
+	EventReportBounty: "💵", EventReportState: "📄", EventReportWaiting: "💬", EventReportComment: "🗨️", EventReportSeverity: "🎚️", EventReportNew: "📨", EventReportQuiet: "📭",
 }
 
 // parts renders a message's events as one or more messages under limit.
@@ -167,7 +167,11 @@ func (r renderer) event(e Event) string {
 	if e.Report != nil {
 		lines = append(lines, r.reportLine(e.Report))
 		if e.Detail != "" {
-			lines = append(lines, st.esc(e.Detail))
+			d := e.Detail
+			if e.Kind == EventReportComment { // polls can be hours apart: when it was made
+				d += " · " + e.At.In(r.loc).Format("2 Jan 15:04")
+			}
+			lines = append(lines, st.esc(d))
 		}
 		return strings.Join(lines, "\n")
 	}
@@ -334,9 +338,28 @@ func title(e Event, tr Text) string {
 	case EventReportBounty:
 		return text(tr, "Bounty awarded")
 	case EventReportState:
-		return text(tr, "Report %s", strings.ToLower(reports.Label(e.New)))
+		raw := ""
+		if e.Report != nil {
+			raw = e.Report.PlatformState
+		}
+		label := reports.PlatformLabel(e.Platform, e.New, raw)
+		if tr != nil {
+			label = tr(label)
+		}
+		return text(tr, "Report %s", strings.ToLower(label))
 	case EventReportWaiting:
 		return text(tr, "Waiting on you")
+	case EventReportComment:
+		if e.Report != nil && e.Report.Automated {
+			if e.Report.NewComments > 1 {
+				return text(tr, "%d new automated comments", e.Report.NewComments)
+			}
+			return text(tr, "New automated comment")
+		}
+		if e.Report != nil && e.Report.NewComments > 1 {
+			return text(tr, "%d new comments", e.Report.NewComments)
+		}
+		return text(tr, "New comment")
 	case EventReportSeverity:
 		return text(tr, "Severity changed")
 	case EventReportNew:

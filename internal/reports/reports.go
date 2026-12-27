@@ -43,6 +43,53 @@ func Label(state string) string {
 	return state
 }
 
+// hackerOneStates are HackerOne's states whose names differ from those of
+// the shared states they count as: its "Triaged" is the program accepting a
+// report, a step after the platform's triage passed it on.
+var hackerOneStates = []struct{ raw, state, label string }{
+	{"pending-program-review", platform.ReportTriaged, "Pending program review"},
+	{"triaged", platform.ReportAccepted, "Triaged"},
+	{"needs-more-info", platform.ReportNew, "Needs more info"},
+	{"retesting", platform.ReportResolved, "Retesting"},
+}
+
+// PlatformLabel is a report's state as its platform names it, so it reads
+// here as it does there; raw is the platform's own state. A state set by
+// hand (raw is empty, or counts as another state) has the shared name.
+func PlatformLabel(platformName, state, raw string) string {
+	if platformName == "hackerone" {
+		for _, s := range hackerOneStates {
+			if s.raw == raw && s.state == state {
+				return s.label
+			}
+		}
+	}
+	return Label(state)
+}
+
+// OriginalLabel is the state of the report r duplicates as the platform
+// names it, "" when it isn't known. Only its shared state is kept, so a
+// HackerOne one needing more info reads New and one in a retest Resolved.
+func OriginalLabel(r store.MyReport) string {
+	if r.Original == nil || r.Original.State == "" {
+		return ""
+	}
+	raw := map[string]string{platform.ReportTriaged: "pending-program-review", platform.ReportAccepted: "triaged"}[r.Original.State]
+	return PlatformLabel(r.Platform, r.Original.State, raw)
+}
+
+// StateHint says what a shared state means where a platform names it
+// otherwise, for the state filter.
+func StateHint(state string) string {
+	switch state {
+	case platform.ReportTriaged:
+		return "The platform's triage passed it to the program (HackerOne: Pending program review)"
+	case platform.ReportAccepted:
+		return "Valid, not fixed yet (HackerOne: Triaged)"
+	}
+	return ""
+}
+
 // Class is a state's chip class: open ones neutral, valid ones good,
 // duplicates and informative ones a warning, the rest bad.
 func Class(state string) string {

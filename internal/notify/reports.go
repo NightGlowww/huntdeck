@@ -16,19 +16,21 @@ import (
 // filters (bounty, private, tags) are for programs to hunt, not the
 // user's own reports.
 
-// Report is the user's report an event is about. Only its title and
-// state: HuntDeck keeps no write-ups or comments.
+// Report is metadata for a delivery. Never include a write-up or comment body.
 type Report struct {
 	ID            int64    `json:"id"`
 	Title         string   `json:"title"`
 	URL           string   `json:"url,omitempty"` // on the platform
 	State         string   `json:"state"`
+	PlatformState string   `json:"platform_state,omitempty"` // the platform's name for it
 	Severity      string   `json:"severity,omitempty"`
 	ProgramName   string   `json:"program_name"`
 	ProgramHandle string   `json:"program_handle,omitempty"`
 	Private       bool     `json:"private"`
 	Amount        *float64 `json:"amount,omitempty"` // a bounty's
 	Currency      string   `json:"currency,omitempty"`
+	NewComments   int      `json:"new_comments,omitempty"` // how many a comment event is about
+	Automated     bool     `json:"automated,omitempty"`    // they're a bot's
 	HuntDeckURL   string   `json:"huntdeck_url,omitempty"` // set when sent, if the address is known
 }
 
@@ -46,12 +48,14 @@ func FromReportNotices(ns []store.ReportNotice) []Event {
 			name = r.ProgramHandle
 		}
 		e := Event{At: n.OccurredAt, Platform: r.Platform, Old: n.From, New: n.To,
-			Report: &Report{ID: r.ID, Title: r.Title, URL: r.URL, State: r.State, Severity: r.Severity, ProgramName: name,
+			Report: &Report{ID: r.ID, Title: r.Title, URL: r.URL, State: r.State, PlatformState: r.RawState, Severity: r.Severity, ProgramName: name,
 				ProgramHandle: r.ProgramHandle, Private: r.ProgramPrivate}}
 		switch n.Kind {
 		case store.ReportChangeState:
 			e.Kind = EventReportState
-			e.Detail = reports.Label(n.From) + " → " + reports.Label(n.To)
+			// As it was when it changed: it may have moved on since.
+			e.Report.State, e.Report.PlatformState = n.To, n.ToRaw
+			e.Detail = reports.PlatformLabel(r.Platform, n.From, n.FromRaw) + " → " + reports.PlatformLabel(r.Platform, n.To, n.ToRaw)
 		case store.ReportChangeSeverity:
 			e.Kind = EventReportSeverity
 			e.Detail = severityLabel(n.From) + " → " + severityLabel(n.To)
@@ -70,15 +74,34 @@ func FromReportNotices(ns []store.ReportNotice) []Event {
 		case store.ReportChangeWaiting:
 			e.Kind = EventReportWaiting
 			e.Detail = "The program is waiting on your reply"
+		case store.ReportChangeComment, store.ReportChangeBotComment:
+			e.Kind = EventReportComment
+			if n.CommentAt != nil {
+				e.At = *n.CommentAt
+			}
+			e.Report.NewComments, e.Report.Automated = n.Comments, n.Kind == store.ReportChangeBotComment
+			e.Detail = commentDetail(e.Report)
 		case store.ReportChangeNew:
 			e.Kind = EventReportNew
-			e.Detail = "Submitted " + r.SubmittedAt.UTC().Format("2 Jan 2006") + " · " + reports.Label(n.To)
+			e.Detail = "Submitted " + r.SubmittedAt.UTC().Format("2 Jan 2006") + " · " + reports.PlatformLabel(r.Platform, n.To, n.ToRaw)
 		default:
 			continue
 		}
 		out = append(out, e)
 	}
 	return out
+}
+
+// commentDetail identifies the source and count without including the text.
+func commentDetail(r *Report) string {
+	s := "The program commented"
+	if r.Automated {
+		s = "A bot commented"
+	}
+	if r.NewComments > 1 {
+		s += " " + strconv.Itoa(r.NewComments) + " times"
+	}
+	return s
 }
 
 func severityLabel(s string) string {

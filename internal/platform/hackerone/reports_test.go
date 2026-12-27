@@ -3,6 +3,7 @@ package hackerone
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -146,6 +147,44 @@ func TestFetchReports(t *testing.T) {
 	capped, _, _ := fetchAll(t, c, nil, 1)
 	if f.hits["/hackers/reports/5002"] != 1 || f.hits["/hackers/reports/5001"]+f.hits["/hackers/reports/5000"] != 0 || capped[1].Detailed {
 		t.Errorf("capped run read %v, want the newest only", f.hits)
+	}
+}
+
+// A bot is told by its username.
+func TestBots(t *testing.T) {
+	for u, want := range map[string]bool{"hackerone-agent": true, "acme-bot": true, "Acme_Bot": true, "abbot": false, "bot-hunter": false, "": false} {
+		if isBot(u) != want {
+			t.Errorf("isBot(%q) = %v", u, !want)
+		}
+	}
+}
+
+// Comments are the program's unless the reporter or the account itself made
+// them: on a report shared with the user, someone else is the reporter.
+func TestCommentAuthors(t *testing.T) {
+	const comment = `{"type": "activity-comment", "attributes": {"created_at": "2026-02-0%dT08:00:00.000Z"}, "relationships": {"actor": {"data": {"id": %q, "attributes": {"username": %q}}}}}`
+	var d reportJSON
+	if err := json.Unmarshal([]byte(`{"relationships": {"reporter": {"data": {"id": "77"}}, "activities": {"data": [`+
+		fmt.Sprintf(comment, 1, "77", "cohunter")+","+fmt.Sprintf(comment, 2, "78", "Me")+","+fmt.Sprintf(comment, 3, "88", "triage")+","+fmt.Sprintf(comment, 4, "89", "hackerone-agent")+`]}}}`), &d); err != nil {
+		t.Fatal(err)
+	}
+	for account, want := range map[string]string{
+		"me": "comment_you comment_you comment_program comment_program:automated",
+		"":   "comment_you comment_program comment_program comment_program:automated",
+	} {
+		var r platform.Report
+		addReportDetail(&r, d, account, platform.ReportSyncOptions{})
+		var kinds []string
+		for _, e := range r.Events {
+			k := e.Kind
+			if e.From != "" {
+				k += ":" + e.From
+			}
+			kinds = append(kinds, k)
+		}
+		if got := strings.Join(kinds, " "); got != want {
+			t.Errorf("account %q: %s, want %s", account, got, want)
+		}
 	}
 }
 

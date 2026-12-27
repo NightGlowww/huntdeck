@@ -47,6 +47,12 @@ var aiTrainingCrawlers = []string{"GPTBot", "ClaudeBot", "CCBot", "Google-Extend
 // read-only copy's empty invites tour.
 var crawlerSkips = []string{"/?", "/programs?", "/stats?", "/targets?", "/changes?", "/disclosed?", "/paid?", "/invites", "/*.csv$"}
 
+// linkPreviewers fetch one page to show a preview of a link someone shared
+// (X, Facebook, LinkedIn, Slack, Discord, Telegram, WhatsApp). They aren't
+// crawling, so a published copy lets them read any page, a filtered list or
+// a search too: X shows no preview of a link robots.txt keeps it from.
+var linkPreviewers = []string{"Twitterbot", "facebookexternalhit", "LinkedInBot", "Slackbot", "Discordbot", "TelegramBot", "WhatsApp"}
+
 // robots serves robots.txt.
 func (s *server) robots(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -60,7 +66,12 @@ func (s *server) robots(w http.ResponseWriter, _ *http.Request) {
 	for _, p := range crawlerSkips {
 		b.WriteString("Disallow: " + p + "\n")
 	}
-	b.WriteString("\n# Training AI models\n")
+	// A crawler follows only the group naming it, so this one says all of it.
+	b.WriteString("\n# Previews of shared links\n")
+	for _, ua := range linkPreviewers {
+		b.WriteString("User-agent: " + ua + "\n")
+	}
+	b.WriteString("Allow: /\nDisallow: /api/\n\n# Training AI models\n")
 	for _, ua := range aiTrainingCrawlers {
 		b.WriteString("User-agent: " + ua + "\n")
 	}
