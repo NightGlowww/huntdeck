@@ -8,6 +8,14 @@ start) stay compatible within a major version.
 
 ## [Unreleased]
 
+## [2.17.0] - 2026-12-27
+
+### Added
+
+- **Scope review (SEC-466)** checks an existing inventory against one program using `POST /api/v1/scope/validate` or `huntdeck_scope_validate`. Each item includes its rule, last scope check and any recorded withdrawal. New notification channels include scope removal alerts. Saved subscriptions keep their existing settings.
+- **Payment evidence (SEC-467)** separates advertised rewards, observed payments and estimates in the program API and MCP. Severity summaries show paid report counts and how many amounts were visible.
+- **Personal reports (SEC-468)** now include the number of decisions and duplicate rate by submission month. Months with no decisions return a null rate.
+
 ## [2.16.1] - 2026-12-27
 
 ### Fixed
