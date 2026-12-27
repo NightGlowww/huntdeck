@@ -170,7 +170,10 @@
     }
 
     const langNext = curSidebar.querySelector('.lang-switch input[name="next"]');
-    if (langNext) langNext.value = finalURL.pathname + finalURL.search;
+    if (langNext) {
+      const next = nextDoc.querySelector('.lang-switch input[name="next"]');
+      langNext.value = next?.value || finalURL.pathname + finalURL.search;
+    }
 
     const curDock = document.querySelector(".mob-dock");
     if (curDock) {

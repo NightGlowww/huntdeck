@@ -27,7 +27,7 @@ html[lang="zh"] .chip { font-family: var(--sans); font-variant-numeric: tabular-
 .pf { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
 .pf .dot { width: 8px; height: 8px; border-radius: 2px; background: var(--pf, var(--muted)); flex: none; }
 .ptag { display: inline-grid; place-items: center; min-width: 36px; height: 19px; padding: 0 5px; border-radius: var(--radius-badge);
-  background: color-mix(in srgb, var(--pf, var(--muted)) 15%, transparent); color: var(--pf, var(--muted)); font: 700 calc(10.5px * var(--fs, 1))/1 var(--mono); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+  background: color-mix(in srgb, var(--pf, var(--muted)) 10%, var(--surface)); color: var(--pf, var(--muted)); font: 700 calc(10.5px * var(--fs, 1))/1 var(--mono); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 /* A custom source (internal/platform/custom) has no colour of its own: muted. */
 .pf-hackerone { --pf: var(--pf-hackerone); }
 .pf-bugcrowd  { --pf: var(--pf-bugcrowd); }

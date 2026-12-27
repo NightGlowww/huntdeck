@@ -1,0 +1,18 @@
+{{/* The main links come from the sidebar. Only paths without their own
+     sidebar entry are supplied here, with the same visibility as Settings. */}}
+{{define "jump"}}
+<dialog class="jump" id="jump" aria-label="{{T "Quick navigation"}}" data-workspace="{{T "Workspace"}}">
+  <div class="jump-field">
+    <svg class="i" aria-hidden="true"><use href="#i-search"/></svg>
+    <input type="search" autocomplete="off" spellcheck="false" aria-label="{{T "Find a page"}}" placeholder="{{T "Find a page"}}" role="combobox" aria-expanded="true" aria-autocomplete="list" aria-controls="jump-pages" autofocus>
+    <button type="button" data-jump-close aria-label="{{T "Close"}}"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg></button>
+  </div>
+  <div class="jump-pages" id="jump-pages" role="listbox" aria-label="{{T "Quick navigation"}}"></div>
+  <p class="jump-empty" role="status" hidden>{{T "No matching pages"}}</p>
+  <template>
+    {{range .SettingsNav}}<span data-path="{{.URL}}" data-group="{{if .Preference}}{{T "Preferences"}}{{else if eq .Key "application"}}{{T "System"}}{{else}}{{T "Sync & accounts"}}{{end}}"><svg class="i" aria-hidden="true"><use href="#i-{{.Icon}}"/></svg>{{T .Label}}</span>{{end}}
+    {{if not readOnly}}<span data-path="/reports/analytics" data-group="{{T "Reports"}}"><svg class="i" aria-hidden="true"><use href="#i-chart"/></svg>{{T "Analytics"}}</span>{{end}}
+    <span data-path="/match" data-group="{{T "Program tracking"}}"><svg class="i" aria-hidden="true"><use href="#i-target"/></svg>{{T "Scope check"}}</span>
+  </template>
+</dialog>
+{{end}}

@@ -1,17 +1,17 @@
-{{define "topbar-title"}}<nav class="trail" aria-label="{{T "Back to"}}"><a href="/system">{{T "System"}}</a><span class="sep">/</span><span class="here">{{T "Settings"}}</span></nav>{{end}}
+{{define "topbar-title"}}<nav class="trail" aria-label="{{T "Back to"}}">{{if or .Data.InPreferences (eq .Data.Tab "application")}}<a href="/system">{{T "System"}}</a>{{else}}<span>{{T "Administration"}}</span>{{end}}<span class="sep">/</span><span class="here">{{T .Data.ActiveLabel}}</span></nav>{{end}}
 
 {{define "content"}}{{with .Data}}
 <script src="{{static "settings.js"}}" defer></script>
-<h1 class="sr-only">{{T .ActiveLabel}}</h1>
-{{if .BackURL}}<p><a class="link" href="{{.BackURL}}">{{T "Back to the selected workflow"}}</a></p>{{end}}
+<header class="settings-head" data-area="{{if .InPreferences}}preferences{{else if eq .Tab "application"}}application{{else}}sync{{end}}">
+<h1>{{if .InPreferences}}{{T "Preferences"}}{{else if eq .Tab "application"}}{{T "Application & security"}}{{else}}{{T "Sync & accounts"}}{{end}}</h1>
 <nav class="settings-tabs" aria-label="{{T "Settings sections"}}" data-settings-nav>
   <button type="button" class="settings-picker" data-settings-toggle aria-expanded="false" aria-controls="settings-pages" hidden>
-    <span>{{T "Settings"}}</span><strong>{{T .ActiveLabel}}</strong><svg class="i" aria-hidden="true"><use href="#i-chev-down"/></svg>
+    <span>{{if .InPreferences}}{{T "Preferences"}}{{else if eq .Tab "application"}}{{T "System"}}{{else}}{{T "Sync & accounts"}}{{end}}</span><strong>{{T .ActiveLabel}}</strong><svg class="i" aria-hidden="true"><use href="#i-chev-down"/></svg>
   </button>
   <div id="settings-pages">
     <div class="settings-main">
       {{range .Tabs}}{{if not .Preference}}
-      <a href="{{.URL}}"{{if .On}} class="on" aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-{{.Icon}}"/></svg>{{T .Label}}</a>
+      <a href="{{.URL}}"{{if eq .Key "application"}} data-application{{end}}{{if .On}} class="on" aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-{{.Icon}}"/></svg>{{T .Label}}</a>
       {{else if eq .Key "display"}}
       <a href="{{.URL}}" class="settings-parent{{if $.Data.InPreferences}} on{{end}}"{{if $.Data.InPreferences}} aria-current="location"{{end}}><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg>{{T "Preferences"}}</a>
       {{end}}{{end}}
@@ -21,19 +21,30 @@
     </div>
   </div>
 </nav>
+</header>
+{{if .BackURL}}<p><a class="link" href="{{.BackURL}}">{{T "Back to the selected workflow"}}</a></p>{{end}}
 
 {{if eq .Tab "polling"}}
 <div class="stack plan-stack">
 <section class="panel" id="platforms">
   {{if .Platforms}}
   <form method="post" action="/settings/platform" id="sched" data-busy="{{T "Saving…"}}">{{range .Platforms}}<input type="hidden" name="platform" value="{{.Name}}">{{with .Web}}<input type="hidden" name="web" value="{{.Name}}">{{end}}{{with .Reports}}<input type="hidden" name="reports" value="{{.Name}}">{{end}}{{with .Terms}}<input type="hidden" name="terms" value="{{.Name}}">{{end}}{{end}}</form>
+  <div class="plan-tools">
+    <div class="plan-filters" role="group" aria-label="{{T "Schedule view"}}" hidden>
+      <button type="button" aria-pressed="true" data-plan-filter="all">{{T "All platforms"}} <b>{{len .Platforms}}</b></button>
+      <button type="button" aria-pressed="false" data-plan-filter="attention">{{T "Needs attention"}} <b></b></button>
+      <button type="button" aria-pressed="false" data-plan-filter="disabled">{{T "Disabled"}} <b></b></button>
+      <button type="button" aria-pressed="false" data-plan-filter="edited">{{T "Unsaved"}} <b></b></button>
+    </div>
+    {{if .Runs}}<a class="schedule-history" href="#history"><svg class="i" aria-hidden="true"><use href="#i-activity"/></svg>{{T "Poll history"}}</a>{{end}}
+  </div>
   <div class="sched-head">
-    <h2>{{TF "Platforms (%d)" (len .Platforms)}}</h2>
+    <h2>{{T "Platform"}}</h2>
     <span>{{T "Connection status"}}</span>
     <span>{{T "Quick sync"}}</span>
     <span>{{T "Full sync"}}</span>
     <span>{{T "Last sync"}}</span>
-    {{if .Runs}}<a class="schedule-history" href="#history"><svg class="i" aria-hidden="true"><use href="#i-activity"/></svg>{{T "Poll history"}}</a>{{end}}
+    <span class="plan-actions-label">{{T "Actions"}}</span>
   </div>
   <div class="sched-list">
     {{range .Platforms}}{{template "schedule-row" .}}{{end}}
@@ -63,7 +74,9 @@
 
 {{if .Runs}}
 <details class="panel plan-history"{{if .Live}} open{{end}}>
-  <summary class="panel-head"><h2>{{T "Poll history"}}</h2><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></summary>
+  <summary class="panel-head"><h2>{{T "Poll history"}}</h2>
+    <span class="plan-timeline" aria-hidden="true">{{range $i, $run := .Runs}}{{if lt $i 12}}<span class="{{.DisplayStatus}}" title="{{platformLabel .Platform}} · {{T .DisplayStatus}} · {{datetime .StartedAt}}"></span>{{end}}{{end}}</span>
+    <svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></summary>
   <section id="history"{{if .Live}} data-live-refresh="10"{{end}}>
   <div class="table-wrap">
   <table class="runs">
@@ -278,6 +291,26 @@
 
 {{else}}
 <div class="settings-display">
+<section class="panel" id="theme" data-palettes hidden>
+  <div class="panel-head"><h2>{{T "Theme"}}</h2>{{template "mode-picker" "display-mode"}}</div>
+  <div class="palettes" role="radiogroup" aria-label="{{T "Theme"}}">
+    {{range palettes}}
+    <label class="palette" data-palette="{{.Key}}">
+      <input type="radio" name="palette" value="{{.Key}}" data-palette-pick>
+      <span class="pv" aria-hidden="true">
+        <span class="pv-side"><i class="on"></i><i></i><i></i></span>
+        <span class="pv-main"><span class="pv-card">
+          <span class="pv-row"><i class="pv-text"></i><b class="pv-btn"></b></span>
+          <span class="pv-row"><i class="pv-text short"></i></span>
+          <span class="pv-row"><span class="pv-chip add">+3</span><span class="pv-chip mod">~1</span><span class="pv-chip del">−2</span><span class="pv-chip priv">{{T "private"}}</span></span>
+        </span></span>
+      </span>
+      <span class="pal-name">{{T .Name}}<svg class="i" aria-hidden="true"><use href="#i-check"/></svg></span><span class="pal-desc">{{T .Desc}}</span>
+    </label>
+    {{end}}
+  </div>
+</section>
+{{template "settings-textsize" .}}
 <section class="panel" id="timezone">
   <div class="panel-head"><h2>{{T "Time zone"}}{{template "info-tip" (T "Data is stored in UTC and daily charts use UTC days. Notification digests use this time zone.")}}</h2></div>
   <form method="post" action="/settings/timezone" class="panel-body zone-form" data-busy="{{T "Saving…"}}">
@@ -295,26 +328,7 @@
   <script src="{{static "combo.js"}}" defer></script>
 </section>
 
-{{template "settings-textsize" .}}
-<section class="panel" id="theme" data-palettes hidden>
-  <div class="panel-head"><h2>{{T "Theme"}}</h2></div>
-  <div class="palettes" role="radiogroup" aria-label="{{T "Theme"}}">
-    {{range palettes}}
-    <label class="palette" data-palette="{{.Key}}">
-      <input type="radio" name="palette" value="{{.Key}}" data-palette-pick>
-      <span class="pv" aria-hidden="true">
-        <span class="pv-side"><i class="on"></i><i></i><i></i></span>
-        <span class="pv-main"><span class="pv-card">
-          <span class="pv-row"><i class="pv-text"></i><b class="pv-btn"></b></span>
-          <span class="pv-row"><i class="pv-text short"></i></span>
-          <span class="pv-row"><span class="pv-chip add">+3</span><span class="pv-chip mod">~1</span><span class="pv-chip del">−2</span><span class="pv-chip priv">{{T "private"}}</span></span>
-        </span></span>
-      </span>
-      <span class="pal-name">{{T .Name}}</span><span class="pal-desc">{{T .Desc}}</span>
-    </label>
-    {{end}}
-  </div>
-</section>
+
 </div>
 
 {{end}}

@@ -66,7 +66,7 @@ Encoded in the code:
 `HUNTDECK_JEV_KEY`, `HUNTDECK_JEV_MODEL` (jev-latest), `HUNTDECK_JEV_URL`, and
 `HUNTDECK_JEV_PROXY` for a host whose direct egress TypeSafe refuses by region
 (this deployment answers 451 without the proxy). See
-[configuration.md](configuration.md). Settings > Accounts > Decision model edits
+[configuration.md](configuration.md). Sync & accounts > Account connections > Decision model edits
 the same values.
 
 ## The policy matrix, rule by rule

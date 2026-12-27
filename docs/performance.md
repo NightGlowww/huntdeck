@@ -69,6 +69,35 @@ scripts/perf-diff.py perf/20261118T233839.md perf/20261118T233907.md
 A route only in one file says `added` or `gone`, so a page that stopped being
 measured is visible too.
 
+## v2.18.0 workspace reads (2026-12-28)
+
+Before the release, `scripts/bench.sh --check` on the idle v2.17.0
+installation returned 200 for all 28 routes. Six warm readings exceeded
+their budgets. The board took 83 ms and the schedule took 68 ms.
+
+For SEC-476, two builds of the **new UI** ran on the deployment host against
+the same local data. The measurement used `db.OpenReadOnly` with read-only
+database, WAL and SHM mounts and no container network. Requests ran in
+process, with no login provider, platform calls or scheduler. Each figure is
+the median of five warm requests after one warm-up. The live installation
+continued running, so these are directional measurements, not a comparison
+of identical frozen snapshots. They exclude the live providers' overhead.
+
+| Page | Before the read changes | After |
+|---|---:|---:|
+| Board | 67.1 ms | 45.6 ms |
+| Programs | 43.3 ms | 40.1 ms |
+| Polling schedule | 55.4 ms | 34.5 ms |
+| Appearance and time zone | 29.0 ms | 10.2 ms |
+
+The board and status view reuse platform check times for the current
+database version. The global last-update time uses the same invalidation
+mechanism. A write invalidates those values, and the board copies shared
+slices before sorting. Active runs, session verification and credentials
+are still read live. Only the polling editor needs report counts. It reads
+them by platform without loading report bodies or payments. Only the
+appearance page builds the list of time zones.
+
 ## v1.11.0 pre-release measurement (2026-11-30)
 
 The old v1.10.7 and new builds were measured on the deployment VM against the

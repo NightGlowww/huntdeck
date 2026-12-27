@@ -61,3 +61,21 @@ func (p platformRow) PreviousProblem() *store.Run {
 	}
 	return nil
 }
+
+// ScheduleState groups the saved overview, independently of the editor.
+// A verified connection can still have a failed sync. An interrupted run
+// is visible in history but does not mean the platform rejected a request.
+func (p platformRow) ScheduleState() string {
+	if !p.Enabled {
+		return "disabled"
+	}
+	if p.ConnectionKey() == "Verification failed" {
+		return "attention"
+	}
+	for _, run := range []*store.Run{p.LastQuick, p.LastFull} {
+		if run != nil && (run.DisplayStatus() == store.RunFailed || run.Status == store.RunPartial) {
+			return "attention"
+		}
+	}
+	return "other"
+}

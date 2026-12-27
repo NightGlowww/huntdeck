@@ -26,8 +26,8 @@
 .mcp-nav .an-links .an-t { font-family: var(--mono); font-size: calc(12px * var(--fs, 1)); }
 .mcp-nav .an-links a.an-top .an-t { font-family: var(--sans); }
 .mcp-nav-dot { flex: none; width: 6px; height: 6px; border-radius: 999px; }
-.mcp-nav-dot.read { background: light-dark(#059669, #34d399); }
-.mcp-nav-dot.write { background: light-dark(#d97706, #fbbf24); }
+.mcp-nav-dot.read { background: var(--good); }
+.mcp-nav-dot.write { background: var(--warn); }
 
 /* Hero Quickstart Panel */
 .mcp-hero-panel { overflow: hidden; border-radius: var(--radius); box-shadow: var(--shadow-card); }
@@ -49,28 +49,28 @@
   color: var(--muted); font: 550 calc(11px * var(--fs, 1)) var(--mono); white-space: nowrap; }
 .mcp-status-strip { margin-top: 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; box-shadow: none; }
 
-/* Dark developer console (#0d1117 surface, #161b22 header, #e6edf3 fg) */
-.mcp-console { min-width: 0; overflow: hidden; border: 1px solid #30363d; border-radius: 10px; background: #0d1117; color: #e6edf3;
+/* The example console follows the selected palette and mode. */
+.mcp-console { min-width: 0; overflow: hidden; border: 1px solid var(--border-2); border-radius: 10px; background: var(--surface-2); color: var(--text);
   box-shadow: 0 10px 28px rgb(0 0 0 / .16); }
 .mcp-console-compact { box-shadow: 0 6px 18px rgb(0 0 0 / .12); }
 .mcp-console-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; min-height: 40px; padding: 6px 12px;
-  border-bottom: 1px solid #30363d; background: #161b22; color: #8b949e; font-size: calc(11.5px * var(--fs, 1)); font-weight: 600; }
+  border-bottom: 1px solid var(--border-2); background: var(--surface-3); color: var(--muted); font-size: calc(11.5px * var(--fs, 1)); font-weight: 600; }
 .mcp-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }
 .mcp-tab { appearance: none; flex: none; min-height: 28px; padding: 4px 10px; border: 1px solid transparent; border-radius: 6px; background: transparent;
-  color: #8b949e; font-size: calc(12px * var(--fs, 1)); font-weight: 550; white-space: nowrap; cursor: pointer; transition: color .14s ease, background .14s ease, border-color .14s ease; }
-.mcp-tab:hover { color: #e6edf3; background: rgb(255 255 255 / .06); }
-.mcp-tab[aria-selected="true"] { border-color: #30363d; background: #21262d; color: #e6edf3; font-weight: 650; }
-.mcp-tab:focus-visible { outline: 2px solid #58a6ff; outline-offset: 1px; }
-.mcp-console-copy { display: inline-flex; align-items: center; gap: 5px; min-height: 26px; padding: 3px 9px; border: 1px solid #30363d; border-radius: 6px;
-  background: #21262d; color: #e6edf3; font-size: calc(11.5px * var(--fs, 1)); font-weight: 550; cursor: pointer; flex: none; }
-.mcp-console-copy:hover { border-color: #8b949e; background: #30363d; color: #ffffff; }
-.mcp-console-copy:focus-visible { outline: 2px solid #58a6ff; outline-offset: 1px; }
-.mcp-console-copy.copied { border-color: #3fb950; color: #3fb950; }
+  color: var(--muted); font-size: calc(12px * var(--fs, 1)); font-weight: 550; white-space: nowrap; cursor: pointer; transition: color .14s ease, background .14s ease, border-color .14s ease; }
+.mcp-tab:hover { color: var(--text); background: var(--surface); }
+.mcp-tab[aria-selected="true"] { border-color: var(--border-2); background: var(--surface); color: var(--text); font-weight: 650; }
+.mcp-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.mcp-console-copy { display: inline-flex; align-items: center; gap: 5px; min-height: 26px; padding: 3px 9px; border: 1px solid var(--border-2); border-radius: 6px;
+  background: var(--surface); color: var(--text); font-size: calc(11.5px * var(--fs, 1)); font-weight: 550; cursor: pointer; flex: none; }
+.mcp-console-copy:hover { border-color: var(--muted); background: var(--surface-2); color: var(--text); }
+.mcp-console-copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.mcp-console-copy.copied { border-color: var(--good); color: var(--good); }
 .mcp-console-copy .i { width: 13px; height: 13px; }
 .mcp-tab-panel { min-width: 0; max-width: 100%; }
-.mcp-console-code { margin: 0; padding: 14px 16px; overflow-x: auto; background: #0d1117; color: #e6edf3;
-  font: calc(12px * var(--fs, 1))/1.6 var(--mono); white-space: pre; scrollbar-width: thin; scrollbar-color: #30363d #0d1117; }
-.mcp-console-code code { padding: 0; background: transparent; color: #e6edf3; font: inherit; }
+.mcp-console-code { margin: 0; padding: 14px 16px; overflow-x: auto; background: var(--surface-2); color: var(--text);
+  font: calc(12px * var(--fs, 1))/1.6 var(--mono); white-space: pre; scrollbar-width: thin; scrollbar-color: var(--border-2) var(--surface-2); }
+.mcp-console-code code { padding: 0; background: transparent; color: var(--text); font: inherit; }
 
 /* Vault & Stdio panels */
 .mcp-vault { border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow-card); }
@@ -110,8 +110,8 @@
 
 .mcp-access { display: inline-flex; align-items: center; min-height: 20px; padding: 2px 7px; border-radius: 999px;
   font: 650 calc(10.5px * var(--fs, 1))/1.1 var(--mono); letter-spacing: .02em; white-space: nowrap; }
-.mcp-access.read { border: 1px solid color-mix(in srgb, #10b981 30%, transparent); background: color-mix(in srgb, #10b981 13%, transparent); color: light-dark(#047857, #34d399); }
-.mcp-access.write { border: 1px solid color-mix(in srgb, #f59e0b 35%, transparent); background: color-mix(in srgb, #f59e0b 15%, transparent); color: light-dark(#92400e, #fbbf24); }
+.mcp-access.read { border: 1px solid color-mix(in srgb, var(--good) 25%, transparent); background: var(--good-weak); color: var(--good); }
+.mcp-access.write { border: 1px solid color-mix(in srgb, var(--warn) 25%, transparent); background: var(--warn-weak); color: var(--warn); }
 .mcp-param-pill { display: inline-flex; align-items: center; min-height: 20px; padding: 2px 7px; border: 1px solid var(--border); border-radius: 999px;
   background: var(--surface-2); color: var(--muted); font: 550 calc(10.5px * var(--fs, 1))/1.1 var(--mono); white-space: nowrap; }
 

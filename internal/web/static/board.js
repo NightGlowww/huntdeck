@@ -13,6 +13,14 @@
   const board = document.querySelector("[data-board]");
   if (!board || board.dataset.boardReady) return;
   board.dataset.boardReady = "1";
+  const chartToggle = board.querySelector("[data-chart-toggle]");
+  if (chartToggle) {
+    chartToggle.hidden = false;
+    chartToggle.addEventListener("click", () => {
+      const expanded = chartToggle.getAttribute("aria-expanded") === "true";
+      chartToggle.setAttribute("aria-expanded", String(!expanded));
+    }, { signal });
+  }
   // Each board keeps its own layout: the Hunt board's under "huntdeck-board",
   // another's (data-board="analytics") under "huntdeck-board-analytics".
   const key = board.dataset.board ? "huntdeck-board-" + board.dataset.board : "huntdeck-board";

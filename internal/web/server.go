@@ -669,6 +669,10 @@ func (s *server) healthz(w http.ResponseWriter, r *http.Request) {
 type pageData struct {
 	Title string
 	Nav   string
+	// Section is set on collection pages with a title and local actions.
+	Section     string
+	SettingsKey string
+	SettingsNav []settingsTab
 	// The methodology page offers an audit of one program's figures: whether the
 	// data stored supports what the page says about it.
 	ScoreCheckOn      bool
@@ -724,6 +728,10 @@ func (s *server) render(w http.ResponseWriter, r *http.Request, status int, page
 		return
 	}
 	pd.Lang = lang
+	if page != "login" {
+		pd.Section = workspaceSection(page)
+		pd.SettingsNav = s.visibleSettingsTabs()
+	}
 	// Page titles are messages too ("Hunt board", "Settings"), but only the
 	// fixed ones: a page named after a program keeps the program's name.
 	if pageTitleKeys[pd.Title] {
@@ -731,7 +739,7 @@ func (s *server) render(w http.ResponseWriter, r *http.Request, status int, page
 	}
 	pd.Langs = s.langLinks(lang)
 	pd.Auth = s.currentAuth() != nil
-	pd.Path = r.URL.Path // the page itself: a language switch comes back here, without another page's filters
+	pd.Path = pd.returnPath(r)
 	pd.Version = s.Version
 	if s.ReadOnly {
 		pd.Tour = demoTour(pd.Nav, r.URL.Query().Get("visibility"))
@@ -765,7 +773,7 @@ func (s *server) render(w http.ResponseWriter, r *http.Request, status int, page
 	} else {
 		pd.SearchTitle = "" // other installs keep the short title
 	}
-	if at, err := s.Store.LastUpdate(r.Context()); err != nil {
+	if at, err := store.Memo(r.Context(), s.Store, "last-update", s.Store.LastUpdate); err != nil {
 		if !isClientCanceled(r, err) {
 			s.Log.Error("last update", "err", err)
 		}

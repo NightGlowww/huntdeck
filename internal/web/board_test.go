@@ -159,13 +159,13 @@ func TestHuntBoard(t *testing.T) {
 	for _, want := range []string{`class="topbar"`, `id="omni"`, `<table class="fixed surface" data-cols="board-targets">`, `data-colpick="board-targets"`, `<input type="checkbox" value="score"> Target score</label>`, `<b class="score">`, `<td class="c-target asset" title="*.new.evil.example"><div class="tv-row"><div class="tv">*.new.evil.example</div>`, `<a class="sort on" href="/?bounty=0&amp;kind=wildcard&amp;rev=1" title="Newest first">Added</a>`, `href="/?bounty=0&amp;kind=wildcard&amp;sort=score"`, `href="/?bounty=0&amp;kind=wildcard&amp;sort=bounty"`,
 		`data-copy-text="*.new.evil.example"`, `<th class="c-pay"`, `<td class="c-pay" title="Not bounty-eligible"><div class="pay"><span class="none" title="Pays no bounties">—</span>`,
 		`<td class="c-ptotal"><span class="zero" title="Pays no bounties">—</span></td>`,
-		`<a class="fchip" href="/?bounty=0">All</a>`, `<a class="fchip on" href="/?bounty=0" aria-current="true" title="Show or hide wildcards; pick several to combine them">Wildcards</a>`, `<a class="fchip" href="/?bounty=0&amp;kind=wildcard%2Curl"`, `<h2>Scope diffs<span class="count">7d</span></h2>`, "&lt;script&gt;"} {
+		`<a class="fchip" href="/?bounty=0">All</a>`, `<a class="fchip on" href="/?bounty=0" aria-current="true" title="Show or hide wildcards; pick several to combine them">Wildcards</a>`, `<a class="fchip" href="/?bounty=0&amp;kind=wildcard%2Curl"`, `<h2><svg class="i" aria-hidden="true"><use href="#i-activity"/></svg>Scope diffs<span class="count">7d</span></h2>`, "&lt;script&gt;"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("hunt board lacks %q", want)
 		}
 	}
 	topbar := body[strings.Index(body, `class="topbar"`):strings.Index(body, `<div class="page">`)]
-	for _, want := range []string{`<span class="updated" title="The latest poll finished `, ">Updated ", "data-theme-toggle", "data-board-edit",
+	for _, want := range []string{`<a class="updated" href="/settings#history" title="The latest poll finished `, ">Updated ", "data-theme-toggle", "data-board-edit",
 		`<div class="tmenu" data-theme-menu hidden>`, `name="tm-mode" value="system"`, `name="tm-palette" value="graphite"`, `<span class="tm-sw" data-palette="nord"`} {
 		if !strings.Contains(topbar, want) {
 			t.Errorf("the top bar lacks %q", want)

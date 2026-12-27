@@ -11,12 +11,12 @@ pulls programs and scope, **including private invites**, from HackerOne,
 Bugcrowd, Intigriti and YesWeHack with the user's own credentials, stores
 everything in embedded SQLite, tracks changes over time, collects public
 program stats, reads the user's own reports (titles, states, dates,
-bounties, timeline events and synced replies/comments, plus optional submitted report write-ups when enabled in Settings › Preferences › Report preferences; internal notes are never kept) for Reports and Analytics,
+bounties, timeline events and synced replies/comments, plus optional submitted report write-ups when enabled in System › Preferences › Report preferences; internal notes are never kept) for Reports and Analytics,
 and serves a web UI, a REST API and plain-text exports.
 
 It has **no accounts, by design**: it's a personal tool reached only from the
 user's own machine or private network. An optional single access password
-managed in Settings › Application & security puts a login page in front of the install; it adds no users, roles or tokens. Treat every HuntDeck database as
+managed in System › Application & security puts a login page in front of the install; it adds no users, roles or tokens. Treat every HuntDeck database as
 holding **confidential private-program data** (covered by the platforms'
 terms) and every `.env` as holding live credentials.
 
@@ -32,7 +32,7 @@ short:
 3. `docker compose up -d --build` builds this checkout of the fork.
 4. `curl -fsS http://127.0.0.1:8080/healthz` → `{"status":"ok"}`, then
    `curl -s http://127.0.0.1:8080/api/v1/status` for programs per platform.
-5. Settings › Polling schedule (`/settings`) shows whether each credential was
+5. Sync & accounts › Polling schedule (`/settings`) shows whether each credential was
    accepted, or what the platform said.
 
 Rules while doing it:
@@ -45,7 +45,7 @@ Rules while doing it:
   on `0.0.0.0` or a public interface, and never put it behind a public
   reverse proxy or tunnel: anyone who reaches it can read the user's private
   programs. For other devices, use a private network (Tailscale, WireGuard)
-  and add the hostname in Settings › Application & security › Access & security. Prefer
+  and add the hostname in System › Application & security › Access & security. Prefer
   HTTPS there (`tailscale serve --bg 8080`, which keeps HuntDeck on
   `127.0.0.1`): plain HTTP across a LAN can be read by anyone on it.
 - Don't use `network_mode: host`: the login browser needs the container's own
@@ -87,7 +87,7 @@ docker compose start
 
 Don't restart or recreate the container while a poll is running unless the
 user asks: in `/api/v1/status`, a poll in `last_polls` with `"finished_at": null` is still running. Saving
-credentials in Settings › Account connections restarts HuntDeck in place by itself,
+credentials in Sync & accounts › Account connections restarts HuntDeck in place by itself,
 once no poll is running.
 
 ### Troubleshooting
@@ -96,13 +96,13 @@ once no poll is running.
 |---|---|
 | `docker compose pull` is denied, or says there's no matching manifest for `linux/arm64` | Build it instead: `docker compose up -d --build` (the published image is amd64 only) |
 | The build can't reach the network (`docker0 ... does not exist`) | Hosts without the default bridge: build with host networking, e.g. a `docker-compose.override.yml` with `build: {context: ., network: host}` under `huntdeck` |
-| `421` for an unknown hostname | Open the existing allowed address or localhost, then add the hostname in Settings › Application & security › Access & security |
+| `421` for an unknown hostname | Open the existing allowed address or localhost, then add the hostname in System › Application & security › Access & security |
 | "starter seed not downloaded; starting empty" | No internet to GitHub, or the download failed. Harmless: it fills up from its own polls. `HUNTDECK_SEED_URL=off` silences it |
 | Behind a proxy, a handful of wrong passwords locks everyone out | The login budget counts the proxy's address for every visitor: set `HUNTDECK_CLIENT_IP_HEADER` to the header your proxy fills in (`X-Real-IP`, `CF-Connecting-IP`) |
-| A saved connection is refused | Check its actionable status in Settings › Account connections; confirm the connection method and required verification, then save and connect again |
+| A saved connection is refused | Check its actionable status in Sync & accounts › Account connections; confirm the connection method and required verification, then save and connect again |
 | `permission denied` on a host directory (`HUNTDECK_DATA_PATH`) | It must be writable by UID 65532: `sudo chown -R 65532:65532 <dir>` |
 | Bugcrowd blocked for hours | Its WAF; keep `BC_RATE` at 1 or lower |
-| Intigriti's website login keeps failing | Its login page scores visitors with reCAPTCHA: configure an HTTP proxy and matching login-browser time zone in Settings › Account connections, and open Settings › Login sessions to watch and solve any challenge live (on demand, no `HUNTDECK_VNC` restart required) |
+| Intigriti's website login keeps failing | Its login page scores visitors with reCAPTCHA: configure an HTTP proxy and matching login-browser time zone in Sync & accounts › Account connections, and open Sync & accounts › Login sessions to watch and solve any challenge live (on demand, no `HUNTDECK_VNC` restart required) |
 | Every platform fails at once with `proxyconnect tcp: ... connection refused` | `HUNTDECK_PROXY` is set and the proxy behind it is down; it applies to every platform request, so one dead proxy stops all polling. Check it (`curl -x $HUNTDECK_PROXY https://api.hackerone.com`), fix it, or unset the variable to go direct |
 | A poll is "partial" | One platform request failed; nothing is removed on a partial poll, and the next one retries. The poll history in Settings says why |
 | A mail you triggered (a signup, a reset) never shows up on the Email page | A HuntMail block may have turned it away: blocked mail is bounced, never stored. Look at Email › HuntMail › Blocks (or `GET /api/blocks` on HuntMail) for one covering the sender's domain or the address, unblock it, trigger the mail again, and tell the user which block it was |
@@ -276,18 +276,33 @@ itself was green for a day of changes.
 
 ### Navigation
 
-Navigation labels are shared across the sidebar, page headings, keyboard
-help and mobile dock. Keep disclosed reports and bounty payouts as peers.
-Report analytics belongs under the user's own Reports. Settings and the
-System overview share `visibleSettingsTabs`. Keep the individual preference
-URLs and the account-return query and field anchors intact. See
-[Navigation](docs/web-ui.md#navigation) and `TestNavigationBoundaries`.
+Keep the board and queue pinned. Program changes can include private
+records and belong with Programs, Targets and Invites. Disclosed reports
+and bounty payouts are peers under Platform data. Keep Analytics in
+Reports. Sync & accounts is a direct destination. System owns preferences,
+application security, notifications and logs. Use the resolved settings
+tab for current location, including form errors. Keep the mobile dock,
+keyboard help, jump dialog and sidebar consistent. Reuse
+`visibleSettingsTabs` for the settings picker, jump dialog and system
+overview. Keep URLs, account-return parameters and field anchors intact.
+See [Navigation](docs/web-ui.md#navigation) and `TestNavigationBoundaries`.
+
+Keep palette IDs stable in `display.go`, `theme.js` and `00-theme.css`.
+A hover preview must be reversible. Commit only an explicit selection
+to browser storage. Check both the theme menu and Appearance settings
+with the native Chrome mobile audit. Test text on tinted chips as well
+as on plain surfaces.
 
 Keep the schedule overview and editor on one set of latest runs. The
 overview must retain failed and pending credential states and problems in
-the other sync mode. The one-off menu posts only its selected mode. Opening
-an editor or a menu never starts a sync. Test with `TestScheduleSummaryKeepsIndependentFailures`
-and the opt-in configuration browser fixture.
+the other sync mode. The schedule filters use the same connection and
+sync states. Preserve drafts across filters and keep unsaved terms
+consequences visible. The one-off menu posts only its selected mode.
+Opening an editor or a menu never starts a sync. Keep report counts
+separate from private report bodies. Copy shared summaries before sorting,
+and invalidate displayed poll times on database changes. See
+`TestScheduleSummaryKeepsIndependentFailures`, `TestSettingsReadBoundaries`,
+`TestWorkspaceRefreshAfterPoll` and the opt-in configuration browser fixture.
 
 The queue uses a separate, full-width table row for each score disclosure.
 Keep record navigation on the data rows only. Preserve the native disclosure

@@ -122,7 +122,7 @@ and copy its **SendKey** (`SCT…`). HuntDeck POSTs `title` and `desp` (Markdown
 to `{server}/{SendKey}.send`, tagged `HuntDeck`; leave Server blank for
 `https://sctapi.ftqq.com`.
 Messages arrive from the Server酱 service account in WeChat, with links to
-HuntDeck when Settings › Notifications has the address set.
+HuntDeck when System › Notifications has the address set.
 
 Both kinds take the same events, filters, digest time and Test button as the
 others; a message too long for one push is split the way Telegram's is.

@@ -60,7 +60,7 @@ Each adds a feature; the syncer and server find them by type assertion.
 | `StatsFetcher` | Program stats: payouts, reports, response times (Stats page, HuntScore). |
 | `InviteLister`, `InviteAccepter` | Pending invitations, and accepting them from HuntDeck. |
 | `DisclosureFetcher`, `ResolutionFetcher` | Disclosed and resolved reports. |
-| `CredentialReporter` | Whether each credential works, under Settings › Accounts. |
+| `CredentialReporter` | Whether each credential works, under Sync & accounts › Account connections. |
 | `KeepAliver` | Keeps an idle login session alive between polls. |
 | `ReportFetcher` | The user's own reports (Reports, Analytics, report notifications). |
 | `WebSyncer` | A separate logged-in browser sync for data the API lacks. |

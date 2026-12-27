@@ -4,7 +4,7 @@
 {{end}}
 
 {{define "schedule-latest"}}
-<span class="plan-latest">
+<span class="plan-latest">{{if .Latest}}<span class="plan-mode">{{if eq .Latest.Mode "quick"}}{{T "Quick"}}{{else}}{{T "Full"}}{{end}}</span>{{end}}
   {{if .Latest}}
     {{if eq .Latest.Status "running"}}<span class="plan-notice running">{{T "Syncing…"}}</span>
     {{else}}
@@ -29,14 +29,14 @@
   </details>
   {{end}}
   <button type="button" hidden class="schedule-details" data-schedule-details aria-expanded="true" aria-controls="edit-{{.Name}}" data-open="{{if readOnly}}{{T "Details"}}{{else}}{{T "Edit"}}{{end}}" data-close="{{T "Collapse"}}" data-label-open="{{if readOnly}}{{TF "Show settings for %s" (platformLabel .Name)}}{{else}}{{TF "Edit %s schedule" (platformLabel .Name)}}{{end}}" data-label-close="{{TF "Collapse settings for %s" (platformLabel .Name)}}">
-    <span>{{T "Edit"}}</span>
+    <svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg><span>{{T "Edit"}}</span>
   </button>
 </div>
 {{end}}
 
 {{define "schedule-row"}}
 {{$p := .}}
-<article class="sched-row{{if not .Enabled}} off{{end}}" aria-labelledby="platform-{{.Name}}">
+<article class="sched-row{{if not .Enabled}} off{{end}}" aria-labelledby="platform-{{.Name}}" data-plan-state="{{.ScheduleState}}">
   <div class="sched-main">
     <div class="sched-pf">
       <span class="plan-logo pf-{{.Name}}" aria-hidden="true">{{platformShort .Name}}</span>

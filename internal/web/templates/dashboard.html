@@ -21,13 +21,14 @@
 {{if .QueueErr}}<section class="panel queue-error" role="alert"><div class="panel-head"><h2>{{T "Hunt queue"}}</h2></div><p class="empty-state">{{T "The queue could not be read just now; it is rebuilt every half hour."}}</p></section>{{end}}
 <div class="board" data-board>
   <section class="bx" data-box="totals" data-place="0 12" data-place-wide="0 12" data-title="{{T "Totals"}}">
-    <div class="stats board-overview">
+    <div class="board-overview">
       <div class="program-overview">
         <a class="stat" href="/programs" title="{{TF "%s listed, counting paused and closed ones" (num .Totals.Programs)}}"><span class="l">{{T "Open programs"}}</span><span class="v">{{num .Totals.Open}}</span><span class="h" title="{{T "In the last 7 days"}}">{{TF "%s new in 7 days" (num .Week.Programs)}}{{with .Status.Reopened}} · {{TF "%s reopened" (num (len .))}}{{end}}</span></a>
         <a class="stat" href="/programs?bounty=1" title="{{T "Programs that offer bounties"}}"><span class="l">{{T "Paying programs"}}</span><span class="v">{{num .Totals.Bounty}}</span><span class="h" title="{{T "In the last 7 days"}}">{{TF (plural .Week.Bounty "%s bounty change in 7 days" "%s bounty changes in 7 days") (num .Week.Bounty)}}</span></a>
         {{with .Totals.PayingShare}}
         <div class="paying-share" role="img" aria-label="{{TF "%s of open programs pay bounties" .}}">
           <svg viewBox="0 0 100 100" aria-hidden="true">
+            <circle class="ticks" cx="50" cy="50" r="38" pathLength="60" stroke-dasharray=".22 .78"/>
             <circle class="track" cx="50" cy="50" r="46"/>
             <circle cx="50" cy="50" r="46" pathLength="{{$.Data.Totals.Open}}" stroke-dasharray="{{$.Data.Totals.Bounty}} {{$.Data.Totals.Open}}"/>
           </svg>
@@ -36,22 +37,38 @@
         {{end}}
       </div>
       <div class="board-metrics">
-        <a class="stat" href="/programs?visibility=private&amp;state=all" title="{{T "Private programs you're invited to, on every platform"}}"><svg class="i" aria-hidden="true"><use href="#i-mail"/></svg><span class="l">{{T "Private invites"}}</span><span class="v{{if not .Totals.Private}} zero{{end}}">{{num .Totals.Private}}</span><span class="h" title="{{T "In the last 7 days"}}">{{T "Last 7 days"}} {{template "wk" .Week.Invites}}</span></a>
+        <a class="stat" href="/invites?state=all" title="{{T "Private programs you're invited to, on every platform"}}"><svg class="i" aria-hidden="true"><use href="#i-mail"/></svg><span class="l">{{T "Private programs"}}</span><span class="v{{if not .Totals.Private}} zero{{end}}">{{num .Totals.Private}}</span><span class="h" title="{{T "In the last 7 days"}}">{{T "Last 7 days"}} {{template "wk" .Week.Invites}}</span></a>
         <a class="stat" href="/targets?kind=wildcard" title="{{T "In-scope wildcards"}}"><svg class="i" aria-hidden="true"><use href="#i-layers"/></svg><span class="l">{{T "Wildcards"}}</span><span class="v">{{num .Totals.Wildcards}}</span><span class="h" title="{{T "Added in the last 7 days, as Targets › Added › Last 7 days counts them"}}">{{T "Last 7 days"}} {{template "wk" .Week.Wildcards}}</span></a>
         <a class="stat" href="/targets?kind=domain" title="{{T "In-scope domains"}}"><svg class="i" aria-hidden="true"><use href="#i-globe"/></svg><span class="l">{{T "Domains"}}</span><span class="v">{{num .Totals.Domains}}</span><span class="h" title="{{T "Added in the last 7 days, as Targets › Added › Last 7 days counts them"}}">{{T "Last 7 days"}} {{template "wk" .Week.Domains}}</span></a>
         <a class="stat{{if .Changes24h}} hot{{end}}" href="/changes?since=24h"><svg class="i" aria-hidden="true"><use href="#i-activity"/></svg><span class="l">{{T "Changes 24h"}}</span><span class="v{{if not .Changes24h}} zero{{end}}">{{num .Changes24h}}</span><span class="h" title="{{TF "%s changes and %s new in-scope entries in the last 7 days" (num .Changes7d) (num .Week.ScopeAdded)}}">{{TF "%s in 7 days" (num .Changes7d)}}<span class="tail"> · {{TF "%s added to scope" (num .Week.ScopeAdded)}}</span></span></a>
       </div>
+      <section class="platform-chart" aria-labelledby="platform-chart-heading">
+        <div class="platform-chart-head">
+          <h2 id="platform-chart-heading">{{T "Open by platform"}}</h2>
+          <button class="chart-toggle" type="button" aria-controls="platform-bars" aria-expanded="false" aria-labelledby="platform-chart-heading" data-chart-toggle hidden><svg class="i" aria-hidden="true"><use href="#i-chev-down"/></svg></button>
+          <a class="link" href="/stats">{{T "Stats"}} <svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
+        </div>
+        <div class="platform-bars" id="platform-bars">
+          {{range .Summaries}}
+          <a class="platform-bar pf-{{.Platform}}" href="/programs?platform={{.Platform}}">
+            <span>{{platformLabel .Platform}}</span>
+            <svg viewBox="0 0 {{$.Data.MaxOpen}} 6" preserveAspectRatio="none" aria-hidden="true"><rect width="{{.Open}}" height="6"/></svg>
+            <b>{{num .Open}}</b>
+          </a>
+          {{end}}
+        </div>
+      </section>
     </div>
-    {{if .NoPollsYet}}<p class="board-status">{{T "Nothing here has been polled yet: this is the starter seed."}} <a class="link" href="/settings">{{T "Add credentials to poll your platforms"}}</a></p>{{else}}{{with .Checked}}<p class="board-status">{{T "Platforms last checked"}}{{range .}} <span class="sep">·</span> <span title="{{datetime .At}}" data-at="{{iso .At}}">{{platformLabel .Platform}} <span class="when" data-ago>{{ago .At}}</span></span>{{end}}</p>{{end}}{{end}}
+    {{if .NoPollsYet}}<p class="board-status">{{T "Nothing here has been polled yet: this is the starter seed."}} <a class="link" href="/settings">{{T "Add credentials to poll your platforms"}}</a></p>{{else}}{{with .Checked}}<details class="board-checks"><summary><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg>{{T "Sync activity"}}<svg class="i" aria-hidden="true"><use href="#i-chev-down"/></svg></summary><p class="board-status">{{T "Platforms last checked"}}{{range .}} <span class="sep">·</span> <span title="{{datetime .At}}" data-at="{{iso .At}}">{{platformLabel .Platform}} <span class="when" data-ago>{{ago .At}}</span></span>{{end}}</p></details>{{end}}{{end}}
   </section>
 
   {{if .Queue}}
   <section class="panel bx queue-strip" data-box="queue" data-place="0 12" data-place-wide="0 12" data-title="{{T "Hunt queue"}}">
-    <div class="panel-head"><h2>{{T "Hunt queue"}}</h2><span class="aside"><a class="link" href="/queue?one=1">{{T "Open full queue"}}<svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg></a></span></div>
+    <div class="panel-head"><h2><svg class="i" aria-hidden="true"><use href="#i-compass"/></svg>{{T "Hunt queue"}}</h2><span class="aside"><a class="link" href="/queue?one=1">{{T "Open full queue"}}<svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg></a></span></div>
     <ol class="qstrip">
     {{range .Queue}}
       <li>
-        <span class="qs-score">{{printf "%.1f" .Score}}</span>
+        <span class="qs-score"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18"/><circle cx="20" cy="20" r="18" pathLength="100" stroke-dasharray="{{printf "%.1f" .Score}} 100"/></svg>{{printf "%.1f" .Score}}</span>
         <div class="qs-prog"><a class="link" href="{{.ProgramURL}}">{{or .Name .Handle}}</a><span class="muted small prog-platform">{{template "pf" .Platform}}</span></div>
         <span class="qtarget"><a class="qtarget-link" href="{{.ScopeURL}}" title="{{T "View this target in its current scope"}}"><span class="qkind">{{template "kind-name" .Kind}}</span><code class="mono small">{{.Value}}</code></a><button type="button" class="icon-btn qcopy" data-copy-text="{{.Value}}" title="{{T "Copy"}}: {{.Value}}" aria-label="{{T "Copy"}} {{.Value}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg></button></span>
         {{template "qtags" .Tags}}
@@ -62,7 +79,7 @@
   {{end}}
 
   <section class="panel bx" id="fresh" data-box="fresh" data-place="0 9" data-place-wide="0 6" data-title="{{T "Fresh attack surface"}}">
-    <div class="panel-head"><h2>{{T "Fresh attack surface"}}</h2>
+    <div class="panel-head"><h2><svg class="i" aria-hidden="true"><use href="#i-target"/></svg>{{T "Fresh attack surface"}}</h2>
       <span class="aside">
         {{template "myviews" .Filter.Views}}
         {{if .Targets}}<button type="button" class="button secondary small" data-copy-list="#fresh" title="{{T "Copy the targets shown"}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span class="label">{{T "Copy"}}</span></button>{{end}}
@@ -108,7 +125,7 @@
   </section>
 
   <section class="panel bx" data-box="diffs" data-place="0 9" data-place-wide="6 4" data-title="{{T "Scope diffs"}}">
-    <div class="panel-head"><h2>{{T "Scope diffs"}}<span class="count">7d</span></h2>
+    <div class="panel-head"><h2><svg class="i" aria-hidden="true"><use href="#i-activity"/></svg>{{T "Scope diffs"}}<span class="count">7d</span></h2>
       <span class="aside"><a href="/changes?since=7d&amp;group=scope">{{T "Scope only"}}</a><a href="/changes?since=7d">{{T "All changes"}}<svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg></a></span></div>
     {{if or .Diffs .Status.Reopened .Status.Paused .Status.FlipFloppers}}
     <div class="diffs">
@@ -137,8 +154,8 @@
     {{end}}
   </section>
 
-  <section class="panel bx" data-box="invites" data-place="9 3" data-place-wide="10 2" data-title="{{T "Invites"}}">
-    <div class="panel-head"><h2>{{T "Invites"}}</h2>{{with .Invites}}{{if .Any}}<span class="sub">{{num .PendingTotal}} {{T "waiting"}} · {{num .JoinedTotal}} {{T "joined in 30 days"}}</span>{{end}}{{end}}</div>
+  <section class="panel bx" data-box="invites" data-place="9 3" data-place-wide="10 2" data-title="{{T "Private invites"}}">
+    <div class="panel-head"><h2><svg class="i" aria-hidden="true"><use href="#i-mail"/></svg>{{T "Invites"}}</h2>{{with .Invites}}{{if .Any}}<span class="sub">{{num .PendingTotal}} {{T "waiting"}} · {{num .JoinedTotal}} {{T "joined in 30 days"}}</span>{{end}}{{end}}</div>
     {{with .Invites}}{{if .Any}}
     {{if .Pending}}<div class="inv-group">{{T "Waiting for you"}} · {{num .PendingTotal}}</div>
     <ul class="picks">
@@ -159,11 +176,11 @@
         </div></li>{{end}}
     </ul>{{end}}
     <a class="more-link" href="/invites">{{T "All invites"}}<svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
-    {{else}}<div class="empty-state small">{{T "No invites yet."}}</div>{{end}}{{end}}
+    {{else}}<div class="empty-state small">{{if $.Data.Totals.Private}}<p>{{T "No pending invites or new joins in 30 days."}}</p><a class="link" href="/invites?state=all">{{T "All invites"}}</a>{{else}}{{T "No invites yet."}}{{end}}</div>{{end}}{{end}}
   </section>
 
   <section class="panel bx" data-box="picks" data-place="9 3" data-place-wide="10 2" data-title="{{T "Top picks"}}">
-    <div class="panel-head"><h2>{{T "Top picks"}}</h2></div>
+    <div class="panel-head"><h2><svg class="i" aria-hidden="true"><use href="#i-star"/></svg>{{T "Top picks"}}</h2></div>
     {{if .TopHunts}}
     <ul class="picks">
       {{range $i, $p := .TopHunts}}{{with $p}}

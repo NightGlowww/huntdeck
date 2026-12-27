@@ -370,37 +370,69 @@ mount((_root, signal) => {
   const menu = document.querySelector("[data-theme-menu]");
   const settings = document.querySelector("[data-palettes]");
   const dark = window.matchMedia("(prefers-color-scheme: dark)");
-  const names = { system: t("System"), light: t("Light"), dark: t("Dark") };
+  const names = { system: t("System default"), light: t("Light"), dark: t("Dark") };
   const mode = () => root.dataset.theme || "system";
-  const palette = () => root.dataset.palette || "midnight";
+  // A hover is a reversible preview. Only a radio change commits it.
+  let selectedPalette = root.dataset.palette || "midnight";
+  const paint = value => {
+    if (value === "midnight") delete root.dataset.palette;
+    else root.dataset.palette = value;
+  };
+  const restore = () => paint(selectedPalette);
   const save = (key, v) => { try { localStorage.setItem(key, v); } catch (e) { /* ignore */ } };
   const show = () => {
-    for (const r of document.querySelectorAll('input[name="tm-mode"]')) r.checked = r.value === mode();
-    for (const r of document.querySelectorAll('input[name="tm-palette"], input[data-palette-pick]')) r.checked = r.value === palette();
+    for (const r of document.querySelectorAll('input[name="tm-mode"], input[name="display-mode"]')) r.checked = r.value === mode();
+    for (const r of document.querySelectorAll('input[name="tm-palette"], input[data-palette-pick]')) r.checked = r.value === selectedPalette;
     if (!menu) return;
     const btn = menu.querySelector("[data-theme-toggle]");
-    const scheme = mode() === "system" ? names.system + " · " + (dark.matches ? "dark" : "light") : names[mode()];
+    const scheme = mode() === "system" ? names.system + " · " + (dark.matches ? names.dark : names.light) : names[mode()];
     const pal = document.querySelector('input[name="tm-palette"]:checked');
     btn.title = t("Theme: %s", scheme + (pal ? ", " + pal.closest("label").querySelector(".tm-name").firstChild.textContent : ""));
+    btn.setAttribute("aria-label", btn.title);
     for (const icon of btn.querySelectorAll("[data-icon]")) icon.toggleAttribute("hidden", icon.dataset.icon !== mode()); // SVG: an attribute, not .hidden
   };
   document.addEventListener("change", (e) => {
     const r = e.target;
-    if (r.name === "tm-mode") {
+    if (r.name === "tm-mode" || r.name === "display-mode") {
+      restore();
       if (r.value === "system") delete root.dataset.theme; else root.dataset.theme = r.value;
       save("huntdeck-theme", r.value);
     } else if (r.name === "tm-palette" || r.matches("input[data-palette-pick]")) {
-      if (r.value === "midnight") delete root.dataset.palette; else root.dataset.palette = r.value;
+      selectedPalette = r.value;
+      paint(selectedPalette);
       save("huntdeck-palette", r.value);
     } else return;
     show();
   }, { signal });
   dark.addEventListener("change", show, { signal });
+  if (matchMedia("(hover: hover) and (pointer: fine)").matches) {
+    let timer = 0;
+    const endPreview = () => {
+      clearTimeout(timer);
+      restore();
+    };
+    for (const swatch of document.querySelectorAll(".tm-pals label, .palette[data-palette]")) {
+      swatch.addEventListener("pointerenter", event => {
+        if (event.pointerType !== "mouse") return;
+        clearTimeout(timer);
+        timer = setTimeout(() => paint(swatch.querySelector("input").value), 130);
+      }, { signal });
+      swatch.addEventListener("pointerleave", endPreview, { signal });
+    }
+    // Navigating or dismissing a popup can remove the hovered node
+    // before its pointerleave fires.
+    signal.addEventListener("abort", endPreview, { once: true });
+    window.addEventListener("blur", endPreview, { signal });
+    document.addEventListener("keydown", endPreview, { signal });
+    document.addEventListener("change", endPreview, { signal });
+    menu?.addEventListener("huntdeck:theme-close", endPreview, { signal });
+  }
   if (settings) settings.hidden = false;
   if (menu) {
     const btn = menu.querySelector("[data-theme-toggle]");
     const pop = menu.querySelector(".tm-pop");
     const open = (on) => {
+      if (!on) menu.dispatchEvent(new Event("huntdeck:theme-close"));
       pop.hidden = !on;
       btn.setAttribute("aria-expanded", String(on));
       if (on) (pop.querySelector("input:checked") || pop.querySelector("input")).focus();
@@ -493,6 +525,13 @@ mount((_root, signal) => {
       box.blur();
     }
   });
+});
+
+// Account tabs can update the fragment without a full navigation. Read
+// it at submission so the language switch returns to the same selection.
+document.querySelector(".lang-switch")?.addEventListener("formdata", event => {
+  const next = event.formData.get("next");
+  if (next && location.hash) event.formData.set("next", next + location.hash);
 });
 
 // The mobile navigation is a single modal surface. Every exit uses close(),
@@ -899,12 +938,17 @@ mount((root, signal) => {
           for (const row of root.querySelectorAll(".sched-row")) {
             const fresh = doc.getElementById(row.getAttribute("aria-labelledby"))?.closest(".sched-row");
             if (!fresh) continue;
+            row.dataset.planState = fresh.dataset.planState;
+            row.querySelector("[data-schedule-connection]")?.replaceWith(fresh.querySelector("[data-schedule-connection]"));
             row.querySelector(".plan-latest")?.replaceWith(fresh.querySelector(".plan-latest"));
             const times = fresh.querySelectorAll(".sched-time");
             row.querySelectorAll(".sched-time").forEach((el, i) => {
               if (times[i]) el.replaceWith(times[i]);
             });
           }
+          const timeline = doc.querySelector(".plan-timeline");
+          if (timeline) root.querySelector(".plan-timeline")?.replaceWith(timeline);
+          root.dispatchEvent(new Event("huntdeck:schedule-refresh"));
         }
         current.replaceWith(next);
         current = next;
@@ -1704,7 +1748,11 @@ mount((root, signal) => {
           curCell.innerHTML = nextCell.innerHTML;
           const current = curCell.closest(".sched-row")?.querySelector("[data-schedule-connection]");
           const updated = nextCell.closest(".sched-row")?.querySelector("[data-schedule-connection]");
-          if (current && updated) current.replaceWith(updated);
+          if (current && updated) {
+            current.closest(".sched-row").dataset.planState = updated.closest(".sched-row").dataset.planState;
+            current.replaceWith(updated);
+            root.dispatchEvent(new Event("huntdeck:schedule-refresh"));
+          }
         }
       }
     } catch {

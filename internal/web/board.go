@@ -40,6 +40,7 @@ var boardKinds = []struct{ Key, Label string }{
 
 type dashboardData struct {
 	Summaries  []store.PlatformSummary
+	MaxOpen    int // shared scale for the platform chart, nonzero even for an empty series
 	Totals     totals
 	Changes24h int
 	Changes7d  int
@@ -309,7 +310,7 @@ func (s *server) dashboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d.Platforms, d.FilterPlatforms = s.Platforms, s.listPlatforms(ctx)
-	if d.Checked, err = s.Store.PlatformsChecked(ctx); err != nil {
+	if d.Checked, err = s.platformsCheckedMemo(ctx); err != nil {
 		s.serverError(w, r, err)
 		return
 	}
@@ -330,6 +331,7 @@ func (s *server) dashboard(w http.ResponseWriter, r *http.Request) {
 		}
 		return len(order)
 	}
+	d.Checked = slices.Clone(d.Checked)
 	slices.SortStableFunc(d.Checked, func(a, b store.PlatformChecked) int { return rank(a.Platform) - rank(b.Platform) })
 	tData := time.Since(t0)
 	s.render(w, r, http.StatusOK, "dashboard", pageData{Title: "Hunt board", Nav: "dashboard", Data: d})
@@ -388,7 +390,12 @@ func (s *server) boardHead(ctx context.Context, d *dashboardData) error {
 	if d.TopHunts, err = s.topHuntsMemo(ctx); err != nil {
 		return err
 	}
+	// The memo is shared with other readers. Sort only this page's copy.
+	d.Summaries = slices.Clone(d.Summaries)
+	slices.SortStableFunc(d.Summaries, func(a, b store.PlatformSummary) int { return b.Open - a.Open })
+	d.MaxOpen = 1
 	for _, sm := range d.Summaries {
+		d.MaxOpen = max(d.MaxOpen, sm.Open)
 		t := &d.Totals
 		t.Programs += sm.Programs
 		t.Private += sm.Private
@@ -537,6 +544,13 @@ func (s *server) summaryMemo(ctx context.Context) ([]store.PlatformSummary, erro
 	return store.Memo(ctx, s.Store, "summary", s.Store.Summary)
 }
 
+// The board and status indicator read the same platform times. Like the
+// program summary, they change only when the database changes. The board
+// sorts its own copy. Live runs and login evidence stay request-local.
+func (s *server) platformsCheckedMemo(ctx context.Context) ([]store.PlatformChecked, error) {
+	return store.Memo(ctx, s.Store, "platforms-checked", s.Store.PlatformsChecked)
+}
+
 func (s *server) topHuntsMemo(ctx context.Context) ([]store.HuntPick, error) {
 	return store.Memo(ctx, s.Store, "top-hunts", func(ctx context.Context) ([]store.HuntPick, error) {
 		return s.Store.TopHunts(ctx, boardPicks)
@@ -618,7 +632,7 @@ func (s *server) warmLists(ctx context.Context) {
 			s.warnWarm(ctx, err)
 		}
 	}
-	if _, err := s.Store.PlatformsChecked(ctx); err != nil {
+	if _, err := s.platformsCheckedMemo(ctx); err != nil {
 		s.warnWarm(ctx, err)
 	}
 	if _, _, err := s.Store.BestTargets(ctx, store.TargetFilter{Order: store.TargetsByScore}, "", 25, 0); err != nil {

@@ -1,6 +1,7 @@
 package web
 
 import (
+	"fmt"
 	"io/fs"
 	"math"
 	"regexp"
@@ -46,6 +47,20 @@ func TestPaletteContrast(t *testing.T) {
 		{"pf-inspectiv", "surface"}, {"pf-inspectiv", "bg"},
 		{"pf-cyberbay", "surface"}, {"pf-cyberbay", "bg"},
 	}
+	// The status colors are used on tinted chips. A passing ratio on
+	// plain white can still be unreadable once the color is composited.
+	tints := make(map[string]int)
+	mix := regexp.MustCompile(`--(\w+)-weak:\s*color-mix\(in srgb, var\(--(\w+)\) (\d+)%, transparent\)`)
+	for _, match := range mix.FindAllStringSubmatch(string(css), -1) {
+		if match[1] == match[2] {
+			tints[match[1]], _ = strconv.Atoi(match[3])
+		}
+	}
+	for _, key := range []string{"accent", "good", "bad", "warn", "info", "priv"} {
+		if tints[key] == 0 {
+			t.Fatalf("can't read --%s-weak tint", key)
+		}
+	}
 	for name, vars := range palettes {
 		if _, ok := vars["pf-hackenproof"]; !ok {
 			t.Errorf("%s: missing --pf-hackenproof", name)
@@ -65,6 +80,22 @@ func TestPaletteContrast(t *testing.T) {
 					t.Errorf("%s (%s): %s on %s is %.2f:1, want 4.5", name, []string{"light", "dark"}[mode], p[0], p[1], got)
 				}
 			}
+			for key, fg := range vars {
+				percent := tints[key]
+				if strings.HasPrefix(key, "pf-") {
+					percent = 10 // platform tags on the primary surface
+				}
+				if percent == 0 {
+					continue
+				}
+				for _, surface := range []string{"surface", "surface-2"} {
+					back := tintedSurface(fg[idx], vars[surface][idx], percent)
+					if got := contrastRatio(fg[idx], back); got < 4.5 {
+						t.Errorf("%s (%s): %s on its %d%% tint over %s is %.2f:1, want 4.5",
+							name, []string{"light", "dark"}[mode], key, percent, surface, got)
+					}
+				}
+			}
 			if okBorder {
 				for _, bgName := range []string{"surface", "bg"} {
 					bg, okB := vars[bgName]
@@ -78,6 +109,16 @@ func TestPaletteContrast(t *testing.T) {
 			}
 		}
 	}
+}
+
+// CSS color-mix(in srgb, color N%, transparent) over an opaque surface.
+func tintedSurface(fg, bg string, percent int) string {
+	channel := func(i int) int {
+		f, _ := strconv.ParseInt(fg[i:i+2], 16, 16)
+		b, _ := strconv.ParseInt(bg[i:i+2], 16, 16)
+		return (int(f)*percent + int(b)*(100-percent) + 50) / 100
+	}
+	return fmt.Sprintf("#%02x%02x%02x", channel(1), channel(3), channel(5))
 }
 
 // contrastRatio is WCAG 2's ratio for two "#rrggbb" colours.

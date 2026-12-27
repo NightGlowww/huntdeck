@@ -1,6 +1,15 @@
 /* Decision context belongs ahead of target actions, including on narrow pages. */
-.program-readiness { flex: 1 0 100%; min-width: 0; padding: 12px 14px; border: 1px solid var(--border); border-left: 3px solid var(--accent);
-  border-radius: var(--radius); background: var(--surface-2); box-shadow: var(--shadow-xs); }
+.program-readiness {
+  flex: 1 0 100%; min-width: 0; padding: 11px 15px; border: 1px solid var(--border);
+  border-radius: var(--radius); background: var(--surface);
+}
+.program-readiness:has(.alert) { border-left: 3px solid var(--bad); }
+@media (min-width: 960px) {
+  .program-readiness { display: grid; align-items: center; grid-template-columns: auto minmax(0,1fr) auto; gap: 16px; }
+  .program-readiness .readiness-heading { display: contents; }
+  .program-readiness .readiness-heading a { grid-column: 3; grid-row: 1; }
+  .program-readiness .readiness-items { grid-column: 2; grid-row: 1; margin: 0; }
+}
 .readiness-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 16px; }
 .readiness-heading strong { color: var(--text); font-size: calc(13px * var(--fs, 1)); }
 .readiness-heading a { margin-left: auto; font-size: calc(12px * var(--fs, 1)); font-weight: 600; }

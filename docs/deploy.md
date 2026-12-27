@@ -14,7 +14,7 @@ The default image name is `huntdeck:local`. It contains this fork's code, Chrome
 or Chromium, and the optional browser viewer. Both `Dockerfile` and
 `Dockerfile.prod` also bake read-only Chrome/Chromium managed policies for the
 official 1Password extension (`aeblfdkhhhdcdjpifhhbdiojplfjncoa`), inactive
-until enabled in **Settings › Application › Login browser**. The upstream
+until enabled in **System › Application & security › Login browser**. The upstream
 published image is a different distribution and does not include this fork's
 changes.
 
@@ -201,7 +201,7 @@ exits 1, so it can gate a deploy.
 HuntDeck has **no accounts** by design. There are two ways to keep a copy on a
 public address private, and one of them is enough:
 
-- **Access password in Settings › Application › Access & security**: the app's own login page, one
+- **Access password in System › Application & security › Access & security**: the app's own login page, one
   password, one signed cookie (30 days, 8 attempts per 10 minutes). Localized,
   themed, and it holds the session so the browser does not ask twice.
 - **The proxy's HTTP Basic Auth** (1Panel's *网站 → 密码访问*, nginx

@@ -6,7 +6,7 @@
     <span class="aside">{{T "a decision model tests each number against what is stored"}}</span></div>
   <div class="panel-body">
     {{if .ScoreCheckError}}<p class="flash {{if eq .ScoreCheckError "nomodel"}}warn{{else}}err{{end}}">
-      {{if eq .ScoreCheckError "nomodel"}}{{T "No decision model is configured: set its key in Settings › Accounts › Decision model."}}
+      {{if eq .ScoreCheckError "nomodel"}}{{T "No decision model is configured: set its key in Sync & accounts › Account connections › Decision model."}}
       {{else if eq .ScoreCheckError "notfound"}}{{T "No program with that handle on that platform."}}
       {{else if eq .ScoreCheckError "nofigures"}}{{T "That program has no stored figures to audit yet."}}
       {{else}}{{T "The check could not run: try again in a moment."}}{{end}}</p>{{end}}

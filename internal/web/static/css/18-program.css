@@ -1,16 +1,27 @@
 /* ---------- a program's page: head, headline numbers, tabs ---------- */
 
 /* Head: name, chips and the meta line on the left, a few actions on the right. */
-.ph { position: relative; z-index: 4; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 24px; margin-bottom: 16px;
-  padding: 16px 18px; border: 1px solid var(--border); border-radius: var(--radius-lg, var(--radius)); background: var(--surface); box-shadow: var(--shadow-card); }
-.ph-main { min-width: 0; flex: 1 1 320px; }
-.ph h1 { font-size: calc(22px * var(--fs, 1)); font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; overflow-wrap: anywhere; }
+.ph {
+  position: relative; z-index: 4; display: flex; flex-wrap: wrap; align-items: center;
+  justify-content: space-between; gap: 16px 24px; margin: 2px 0 18px;
+}
+.ph-main { position: relative; min-width: 0; flex: 1 1 320px; padding-left: 66px; }
+.ph-mark {
+  position: absolute; top: 1px; left: 0; display: grid; place-items: center; width: 51px; height: 51px;
+  font: 680 calc(15px * var(--fs, 1)) var(--mono); letter-spacing: -.06em;
+  color: var(--pf, var(--text-2)); border: 1px solid color-mix(in srgb, currentColor 25%, var(--border));
+  background: color-mix(in srgb, currentColor 10%, var(--surface)); border-radius: var(--radius-lg);
+}
+.ph h1 { font-size: calc(26px * var(--fs, 1)); font-weight: 680; letter-spacing: -.035em; line-height: 1.2; overflow-wrap: anywhere; }
 .ph .title-row { min-width: 0; }
 .ph .chips { min-width: 0; }
 .ph .chip.tag { max-width: 100%; overflow-wrap: anywhere; }
 .ph .metaline { margin-top: 7px; min-width: 0; }
 .ph .metaline .mono { min-width: 0; overflow-wrap: anywhere; }
-.ph-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.ph-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; width: 100%; }
+.ph-actions .button, .ph-actions button { font-size: calc(13px * var(--fs, 1)); font-weight: 550; }
+.ph-actions > a.button:last-child { margin-left: auto; }
+.ph-actions > .tb-menu > summary { min-height: 34px; }
 .ph-actions form { margin: 0; }
 .ph-actions .scan-now-form { display: inline-flex; margin: 0; }
 /* ScopeSentry scan: an accent-tinted pill, apart from the solid "Open on platform" button. */
@@ -48,7 +59,7 @@
   border-left: 1px solid var(--border); transition: background-color .14s ease; }
 .kpi:hover { background: color-mix(in srgb, var(--surface-2) 60%, var(--surface)); }
 .kpi:first-child { border-left: 0; }
-.kpi .l { overflow: hidden; color: var(--muted); font: 650 calc(10.5px * var(--fs, 1)) var(--sans); letter-spacing: .07em; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
+.kpi .l { overflow: hidden; color: var(--muted); font: 550 calc(12px * var(--fs, 1)) var(--sans); letter-spacing: .07em; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
 .kpi .v { overflow: hidden; color: var(--text); font: 650 calc(20px * var(--fs, 1))/1.25 var(--mono); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
 .kpi .v .score { font-size: calc(22px * var(--fs, 1)); font-weight: 700; color: var(--accent); }
 .kpi .v .upto { color: var(--muted); font: calc(12px * var(--fs, 1)) var(--sans); }
@@ -88,7 +99,7 @@
   96%  { --ptab-r: 1; }
   100% { --ptab-l: 1; --ptab-r: 0; }
 }
-.ptabs { display: flex; gap: 4px; margin: 16px 0 14px; overflow-x: auto; scroll-padding-inline: 18px; border-bottom: 1px solid var(--border); scrollbar-width: none; }
+.ptabs { display: flex; gap: 8px; margin: 16px 0 14px; overflow-x: auto; scroll-padding-inline: 18px; border-bottom: 1px solid var(--border); scrollbar-width: none; }
 .ptabs::-webkit-scrollbar { display: none; }
 .ptabs a { display: inline-flex; flex: none; align-items: center; gap: 7px; margin-bottom: -1px; padding: 9px 14px 10px; border-bottom: 2px solid transparent; border-radius: var(--radius-ctrl) var(--radius-ctrl) 0 0;
   color: var(--text-2); font-size: calc(13.5px * var(--fs, 1)); font-weight: 600; white-space: nowrap;
@@ -378,7 +389,22 @@ nav.seg em, .fchip em { color: var(--muted); font: calc(11px * var(--fs, 1)) var
 /* The program's sections stay reachable: scrolling a long scope keeps the
    tabs under the top bar instead of leaving them behind. */
 .ptabs { position: sticky; top: calc(var(--db-h) + 56px); z-index: 3; background: color-mix(in srgb, var(--bg) 90%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
-@media (max-width: 900px) { .ptabs { top: var(--db-h); } }
+@media (max-width: 700px) { .ptabs { top: var(--db-h); } }
+.ptabs + .kpis { margin-bottom: 16px; }
+.program-numbers { margin: -6px 0 10px; }
+.program-numbers > summary, .report-breakdown > summary {
+  display: flex; align-items: center; gap: 8px; min-height: 36px; cursor: pointer; list-style: none;
+  color: var(--muted); font-size: calc(13px * var(--fs, 1)); font-weight: 550;
+}
+.program-numbers > summary:hover, .report-breakdown > summary:hover { color: var(--accent); }
+.program-numbers > summary::-webkit-details-marker, .report-breakdown > summary::-webkit-details-marker { display: none; }
+.program-numbers summary .i:last-child, .report-breakdown summary .i:last-child { width: 14px; margin-left: 1px; }
+.program-numbers[open] summary .i:last-child, .report-breakdown[open] summary .i:last-child { transform: rotate(180deg); }
+.program-numbers[open] { margin-bottom: 18px; }
+.program-numbers .kpis { margin-top: 6px; }
+@media (max-width: 700px) {
+  .program-numbers > summary, .report-breakdown > summary { min-height: 44px; }
+}
 
 /* POJIA's profile is lines of counts: keep them as they are, but not as wide
    as the page and with the mono face the rest of the numbers use. */
@@ -395,7 +421,10 @@ nav.seg em, .fchip em { color: var(--muted); font: calc(11px * var(--fs, 1)) var
   .pdisclosed.cards td.c-weak { overflow-wrap: anywhere; }
 }
 @media (max-width: 700px) {
-  .ph { padding: 14px; gap: 12px; }
+  .ph { padding: 0; gap: 12px; }
+  .ph .ph-main { padding-left: 0; }
+  .ph-mark { display: none; }
+  .ph-actions > a.button:last-child { margin-left: 0; }
   .ph-main { flex-basis: 100%; }
   .ph .decision-back { min-height: 36px; margin-bottom: 4px; }
   .ph h1 { font-size: calc(19.5px * var(--fs, 1)); }

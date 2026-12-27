@@ -122,8 +122,6 @@ func (s *server) renderSettings(w http.ResponseWriter, r *http.Request, status i
 	r = r.WithContext(context.WithValue(r.Context(), accountReturnKey{}, accountReturn(r)))
 	d := settingsData{Tab: openTab(r), BackURL: accountReturn(r)}
 	d.CanSave = s.Accounts != nil
-	d.DemoSeed = s.demoSeedData(r.Context())
-	d.AI = s.aiStateFor(r.Context())
 	d.Tabs = s.visibleSettingsTabs()
 	if !slices.ContainsFunc(d.Tabs, func(tab settingsTab) bool { return tab.Key == d.Tab }) {
 		d.Tab = d.Tabs[0].Key
@@ -136,40 +134,26 @@ func (s *server) renderSettings(w http.ResponseWriter, r *http.Request, status i
 		}
 	}
 	var err error
-	if s.Accounts != nil {
-		fields, fieldErr := s.Accounts.Fields(r.Context())
-		if fieldErr != nil {
-			s.serverError(w, r, fieldErr)
-			return
+	switch d.Tab {
+	case "polling", "accounts", "browser", "application":
+		err = s.settingsConnections(r.Context(), &d)
+	case "display":
+		d.Zone, err = s.zoneForm(r.Context())
+	case "you":
+		var set map[string]string
+		set, err = s.Store.Settings(r.Context(), huntscore.PresetSetting)
+		d.HuntPreset = huntscore.FindPreset(set[huntscore.PresetSetting]).Key
+	case "reports":
+		d.QuietDays, _ = s.quietAfter(r.Context())
+		d.QuietSet = d.QuietDays != reports.DefaultQuietDays
+		d.ReportSyncComments, err = s.Store.ReportSyncComments(r.Context())
+		if err == nil {
+			d.ReportSyncBody, err = s.Store.ReportSyncBody(r.Context())
 		}
-		r = r.WithContext(context.WithValue(r.Context(), accountFieldsKey{}, fields))
-	}
-	d.LatestRuns, err = s.Store.LatestRuns(r.Context())
-	webs := s.webSyncRows(d.LatestRuns)
-	for _, p := range s.Platforms {
-		row := platformRow{Name: p.Name, Settings: s.platformSettings(p.Name)}
-		if s.Schedule != nil {
-			row.Default, row.Overridden = s.Schedule.Default(p.Name), s.Schedule.Overridden(p.Name)
-		}
-		if i := slices.IndexFunc(webs, func(w webSyncRow) bool { return w.Name == p.Name }); i >= 0 {
-			row.Web = &webs[i]
-		}
-		row.SignIn = s.signInsWithContext(r.Context(), p, d.LatestRuns, row.Web)
-		if p.Reports != nil && err == nil {
-			row.Reports, err = s.reportsRow(r.Context(), p)
-		}
-		if p.AcceptsTerms && !s.ReadOnly && err == nil {
-			row.Terms, err = s.termsRow(r.Context(), p)
-		}
-		d.Platforms = append(d.Platforms, row)
-	}
-	if d.Tab == "browser" {
-		d.Browser = s.browserTab(d.Platforms)
-	}
-	if err == nil && (d.Tab == "accounts" || d.Tab == "application") {
-		d.Accounts, err = s.accountsTab(r.Context(), d.Platforms, d.Tab)
 	}
 	if err == nil && d.Tab == "polling" {
+		d.DemoSeed = s.demoSeedData(r.Context())
+		d.AI = s.aiStateFor(r.Context())
 		limit := runsShown
 		if r.URL.Query().Get("runs") == "more" {
 			limit = runsMore
@@ -188,27 +172,74 @@ func (s *server) renderSettings(w http.ResponseWriter, r *http.Request, status i
 		}
 		s.fillBugcrowdCaps(r.Context(), d.Platforms)
 	}
-	if err == nil {
-		var set map[string]string
-		set, err = s.Store.Settings(r.Context(), huntscore.PresetSetting)
-		d.HuntPreset = huntscore.FindPreset(set[huntscore.PresetSetting]).Key
-	}
-	if err == nil {
-		d.Zone, err = s.zoneForm(r.Context())
-	}
-	if err == nil && d.Tab == "reports" {
-		d.QuietDays, _ = s.quietAfter(r.Context())
-		d.QuietSet = d.QuietDays != reports.DefaultQuietDays
-		d.ReportSyncComments, err = s.Store.ReportSyncComments(r.Context())
-		if err == nil {
-			d.ReportSyncBody, err = s.Store.ReportSyncBody(r.Context())
-		}
-	}
 	if err != nil {
 		s.serverError(w, r, err)
 		return
 	}
-	s.render(w, r, status, "settings", pageData{Title: d.ActiveLabel, Nav: "settings", Data: d, FlashErr: flashErr})
+	s.render(w, r, status, "settings", pageData{Title: d.ActiveLabel, Nav: "settings", SettingsKey: d.Tab, Data: d, FlashErr: flashErr})
+}
+
+// The connection tabs share local sign-in evidence. Report counts and
+// acceptance settings only appear in the schedule editor, and application
+// settings only need their own fields. Never read report bodies for a count.
+func (s *server) settingsConnections(ctx context.Context, d *settingsData) error {
+	if d.Tab == "application" {
+		var err error
+		d.Accounts, err = s.accountsTab(ctx, nil, d.Tab)
+		return err
+	}
+	if s.Accounts != nil {
+		fields, err := s.Accounts.Fields(ctx)
+		if err != nil {
+			return err
+		}
+		ctx = context.WithValue(ctx, accountFieldsKey{}, fields)
+	}
+	latest, err := s.Store.LatestRuns(ctx)
+	if err != nil {
+		return err
+	}
+	d.LatestRuns = latest
+	webs := s.webSyncRows(latest)
+	var counts map[string]store.ReportCounts
+	for _, p := range s.Platforms {
+		row := platformRow{Name: p.Name, Settings: s.platformSettings(p.Name)}
+		if i := slices.IndexFunc(webs, func(w webSyncRow) bool { return w.Name == p.Name }); i >= 0 {
+			row.Web = &webs[i]
+		}
+		row.SignIn = s.signInsWithContext(ctx, p, latest, row.Web)
+		if d.Tab == "polling" {
+			if s.Schedule != nil {
+				row.Default, row.Overridden = s.Schedule.Default(p.Name), s.Schedule.Overridden(p.Name)
+			}
+			if p.Reports != nil {
+				if counts == nil {
+					counts, err = s.Store.ReportCountsByPlatform(ctx)
+					if err != nil {
+						return err
+					}
+				}
+				row.Reports, err = s.reportsRow(ctx, p, counts[p.Name].Stored)
+				if err != nil {
+					return err
+				}
+			}
+			if p.AcceptsTerms && !s.ReadOnly {
+				row.Terms, err = s.termsRow(ctx, p)
+				if err != nil {
+					return err
+				}
+			}
+		}
+		d.Platforms = append(d.Platforms, row)
+	}
+	switch d.Tab {
+	case "browser":
+		d.Browser = s.browserTab(d.Platforms)
+	case "accounts":
+		d.Accounts, err = s.accountsTab(ctx, d.Platforms, d.Tab)
+	}
+	return err
 }
 
 // saveHuntPreset stores the HuntScore weighting and rescores every program
@@ -463,16 +494,12 @@ func (s *server) fillBugcrowdCaps(ctx context.Context, rows []platformRow) {
 	}
 }
 
-func (s *server) reportsRow(ctx context.Context, p PlatformInfo) (*reportsRow, error) {
+func (s *server) reportsRow(ctx context.Context, p PlatformInfo, count int) (*reportsRow, error) {
 	on, synced, err := s.Store.ReportSync(ctx, p.Name)
 	if err != nil {
 		return nil, err
 	}
-	rs, err := s.Store.MyReports(ctx, store.ReportFilter{Platform: p.Name})
-	if err != nil {
-		return nil, err
-	}
-	return &reportsRow{Name: p.Name, Enabled: on, Configured: p.Reports(), SyncedAt: synced, Count: len(rs)}, nil
+	return &reportsRow{Name: p.Name, Enabled: on, Configured: p.Reports(), SyncedAt: synced, Count: count}, nil
 }
 
 func (s *server) termsRow(ctx context.Context, p PlatformInfo) (*termsRow, error) {

@@ -151,7 +151,7 @@ closed as not applicable, out of scope or spam). The schema at
 `/api/v1/openapi.json` describes each field and the values it takes.
 `/api/v1/reports/{id}` returns one report with the same fields plus its
 `events` timeline, including synced replies (`author`, `author_role`, `body`,
-`external_id`), and when opted in under Settings › Reports, its stored
+`external_id`), and when opted in under System › Preferences › Report preferences, its stored
 write-up (`body`, `poc`, `impact`, `body_synced_at`).
 `/api/v1/reports/analytics` is the Analytics page as numbers (`range`, or
 `from` and `to` months); it includes `earned_per_report` and

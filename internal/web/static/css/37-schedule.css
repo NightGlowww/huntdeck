@@ -2,10 +2,10 @@
    and last run remain separate even on a narrow screen. */
 #platforms {
   container: schedule / inline-size;
-  --line-pad: clamp(16px, 1.7vw, 28px);
+  --line-pad: clamp(16px, 1.55vw, 24px);
   --plan-text: calc(14px * var(--fs, 1));
   --plan-small: calc(13px * var(--fs, 1));
-  --plan-grid: minmax(192px, 1.5fr) minmax(108px, 1fr) repeat(2, minmax(114px, 1fr)) minmax(122px, 1fr) minmax(182px, 1.12fr);
+  --plan-grid: minmax(176px, 1.4fr) minmax(110px, 1fr) repeat(2, minmax(98px, .9fr)) minmax(146px, 1.22fr) minmax(186px, 1.15fr);
   z-index: 1; position: relative; overflow: visible;
 }
 .sched-head, .sched-main {
@@ -14,7 +14,7 @@
 }
 .sched-head {
   background: var(--surface-2); color: var(--muted); font-size: var(--plan-small);
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0; min-height: 50px;
+  min-height: 40px; border-top: 1px solid var(--border);
   font-weight: 550; border-bottom: 1px solid var(--border);
 }
 .sched-head h2 { display: flex; align-items: center; gap: 6px; font: inherit; color: inherit; }
@@ -24,18 +24,19 @@
 .sched-row + .sched-row { border-top: 1px solid var(--border); }
 .sched-main {
   color: var(--text-2); font-size: var(--plan-text); line-height: 1.45;
-  min-height: 65px; padding-block: 10px; transition: background-color .14s ease;
+  min-height: 59px; padding-block: 8px; transition: background-color .14s ease;
 }
 .sched-row:has(.schedule-details:not([hidden])) .sched-main { cursor: pointer; }
 .sched-main:hover { background: var(--row-hover); }
 .sched-row.expanded .sched-main { background: var(--surface-2); }
 .sched-row.edited { box-shadow: inset 3px 0 var(--accent); }
 .sched-pf { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.sched-pf h3 { margin: 0; color: var(--text); font-size: calc(15px * var(--fs, 1)); font-weight: 620; letter-spacing: -.018em; overflow-wrap: anywhere; }
+.sched-pf h3 { margin: 0; color: var(--text); font-size: calc(14.5px * var(--fs, 1)); font-weight: 620; letter-spacing: -.018em; overflow-wrap: anywhere; }
 .plan-logo {
   display: inline-grid; place-items: center; width: 34px; height: 34px;
-  background: color-mix(in srgb, var(--pf, var(--muted)) 8%, var(--surface));
-  color: var(--pf, var(--text-2)); border-radius: 10px; flex: none;
+  background: color-mix(in srgb, var(--pf, var(--muted)) 10%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pf, var(--muted)) 14%, transparent);
+  color: var(--pf, var(--text-2)); border-radius: 9px; flex: none;
   font-size: 11px; font-weight: 720; letter-spacing: -.015em;
 }
 .plan-edited { font-size: calc(11.5px * var(--fs, 1)); color: var(--accent); font-weight: 600; }
@@ -53,7 +54,7 @@
 .sched-row.off :is(.plan-freq,.sched-pf h3) { color: var(--muted); }
 .plan-label { display: none; }
 .plan-freq, .plan-latest { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.plan-latest { display: flex; gap: 2px 8px; flex-wrap: wrap; color: var(--muted); }
+.plan-latest { display: flex; gap: 3px 7px; flex-wrap: wrap; align-items: center; color: var(--muted); }
 .plan-notice { font-weight: 550; }
 .sched-acts { display: flex; justify-content: flex-end; align-items: center; min-width: 0; gap: 12px; }
 #platforms .schedule-details, .plan-run > summary, #platforms .sched-poll-group button {
@@ -62,7 +63,7 @@
   min-height: 36px; height: auto; padding: 6px 9px; text-decoration: none;
   box-shadow: none; border: 0; line-height: 1.45; cursor: pointer; white-space: nowrap;
 }
-#platforms .schedule-details { color: var(--accent); min-width: 44px; margin-right: -7px; }
+#platforms .schedule-details { color: var(--muted); min-width: 44px; margin-right: -7px; }
 .sched-acts .i { width: 14px; height: 14px; }
 .sched-acts .i:last-child { width: 13px; height: 13px; }
 .plan-run[open] > summary .i:last-child { transform: rotate(180deg); }
@@ -129,18 +130,46 @@
 .plan-history > summary::-webkit-details-marker, .schedule-other > summary::-webkit-details-marker { display: none; }
 .plan-history > summary .chev, .schedule-other > summary .chev { color: var(--muted); width: 16px; height: 16px; }
 .plan-history[open] > summary .chev, .schedule-other[open] > summary .chev { transform: rotate(90deg); }
+.plan-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 16px; padding: 10px var(--line-pad); }
+.plan-filters { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-left: -7px; }
+.plan-tools .schedule-history { margin-left: auto; color: var(--text-2); font-size: var(--plan-small); }
+.plan-tools .schedule-history:hover { color: var(--accent); }
+.plan-actions-label { text-align: right; }
+.plan-filters button {
+  padding: 6px 9px; min-height: 34px; height: auto; background: transparent; color: var(--muted);
+  font-size: var(--plan-small); box-shadow: none; border: 0; font-weight: 540; gap: 8px;
+}
+.plan-filters b { font: 560 calc(12px * var(--fs, 1)) var(--mono); }
+.plan-filters button[data-plan-filter="attention"]:not(:disabled) b { color: var(--warn); }
+.plan-filters button:disabled { opacity: 1; cursor: default; }
+.plan-filters button:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
+.plan-filters button[aria-pressed="true"] { background: var(--accent-weak); color: var(--accent); font-weight: 620; }
+.plan-health.good { color: var(--good); }
+.plan-mode { font-size: calc(11.5px * var(--fs, 1)); }
+.plan-mode::after { content: "·"; margin-left: 7px; }
+.plan-latest .plan-notice:not(.running) { flex-basis: 100%; }
+.plan-run > summary { border: 1px solid var(--border-2); min-height: 32px; padding: 5px 11px; }
+.plan-run > summary .i { color: var(--muted); }
+.plan-timeline { display: flex; align-items: center; gap: 3px; margin-left: auto; flex-direction: row-reverse; }
+.plan-timeline > span { width: 5px; height: 16px; border-radius: 2px; background: var(--muted); }
+.plan-timeline .ok { background: color-mix(in srgb, var(--good) 68%, transparent); }
+.plan-timeline .running { background: var(--accent); }
+.plan-timeline .partial { background: var(--warn); }
+.plan-timeline .failed { background: var(--bad); }
+.plan-stack > details > summary h2 { font-size: var(--plan-small, calc(14px * var(--fs, 1))); font-weight: 570; }
+.plan-history { scroll-margin-top: 76px; }
 @container schedule (max-width: 1080px) {
   .sched-main,.sched-head { column-gap: 10px; padding-inline: 16px; }
   .sched-acts { gap: 6px; }
   .plan-auth { padding-left: 20px; }
 }
 @container schedule (max-width: 940px) {
-  .sched-head { display: flex; justify-content: space-between; gap: 6px; min-height: 44px; }
-  .sched-head > span { display: none; }
+  .sched-head { display: none; }
+  .sched-list { border-top: 1px solid var(--border); }
   .sched-main { grid-template-columns: minmax(150px,1.2fr) minmax(120px,1fr) minmax(100px,1fr) auto;
     grid-template-areas: "pf state recent actions" "quick full recent actions"; row-gap: 3px; }
   .sched-pf { grid-area: pf; gap: 8px; }
-  .plan-logo { display: none; }
+  .plan-logo { width: 26px; height: 26px; font-size: 9px; border-radius: 7px; }
   .plan-state { grid-area: state; }
   .plan-quick { grid-area: quick; }
   .plan-full { grid-area: full; }
@@ -156,6 +185,12 @@
   .sched-main { grid-template-columns: minmax(0,1fr) minmax(0,1fr); grid-template-areas: "pf state" "quick full" "recent actions";
     padding: 15px 15px 4px; row-gap: 6px; }
   .plan-state { justify-self: end; }
+  .plan-tools { padding: 6px 14px; gap: 0 6px; }
+  .plan-filters { gap: 2px; }
+  .plan-filters button, .plan-tools .schedule-history { min-height: 44px; font-size: calc(12px * var(--fs, 1)); padding: 6px; gap: 5px; }
+  .plan-run > summary { border: 0; }
+  #platforms .schedule-details .i { display: none; }
+  .plan-mode { display: none; }
   .plan-freq, .plan-latest, .sched-acts { font-size: calc(12.5px * var(--fs,1)); }
   .plan-freq { color: var(--text-2); }
   .plan-full { justify-self: end; justify-content: flex-end; text-align: right; }
@@ -176,6 +211,7 @@
 @container schedule (max-width: 365px) {
   .sched-main { padding-inline: 12px; }
   .sched-pf { flex-wrap: wrap; }
+  .plan-logo { display: none; }
   .plan-run > summary { padding-inline: 4px; }
   .plan-latest { margin-right: 36px; }
   .plan-editor { padding-inline: 12px; }

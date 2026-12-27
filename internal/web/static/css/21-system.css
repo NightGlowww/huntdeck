@@ -498,7 +498,6 @@ pre.pv-text { margin: 0 0 10px; padding: 10px 12px; white-space: pre-wrap; overf
   .sched-extra-act button { min-height: 40px; height: auto; }
 }
 @media (max-width: 700px) {
-  #theme .palettes { grid-template-columns: minmax(0, 1fr); }
   .nrow { grid-template-columns: 40px minmax(0, 1fr); }
   .nname { flex-wrap: wrap; white-space: normal; }
   .nwhen { grid-column: 2; text-align: left; white-space: normal; }

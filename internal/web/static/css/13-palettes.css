@@ -1,5 +1,26 @@
 /* Theme pickers: Settings' cards, each wearing its own palette in the current light or dark, and the top bar's menu. */
-.palettes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 184px), 1fr)); gap: 12px; padding: 14px 16px 16px; }
+#theme { container: appearance / inline-size; scroll-margin-top: 76px; }
+.palettes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; padding: 18px; }
+@container appearance (max-width: 730px) {
+  .palettes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 12px; }
+}
+@container appearance (max-width: 470px) {
+  .palettes { gap: 9px; padding: 10px; }
+  .palettes .palette { padding: 7px; gap: 1px; }
+  .palettes .pv { min-height: 70px; }
+  .palettes .pv-main { padding: 6px; }
+  .palettes .pv-card { padding: 6px; gap: 4px; }
+  .palettes .pal-desc { display: none; }
+  .palettes .pv-row { gap: 2px; }
+  .palettes .pv-btn { width: 24px; }
+  .palettes .pv-chip { padding: 0 2px; }
+}
+@container appearance (max-width: 295px) {
+  .palettes .pv-side { padding: 7px 3px; width: 18%; }
+  .palettes .pv-row:last-child { display: none; }
+  .palettes .pv-card { gap: 8px; }
+  .palettes .pv { min-height: 59px; }
+}
 .palette { position: relative; display: grid; align-content: start; gap: 3px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-lg);
   background: var(--surface); color: var(--text); cursor: pointer; box-shadow: var(--shadow-xs);
   transition: border-color .15s ease, box-shadow .15s ease; }
@@ -8,7 +29,10 @@
 .palette:has(input:checked) .pal-name { color: var(--accent); }
 .palette:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .palette input { position: absolute; opacity: 0; pointer-events: none; }
-.pal-name { margin-top: 9px; font-size: calc(13.5px * var(--fs, 1)); font-weight: 600; }
+#theme .palettes > label { min-width: 0; }
+.pal-name .i { margin-left: auto; color: var(--accent); visibility: hidden; }
+.palette:has(input:checked) .pal-name .i { visibility: visible; }
+.pal-name { display: flex; align-items: center; gap: 4px; margin-top: 9px; font-size: calc(13.5px * var(--fs, 1)); font-weight: 600; }
 .pal-desc { color: var(--muted); font-size: calc(12.5px * var(--fs, 1)); line-height: 1.4; }
 .pv { display: flex; min-height: 92px; height: auto; overflow: hidden; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); box-shadow: var(--shadow-xs); }
 .pv-side { display: grid; align-content: start; gap: 6px; width: 22%; padding: 10px 6px; border-right: 1px solid var(--border); background: var(--side); }
@@ -32,19 +56,31 @@
 /* The top bar's Theme menu: light or dark, then the palettes, each swatch
    in its own palette's colours. */
 .tmenu { position: relative; }
-.tm-pop { position: absolute; right: 0; top: calc(100% + 8px); z-index: 20; display: grid; gap: 6px; width: min(264px, calc(100vw - 24px)); max-height: calc(100dvh - 72px); padding: 8px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--border-input);
-  border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-pop); }
+.tm-pop { position: absolute; right: 0; top: calc(100% + 8px); z-index: 20; display: grid; gap: 10px; width: min(314px, calc(100vw - 28px)); max-height: calc(100dvh - 72px); padding: 8px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--border-input);
+  border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-pop); scroll-padding-block: 10px; }
 .tm-pop[hidden] { display: none; }
 .tm-pop fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .tm-pop legend { padding: 4px 6px 6px; color: var(--muted); font-size: calc(11px * var(--fs, 1)); font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
 /* Make the radio the hit target. A pointer-down on a non-focusable
    label otherwise focuses #main and dismisses the menu before click. */
-.tm-pop label { position: relative; }
-.tm-pop fieldset label input[type="radio"] {
+.tm-pop label, .tm-modes label { position: relative; }
+.tm-pop fieldset label input[type="radio"], .tm-modes label input[type="radio"] {
   position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer;
 }
 .tm-pop .tm-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
 .tm-modes legend { grid-column: 1 / -1; }
+#theme .tm-modes { display: flex; flex-wrap: wrap; margin: 0; padding: 4px; gap: 4px; background: var(--surface-3); border: 0; border-radius: 9px; min-width: 0; }
+#theme .tm-modes legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#theme .tm-modes label { min-height: 34px; flex-direction: row; justify-content: center; gap: 7px; border: 0; padding: 6px 12px; font-weight: 550; }
+#theme .tm-modes label:has(input:checked) { color: var(--accent); background: var(--surface); box-shadow: var(--shadow-xs); }
+#theme .tm-modes label:has(input:focus-visible) { outline: 2px solid var(--accent); }
+@container appearance (max-width: 470px) {
+  #theme .panel-head { display: grid; grid-template-columns: minmax(0,1fr); gap: 10px; padding: 13px 12px 2px; border-width: 0; }
+  #theme .tm-modes label { min-height: 44px; flex: 1; padding-inline: 3px; text-align: center; }
+}
+@container appearance (max-width: 339px) {
+  #theme .tm-modes label .i { display: none; }
+}
 .tm-modes label { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 7px 0; border: 1px solid var(--border); border-radius: 8px;
   color: var(--text-2); font-size: calc(12px * var(--fs, 1)); cursor: pointer; transition: background-color .14s ease, border-color .14s ease, color .14s ease; }
 .tm-modes label:hover { background: var(--surface-3); color: var(--text); }
@@ -53,14 +89,22 @@
 .tm-pals label { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 8px; color: var(--text); font-size: calc(13px * var(--fs, 1)); cursor: pointer;
   transition: background-color .14s ease; }
 .tm-pals label:hover { background: var(--row-hover); }
-.tm-pals label:has(input:checked) { background: var(--surface-3); }
+.tm-pals label:has(input:checked) { background: var(--accent-weak); }
 .tm-pop label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
 .tm-name { min-width: 0; }
 .tm-name small { display: block; color: var(--muted); font-size: calc(11.5px * var(--fs, 1)); }
-.tm-sw { flex: none; display: flex; width: 34px; height: 22px; overflow: hidden; border: 1px solid var(--border-input); border-radius: 6px; }
-.tm-sw i { flex: 1; }
-.tm-sw i:nth-child(1) { background: var(--bg); }
-.tm-sw i:nth-child(2) { background: var(--accent); }
-.tm-sw i:nth-child(3) { background: var(--surface-3); }
+.tm-sw {
+  flex: none; display: grid; width: 62px; height: 37px; overflow: hidden;
+  border: 1px solid var(--border-2); border-radius: 6px; background: var(--bg);
+  grid-template-columns: 20% minmax(0, 1fr) 22%; grid-template-rows: 7px 1fr; gap: 4px; padding: 5px;
+}
+.tm-sw i { border-radius: 2px; }
+.tm-sw i:first-child { grid-row: 1 / -1; background: linear-gradient(var(--text-2) 20%, var(--surface-3) 20%); }
+.tm-sw i:nth-child(2) { background: var(--border-2); }
+.tm-sw i:nth-child(3) { background: var(--accent); }
+.tm-sw i:nth-child(4) { grid-column: 2 / -1; background: var(--surface); border: 1px solid var(--border); }
 .tm-tick { margin-left: auto; color: var(--accent); visibility: hidden; }
 .tm-pals label:has(input:checked) .tm-tick { visibility: visible; }
+.tm-settings { display: flex; align-items: center; gap: 10px; padding: 9px 10px 3px; border-top: 1px solid var(--border);
+  color: var(--text-2); min-height: 44px; font-size: calc(13px * var(--fs, 1)); }
+.tm-settings .i:last-child { margin-left: auto; }

@@ -62,8 +62,26 @@ a.ov-plat:hover .ov-go { color: var(--accent); transform: translateX(2px); }
 .ov-legend p { margin: 7px 0 0; line-height: 1.45; }
 .ov-legend a { color: var(--text-2); text-decoration: underline; text-underline-offset: 2px; }
 
+/* Keep the platforms comparable on a laptop. Compact numbers can wrap
+   at their units, and sparse series never overflow a narrower column. */
+@media (min-width: 1240px) and (max-width: 1650px) {
+  .ov-table th, .ov-table td { padding: 10px 7px; }
+  .ov-table th { white-space: normal; overflow-wrap: anywhere; line-height: 1.35; text-transform: none; letter-spacing: 0; }
+  .ov-table th:first-child { width: 15%; }
+  .ov-table.ov-programs th:first-child { width: 19%; }
+  .ov-table .ov-plat { gap: 7px; max-width: 100%; flex-wrap: wrap; white-space: normal; overflow-wrap: anywhere; }
+  .ov-table .ov-plat .ov-go { display: none; }
+  .ov-table .ov-n { font-family: var(--sans); font-size: calc(14px * var(--fs, 1)); white-space: normal; overflow-wrap: anywhere; }
+  .ov-table .ov-wait { overflow-wrap: anywhere; font-size: calc(11px * var(--fs, 1)); }
+  .ov-table .ov-spark .tchart svg { height: 27px; }
+  .ov-table .ov-ends { flex-wrap: wrap; gap: 1px 4px; }
+}
+@media (min-width: 1240px) {
+  .ov-table thead { position: sticky; top: calc(var(--db-h) + 56px); z-index: 1; }
+  .table-wrap:has(> .ov-table) { overflow: clip; }
+}
 /* Narrower: each platform a card of labelled cells. */
-@media (max-width: 1500px) {
+@media (max-width: 1239px) {
   .ov-table, .ov-table tbody, .ov-table tr, .ov-table td { display: block; }
   .ov-table thead { display: none; }
   .ov-table tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid var(--border); }

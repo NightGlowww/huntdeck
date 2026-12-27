@@ -1,8 +1,8 @@
 /* HuntDeck: a data workspace for bug bounty hunters.
    Light and dark come from light-dark(); <html data-theme> overrides the system choice.
    The colours come from a palette, chosen in Settings and kept in the browser (<html
-   data-palette>). The default, Midnight, is ink navy in dark and cool grey in light,
-   with an iris accent. In every palette the accent marks what you can act on (links,
+   data-palette>). The default, Midnight, pairs graphite with a sea-glass accent.
+   In every palette the accent marks what you can act on (links,
    buttons, the current page, scores) and green marks good news (in scope, pays, added, ok). */
 
 :root {
@@ -10,16 +10,15 @@
   --sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
     "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
   --mono: "JetBrains Mono", ui-monospace, "SF Mono", "Cascadia Code", "Fira Code", Menlo, Consolas, monospace;
-  --radius-lg: 14px;
-  --radius: 11px;
-  --radius-ctrl: 8px;
+  --radius-lg: 12px;
+  --radius: 10px;
+  --radius-ctrl: 7px;
   --radius-badge: 6px;
   /* Preserve the table's column breakpoints on 1440px and 1920px displays. */
-  --sidebar: max(calc(198px * var(--fs, 1)), clamp(200px, 14.7vw, 212px));
-  --gutter: clamp(20px, 1.9vw, 28px);
+  --sidebar: max(calc(203px * var(--fs, 1)), clamp(208px, 15.3vw, 226px));
+  --gutter: clamp(20px, 2.15vw, 36px);
   --shadow-xs: 0 1px 2px light-dark(rgb(22 30 55 / .045), rgb(0 0 0 / .14));
-  --shadow-card: 0 1px 2px light-dark(rgb(22 30 55 / .035), rgb(0 0 0 / .12)),
-                 0 5px 14px -9px light-dark(rgb(22 30 55 / .08), rgb(0 0 0 / .2));
+  --shadow-card: 0 1px 2px light-dark(rgb(12 28 32 / .035), rgb(0 0 0 / .1));
   --shadow-lift: 0 2px 5px light-dark(rgb(22 30 55 / .05), rgb(0 0 0 / .16)),
                  0 10px 26px -10px light-dark(rgb(22 30 55 / .15), rgb(0 0 0 / .4));
   --shadow-pop: inset 0 1px 0 light-dark(rgb(255 255 255 / .92), rgb(255 255 255 / .08)),
@@ -30,35 +29,35 @@
 /* Palettes. One applies to the element carrying it (the page, or a preview in Settings)
    and everything inside. Each sets every colour below, in light and dark. */
 :root, [data-palette="midnight"] {
-  --bg:           light-dark(#f5f6fa, #0d111c);
-  --side:         light-dark(#fcfcfe, #101522);
-  --surface:      light-dark(#ffffff, #161d2c);
-  --surface-2:    light-dark(#f7f8fb, #1b2334);
-  --surface-3:    light-dark(#edf0f6, #242e42);
-  --border:       light-dark(#e3e6ee, #2b3446);
-  --border-input: light-dark(#81899e, #697797);
-  --border-2:     light-dark(#cdd3e0, #3c4961);
-  --text:         light-dark(#161c31, #f1f4fb);
-  --text-2:       light-dark(#374158, #d3d9e8);
-  --muted:        light-dark(#59657c, #a2afc6);
-  --faint:        light-dark(#626d83, #929fb9);
+  --bg:           light-dark(#f6f8f8, #101417);
+  --side:         light-dark(#edf1f1, #0c0f12);
+  --surface:      light-dark(#ffffff, #181d21);
+  --surface-2:    light-dark(#f7f9f9, #1d2328);
+  --surface-3:    light-dark(#e9eeee, #272e34);
+  --border:       light-dark(#dfe5e5, #2c343a);
+  --border-input: light-dark(#7b898c, #6b7f88);
+  --border-2:     light-dark(#cbd4d4, #3b454e);
+  --text:         light-dark(#142326, #f1f5f6);
+  --text-2:       light-dark(#38494f, #cdd6da);
+  --muted:        light-dark(#55656c, #a4b3bb);
+  --faint:        light-dark(#5e6d74, #94a4ac);
 
-  --accent:       light-dark(#5546cd, #b3acff);
-  --on-accent:    light-dark(#ffffff, #181340);
-  --good:         light-dark(#08745b, #62dbb7);
-  --info:         light-dark(#205eb1, #84bcff);
-  --warn:         light-dark(#92500c, #ffca78);
-  --bad:          light-dark(#b62c48, #ff8897);
-  --priv:         light-dark(#a02a63, #f4a5ca);
-  --row-hover:    light-dark(#f5f5ff, #1d263b);
+  --accent:       light-dark(#00695e, #71e4cf);
+  --on-accent:    light-dark(#ffffff, #062f2a);
+  --good:         light-dark(#0d6c45, #72db9f);
+  --info:         light-dark(#1e5aa8, #89bfff);
+  --warn:         light-dark(#884c09, #fdc17b);
+  --bad:          light-dark(#ab2440, #ff8d98);
+  --priv:         light-dark(#853b75, #e9a9d5);
+  --row-hover:    light-dark(#f1f8f7, #1f2b2c);
 
   --pf-hackerone: light-dark(#2f4bb8, #829dff);
   --pf-bugcrowd:  light-dark(#963a00, #ff8f3d);
-  --pf-intigriti: light-dark(#0a6359, #2dd4bf);
-  --pf-yeswehack: light-dark(#a0102f, #ff5277);
+  --pf-intigriti: light-dark(#096959, #52d9c5);
+  --pf-yeswehack: light-dark(#a0102f, #ff879a);
   --pf-hackenproof: light-dark(#4338ca, #a5b4fc);
   --pf-vulbox:    light-dark(#166534, #34d399);
-  --pf-issuehunt: light-dark(#0369a1, #38bdf8);
+  --pf-issuehunt: light-dark(#005c90, #53c8f9);
   --pf-gobugfree: light-dark(#b91c1c, #f87171);
   --pf-inspectiv: light-dark(#7e22ce, #c084fc);
   --pf-cyberbay:  light-dark(#7c4700, #fbbf24);
@@ -66,102 +65,102 @@
 }
 /* Nord: cool slate grey with frost blue, softer and lower glare (after the Nord palette). */
 [data-palette="nord"] {
-  --bg:           light-dark(#eaeef4, #242933);
-  --side:         light-dark(#e3e8f0, #1f242d);
-  --surface:      light-dark(#ffffff, #2e3440);
-  --surface-2:    light-dark(#f4f6fa, #353c4a);
-  --surface-3:    light-dark(#e3e8f0, #3e4758);
-  --border:       light-dark(#d5dce7, #3d4657);
-  --border-input: light-dark(#6c788e, #7b88a1);
-  --border-2:     light-dark(#bec7d6, #4f5a70);
-  --text:         light-dark(#2e3440, #eceff4);
-  --text-2:       light-dark(#3b4252, #d8dee9);
-  --muted:        light-dark(#566177, #b3bccb);
-  --faint:        light-dark(#606a7a, #abb5c9);
-  --accent:       light-dark(#405c85, #93b4d6);
-  --on-accent:    light-dark(#ffffff, #2e3440);
-  --good:         light-dark(#3f6b2a, #8fd18a);
-  --info:         light-dark(#2f7287, #88c0d0);
-  --warn:         light-dark(#8a5a00, #f5c35c);
-  --bad:          light-dark(#b03a46, #ee9aa1);
-  --priv:         light-dark(#8a4f86, #c9a0c2);
-  --row-hover:    light-dark(#f0f3f7, #343b48);
-  --pf-hackerone: light-dark(#6a52c0, #ab9cf0);
-  --pf-bugcrowd:  light-dark(#b8541c, #d9935a);
-  --pf-intigriti: light-dark(#2e7d6b, #7fc4a8);
-  --pf-yeswehack: light-dark(#b32e5c, #f07090);
-  --pf-hackenproof: light-dark(#4852b5, #a5b4fc);
-  --pf-vulbox:    light-dark(#2d6a3e, #88c999);
-  --pf-issuehunt: light-dark(#246489, #7bc0e8);
-  --pf-gobugfree: light-dark(#a83232, #ee8686);
-  --pf-inspectiv: light-dark(#7b3fb0, #c9a0e8);
-  --pf-cyberbay:  light-dark(#7a4900, #f5c35c);
-  --pf-independent: light-dark(#5c6677, #a7b3c4);
+  --bg:           light-dark(#eff3f7, #202633);
+  --side:         light-dark(#e9eef5, #1b202c);
+  --surface:      light-dark(#fcfdff, #2a3140);
+  --surface-2:    light-dark(#f3f6fa, #303849);
+  --surface-3:    light-dark(#e2e9f3, #3a4356);
+  --border:       light-dark(#d7dfeb, #404a5f);
+  --border-input: light-dark(#758194, #8394ab);
+  --border-2:     light-dark(#c2cddd, #515e76);
+  --text:         light-dark(#202d43, #f0f5fc);
+  --text-2:       light-dark(#364861, #d7e1f0);
+  --muted:        light-dark(#50617a, #b3c3d8);
+  --faint:        light-dark(#586980, #a7b7d0);
+  --accent:       light-dark(#3f538a, #b1c9ff);
+  --on-accent:    light-dark(#ffffff, #172645);
+  --good:         light-dark(#2c654b, #92deb3);
+  --info:         light-dark(#175e80, #92d9f5);
+  --warn:         light-dark(#794612, #f5cc95);
+  --bad:          light-dark(#a32743, #ffa9b1);
+  --priv:         light-dark(#803c73, #eab6dd);
+  --row-hover:    light-dark(#e8effb, #343f55);
+  --pf-hackerone: light-dark(#3c5297, #b3c6ff);
+  --pf-bugcrowd:  light-dark(#8e441d, #f4b48d);
+  --pf-intigriti: light-dark(#136456, #8ddcce);
+  --pf-yeswehack: light-dark(#9a2649, #ffa8be);
+  --pf-hackenproof: light-dark(#51499b, #c8c3ff);
+  --pf-vulbox:    light-dark(#2c6241, #a7dcb5);
+  --pf-issuehunt: light-dark(#1e5775, #88d6ff);
+  --pf-gobugfree: light-dark(#9d313e, #ffa8a8);
+  --pf-inspectiv: light-dark(#743e91, #ddb5f9);
+  --pf-cyberbay:  light-dark(#754603, #f6cd86);
+  --pf-independent: light-dark(#505e75, #b2c1d9);
 }
 /* Graphite: neutral greys with no tint and a black or white accent; colour only where it means something. */
 [data-palette="graphite"] {
-  --bg:           light-dark(#f2f2f5, #0e0f11);
-  --side:         light-dark(#fafafa, #090a0c);
-  --surface:      light-dark(#ffffff, #16171b);
-  --surface-2:    light-dark(#f7f7f9, #1d1e23);
-  --surface-3:    light-dark(#eaecef, #26282f);
-  --border:       light-dark(#e0e0e4, #26282e);
-  --border-input: light-dark(#71717a, #6e7078);
-  --border-2:     light-dark(#ccccd2, #383a42);
-  --text:         light-dark(#111214, #ececee);
-  --text-2:       light-dark(#2c2d31, #c8c9ce);
-  --muted:        light-dark(#5c5f6a, #a5a8b0);
-  --faint:        light-dark(#696c71, #9699a2);
-  --accent:       light-dark(#18181b, #f4f4f5);
-  --on-accent:    light-dark(#ffffff, #111214);
-  --good:         light-dark(#15803d, #4ade80);
-  --info:         light-dark(#2563eb, #60a5fa);
-  --warn:         light-dark(#92580a, #facc15);
-  --bad:          light-dark(#c81e1e, #f87171);
-  --priv:         light-dark(#be185d, #f472b6);
-  --row-hover:    light-dark(#f4f4f5, #1e1f23);
-  --pf-hackerone: light-dark(#3b5bdb, #829dff);
-  --pf-bugcrowd:  light-dark(#d9580a, #ff8f3d);
-  --pf-intigriti: light-dark(#0f8f81, #2dd4bf);
-  --pf-yeswehack: light-dark(#c8183e, #ff5277);
-  --pf-hackenproof: light-dark(#4338ca, #a5b4fc);
-  --pf-vulbox:    light-dark(#157337, #4ade80);
-  --pf-issuehunt: light-dark(#0369a1, #38bdf8);
-  --pf-gobugfree: light-dark(#b91c1c, #f87171);
-  --pf-inspectiv: light-dark(#7e22ce, #c084fc);
-  --pf-cyberbay:  light-dark(#7c4700, #fbbf24);
-  --pf-independent: light-dark(#5f6b7a, #a3b1c2);
+  --bg:           light-dark(#f7f7f7, #111111);
+  --side:         light-dark(#efefef, #0c0c0c);
+  --surface:      light-dark(#ffffff, #191919);
+  --surface-2:    light-dark(#f8f8f8, #202020);
+  --surface-3:    light-dark(#e9e9e9, #2b2b2b);
+  --border:       light-dark(#e0e0e0, #313131);
+  --border-input: light-dark(#858585, #797979);
+  --border-2:     light-dark(#cccccc, #474747);
+  --text:         light-dark(#181818, #f3f3f3);
+  --text-2:       light-dark(#3a3a3a, #d7d7d7);
+  --muted:        light-dark(#565656, #b2b2b2);
+  --faint:        light-dark(#646464, #9f9f9f);
+  --accent:       light-dark(#242424, #f4f4f4);
+  --on-accent:    light-dark(#ffffff, #101010);
+  --good:         light-dark(#156835, #89d4a2);
+  --info:         light-dark(#24579c, #94bfff);
+  --warn:         light-dark(#834807, #f2c187);
+  --bad:          light-dark(#aa2337, #f9959d);
+  --priv:         light-dark(#873662, #e3a4c7);
+  --row-hover:    light-dark(#f1f1f1, #232323);
+  --pf-hackerone: light-dark(#394f92, #94acff);
+  --pf-bugcrowd:  light-dark(#904016, #f7a871);
+  --pf-intigriti: light-dark(#156453, #62d6bf);
+  --pf-yeswehack: light-dark(#9d2347, #f492ac);
+  --pf-hackenproof: light-dark(#474297, #afa7f0);
+  --pf-vulbox:    light-dark(#2d633f, #86d6ac);
+  --pf-issuehunt: light-dark(#225e83, #8acff0);
+  --pf-gobugfree: light-dark(#a12d31, #f69595);
+  --pf-inspectiv: light-dark(#783796, #d3a1f2);
+  --pf-cyberbay:  light-dark(#7b4606, #eec276);
+  --pf-independent: light-dark(#4e5963, #a7b5c5);
 }
 /* Blue White: crisp porcelain surfaces with a luminous cobalt accent; dark mode
    uses deep midnight navy with clean sky-blue actions. */
 [data-palette="bluewhite"] {
-  --bg:           light-dark(#f2f5fb, #080d18);
-  --side:         light-dark(#fafcff, #050912);
-  --surface:      light-dark(#ffffff, #101829);
-  --surface-2:    light-dark(#f6f9fe, #162238);
-  --surface-3:    light-dark(#e9eff8, #1f2e4b);
-  --border:       light-dark(#dfe6f2, #22324e);
-  --border-input: light-dark(#798aa1, #647b9e);
-  --border-2:     light-dark(#c3cfe1, #334769);
+  --bg:           light-dark(#f5f7fb, #10141c);
+  --side:         light-dark(#edf1f7, #0c1017);
+  --surface:      light-dark(#ffffff, #181e29);
+  --surface-2:    light-dark(#f7f9fc, #1d2531);
+  --surface-3:    light-dark(#e8eef8, #253042);
+  --border:       light-dark(#dce3ef, #2c3544);
+  --border-input: light-dark(#728398, #7489a7);
+  --border-2:     light-dark(#c9d3e3, #3d495c);
   --text:         light-dark(#0f172a, #f1f5f9);
   --text-2:       light-dark(#334155, #cbd5e1);
-  --muted:        light-dark(#55657d, #8ea1bc);
-  --faint:        light-dark(#617188, #8496b0);
-  --accent:       light-dark(#1d56d8, #60a5fa);
+  --muted:        light-dark(#52617b, #a3b1c8);
+  --faint:        light-dark(#5e6c82, #95a5bc);
+  --accent:       light-dark(#2156c9, #89baff);
   --on-accent:    light-dark(#ffffff, #07162e);
-  --good:         light-dark(#04724d, #4ade80);
-  --info:         light-dark(#0369a1, #7dd3fc);
-  --warn:         light-dark(#9a5700, #fbbf24);
-  --bad:          light-dark(#c41e2e, #fb7185);
-  --priv:         light-dark(#9d174d, #f472b6);
-  --row-hover:    light-dark(#f1f5fc, #152035);
+  --good:         light-dark(#086642, #6fdfaa);
+  --info:         light-dark(#07568d, #7dd3fc);
+  --warn:         light-dark(#814700, #ffc96c);
+  --bad:          light-dark(#b01d36, #ff879c);
+  --priv:         light-dark(#903d74, #f0a6d1);
+  --row-hover:    light-dark(#f0f5fd, #1d293a);
   --pf-hackerone: light-dark(#2457b8, #8db6ff);
-  --pf-bugcrowd:  light-dark(#a84a0a, #ffab6b);
-  --pf-intigriti: light-dark(#087568, #5de0ca);
+  --pf-bugcrowd:  light-dark(#994209, #ffb375);
+  --pf-intigriti: light-dark(#026357, #68dcc9);
   --pf-yeswehack: light-dark(#b42343, #ff8a9e);
   --pf-hackenproof: light-dark(#4338ca, #a5b4fc);
   --pf-vulbox:    light-dark(#157347, #4ade80);
-  --pf-issuehunt: light-dark(#0369a1, #38bdf8);
+  --pf-issuehunt: light-dark(#005c90, #53c8f9);
   --pf-gobugfree: light-dark(#b91c1c, #f87171);
   --pf-inspectiv: light-dark(#7e22ce, #c084fc);
   --pf-cyberbay:  light-dark(#7c4700, #fbbf24);
@@ -170,37 +169,71 @@
 /* Tech Blue: studio silver-ice light and deep carbon-obsidian dark with electric
    azure actions and crisp cyan telemetry signals. */
 [data-palette="techblue"] {
-  --bg:           light-dark(#eff4fa, #050a12);
-  --side:         light-dark(#f7faff, #03070d);
-  --surface:      light-dark(#ffffff, #0c1424);
-  --surface-2:    light-dark(#f3f7fd, #121e34);
-  --surface-3:    light-dark(#e2ecf9, #192946);
-  --border:       light-dark(#d5e1f0, #1d2f4d);
-  --border-input: light-dark(#6c82a0, #5c7da3);
-  --border-2:     light-dark(#b2c6df, #2d476e);
-  --text:         light-dark(#0a1222, #ecf4ff);
-  --text-2:       light-dark(#293a52, #bfd2ea);
-  --muted:        light-dark(#4e627d, #86a0bf);
-  --faint:        light-dark(#5b6e87, #7f98b8);
-  --accent:       light-dark(#005ecc, #38bdf8);
-  --on-accent:    light-dark(#ffffff, #041624);
-  --good:         light-dark(#047857, #2dd4bf);
-  --info:         light-dark(#007099, #67e8f9);
-  --warn:         light-dark(#9a5400, #fcd34d);
-  --bad:          light-dark(#c81e30, #fb7185);
-  --priv:         light-dark(#9b2178, #f472b6);
-  --row-hover:    light-dark(#edf4fd, #101c31);
+  --bg:           light-dark(#edf4f9, #080f1a);
+  --side:         light-dark(#e8f0f8, #060c15);
+  --surface:      light-dark(#fcfeff, #0e1929);
+  --surface-2:    light-dark(#f3f8fc, #142236);
+  --surface-3:    light-dark(#e0edf8, #1b304c);
+  --border:       light-dark(#d4e1ee, #20344f);
+  --border-input: light-dark(#6b7f94, #6184a7);
+  --border-2:     light-dark(#b9cfe4, #34516e);
+  --text:         light-dark(#0f233a, #ecf5ff);
+  --text-2:       light-dark(#2c4461, #c4dafa);
+  --muted:        light-dark(#475f77, #97aecb);
+  --faint:        light-dark(#566a82, #8ca5c3);
+  --accent:       light-dark(#0054b8, #50d5fa);
+  --on-accent:    light-dark(#ffffff, #01202f);
+  --good:         light-dark(#00674d, #4be2af);
+  --info:         light-dark(#005883, #8cc9ff);
+  --warn:         light-dark(#82480b, #ffc45f);
+  --bad:          light-dark(#af183b, #ff8a9c);
+  --priv:         light-dark(#8b337c, #f3a4e3);
+  --row-hover:    light-dark(#e8f3ff, #11243a);
   --pf-hackerone: light-dark(#1d57c4, #82c7ff);
-  --pf-bugcrowd:  light-dark(#a84a0a, #ffad6b);
-  --pf-intigriti: light-dark(#087568, #5de0ca);
-  --pf-yeswehack: light-dark(#b42343, #ff8a9e);
+  --pf-bugcrowd:  light-dark(#943e11, #ffb77f);
+  --pf-intigriti: light-dark(#006456, #60e0cf);
+  --pf-yeswehack: light-dark(#a51c42, #ff95ac);
   --pf-hackenproof: light-dark(#4338ca, #a5b4fc);
-  --pf-vulbox:    light-dark(#157347, #34d399);
-  --pf-issuehunt: light-dark(#0369a1, #38bdf8);
+  --pf-vulbox:    light-dark(#106639, #54dca1);
+  --pf-issuehunt: light-dark(#005c90, #53c8f9);
   --pf-gobugfree: light-dark(#b91c1c, #f87171);
   --pf-inspectiv: light-dark(#7e22ce, #c084fc);
   --pf-cyberbay:  light-dark(#7c4700, #fbbf24);
   --pf-independent: light-dark(#445f7a, #a7c3db);
+}
+/* Amber: warm paper, dark umber and a copper accent. */
+[data-palette="amber"] {
+  --bg:           light-dark(#faf7f2, #181411);
+  --side:         light-dark(#f3eee7, #120f0d);
+  --surface:      light-dark(#fffefb, #201c18);
+  --surface-2:    light-dark(#faf6ef, #29241f);
+  --surface-3:    light-dark(#f1e9df, #362f27);
+  --border:       light-dark(#e8dfd2, #3e362e);
+  --border-input: light-dark(#91816e, #93826e);
+  --border-2:     light-dark(#d3c6b5, #55483d);
+  --text:         light-dark(#2c231c, #fbf2e8);
+  --text-2:       light-dark(#4d4237, #e4d5c8);
+  --muted:        light-dark(#6a5b4b, #c1b1a2);
+  --faint:        light-dark(#706250, #b3a395);
+  --accent:       light-dark(#984013, #ffb36f);
+  --on-accent:    light-dark(#ffffff, #311706);
+  --good:         light-dark(#20643e, #92d6a0);
+  --info:         light-dark(#305887, #9fc8fb);
+  --warn:         light-dark(#7e4e02, #fbd087);
+  --bad:          light-dark(#ad1c3b, #ff929b);
+  --priv:         light-dark(#853668, #eaaacb);
+  --row-hover:    light-dark(#f9f1e6, #30271e);
+  --pf-hackerone: light-dark(#43588a, #a9bffc);
+  --pf-bugcrowd:  light-dark(#924111, #ffa667);
+  --pf-intigriti: light-dark(#106254, #65d3bb);
+  --pf-yeswehack: light-dark(#9d264c, #ff97b4);
+  --pf-hackenproof: light-dark(#5a4a99, #c2b9f6);
+  --pf-vulbox:    light-dark(#2f603c, #96d39a);
+  --pf-issuehunt: light-dark(#215877, #8ecde9);
+  --pf-gobugfree: light-dark(#a32f28, #fb9c94);
+  --pf-inspectiv: light-dark(#743e91, #ddb5f9);
+  --pf-cyberbay:  light-dark(#795005, #eec277);
+  --pf-independent: light-dark(#555550, #bbbbb7);
 }
 /* Tints, worked out again wherever a palette is set so they follow it. */
 :root, [data-palette] {

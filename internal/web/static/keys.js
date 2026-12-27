@@ -12,12 +12,14 @@
     ["t", "/targets", "Targets"],
     ["c", "/changes", "Program changes"],
     ["d", "/disclosed", "Disclosed reports"],
+    ["b", "/paid", "Bounty payouts"],
     ["s", "/stats", "Stats"],
     ["r", "/reports", "Reports"],
     ["e", "/email", "Project inbox"],
+    ["u", "/standing", "Standing"],
     ["m", "/match", "Scope check"],
     ["a", "/api", "API"],
-    [",", "/settings", "Settings"],
+    [",", "/settings", "Sync & accounts"],
   ];
   const typing = (t) => t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName);
   const rows = () => [...document.querySelectorAll("main tr[data-href], main .nrow[data-href]")].filter((r) => r.offsetParent !== null);
@@ -46,7 +48,7 @@
       help = document.createElement("dialog");
       help.className = "kb-help";
       help.setAttribute("aria-label", t("Keyboard shortcuts"));
-      const keys = [["/", t("Search")], ["j / k", t("Next / previous row")], ["Enter or o", t("Open the row (Shift: in a new tab)")],
+      const keys = [[/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K", t("Quick navigation")], ["/", t("Search")], ["j / k", t("Next / previous row")], ["Enter or o", t("Open the row (Shift: in a new tab)")],
         ["x", t("Tick the row's checkbox")], ["n", t("A program's notes (on its page)")], ["v", t("Your saved views (Hunt board, Programs, Targets)")], ...pages.map(([k, , name]) => ["g " + k, t(name)]), ["?", t("These shortcuts")], ["Esc", t("Close")]];
       const h = document.createElement("h2");
       h.textContent = t("Keyboard shortcuts");
@@ -95,6 +97,14 @@
     lastFocus = document.activeElement;
     help.showModal();
   };
+
+  document.addEventListener("click", (e) => {
+    if (e.target.closest("[data-keys-open]")) showHelp();
+  });
+  window.HuntDeck.onMount(root => {
+    const button = root.querySelector("[data-keys-open]");
+    if (button) button.hidden = false;
+  });
 
   document.addEventListener("keydown", (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || e.repeat || typing(e.target) || help?.open) return;

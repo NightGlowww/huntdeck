@@ -8,6 +8,7 @@
 {{with .SignalCheck}}{{if not .Meets}}<div class="state-banner paused signal-caution" role="status"><b>{{T "Caution: Signal Requirement"}}</b><div class="signal-caution-body"><span>{{TF "%s enforces a Signal Requirement that you do not currently meet. Submitting now consumes a trial report." $p.Name}}</span><div class="signal-caution-meta"><span>{{T "Signal Required"}}: <b>{{.RequiredStr}}</b></span><span class="sep">·</span><span>{{T "Your past-year Signal"}}: <b>{{if .HasPastYear}}{{.YoursStr}}{{else}}{{T "Not yet calculated"}}{{end}}</b></span></div></div></div>{{end}}{{end}}
 <header class="ph">
   <div class="ph-main">
+    <span class="ph-mark pf-{{$p.Platform}}" aria-hidden="true">{{platformShort $p.Platform}}</span>
     {{with .BackURL}}<a class="link decision-back" href="{{.}}"><svg class="i" aria-hidden="true"><use href="#i-arrow-left"/></svg>{{T "Back to selection"}}</a>{{end}}
     <div class="title-row">
       <h1>{{$p.Name}}</h1>

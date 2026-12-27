@@ -77,12 +77,8 @@
   .sidebar .foot { padding: 0; width: auto; }
   .topbar { position: static; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; padding: 0 14px; } /* search, then the buttons beside it */
   /* The dock marks the page. Keep topbar-only headings available to screen readers. */
-  .tb-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .tb-title:not(:has(> h1)) { display: none; }
-  /* A destination reached via Menu has no name in the bottom dock. */
-  body:is([data-page="paid"], [data-page="disclosed"], [data-page="targets"], [data-page="changes"], [data-page="invites"]) .tb-title:has(> h1) {
-    position: static; width: auto; height: auto; clip-path: none; order: 1; flex: 1 0 100%; padding-block: 6px;
-  }
+  .topbar .tb-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .topbar .tb-title:not(:has(> h1)) { display: none; }
   .m-heading { position: static; width: auto; height: auto; overflow: visible; clip: auto; white-space: normal; margin: 0 0 12px; font-size: calc(18px * var(--fs, 1)); font-weight: 650; line-height: 1.25; }
   .vis-toggle-m { display: block; } /* the title bar's toggle, here instead */
   .tb-right .updated { display: none; }
@@ -160,7 +156,7 @@
   .tb-right :is(.theme-toggle, .tb-btn) { padding-inline: 8px; min-width: 44px; min-height: 44px; justify-content: center; }
   .demo-banner .db-cta { min-height: 36px; padding-inline: 12px; }
   .demo-banner .db-x { width: 36px; height: 36px; }
-  .tb-right .colpick { position: static; }
+  .tb-right .colpick, .workspace-head .tb-menu { position: static; }
   .tb-right :is(.colpick .menu, .tb-menu .menu) { top: calc(100% + 8px); }
   .tb-right :is(.colpick .menu, .tb-menu .menu, .tm-pop) { max-width: calc(100vw - 28px);
     max-height: calc(100dvh - var(--mobile-head) - 136px - env(safe-area-inset-bottom, 0px)); overflow-y: auto; overscroll-behavior: contain; }
@@ -174,11 +170,26 @@
   .topbar:has(.poll-run:not([hidden])) .poll-run:first-child { margin-right: auto; }
   .page { padding-top: 14px; }
 }
-/* Four actions still fit next to a 180px search at 390px. Below that,
-   give them their own row with a named primary action. */
+/* The local actions can wrap to another line on a small phone. Keep
+   long menus between the sticky header and the dock even in landscape. */
+@media (max-width: 700px) {
+  .workspace-head .tb-right :is(.colpick .menu, .tb-menu .menu) {
+    position: fixed; top: auto; bottom: calc(75px + env(safe-area-inset-bottom, 0px));
+    right: max(14px, env(safe-area-inset-right, 0px)); left: max(14px, env(safe-area-inset-left, 0px));
+    margin-inline: auto; width: auto; min-width: 0; max-width: 420px;
+    max-height: calc(100dvh - var(--mobile-head) - 88px - env(safe-area-inset-bottom, 0px));
+    scrollbar-width: thin; box-shadow: var(--shadow-pop); border-radius: var(--radius-lg);
+  }
+  .workspace-head .tb-right .tb-btn { min-width: 44px; }
+  .workspace-head .tb-right .tb-primary .label { position: static; width: auto; height: auto; clip: auto; }
+  .workspace-head:has(.rsubnav) .tb-title { flex-basis: 100%; justify-content: space-between; }
+  .workspace-head:has(.rsubnav) .tb-right { flex: 1 1 100%; gap: 5px; }
+  .workspace-head:has(.rsubnav) .tb-primary { order: -1; margin-right: auto; }
+  .workspace-head .tb-right { gap: 5px; }
+}
 @media (max-width: 410px) {
   .topbar { column-gap: 3px; }
-  .tb-right { column-gap: 1px; }
+  .topbar .tb-right { column-gap: 1px; }
 }
 @media (max-width: 389px) {
   .tb-right:has(.tb-primary) { flex: 1 1 100%; gap: 6px; }
@@ -236,6 +247,11 @@
     content: ""; position: absolute; top: 3px; right: 7px; width: 6px; height: 6px;
     border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--surface);
   }
+}
+/* Long English dock labels use a little more space than Queue and Menu. */
+@media (max-width: 410px) {
+  html:lang(en) .mob-dock { grid-template-columns: 1.21fr .86fr 1.13fr 1fr .8fr; padding-inline: 3px; gap: 0; }
+  html:lang(en) .mob-dock-lbl { font-size: min(3.25vw, calc(10.5px * var(--fs, 1))); }
 }
 @media (max-width: 700px) and (prefers-reduced-motion: no-preference) {
   .js .sidebar.nav-open .sidebar-panel { animation: hd-menu-in .18s ease both; transform-origin: top right; }

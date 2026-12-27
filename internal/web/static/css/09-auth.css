@@ -1,33 +1,42 @@
-/* ---------- the login page (HUNTDECK_PASSWORD) ---------- */
-/* A page of its own: no sidebar, no top bar. One card, centred, on a quiet
-   gradient; the same colours, type and shapes as the rest of the app. */
+/* Sign-in uses the same palette as the workspace. The illustration is
+   decorative and stays out of the form's reading and focus order. */
 body.auth {
-  min-height: 100vh;
-  min-height: 100dvh;
-  margin: 0;
+  min-height: 100vh; min-height: 100dvh; margin: 0;
   padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
-  display: grid;
-  place-items: center;
-  background:
-    radial-gradient(1000px 520px at 12% -10%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 62%),
-    radial-gradient(760px 420px at 108% 112%, color-mix(in srgb, var(--info) 12%, transparent), transparent 58%),
-    var(--bg);
+  display: grid; place-items: center;
+  background: radial-gradient(ellipse at 50% 48%, var(--surface-2), var(--side));
 }
-.auth-wrap { width: min(404px, calc(100vw - 32px)); display: grid; gap: 16px; padding: 24px 0; }
+.auth-wrap { width: min(800px, calc(100vw - 64px)); display: grid; gap: 16px; padding: 24px 0; }
 .auth-card {
-  padding: 32px 30px 28px;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--surface) 95%, transparent);
-  box-shadow: var(--shadow-lift);
-  backdrop-filter: blur(16px) saturate(1.2);
-  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
+  min-height: 400px; overflow: hidden; border-radius: 20px; border: 1px solid var(--border-2);
+  background: var(--surface); box-shadow: var(--shadow-lift);
 }
-.auth-card .auth-brand { padding: 0; height: auto; width: fit-content; border-radius: var(--radius-ctrl); }
-.auth-brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
-.auth-brand .logo { width: 30px; height: 30px; border-radius: var(--radius-ctrl); }
-.auth-brand .word b { color: var(--accent); }
-.auth-card h1 { margin: 22px 0 18px; font-size: calc(22px * var(--fs, 1)); font-weight: 650; letter-spacing: -0.02em; line-height: 1.25; }
+.auth-cover {
+  position: relative; isolation: isolate; overflow: hidden; padding: 32px;
+  --ink: light-dark(var(--text), var(--side)); --signal: color-mix(in srgb, var(--accent) 62%, white);
+  background: radial-gradient(ellipse at 35% 67%, color-mix(in srgb, var(--accent) 22%, var(--ink)), transparent 83%), var(--ink);
+}
+.auth-cover::before {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: radial-gradient(circle, rgb(242 248 255 / .21) .7px, transparent 1px) 0 0 / 12px 12px;
+  mask-image: linear-gradient(150deg, transparent 6%, #000 60%);
+}
+.auth-orbits { position: absolute; width: 100%; height: 100%; inset: 0; color: var(--signal); stroke: currentColor; z-index: -1; }
+.auth-sheet { fill: color-mix(in srgb, var(--signal) 14%, var(--ink)); stroke-width: 1.4; }
+.auth-body { min-width: 0; padding: clamp(32px, 4.5vw, 56px); align-self: center; }
+.auth-card .auth-brand { padding: 0; height: auto; width: fit-content; border-radius: var(--radius-ctrl); color: white; }
+.auth-brand:focus-visible { outline: 2px solid var(--signal); outline-offset: 4px; }
+.auth-brand .logo { width: 32px; height: 32px; border-radius: 9px; background: var(--signal); color: var(--ink); }
+.auth-card h1 { margin: 0 0 26px; font-size: calc(26px * var(--fs, 1)); font-weight: 680; letter-spacing: -.03em; line-height: 1.25; }
+@media (max-width: 700px) {
+  .auth-wrap { width: min(410px, calc(100vw - 32px)); }
+  .auth-card { grid-template-columns: minmax(0,1fr); min-height: 0; }
+  .auth-cover { padding: 24px; }
+  .auth-orbits { width: 124px; height: 148px; inset: -48px 0 auto auto; }
+  .auth-body { padding: 28px 24px; }
+  .auth-card h1 { font-size: calc(22px * var(--fs, 1)); }
+}
 .auth-sub { margin: 0 0 20px; color: var(--muted); font-size: calc(13.5px * var(--fs, 1)); line-height: 1.5; }
 .auth-err {
   margin: 0 0 16px; padding: 10px 12px; border-radius: var(--radius-ctrl); font-size: calc(13px * var(--fs, 1)); line-height: 1.45;
@@ -78,8 +87,8 @@ body.auth {
 .auth-langs button[aria-current="true"] { color: var(--accent); font-weight: 600; cursor: default; opacity: 1; }
 @media (max-width: 420px) {
   .auth-wrap { width: min(404px, calc(100vw - 24px)); padding: 16px 0; gap: 12px; }
-  .auth-card { padding: 24px 18px 22px; border-radius: 14px; }
-  .auth-card h1 { margin-top: 18px; }
+  .auth-card { border-radius: 14px; }
+  .auth-body { padding: 26px 20px; }
 }
 @media (max-width: 700px), (pointer: coarse) {
   .auth-reveal::after { content: ""; position: absolute; inset: -6px; }

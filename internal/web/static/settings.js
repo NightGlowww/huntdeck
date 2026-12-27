@@ -63,10 +63,48 @@
     }, { signal });
   }
 
+  // Counts come from the very rows that will be displayed. Refreshes update
+  // their saved state, without resetting drafts or hiding an open editor.
+  function scheduleFilters(root, signal) {
+    const group = root.querySelector(".plan-filters");
+    const buttons = [...group.querySelectorAll("button")];
+    const rows = [...root.querySelectorAll(".sched-row")];
+    let selected = "all";
+    const matches = (row, key) => key === "all" ||
+      (key === "edited" ? row.classList.contains("edited") : row.dataset.planState === key);
+    function apply(key = selected) {
+      if (!rows.some(row => matches(row, key))) key = "all";
+      selected = key;
+      for (const button of buttons) {
+        const value = button.dataset.planFilter;
+        const count = rows.filter(row => matches(row, value)).length;
+        button.querySelector("b").textContent = count;
+        button.toggleAttribute("hidden", !count && value !== "attention");
+        button.disabled = count === 0;
+        button.setAttribute("aria-pressed", String(value === key));
+      }
+      for (const row of rows) row.hidden = !matches(row, key);
+    }
+    for (const button of buttons) {
+      button.addEventListener("click", () => {
+        apply(button.dataset.planFilter);
+        group.dispatchEvent(new Event("huntdeck:plan-filter"));
+      }, { signal });
+    }
+    root.addEventListener("huntdeck:schedule-refresh", () => {
+      if (rows.some(row => !row.hidden && !matches(row, selected) &&
+        (row.classList.contains("expanded") || row.contains(document.activeElement)))) apply("all");
+      else apply();
+    }, { signal });
+    group.hidden = false;
+    return apply;
+  }
+
   function schedule(root, form, signal) {
     // The controls are outside the form so "Run now" and "Reset to defaults"
     // remain separate POSTs. Only count edits to this form's actual fields.
     const fields = [...form.elements].filter(e => e.matches('input[type="checkbox"], input.interval'));
+    const filter = scheduleFilters(root, signal);
     const bar = root.querySelector("[data-save-bar]");
     const count = root.querySelector("[data-schedule-changes]");
     const terms = root.querySelector("[data-terms-feedback]");
@@ -79,10 +117,11 @@
       event.returnValue = true;
     };
     const syncTerms = () => {
-      const notes = [...root.querySelectorAll(".plan-editor[hidden] .sched-extra:has(input.edited:checked) .terms-consequence")];
+      const notes = [...root.querySelectorAll(":is(.sched-row[hidden], .plan-editor[hidden]) .sched-extra:has(input.edited:checked) .terms-consequence")];
       terms.hidden = !notes.length;
       terms.textContent = notes.map(node => node.dataset.saveNote).join(" ");
     };
+    root.querySelector(".plan-filters").addEventListener("huntdeck:plan-filter", syncTerms, { signal });
     const update = () => {
       const edits = fields.filter(changed);
       for (const input of fields) input.classList.toggle("edited", changed(input));
@@ -91,7 +130,6 @@
       if (dirty) window.addEventListener("beforeunload", warn, { signal });
       else window.removeEventListener("beforeunload", warn);
       bar.hidden = count.hidden = undo.hidden = !dirty;
-      syncTerms();
       count.textContent = edits.length === 1 ? count.dataset.single : count.dataset.message.replace("%s", edits.length);
       save.disabled = !dirty || document.documentElement.hasAttribute("data-read-only");
       for (const row of root.querySelectorAll(".sched-row")) {
@@ -107,6 +145,8 @@
           menu.hidden = !enabled;
         }
       }
+      filter();
+      syncTerms();
     };
     root.addEventListener("input", event => {
       if (event.target.form === form) update();
@@ -156,6 +196,7 @@
     const onFragment = () => {
       const target = document.getElementById(location.hash.slice(1));
       if (!target || !root.contains(target)) return;
+      if (target.closest(".sched-row[hidden]")) filter("all");
       const editor = target.closest(".plan-editor");
       if (editor?.hidden) editor.closest(".sched-row").querySelector("[data-schedule-details]").click();
       const history = target.closest(".plan-history");
@@ -180,7 +221,7 @@
         if (!button.contains(event.target) && window.getSelection()?.type === "Range") return;
         expand(panel.hidden);
       }, { signal });
-      panel.addEventListener("invalid", () => expand(true), { capture: true, signal });
+      panel.addEventListener("invalid", () => { filter("all"); expand(true); }, { capture: true, signal });
       row.addEventListener("keydown", event => {
         if (event.key !== "Escape" || panel.hidden || event.defaultPrevented) return;
         expand(false);

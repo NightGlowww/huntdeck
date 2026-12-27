@@ -42,6 +42,7 @@
 <script src="{{static "pjax.js"}}"></script>
 <script src="{{static "app.js"}}" defer></script>
 <script src="{{static "keys.js"}}" defer></script>
+<script src="{{static "jump.js"}}" defer></script>
 <script src="{{static "watch.js"}}" defer></script>
 <script src="{{static "views.js"}}" defer></script>
 <script src="{{static "interval.js"}}" defer></script>
@@ -50,7 +51,9 @@
 <a class="skip-link" href="#main">{{T "Skip to the main content"}}</a>
 <button type="button" class="to-top" data-to-top hidden aria-label="{{T "Back to the top"}}" title="{{T "Back to the top"}}"><svg class="i" aria-hidden="true"><use href="#i-arrow-up"/></svg></button>
 <svg class="sprite" aria-hidden="true">
-  <symbol id="i-logo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></symbol>
+  <symbol id="i-switch" viewBox="0 0 24 24"><path d="m7 9 5-5 5 5m0 6-5 5-5-5"/></symbol>
+  <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M8 15h8"/></symbol>
+  <symbol id="i-logo" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 3h5.4L8.8 9.5h5.8L16.2 3h5.5L19 13.2H7.9L6 21H.6z"/><path fill="currentColor" stroke="none" d="M13.4 14.9h5.2L17 21h-5.3z"/></symbol>
   <symbol id="i-grip" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1.35" fill="currentColor" stroke="none"/><circle cx="15" cy="6" r="1.35" fill="currentColor" stroke="none"/><circle cx="9" cy="12" r="1.35" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.35" fill="currentColor" stroke="none"/><circle cx="9" cy="18" r="1.35" fill="currentColor" stroke="none"/><circle cx="15" cy="18" r="1.35" fill="currentColor" stroke="none"/></symbol>
   <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
   <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></symbol>
@@ -141,28 +144,34 @@
     <div class="sidebar-panel" id="sidebar-panel">
     <nav class="nav" id="main-nav" aria-label="{{T "Main"}}">
       <a href="/"{{if eq .Nav "dashboard"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-grid"/></svg><span class="label">{{T "Hunt board"}}</span></a>
-      <div class="group" role="heading" aria-level="2">{{T "Programs & assets"}}</div>
       <a href="/queue"{{if eq .Nav "queue"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-compass"/></svg><span class="label">{{T "Hunt queue"}}</span></a>
+      <div class="group" role="heading" aria-level="2">{{T "Program tracking"}}</div>
       <a href="/programs"{{if eq .Nav "programs"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-list"/></svg><span class="label">{{T "Programs"}}</span></a>
       <a href="/targets"{{if eq .Nav "targets"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-target"/></svg><span class="label">{{T "Targets"}}</span></a>
-      <a href="/invites"{{if eq .Nav "invites"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-mail"/></svg><span class="label">{{T "Invites"}}</span></a>
-      <div class="group" role="heading" aria-level="2">{{T "Platform activity"}}</div>
       <a href="/changes"{{if eq .Nav "changes"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-activity"/></svg><span class="label">{{T "Program changes"}}</span></a>
+      <a href="/invites"{{if eq .Nav "invites"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-mail"/></svg><span class="label">{{T "Invites"}}</span></a>
+      <div class="group" role="heading" aria-level="2">{{T "My work"}}</div>
+      <a href="/reports"{{if or (eq .Nav "reports") (eq .Nav "analytics")}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-flag"/></svg><span class="label">{{T "Reports"}}</span></a>
+      <a href="/email"{{if or (eq .Nav "email") (eq .Nav "emailstats")}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-inbox"/></svg><span class="label">{{T "Project inbox"}}</span></a>
+      <a href="/standing"{{if eq .Nav "standing"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-gauge"/></svg><span class="label">{{T "Standing"}}</span></a>
+      <div class="group" role="heading" aria-level="2">{{T "Platform data"}}</div>
       <a href="/disclosed"{{if eq .Nav "disclosed"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-archive"/></svg><span class="label">{{T "Disclosed reports"}}</span></a>
       <a href="/paid"{{if eq .Nav "paid"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-coin"/></svg><span class="label">{{T "Bounty payouts"}}</span></a>
       <a href="/stats"{{if eq .Nav "stats"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-chart"/></svg><span class="label">{{T "Stats"}}</span></a>
-      <div class="group" role="heading" aria-level="2">{{T "My work"}}</div>
-      <a href="/reports"{{if or (eq .Nav "reports") (eq .Nav "analytics")}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-flag"/></svg><span class="label">{{T "Reports"}}</span></a>
-      <a href="/standing"{{if eq .Nav "standing"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-gauge"/></svg><span class="label">{{T "Standing"}}</span></a>
-      <a href="/email"{{if or (eq .Nav "email") (eq .Nav "emailstats")}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-inbox"/></svg><span class="label">{{T "Project inbox"}}</span></a>
       <div class="group" role="heading" aria-level="2">{{T "Administration"}}</div>
-      {{- $sysOpen := or (eq .Nav "system") (eq .Nav "settings") (eq .Nav "notifications") (eq .Nav "methodology") (eq .Nav "logs")}}
+      {{- $preferences := or (eq .SettingsKey "display") (eq .SettingsKey "reports") (eq .SettingsKey "you")}}
+      {{- $application := eq .SettingsKey "application"}}
+      <a href="/settings"{{if and (eq .Nav "settings") (not $preferences) (not $application)}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg><span class="label">{{T "Sync & accounts"}}</span></a>
+      {{- $sysOpen := or (eq .Nav "system") $preferences $application (eq .Nav "notifications") (eq .Nav "methodology") (eq .Nav "logs")}}
       <div class="nav-group-head">
         <a class="nav-group-link" href="/system"{{if eq .Nav "system"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-cog"/></svg><span class="group-label">{{T "System"}}</span></a>
         <button type="button" class="nav-group-toggle" data-nav-toggle-section="system" aria-expanded="{{if $sysOpen}}true{{else}}false{{end}}" aria-controls="nav-sec-system" aria-label="{{T "Toggle System menu"}}"><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button>
       </div>
       <div class="nav-section" id="nav-sec-system" data-nav-section="system"{{if not $sysOpen}} hidden{{end}}>
-        <a href="/settings"{{if eq .Nav "settings"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg><span class="label">{{T "Settings"}}</span></a>
+        <a href="/settings?tab=display"{{if $preferences}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg><span class="label">{{T "Preferences"}}</span></a>
+        {{- range .SettingsNav}}{{if eq .Key "application"}}
+        <a href="{{.URL}}"{{if $application}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-shield"/></svg><span class="label">{{T .Label}}</span></a>
+        {{- end}}{{end}}
         <a href="/settings/notifications"{{if eq .Nav "notifications"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-bell"/></svg><span class="label">{{T "Notifications"}}</span></a>
         <a href="/methodology"{{if eq .Nav "methodology"}} aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-book"/></svg><span class="label">{{T "Methodology"}}</span></a>
         {{- if not readOnly}}
@@ -213,7 +222,13 @@
   </aside>
   <main class="content" id="main" tabindex="-1">
     <div class="topbar">
-      <div class="tb-title">{{block "topbar-title" .}}<h1>{{T .Title}}</h1>{{end}}</div>
+      <div class="location">
+        <button class="jump-trigger" data-jump-open aria-haspopup="dialog" aria-controls="jump" aria-label="{{T "Quick navigation"}}" title="{{T "Quick navigation"}}" hidden>
+          <svg class="i" aria-hidden="true"><use href="#i-switch"/></svg>
+          {{if .Section}}<span>{{T .Section}}</span><kbd data-jump-key></kbd>{{end}}
+        </button>
+        {{if not .Section}}<div class="tb-title">{{block "topbar-title" .}}<h1>{{T .Title}}</h1>{{end}}</div>{{end}}
+      </div>
       <form class="omni" method="get" action="/search" role="search">
         <svg class="i" aria-hidden="true"><use href="#i-search"/></svg>
         <input type="search" name="q" id="omni" placeholder="{{T "Search programs and scope, or paste a host or URL"}}" aria-label="{{T "Search programs and scope, or check a host"}}" autocomplete="off" spellcheck="false">
@@ -222,11 +237,18 @@
       <div class="tb-right">
         <span class="poll-run" data-poll-watch hidden title="{{T "A poll is running: the numbers below move when it finishes"}}"><span class="dot" aria-hidden="true"></span><span class="poll-run-label">{{T "Polling"}}</span></span>
         <a class="poll-run" data-reload-hint hidden href="{{.Path}}" data-no-pjax><span class="dot" aria-hidden="true"></span><span class="poll-run-label">{{T "New data: reload"}}</span></a>
-        {{- if not .Updated.IsZero}}<span class="updated" title="{{if readOnly}}{{TF "HuntDeck Public's data was last refreshed from the platforms %s" (datetime .Updated)}}{{else}}{{TF "The latest poll finished %s" (datetime .Updated)}}{{end}}">{{T "Updated"}} <span data-ago data-at="{{iso .Updated}}">{{ago .Updated}}</span></span>{{end}}
-        {{- block "topbar-actions" .}}{{end}}
+        {{- if not .Updated.IsZero}}<a class="updated" href="/settings#history" title="{{if readOnly}}{{TF "HuntDeck Public's data was last refreshed from the platforms %s" (datetime .Updated)}}{{else}}{{TF "The latest poll finished %s" (datetime .Updated)}}{{end}}"><svg class="i" aria-hidden="true"><use href="#i-activity"/></svg><span>{{T "Updated"}} </span><span data-ago data-at="{{iso .Updated}}">{{ago .Updated}}</span></a>{{end}}
+        {{if not .Section}}{{block "topbar-actions" .}}{{end}}{{end}}
+        <button type="button" class="keys-trigger" data-keys-open hidden title="{{T "Keyboard shortcuts"}} (?)" aria-label="{{T "Keyboard shortcuts"}}" aria-haspopup="dialog"><svg class="i" aria-hidden="true"><use href="#i-keyboard"/></svg></button>
         {{template "theme-menu"}}
       </div>
     </div>
+    {{if .Section}}
+    <header class="workspace-head">
+      <div class="tb-title">{{template "topbar-title" .}}</div>
+      <div class="tb-right">{{template "topbar-actions" .}}</div>
+    </header>
+    {{end}}
     <div class="page">
     {{- with .Flash}}<p class="flash ok" role="status">{{T .}}</p>{{end}}
     {{- with .FlashErr}}<p class="flash err" role="alert">{{T .}}</p>{{end}}
@@ -235,6 +257,7 @@
     </div>
   </main>
 </div>
+{{template "jump" .}}
 <nav class="mob-dock" aria-label="{{T "Mobile navigation"}}">
   <a href="/"{{if eq .Nav "dashboard"}} aria-current="page"{{end}}><span class="mob-dock-ico"><svg class="i" aria-hidden="true"><use href="#i-grid"/></svg></span><span class="mob-dock-lbl">{{T "Dashboard"}}</span></a>
   <a href="/queue"{{if eq .Nav "queue"}} aria-current="page"{{end}}><span class="mob-dock-ico"><svg class="i" aria-hidden="true"><use href="#i-compass"/></svg></span><span class="mob-dock-lbl">{{T "Queue"}}</span></a>

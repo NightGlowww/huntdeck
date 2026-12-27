@@ -390,3 +390,12 @@ h2.mpane-title { margin: 0 0 6px; font-size: calc(18px * var(--fs, 1)); line-hei
   #msetup-form > form.profile-form > button[type="submit"] { white-space: normal; text-align: center; max-width: 100%; }
   .mmeta .kv th { width: 34%; }
 }
+
+.mail-onboard { display: grid; justify-items: center; gap: 12px; padding: clamp(36px, 8vh, 84px) 20px; text-align: center; }
+.mail-emblem { display: grid; place-items: center; background: var(--accent-weak); color: var(--accent); width: 52px; height: 52px; border-radius: 16px; }
+.mail-emblem .i { width: 25px; height: 25px; }
+.mail-onboard .mail-intro { padding: 0; color: var(--muted); max-width: 46ch; }
+.mail-onboard h2 { font-size: calc(19px * var(--fs, 1)); }
+.mail-onboard .mail-intro-acts { justify-content: center; margin: 20px 0 0; }
+.mail-onboard .mail-intro-acts .button { min-height: 38px; padding-inline: 16px; }
+@media (max-width: 700px) { .mail-onboard .mail-intro-acts .button { min-height: 44px; } }

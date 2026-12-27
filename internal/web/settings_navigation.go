@@ -79,3 +79,50 @@ func openTab(r *http.Request) string {
 	}
 	return oneOf(r.URL.Query().Get("tab"), keys...)
 }
+
+// A detail page keeps its way back in the toolbar. A collection uses
+// that spot for the section switcher, with its own title by its actions.
+func workspaceSection(page string) string {
+	switch page {
+	case "dashboard":
+		return "Workspace"
+	case "programs", "targets", "changes", "match":
+		return "Program tracking"
+	case "reports", "reportsanalytics", "reportsstanding", "email":
+		return "My work"
+	case "paid", "disclosed", "stats":
+		return "Platform data"
+	case "workbench", "methodology", "feedback":
+		return "Administration"
+	default:
+		return ""
+	}
+}
+
+// returnPath is shared by reload and language changes. A missing tab may
+// have fallen back to the schedule. Preserve the resolved tab and safe
+// account return only, including after a rendered form error.
+func (pd pageData) returnPath(r *http.Request) string {
+	if pd.Nav == "settings" {
+		u := url.URL{Path: "/settings"}
+		q := url.Values{}
+		if pd.SettingsKey != "" && pd.SettingsKey != "polling" {
+			q.Set("tab", pd.SettingsKey)
+		} else if r.URL.Query().Get("runs") == "more" {
+			q.Set("runs", "more")
+		}
+		if back := accountReturnFromContext(r.Context()); back != "" {
+			q.Set("from", back)
+		}
+		u.RawQuery = q.Encode()
+		return u.String()
+	}
+	u := url.URL{Path: r.URL.Path}
+	if r.Method == http.MethodGet && r.URL.RawQuery != "" {
+		q := r.URL.Query()
+		q.Del("msg")
+		q.Del("err")
+		u.RawQuery = q.Encode()
+	}
+	return u.String()
+}

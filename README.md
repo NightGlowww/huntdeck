@@ -19,10 +19,14 @@ copy adds yours.
 
 ## Why hunters use it
 
-- **A board you can arrange.** Start with open programs, the share that pay
-  bounties and recent changes. On a wide screen, use **Customize** to move,
-  resize or hide panels, including the queue. Your browser remembers the layout.
-- **Platform activity and personal reports.** Disclosed reports and bounty
+- **A board you can arrange.** Compare open programs by platform, see the
+  share offering bounties and inspect recent changes. Select a platform to
+  open its list. On a wide screen, use **Customize** to move, resize or hide
+  panels. Your browser remembers the layout.
+- **Quick navigation.** Press **⌘ K** or **Ctrl K** to find a page, or **/**
+  to search program names and scope. The theme menu previews six palettes
+  and offers light, dark and system modes. [Workspace guide](docs/web-ui.md#navigation).
+- **Platform data and personal reports.** Disclosed reports and bounty
   payouts have separate lists. A payout can be public while the report remains
   private. Your own reports, analytics, standing and project inbox live under
   **My work**.
@@ -127,14 +131,15 @@ including on Apple Silicon and ARM servers. No `.env` file is required.
    programs, so the hunt board and charts aren't empty while it catches up.
    The optional starter seed is managed in application settings ([seeds](docs/seeds.md)).
 2. **Connect your accounts** with [1Password › Connect platform logins](docs/1password.md#connect-platform-logins)
-   or choose a connection method under Settings › Account connections. See
+   or choose a connection method under Sync & accounts › Account connections. See
    [Platforms](#platforms). HuntDeck signs in,
    imports everything within a few minutes and keeps it fresh from then on.
-   Settings › Account connections updates connection badges as syncs finish. After a
+   Sync & accounts › Account connections updates connection badges as syncs finish. After a
    restart, **Last sync OK** shows the previous result until the platform
-   checks the connection again. In **Settings › Polling schedule**, open a
+   checks the connection again. In **Sync & accounts › Polling schedule**, open a
    platform with **Edit** to see each credential or change its intervals.
-   **Sync now** opens the menu for a single quick or full sync.
+   **Needs attention** isolates failed verification and incomplete or failed
+   syncs. **Sync now** opens the menu for a single quick or full sync.
    [Account status](docs/api.md#account-and-sync-health) and the
    `huntdeck_accounts` MCP tool show each platform's sign-in checks, report
    coverage and saved researcher metrics without a fresh login.
@@ -146,7 +151,7 @@ including on Apple Silicon and ARM servers. No `.env` file is required.
 HuntDeck has no user accounts and publishes on `127.0.0.1` by default. Use a
 private network such as Tailscale or WireGuard to reach it from other devices,
 preferably over HTTPS. Manage allowed hostnames and the optional access
-password in Settings › Application & security › Access & security. See
+password in System › Application & security › Access & security. See
 [Security](#security).
 
 The repository's [push checks](docs/deploy.md#what-a-push-checks) select tests
@@ -187,12 +192,12 @@ scope tracker, on this machine with Docker Compose, then check it works.
    lists programs per platform (empty if the starter seed couldn't be
    downloaded and I gave no credentials yet: that's fine). If something fails, read
    `docker compose logs --tail 100 huntdeck` and fix it.
-7. Open Settings > Account connections so I can connect a platform. Verify the save,
+7. Open Sync & accounts > Account connections so I can connect a platform. Verify the save,
    application and connection states; show the next useful action if a platform
    needs two-factor verification or refuses a login.
 8. Tell me the URL, how many programs it holds, and, if I want to reach it
    from other devices, how to do that over Tailscale or WireGuard
-   (the host port plus Settings > Application & security > Access & security) without exposing it to
+   (the host port plus System > Application & security > Access & security) without exposing it to
    the internet.
 ````
 
@@ -268,15 +273,15 @@ meant to be reached only by you:
 
 - The compose file publishes the port on `127.0.0.1` only. From other
   devices, use a private network such as Tailscale or WireGuard, and add the
-  hostname in Settings › Application & security › Access & security.
+  hostname in System › Application & security › Access & security.
 - **Use HTTPS from other devices.** Plain HTTP across a home or office LAN
   can be read by anyone on that network, private programs and test
   credentials included. With Tailscale, `tailscale serve --bg 8080` gives
   you `https://<machine>.<tailnet>.ts.net` while HuntDeck stays on
-  `127.0.0.1` (add that name in Settings › Application & security › Access & security);
+  `127.0.0.1` (add that name in System › Application & security › Access & security);
   a reverse proxy such as Caddy on your private network does the same. Plain
   HTTP over a tailnet or WireGuard is encrypted by the tunnel and works too.
-- **Enable an access password in Settings › Application & security › Access & security** as an
+- **Enable an access password in System › Application & security › Access & security** as an
   additional gate while keeping network access private. The login page
   asks for the password once, keeps a 30-day signed cookie, and limits one
   address to 8 tries per 10 minutes. Changing the password signs every
@@ -300,7 +305,7 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
   If you have earnings in a currency other than US dollars, it also reads the
   European Central Bank's public exchange rates (`www.ecb.europa.eu`) about
   once a day, to show them in dollars; `HUNTDECK_EXCHANGE_RATES=false` (or
-  Settings › Application & security) turns that off.
+  System › Application & security) turns that off.
 - Account and feature credentials, including notification connections, live
   encrypted in the database. The key is `secret.key` in the data directory.
   Secrets are never logged or returned to forms; legacy environment values

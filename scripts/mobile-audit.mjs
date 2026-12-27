@@ -398,6 +398,46 @@ try {
   await navigate('/programs');
   check('theme: mode and palette survive navigation', await ev(
     'document.documentElement.dataset.theme === "light" && document.documentElement.dataset.palette === "nord"'));
+  // Navigate using the jump dialog, not an artificial visit to the expected URL.
+  await viewport(1280);
+  await send('Input.dispatchKeyEvent', {type:'keyDown',key:'k',code:'KeyK',modifiers:2,windowsVirtualKeyCode:75});
+  await send('Input.dispatchKeyEvent', {type:'keyUp',key:'k',code:'KeyK',modifiers:2,windowsVirtualKeyCode:75});
+  check('jump: keyboard opens the page picker with search focus',
+    await ev('document.activeElement.matches("#jump[open] input")'));
+  await send('Input.insertText', {text:'no-page-hd-000'});
+  check('jump: an empty match cannot activate a stale page', await ev(
+    '!document.querySelector("#jump [role=option]:not([hidden])") && !document.querySelector("#jump input").hasAttribute("aria-activedescendant")'));
+  await key('Escape');
+  check('jump: Escape returns to the same page',await ev('!document.querySelector("#jump[open]") && location.pathname==="/programs"'));
+  await click('[data-jump-open]');
+  await send('Input.insertText', {text:'?tab=display'});
+  await send('Input.dispatchKeyEvent', { type:'keyDown', key:'Enter', code:'Enter', windowsVirtualKeyCode:13 });
+  await send('Input.dispatchKeyEvent', { type:'keyUp', key:'Enter', code:'Enter', windowsVirtualKeyCode:13 });
+  check('jump: Enter opens appearance, highlights Preferences and closes the dialog', await until(
+    'location.search==="?tab=display" && !!document.querySelector("#theme:not([hidden])") && !document.querySelector("#jump[open]") && document.querySelector("#main-nav a[aria-current=page]")?.getAttribute("href")==="/settings?tab=display"'));
+  const selectedPalette = name => ev(`(() => {
+    const visible=[...document.querySelectorAll("#theme .palette")].filter(e=>getComputedStyle(e.querySelector(".pal-name .i")).visibility==="visible");
+    return visible.length===1 && visible[0].dataset.palette===${JSON.stringify(name)} &&
+      document.querySelector("#theme [data-palette-pick]:checked")?.value===${JSON.stringify(name)} &&
+      document.querySelector(".tm-pals input:checked")?.value===${JSON.stringify(name)};
+  })()`);
+  check('theme: exactly one visible check matches both pickers', await selectedPalette('nord'));
+  if (await ev('matchMedia("(hover: hover) and (pointer: fine)").matches')) {
+    const point = await ev('(() => {const r=document.querySelector(".palette[data-palette=amber]").getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()');
+    await send('Input.dispatchMouseEvent',{type:'mouseMoved',...point});
+    await sleep(240);
+    check('theme: preview does not overwrite the saved palette',await ev(
+      'document.documentElement.dataset.palette==="amber" && localStorage.getItem("huntdeck-palette")==="nord"'));
+    await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:4,y:4});
+    check('theme: leaving the preview restores the selection', await until('document.documentElement.dataset.palette==="nord"'));
+  } else skip('theme: hover preview needs a fine pointer');
+  await click('#theme .palette[data-palette="amber"]');
+  await click('#theme .tm-modes label:has(input[value="system"])');
+  check('theme: Settings and the global menu agree after a change', await selectedPalette('amber') &&
+    await ev('!document.documentElement.dataset.theme && document.querySelector(".tm-pop input[name=tm-mode]:checked")?.value==="system"'));
+  await viewport(320,740);
+  check('theme: two columns fit on a small phone and the selected mark remains unique',
+    await selectedPalette('amber') && await ev('getComputedStyle(document.querySelector(".palettes")).gridTemplateColumns.split(" ").length===2 && document.documentElement.scrollWidth<=321'));
   await ev("localStorage.setItem('huntdeck-theme','dark');localStorage.removeItem('huntdeck-palette')");
 
   // Common phone widths between the 320 floor and the 700 breakpoint: Pixel 7

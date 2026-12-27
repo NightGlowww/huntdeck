@@ -221,6 +221,10 @@ func TestNavigationBoundaries(t *testing.T) {
 		{"/reports/analytics", "/reports"},
 		{"/standing", "/standing"},
 		{"/settings", "/settings"},
+		{"/settings?tab=display", "/settings?tab=display"},
+		{"/settings?tab=reports", "/settings?tab=display"},
+		{"/changes", "/changes"},
+		{"/queue", "/queue"},
 	} {
 		t.Run(strings.TrimPrefix(tc.route, "/"), func(t *testing.T) {
 			res, body := e.do(e.client(), http.MethodGet, tc.route, nil, http.Header{"Accept-Language": {"zh-CN"}})
@@ -253,6 +257,9 @@ func TestNavigationBoundaries(t *testing.T) {
 				if attrVal(n, "aria-current") == "page" {
 					current = append(current, path)
 				}
+				if path == "/settings" && n.Parent != nav[0] {
+					t.Error("sync requires opening another menu")
+				}
 				if path == "/paid" && (hasClass(n, "sub") || n.Parent != nav[0]) {
 					t.Error("the payout feed is nested")
 				}
@@ -261,10 +268,10 @@ func TestNavigationBoundaries(t *testing.T) {
 				t.Errorf("current links %v, want only %s", current, tc.current)
 			}
 			for _, paths := range [][]string{
-				{"/programs", "/targets", "/invites", "/queue"},
-				{"/paid", "/disclosed", "/stats", "/changes"},
+				{"/programs", "/targets", "/invites", "/changes"},
+				{"/paid", "/disclosed", "/stats"},
 				{"/reports", "/standing", "/email"},
-				{"/system", "/integrations"},
+				{"/settings", "/system", "/integrations"},
 			} {
 				for _, path := range paths {
 					if groups[path] == "" || groups[path] != groups[paths[0]] {
@@ -272,8 +279,9 @@ func TestNavigationBoundaries(t *testing.T) {
 					}
 				}
 			}
-			if groups["/"] != "" || groups["/reports"] == groups["/paid"] || groups["/reports"] == groups["/system"] {
-				t.Errorf("expected an independent overview, distinct platform, personal and administration sections: %v", groups)
+			if groups["/"] != "" || groups["/queue"] != "" || groups["/changes"] == groups["/paid"] ||
+				groups["/reports"] == groups["/paid"] || groups["/reports"] == groups["/system"] {
+				t.Errorf("expected pinned overview and queue, separate project, platform, personal and administration sections: %v", groups)
 			}
 		})
 	}

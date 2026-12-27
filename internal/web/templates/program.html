@@ -4,8 +4,15 @@
    every tab; each tab is a partial (partials/program-*.html). */}}
 {{define "content"}}
 {{template "program-head" $}}
-{{template "program-kpis" $}}
 {{template "program-tabs" $}}
+{{if eq .Data.Tab "overview"}}
+{{template "program-kpis" $}}
+{{else}}
+<details class="program-numbers">
+  <summary><svg class="i" aria-hidden="true"><use href="#i-chart"/></svg>{{T "Program metrics"}}<svg class="i" aria-hidden="true"><use href="#i-chev-down"/></svg></summary>
+  {{template "program-kpis" $}}
+</details>
+{{end}}
 {{with .Data}}
 {{if eq .Tab "scope"}}{{template "program-scope" $}}
 {{else if eq .Tab "credentials"}}{{template "program-credentials" $}}

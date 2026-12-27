@@ -1,23 +1,20 @@
-{{define "topbar-title"}}<span class="tb-name">{{T "Reports"}}</span>{{end}}
-{{define "topbar-actions"}}<a class="tb-btn tb-primary" href="/reports/new" title="{{T "Add a report HuntDeck can't read from a platform"}}"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg><span class="label">{{T "Add a report"}}</span></a><a class="tb-btn" href="{{.Data.CSVURL}}" data-csv-cols="reports" title="{{T "These reports as a spreadsheet (CSV): every page, the columns shown"}}"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg><span class="label">CSV</span></a>{{template "colpick" .Data.Columns}}{{end}}
+{{define "topbar-title"}}<h1>{{T "Reports"}}</h1><nav class="seg rsubnav" aria-label="{{T "Reports sections"}}"><a class="on" aria-current="page" href="/reports">{{T "Report list"}}</a><a href="/reports/analytics">{{T "Analytics"}}</a></nav>{{end}}
+{{define "topbar-actions"}}{{with .Data}}{{- if .CanUpdate}}<form class="report-sync" method="post" action="/reports/update" data-busy="{{T "Updating…"}}">{{range .UpdateParams}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}<button class="tb-btn mrefresh" type="submit" title="{{T "Check the platforms for changes to the reports in this view now, rather than at the next poll: each platform's list is read, and only the reports that changed are read again"}}"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg><span class="label">{{T "Sync reports"}}</span></button></form>{{end}}{{end}}<a class="tb-btn tb-primary" href="/reports/new" title="{{T "Add a report HuntDeck can't read from a platform"}}"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg><span class="label">{{T "Add a report"}}</span></a><a class="tb-btn" href="{{.Data.CSVURL}}" data-csv-cols="reports" title="{{T "These reports as a spreadsheet (CSV): every page, the columns shown"}}"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg><span class="label">CSV</span></a>{{template "colpick" .Data.Columns}}{{end}}
 {{define "content"}}{{with .Data}}
-<h1 class="sr-only">{{T "Reports"}}</h1>
-<div class="report-nav">
-<nav class="seg rsubnav" aria-label="{{T "Reports sections"}}"><a class="on" aria-current="page" href="/reports">{{T "Reports"}}</a><a href="/reports/analytics">{{T "Analytics"}}</a></nav>
-{{- if .CanUpdate}}<form class="report-sync" method="post" action="/reports/update" data-busy="{{T "Updating…"}}">{{range .UpdateParams}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}<button class="button secondary small mrefresh" type="submit" title="{{T "Check the platforms for changes to the reports in this view now, rather than at the next poll: each platform's list is read, and only the reports that changed are read again"}}"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg><span>{{T "Sync reports"}}</span></button></form>{{end}}
-</div>
 <div class="rtop">
 <div class="stats rstats">
-  <a class="stat" href="/reports"><span class="l">{{T "Open"}}</span><span class="v{{if not .Open}} zero{{end}}">{{num .Open}}</span><span class="h">{{T "of"}} {{num .Total}} {{T (plural .Total "report" "reports")}}</span></a>
-  <a class="stat{{if .NeedsYou}} hot{{end}}" href="/reports?status=you" title="{{T "Open reports where the program is waiting on you"}}"><span class="l">{{T "Needs you"}}</span><span class="v{{if not .NeedsYou}} zero{{end}}">{{num .NeedsYou}}</span></a>
-  <a class="stat" href="/reports?status=stale" title="{{if eq .QuietDays 1}}{{TF "Not decided yet, and no word from the program for %s day (Settings › Reports)" (num .QuietDays)}}{{else}}{{TF "Not decided yet, and no word from the program for %s days (Settings › Reports)" (num .QuietDays)}}{{end}}"><span class="l">{{T "Gone quiet"}}</span><span class="v{{if not .Stale}} zero{{end}}">{{num .Stale}}</span><span class="h">{{T "no word in"}} {{.QuietDays}} {{T (plural .QuietDays "day" "days")}}</span></a>
-  <a class="stat" href="/reports/analytics?range=year" title="{{T "Bounties, bonuses and retests awarded this year, per currency"}}"><span class="l">{{T "Earned"}} {{.Year}}</span><span class="v{{if not .EarnedYTD}} zero{{end}}">{{with .EarnedYTD}}{{with index . 0}}<span title="{{moneyFull .Value .Currency}}">{{money .Value .Currency}}</span>{{end}}{{else}}0{{end}}</span><span class="h">{{if gt (len .EarnedYTD) 1}}{{range $i, $a := .EarnedYTD}}{{if $i}}<span title="{{moneyFull $a.Value $a.Currency}}">+ {{money $a.Value $a.Currency}}</span> {{end}}{{end}}{{else}}{{T "bounties, bonuses, retests"}}{{end}}</span></a>
+  <a class="stat" href="/reports"><svg class="i" aria-hidden="true"><use href="#i-flag"/></svg><span class="l">{{T "Open"}}</span><span class="v{{if not .Open}} zero{{end}}">{{num .Open}}</span><span class="h">{{T "of"}} {{num .Total}} {{T (plural .Total "report" "reports")}}</span></a>
+  <a class="stat{{if .NeedsYou}} hot{{end}}" href="/reports?status=you" title="{{T "Open reports where the program is waiting on you"}}"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg><span class="l">{{T "Needs you"}}</span><span class="v{{if not .NeedsYou}} zero{{end}}">{{num .NeedsYou}}</span></a>
+  <a class="stat" href="/reports?status=stale" title="{{if eq .QuietDays 1}}{{TF "Not decided yet, and no word from the program for %s day (System › Preferences › Report preferences)" (num .QuietDays)}}{{else}}{{TF "Not decided yet, and no word from the program for %s days (System › Preferences › Report preferences)" (num .QuietDays)}}{{end}}"><svg class="i" aria-hidden="true"><use href="#i-calendar"/></svg><span class="l">{{T "Gone quiet"}}</span><span class="v{{if not .Stale}} zero{{end}}">{{num .Stale}}</span><span class="h">{{T "no word in"}} {{.QuietDays}} {{T (plural .QuietDays "day" "days")}}</span></a>
+  <a class="stat" href="/reports/analytics?range=year" title="{{T "Bounties, bonuses and retests awarded this year, per currency"}}"><svg class="i" aria-hidden="true"><use href="#i-coin"/></svg><span class="l">{{T "Earned"}} {{.Year}}</span><span class="v{{if not .EarnedYTD}} zero{{end}}">{{with .EarnedYTD}}{{with index . 0}}<span title="{{moneyFull .Value .Currency}}">{{money .Value .Currency}}</span>{{end}}{{else}}0{{end}}</span><span class="h">{{if gt (len .EarnedYTD) 1}}{{range $i, $a := .EarnedYTD}}{{if $i}}<span title="{{moneyFull $a.Value $a.Currency}}">+ {{money $a.Value $a.Currency}}</span> {{end}}{{end}}{{else}}{{T "bounties, bonuses, retests"}}{{end}}</span></a>
 </div>
 </div>
 <div class="plist">
 {{template "rail" .RailView}}
 <section class="panel ptable">
 {{if gt .Total 0}}
+  <details class="report-breakdown">
+    <summary><svg class="i" aria-hidden="true"><use href="#i-chart"/></svg>{{T "Report distribution"}}<svg class="i" aria-hidden="true"><use href="#i-chev-down"/></svg></summary>
   <div class="rdist">
     <svg class="rdist-bar" viewBox="0 0 100 6" preserveAspectRatio="none" role="img" aria-label="{{T "Report distribution"}}">
       {{range .Dist}}{{if gt .Count 0}}<rect class="{{.Class}}" x="{{.X}}" y="0" width="{{.W}}" height="6"><title>{{TF "%s: %s" (T .Label) (num .Count)}}</title></rect>{{end}}{{end}}
@@ -31,6 +28,7 @@
       </div>{{end}}
     </div>
   </div>
+  </details>
 {{end}}
   <div class="activef">
     <span class="total" role="status" aria-live="polite">{{num .Pager.Total}} {{if and .OpenOnly (not .Pills)}}{{T (plural .Pager.Total "open report" "open reports")}}{{else}}{{T (plural .Pager.Total "report" "reports")}}{{end}}</span>

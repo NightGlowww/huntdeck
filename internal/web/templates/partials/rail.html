@@ -10,6 +10,18 @@ narrower screens the groups fold away behind the Filters button. */}}
     {{if .Exclude}}<label class="search fnot"><svg class="i" aria-hidden="true"><use href="#i-eye-off"/></svg>
       <input type="search" name="not" value="{{.Not}}" placeholder="{{T "Exclude: test, sandbox"}}" aria-label="{{T "Leave out names containing"}}" title="{{T "Leave out programs whose name or handle contains any of these words (separated by spaces or commas)"}}"></label>{{end}}
   </form>{{end}}
+  {{/* Keep common filters at hand when the rest of the rail is folded.
+       Use the original links, including search, exclusion, sort and view. */}}
+  {{range .Groups}}{{if and .Options (or (eq .Title "Platform") (eq .Title "Views") (eq .Title "Period") (eq .Title "Paid") (eq .Title "Disclosed") (eq .Title "Invitation"))}}
+  <details class="tb-menu filter-pick{{if eq .Title "Platform"}} pick-platform{{end}}" data-menu>
+    <summary class="tb-btn">{{if eq .Title "Platform"}}<svg class="i" aria-hidden="true"><use href="#i-globe"/></svg>{{end}}{{T .Title}}<svg class="i" aria-hidden="true"><use href="#i-chev-down"/></svg></summary>
+    <div class="menu">
+      {{range .Options}}{{if not (or .Watch .Noted)}}<a href="{{.URL}}"{{if .On}} aria-current="true"{{end}}{{with .Title}} title="{{T .}}"{{end}}>
+        {{with .Platform}}{{template "ptag" .}}{{end}}<span>{{T .Label}}</span>{{if .Counted}}<b>{{num .Count}}</b>{{end}}
+      </a>{{end}}{{end}}
+    </div>
+  </details>
+  {{end}}{{end}}
   <button type="button" class="tb-btn ffold" aria-controls="fgroups" aria-expanded="false" data-filters-toggle><svg class="i" aria-hidden="true"><use href="#i-filter"/></svg><span class="show">{{T "Filters"}}</span><span class="hide">{{T "Hide filters"}}</span>{{with .Active}}<b title="{{if eq . 1}}{{TF "%s filter on" (num .)}}{{else}}{{TF "%s filters on" (num .)}}{{end}}">{{.}}</b>{{end}}<svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
   </div>
   <div class="fgroups" id="fgroups">

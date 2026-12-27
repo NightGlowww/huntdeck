@@ -125,13 +125,13 @@ What HuntDeck reads from each platform, and how.
   (`api.cyberbay.tech`, `/userservice/*`, `/bountyservice/*`, and
   `/rewardservice/*`). Authenticate with your email or an international phone number
   (country code separated by a space or hyphen) and password (`CB_EMAIL`, `CB_PASSWORD`, optional `CB_TOTP_SECRET` — via direct
-  sign-in or the login browser; open Settings › Browser to solve any reCAPTCHA
+  sign-in or the login browser; open Sync & accounts › Login sessions to solve any reCAPTCHA
   live), or paste `CB_TOKEN` (`accessToken` or `Cookie` header from your
   browser). Pending invitations and program rules/terms can be accepted from
   HuntDeck (`participate` / `instruction`). Bounties, program stats, standing,
   and reports are stored in the program/payout currency (typically `USD`).
-- **Your own reports** are read on full syncs and at most hourly on quick syncs (Settings ›
-  Polling switches them off per platform). HackerOne: the Hacker API's list
+- **Your own reports** are read on full syncs and at most hourly on quick syncs (Sync & accounts ›
+  Polling schedule switches them off per platform). HackerOne: the Hacker API's list
   of your reports (100 a page), a report's activities when it changed, and
   your earnings. Bugcrowd: your submissions as the website lists them (25 a
   page), and a submission and its activity feed when it changed. Bugcrowd's
@@ -161,7 +161,7 @@ What HuntDeck reads from each platform, and how.
   activity. GObugfree matches submitted reports to payouts. Inspectiv joins
   submissions with transaction history and pending payouts. CyberBay links
   reports to payments and issue metadata. Detail and comment support varies
-  by platform. Settings › Reports controls comment and write-up storage.
+  by platform. System › Preferences › Report preferences controls comment and write-up storage.
   Internal notes stay out of the database.
 
   Missing collections, repeated report pages and unexpectedly short listings

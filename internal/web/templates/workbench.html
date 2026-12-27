@@ -1,18 +1,25 @@
-{{define "topbar-title"}}<nav class="trail" aria-label="{{T "Main"}}"><span class="tb-name">{{T .Title}}</span></nav>{{end}}
+{{define "topbar-title"}}<nav class="trail" aria-label="{{T "Main"}}"><h1>{{T .Title}}</h1></nav>{{end}}
 {{define "content"}}{{with .Data}}
-<h1 class="m-heading">{{T .Title}}</h1>
-<section class="workbench-metrics" aria-label="{{T "Status summary"}}">
-{{range .Metrics}}<div><span>{{T .Label}}</span><b>{{T .Value}}</b>{{if .Hint}}<small>{{T .Hint}}</small>{{end}}</div>{{end}}
-</section>
 {{with .Notices}}<section class="workbench-notices" aria-label="{{T "Needs attention"}}">{{range .}}<article class="workbench-notice {{.Tone}}"><div><strong>{{T .Title}}</strong><p>{{T .Description}}</p></div><a class="button small secondary" href="{{.URL}}">{{T .Action}}</a></article>{{end}}</section>{{end}}
 <section class="workbench-grid" aria-label="{{T .Title}}">
-{{range .Cards}}
-<article class="workbench-card">
-  <span class="workbench-icon"><svg class="i" aria-hidden="true"><use href="#i-{{.Icon}}"/></svg></span>
-  <span class="workbench-status{{if or (eq .Status "Ready") (eq .Status "Configured") (eq .Status "Available")}} ok{{else if eq .Status "Review"}} warn{{end}}">{{T .Status}}</span>
-  <h2><a class="workbench-card-link" href="{{.URL}}" title="{{T .Action}}">{{T .Title}}<svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg></a></h2>
-  <p>{{T .Description}}</p>
-</article>
-{{end}}
+  {{range $i, $group := .Groups}}
+  <div class="workbench-group" role="group" aria-labelledby="group-{{$i}}">
+    <h2 id="group-{{$i}}">{{T .Title}}</h2>
+    <div class="workbench-items">
+      {{range .Cards}}
+      <article class="workbench-card">
+        <span class="workbench-icon"><svg class="i" aria-hidden="true"><use href="#i-{{.Icon}}"/></svg></span>
+        <div class="workbench-name">
+          <h3><a class="workbench-card-link" href="{{.URL}}"{{with .Action}} title="{{T .}}"{{end}}>{{T .Title}}</a></h3>
+          {{with .Description}}<p>{{T .}}</p>{{end}}
+        </div>
+        {{if .ToolCount}}<span class="workbench-tools">{{T "MCP tools"}} <b>{{num .ToolCount}}</b></span>
+        {{else if .Status}}<span class="workbench-status{{if or (eq .Status "Ready") (eq .Status "Configured") (eq .Status "Available")}} ok{{else if eq .Status "Review"}} warn{{end}}">{{T .Status}}</span>{{end}}
+        <svg class="i workbench-next" aria-hidden="true"><use href="#i-chev"/></svg>
+      </article>
+      {{end}}
+    </div>
+  </div>
+  {{end}}
 </section>
 {{end}}{{end}}

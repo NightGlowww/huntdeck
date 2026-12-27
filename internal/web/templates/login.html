@@ -16,10 +16,30 @@
 <body class="auth">
 <main class="auth-wrap">
   <section class="auth-card">
+    <div class="auth-cover">
     <a class="brand auth-brand" href="/">
-      <span class="logo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></span>
+      <span class="logo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="M5 3h5.4L8.8 9.5h5.8L16.2 3h5.5L19 13.2H7.9L6 21H.6z"/><path fill="currentColor" stroke="none" d="M13.4 14.9h5.2L17 21h-5.3z"/></svg></span>
       <span class="word">Hunt<b>Deck</b></span>
     </a>
+      <svg class="auth-orbits" viewBox="0 0 360 420" fill="none" aria-hidden="true">
+        <defs>
+          <path id="deck-layer" d="M-118 0Q-132 -8-118 -16L-10-76Q0-82 10-76L118-16Q132-8 118 0L10 61Q0 67-10 61Z"/>
+        </defs>
+        <g transform="translate(180 282)">
+          <use href="#deck-layer" y="46" opacity=".18"/>
+          <use href="#deck-layer" y="30" opacity=".28"/>
+          <use href="#deck-layer" y="14" opacity=".4"/>
+          <use href="#deck-layer" y="-2" opacity=".5"/>
+          <use href="#deck-layer" y="-18" opacity=".65"/>
+          <use href="#deck-layer" y="-34" opacity=".82"/>
+          <use href="#deck-layer" y="-50" class="auth-sheet"/>
+          <path d="M-42 -56L-25 -66L-3 -53L21 -67L-1 -80L16 -90L72 -58L55 -48L34 -60L10 -46L31 -34L14 -24Z" transform="translate(-13 0)" fill="currentColor" stroke="none"/>
+          <path d="M0-192V-131M0 73V128M-164-151L-78-102M-159-7L-79-52M159-7L79-52M164-151L78-102" stroke-dasharray="2 5" opacity=".65"/>
+          <g fill="currentColor" stroke="none"><circle cx="0" cy="-129" r="3"/><circle cx="-79" cy="-102" r="2.5"/><circle cx="79" cy="-102" r="2.5"/></g>
+        </g>
+      </svg>
+    </div>
+    <div class="auth-body">
     <h1 class="auth-title"><span class="auth-lock" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/><circle cx="12" cy="15.5" r="1.2" fill="currentColor" stroke="none"/></svg></span>{{T "Sign in"}}</h1>
     {{with .Data.Error}}<p class="auth-err" role="alert">{{.}}</p>{{end}}
     <form class="auth-form" method="post" action="/login">
@@ -36,6 +56,7 @@
       <p class="auth-caps" id="pw-caps" role="status" aria-live="polite" hidden>{{T "Caps Lock is on."}}</p>
       <button class="auth-submit" type="submit">{{T "Sign in"}}</button>
     </form>
+    </div>
   </section>
   {{- if gt (len .Langs) 1}}
   <footer class="auth-foot">

@@ -5,7 +5,7 @@
 }
 .queue-lead { gap: 12px 24px; flex-wrap: wrap; justify-content: space-between; margin-bottom: 6px; }
 .q-title { flex-wrap: wrap; gap: 6px; }
-.q-title h1 { margin: 0; font-size: calc(24px * var(--fs, 1)); font-weight: 660; line-height: 1.35; letter-spacing: -.035em; }
+.q-title h1 { margin: 0; font-size: calc(26px * var(--fs, 1)); font-weight: 680; line-height: 1.35; letter-spacing: -.035em; }
 .q-updated { margin-left: 5px; color: var(--muted); font-size: calc(12.5px * var(--fs, 1)); }
 .q-view {
   padding: 3px; gap: 3px; background: var(--surface-3); border: 1px solid var(--border);
@@ -89,6 +89,10 @@
   font-size: calc(12px * var(--fs, 1)); font-weight: 500; white-space: normal; overflow-wrap: anywhere;
   color: var(--text-2); background: var(--surface-3);
 }
+.qlist .qtag.tag-speed, .qlist .qtag.tag-crowd, .qlist .qtag.tag-note {
+  background: transparent; color: var(--muted); padding-inline: 2px;
+}
+.qlist .qtag.tag-fresh { background: var(--accent-weak); color: var(--accent); }
 .qlist .qtag.tag-warn { background: var(--warn-weak); color: var(--warn); }
 .qlist .qtag.tag-money { background: var(--good-weak); color: var(--good); font-weight: 560; }
 .qlist .qtag.tag-money-est { border: 1px dashed var(--border-input); }

@@ -237,7 +237,11 @@
     };
     btn.addEventListener("click", () => show(menu.hidden));
     document.addEventListener("click", (e) => { if (!box.contains(e.target)) show(false); }, { signal });
-    document.addEventListener("keydown", (e) => { if (e.key === "Escape") show(false); }, { signal });
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape" || menu.hidden) return;
+      show(false);
+      btn.focus({ preventScroll: true });
+    }, { signal });
     window.addEventListener("resize", () => { apply(); if (!menu.hidden) refresh(); }, { signal });
     // The board's boxes change width without the window doing so.
     if (window.ResizeObserver) {

@@ -46,7 +46,7 @@ func statusRun(r store.Run) apiStatusRun {
 }
 
 func (s *server) apiStatus(w http.ResponseWriter, r *http.Request) {
-	sum, err := s.Store.Summary(r.Context())
+	sum, err := s.summaryMemo(r.Context())
 	if err != nil {
 		s.apiServerError(w, r, err)
 		return
@@ -56,7 +56,7 @@ func (s *server) apiStatus(w http.ResponseWriter, r *http.Request) {
 		s.apiServerError(w, r, err)
 		return
 	}
-	checked, err := s.Store.PlatformsChecked(r.Context())
+	checked, err := s.platformsCheckedMemo(r.Context())
 	if err != nil {
 		s.apiServerError(w, r, err)
 		return

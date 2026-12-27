@@ -348,3 +348,51 @@
 /* The no-bounty scaling note under the parts: without it the four numbers do
    not add up to the score above them. */
 .hp-note { grid-column: 1 / -1; margin: 0; padding: 10px 18px 12px; border-top: 1px solid var(--border); color: var(--muted); font-size: calc(12px * var(--fs, 1)); line-height: 1.5; }
+
+/* A folded rail is a toolbar, not an empty card. Shortcuts contain the
+   same choices as the full rail, including counts and selected values. */
+.filter-pick { display: none; }
+@media (max-width: 1600px) {
+  :root.js:not([data-filters="open"]) .plist { gap: 12px; }
+  :root.js:not([data-filters="open"]) .facets { padding: 0; border: 0; background: transparent; box-shadow: none; }
+  :root.js:not([data-filters="open"]) .fhead .fsearch:has(.fnot input:placeholder-shown) {
+    display: block; max-width: 400px;
+  }
+  :root.js:not([data-filters="open"]) .fhead .fnot:has(input:placeholder-shown:not(:focus)) { display: none; }
+  .facets .fhead { min-width: 0; flex-wrap: wrap; gap: 8px; }
+  .fhead .fsearch { margin-right: auto; }
+  .facets .fhead :is(input, .tb-btn) { min-height: 38px; }
+  .facets .fhead .tb-btn { border-color: var(--border-2); }
+  .fhead .ffold[aria-expanded="true"] { border-color: var(--accent); }
+  :root.js[data-filters="open"] .facets { padding: 14px 16px; gap: 12px 24px; }
+  :root.js[data-filters="open"] .fhead { padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+  .fgroups .facet { min-width: 0; }
+}
+@media (min-width: 701px) and (max-width: 1600px) {
+  :root.js:not([data-filters="open"]) .filter-pick { display: block; flex: none; }
+  .filter-pick[open] > summary, .filter-pick:has(a[aria-current]) > summary { background: var(--accent-weak); color: var(--accent); }
+  .filter-pick summary { gap: 8px; }
+  .filter-pick summary .i:last-child { width: 14px; height: 14px; transition: transform .15s ease; }
+  .filter-pick[open] summary .i:last-child { transform: rotate(180deg); }
+  .filter-pick .menu { min-width: 228px; top: calc(100% + 6px); max-height: min(64dvh, 470px); overflow-y: auto; }
+  .filter-pick .menu a { min-height: 36px; }
+  .filter-pick .menu a[aria-current] { background: var(--accent-weak); color: var(--accent); font-weight: 620; }
+  .filter-pick .menu b { margin-left: auto; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .fhead .fsearch { flex-basis: 200px; }
+  .fhead .fsearch:has(.fnot input:not(:placeholder-shown)) { flex-basis: 340px; }
+}
+@media (min-width: 1601px) {
+  .facets.panel { padding: 0 12px 12px 0; background: transparent; box-shadow: none; border: 0; border-radius: 0; }
+  .facets .fhead { position: sticky; top: 0; background: var(--bg); z-index: 1; padding-bottom: 6px; }
+  .facets .ft { font-weight: 610; font-size: calc(12px * var(--fs, 1)); text-transform: none; }
+  .facets .fc { min-height: 32px; }
+  .facets .fc:hover { background: var(--surface-3); }
+  .facets .fc em { font-family: var(--sans); font-variant-numeric: tabular-nums; }
+}
+@media (max-width: 700px) {
+  .facets .fhead .fsearch { flex-basis: 132px; }
+  .facets .fhead .fsearch:has(.fnot input:not(:placeholder-shown)) { flex-basis: 100%; }
+  .facets .fhead input[type="search"], .facets .fhead .tb-btn { height: 44px; }
+  :root.js[data-filters="open"] .facets { gap: 8px 12px; }
+  .facets .fc { min-height: 42px; }
+}

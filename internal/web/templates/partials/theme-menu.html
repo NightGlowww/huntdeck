@@ -9,15 +9,20 @@
     <span class="label">{{T "Theme"}}</span>
   </button>
   <div class="tm-pop" id="theme-pop" hidden>
-    <fieldset class="tm-modes"><legend>{{T "Mode"}}</legend>
-      <label><input type="radio" name="tm-mode" value="system"><svg class="i" aria-hidden="true"><use href="#i-monitor"/></svg>{{T "System"}}</label>
-      <label><input type="radio" name="tm-mode" value="light"><svg class="i" aria-hidden="true"><use href="#i-sun"/></svg>{{T "Light"}}</label>
-      <label><input type="radio" name="tm-mode" value="dark"><svg class="i" aria-hidden="true"><use href="#i-moon"/></svg>{{T "Dark"}}</label>
-    </fieldset>
+    {{template "mode-picker" "tm-mode"}}
     <fieldset class="tm-pals"><legend>{{T "Colours"}}</legend>
       {{- range palettes}}
-      <label><input type="radio" name="tm-palette" value="{{.Key}}"><span class="tm-sw" data-palette="{{.Key}}" aria-hidden="true"><i></i><i></i><i></i></span><span class="tm-name">{{T .Name}}<small>{{T .Short}}</small></span><svg class="i tm-tick" aria-hidden="true"><use href="#i-check"/></svg></label>
+      <label><input type="radio" name="tm-palette" value="{{.Key}}"><span class="tm-sw" data-palette="{{.Key}}" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="tm-name">{{T .Name}}<small>{{T .Short}}</small></span><svg class="i tm-tick" aria-hidden="true"><use href="#i-check"/></svg></label>
       {{- end}}
     </fieldset>
+    <a class="tm-settings" href="/settings?tab=display#theme"><svg class="i" aria-hidden="true"><use href="#i-palette"/></svg>{{T "Appearance settings"}}<svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
   </div>
 </div>{{end}}
+
+{{define "mode-picker"}}
+    <fieldset class="tm-modes"><legend>{{T "Mode"}}</legend>
+      <label><input type="radio" name="{{.}}" value="system"><svg class="i" aria-hidden="true"><use href="#i-monitor"/></svg>{{T "System default"}}</label>
+      <label><input type="radio" name="{{.}}" value="light"><svg class="i" aria-hidden="true"><use href="#i-sun"/></svg>{{T "Light"}}</label>
+      <label><input type="radio" name="{{.}}" value="dark"><svg class="i" aria-hidden="true"><use href="#i-moon"/></svg>{{T "Dark"}}</label>
+    </fieldset>
+{{end}}

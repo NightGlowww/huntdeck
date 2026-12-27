@@ -43,7 +43,7 @@ There are two other ways to add programs:
    A name is 2 to 31 lowercase letters, digits and dashes. It's how the
    programs are stored and shown (`inspectiv` reads "Inspectiv", tagged
    "INS"), so don't rename it later: a new name is a new platform.
-3. Restart HuntDeck. The source shows under Settings › Polling, where you
+3. Restart HuntDeck. The source shows under Sync & accounts › Polling schedule, where you
    can poll it now or change its intervals.
 4. Run your script on a schedule of its own (cron, a systemd timer), as
    often as the platform is happy to be read.
@@ -111,7 +111,7 @@ Limits:
 
 A document with any mistake (bad JSON, a missing name, a handle listed
 twice, …) is refused whole, and the poll fails with the reason in
-Settings › Polling. Nothing stored changes until a good one arrives.
+Sync & accounts › Polling schedule. Nothing stored changes until a good one arrives.
 
 ## A minimal script
 
