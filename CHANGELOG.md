@@ -8,6 +8,18 @@ start) stay compatible within a major version.
 
 ## [Unreleased]
 
+## [2.16.1] - 2026-12-27
+
+### Fixed
+
+- **Hunt queue (SEC-464)** now opens score details below the selected row
+  across the full table. The row stays the same height. The breakdown uses
+  two columns on wide screens and one on phones.
+- The queue now scrolls with the page. Platform, filters and handoff
+  status have separate menus, with the view switch beside the page title.
+  The Chinese labels distinguish the largest deduction and the handoff
+  state, and the manual-only notice appears once.
+
 ## [2.16.0] - 2026-12-27
 
 ### Added
@@ -1299,7 +1311,8 @@ The first public release.
   it begins with months of history for the public programs
   (`HUNTDECK_SEED_URL=off` to start empty).
 
-[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.16.0...HEAD
+[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.16.1...HEAD
+[2.16.1]: https://github.com/NightGlowww/huntdeck/compare/v2.16.0...v2.16.1
 [2.16.0]: https://github.com/NightGlowww/huntdeck/compare/v2.15.2...v2.16.0
 [2.15.2]: https://github.com/NightGlowww/huntdeck/compare/v2.15.1...v2.15.2
 [2.15.1]: https://github.com/NightGlowww/huntdeck/compare/v2.15.0...v2.15.1
