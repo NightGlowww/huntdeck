@@ -420,8 +420,8 @@ type apiScopeReview struct {
 	Index          int        `json:"index"`
 	Input          string     `json:"input"`
 	InScope        bool       `json:"in_scope"`
-	Status         string     `json:"status"`
-	Program        string     `json:"program"`
+	Status         string     `json:"status" enum:"in_scope,excluded,removed,review,unknown,invalid,unchecked,unavailable,stale,program_removed,not_open,pending_invite,terms_pending"`
+	Program        string     `json:"program" doc:"Original project key as platform/handle."`
 	Via            string     `json:"via"`
 	RemovedAt      *time.Time `json:"removed_at"`
 	ScopeCheckedAt *time.Time `json:"scope_checked_at"`

@@ -124,7 +124,7 @@ var tools = []tool{
 	},
 	{
 		Name:        "huntdeck_program",
-		Description: "One program with payout_evidence distinguishing advertised ranges, estimates and observed payments by severity. Includes its numbers, policy, deterministic testability preflight fields (artex_ready, authorized_hosts_and_paths for exact host/path ARTEX scope preflight after filtering candidates with huntdeck_queue(artex=true), authorized_roots for wildcard suffixes only — never use authorized_roots to reject single-domain targets, plus verified_payout_90d, staging_only_scope, zero_valid_history, captcha_or_bot_block), and its assets in scope.",
+		Description: "Read one program's policy, scope and payment evidence. payout_evidence separates advertised rewards, estimates and observed amounts by severity. testability retains the existing eligibility and scope fields.",
 		Schema: object(map[string]any{
 			"platform":     prop("string", "hackerone, bugcrowd, intigriti, yeswehack, vulbox, issuehunt, gobugfree, inspectiv, cyberbay, independent or custom"),
 			"handle":       prop("string", "the program's handle on its platform"),
@@ -525,7 +525,7 @@ var tools = []tool{
 	},
 	{
 		Name:        "huntdeck_reports_analytics",
-		Description: "Review your own reports, including monthly decisions, duplicate rates, earnings, acceptance, triage and award times.",
+		Description: "Review your own reports by month. Includes decision counts, duplicate rates, earnings, acceptance, triage and award times.",
 		Schema: object(map[string]any{
 			"platform": prop("string", "One platform for report analytics."),
 			"range":    prop("string", "all (default), month, 3m, 12m, year or lastyear"),

@@ -226,7 +226,15 @@ func (o *openAPI) docOp(method, path string, op *oaOp, base, platform, handle st
 			continue
 		}
 		v.Status = code
-		for _, c := range res.Content {
+		for ct, c := range res.Content {
+			// A collection of generic field values cannot illustrate a
+			// relationship between fields, such as a withdrawn grant.
+			if ct == "application/json" && c.Example != nil {
+				if b, err := json.MarshalIndent(c.Example, "", "  "); err == nil {
+					v.Sample = string(b)
+					break
+				}
+			}
 			if name, ok := strings.CutPrefix(c.Schema.Ref, "#/components/schemas/"); ok {
 				v.Sample = o.sample(name)
 			}

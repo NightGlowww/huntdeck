@@ -2567,6 +2567,31 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ScopeValidation"
+                },
+                "example": {
+                  "all_in_scope": false,
+                  "results": [
+                    {
+                      "index": 0,
+                      "input": "app.example.com",
+                      "program": "fake/acme",
+                      "status": "removed",
+                      "in_scope": false,
+                      "via": "app.example.com",
+                      "removed_at": "2026-10-26T15:30:00Z",
+                      "scope_checked_at": "2026-10-27T09:00:00Z"
+                    },
+                    {
+                      "index": 1,
+                      "input": "https://shop.example.com/account",
+                      "program": "fake/acme",
+                      "status": "in_scope",
+                      "in_scope": true,
+                      "via": "https://shop.example.com/account",
+                      "removed_at": null,
+                      "scope_checked_at": "2026-10-27T09:00:00Z"
+                    }
+                  ]
                 }
               }
             }

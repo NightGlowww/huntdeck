@@ -210,3 +210,25 @@ func TestScopeValidationAgeAndProgramState(t *testing.T) {
 	}
 	check("program_removed", true)
 }
+
+// The generic sample's status "ok" is a server health value. An inventory
+// example must show how a withdrawn item affects the batch.
+func TestScopeValidationExample(t *testing.T) {
+	o, err := loadOpenAPI()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const path = "/api/v1/scope/validate"
+	op := o.spec.Paths[path]["post"]
+	if op == nil {
+		t.Fatal("missing inventory operation")
+	}
+	rendered := o.docOp(http.MethodPost, path, op, "http://127.0.0.1", "fake", "acme", true)
+	var example apiScopeValidationJSON
+	if err := json.Unmarshal([]byte(rendered.Sample), &example); err != nil {
+		t.Fatal(err)
+	}
+	if example.AllInScope || len(example.Results) != 2 || example.Results[0].InScope || example.Results[0].Status != "removed" || example.Results[0].RemovedAt == nil || !example.Results[1].InScope || example.Results[1].RemovedAt != nil {
+		t.Fatalf("misleading scope example: %s", rendered.Sample)
+	}
+}

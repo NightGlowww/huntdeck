@@ -10,15 +10,15 @@ import (
 // apiPayoutSummary describes the strength of past payment evidence. It is
 // independent of bounty eligibility, ranking and any future payment.
 type apiPayoutSummary struct {
-	PayoutConfidence string     `json:"payout_confidence" doc:"Strength of past payment evidence (high, medium or none)."`
-	PaidSource       *string    `json:"paid_source" doc:"The strongest available evidence is actual, estimated, table or null. Each amount has its own source."`
+	PayoutConfidence string     `json:"payout_confidence" enum:"high,medium,none" doc:"Strength of past payment evidence (high, medium or none)."`
+	PaidSource       *string    `json:"paid_source" enum:"actual,estimated,table" doc:"The strongest available evidence is actual, estimated, table or null. Each amount has its own source."`
 	LastPaidAt       *time.Time `json:"last_paid_at" doc:"Latest explicitly dated public award seen, never a resolution, acceptance or disclosure date."`
 }
 
 type apiPayoutEvidence struct {
 	Advertised          *apiBounty           `json:"advertised"`
 	StatsCapturedAt     *time.Time           `json:"stats_captured_at"`
-	StatsStatus         string               `json:"stats_status"`
+	StatsStatus         string               `json:"stats_status" enum:"current,stale,missing"`
 	Paid90d             apiPayoutAmount      `json:"paid_90d"`
 	PaidTotal           apiPayoutAmount      `json:"paid_total"`
 	RewardedReports     *int                 `json:"rewarded_reports"`
@@ -30,12 +30,12 @@ type apiPayoutEvidence struct {
 type apiPayoutAmount struct {
 	Value    *float64 `json:"value"`
 	Currency string   `json:"currency"`
-	Source   *string  `json:"source"`
-	Method   string   `json:"method,omitempty" doc:"Published, calculated from saved totals, or estimated from report counts."`
+	Source   *string  `json:"source" enum:"actual,estimated"`
+	Method   string   `json:"method,omitempty" enum:"published,accepted_times_average,rewarded_times_average,estimated_from_totals,counted_from_totals" doc:"Published, calculated from saved totals, or estimated from report counts."`
 }
 
 type apiSeverityPayment struct {
-	Severity      string   `json:"severity"`
+	Severity      string   `json:"severity" enum:"critical,high,medium,low,none,unknown"`
 	Currency      string   `json:"currency"`
 	PaidReports   int      `json:"paid_reports"`
 	AmountsShown  int      `json:"amounts_shown"`
