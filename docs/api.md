@@ -161,6 +161,17 @@ counts the range's duplicates by how their originals compare, in all, by
 platform and by the severity you submitted. Internal platform notes are
 never stored or returned.
 
+Each entry of `months` reports `decided`, `duplicates` and `duplicate_rate`
+for your reports grouped by submission month in the configured time zone.
+The rate is duplicates divided by decisions. New and triaged reports are
+pending, while accepted reports are decided even before resolution.
+A month with no decisions has a null rate. A month with decisions and no
+duplicates has a rate of zero.
+
+These are personal outcomes. The project's separate `facts.known_issues`
+and `facts.known_issues_unique` are program-wide counts from the platform.
+The stored totals do not identify individual assets, categories or dates.
+
 Target filters: `kind` (wildcards, domains, urls, ips, cidrs, `roots` for
 root domains, `all`, or an asset type such as apps, android, ios or hardware), `scope=out`,
 `platform`, `bounty=1`, `private=1`, `include_paused=1`, `tag`,

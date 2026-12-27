@@ -525,7 +525,7 @@ var tools = []tool{
 	},
 	{
 		Name:        "huntdeck_reports_analytics",
-		Description: "Analytics across your own reports: acceptance and duplicate rates, monthly earnings, triage and bounty times.",
+		Description: "Review your own reports, including monthly decisions, duplicate rates, earnings, acceptance, triage and award times.",
 		Schema: object(map[string]any{
 			"platform": prop("string", "One platform for report analytics."),
 			"range":    prop("string", "all (default), month, 3m, 12m, year or lastyear"),

@@ -71,7 +71,7 @@ copy adds yours.
   and Intigriti, read with the logins HuntDeck already has (titles, states,
   severities, dates and bounties; never write-ups or comments), plus any you
   add by hand: which need your reply, which have gone quiet, and Analytics:
-  acceptance and duplicate rates, earnings by month, how triage treats the
+  acceptance, monthly decisions and duplicate rates, earnings by month, how triage treats the
   severities you submit, and your times against the ones programs publish.
 - **Email for signups.** With [HuntMail](https://github.com/mdpsec/huntmail)
   (a catch-all inbox on your own Cloudflare account), each program gets an

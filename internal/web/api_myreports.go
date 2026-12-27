@@ -268,13 +268,15 @@ type apiAnalyticsRange struct {
 }
 
 type apiAnalyticsMonth struct {
-	Month      string         `json:"month"` // "2026-10"
-	Valid      int            `json:"valid"`
-	Duplicates int            `json:"duplicates"`
-	Rejected   int            `json:"rejected"`
-	Open       int            `json:"open"`
-	BySeverity map[string]int `json:"by_severity"`
-	Earned     float64        `json:"earned"`
+	Month         string         `json:"month"` // "2026-10"
+	Decided       int            `json:"decided" doc:"Reports submitted in this month that now have a decision."`
+	DuplicateRate *float64       `json:"duplicate_rate" doc:"Duplicates divided by decided reports, null when no report has been decided."`
+	Valid         int            `json:"valid"`
+	Duplicates    int            `json:"duplicates"`
+	Rejected      int            `json:"rejected"`
+	Open          int            `json:"open"`
+	BySeverity    map[string]int `json:"by_severity"`
+	Earned        float64        `json:"earned"`
 }
 
 type apiAnalyticsSeverity struct {
@@ -416,7 +418,7 @@ func (s *server) apiReportsAnalytics(w http.ResponseWriter, r *http.Request) {
 		for k, n := range m.BySeverity {
 			by[k] = n
 		}
-		out.Months = append(out.Months, apiAnalyticsMonth{Month: m.Start.Format("2006-01"), Valid: m.Valid, Duplicates: m.Duplicates,
+		out.Months = append(out.Months, apiAnalyticsMonth{Month: m.Start.Format("2006-01"), Decided: m.Decided, DuplicateRate: rateJSON(m.DuplicateRate()), Valid: m.Valid, Duplicates: m.Duplicates,
 			Rejected: m.Rejected, Open: m.Open, BySeverity: by, Earned: m.Earned})
 	}
 	for _, sv := range a.Severities {

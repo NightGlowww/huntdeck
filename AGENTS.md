@@ -299,7 +299,9 @@ when scripting is unavailable. See `TestQueueDisclosureLayout` and
 The local changes through [mdpsec/huntdeck v1.8.1](https://github.com/mdpsec/huntdeck/releases/tag/v1.8.1)
 were ported by commit, independently of this fork's own version tags.
 Keep raw platform labels separate from the normalized report groups used by
-filters and analytics. Do not include comment bodies, write-ups or internal
+filters and analytics. Monthly duplicate rates use the submission month
+and the same decided-report denominator as the overall rate. No decisions
+means a null rate. Do not include comment bodies, write-ups or internal
 notes in comment notifications. See `TestReportCommentNotices` and
 `TestReportStateNames`.
 

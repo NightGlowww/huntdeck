@@ -57,6 +57,7 @@ type Analytics struct {
 type Month struct {
 	Start                             time.Time
 	Valid, Duplicates, Rejected, Open int
+	Decided                           int
 	BySeverity                        map[string]int
 	Earned                            float64 // in Analytics.Main
 	Cumulative                        float64 // in Analytics.Main, from the range's start
@@ -64,6 +65,10 @@ type Month struct {
 
 // Total is the month's reports.
 func (m Month) Total() int { return m.Valid + m.Duplicates + m.Rejected + m.Open }
+
+// DuplicateRate uses the same submission cohort and decision rule as the
+// overall rate. A month without a decision has no rate.
+func (m Month) DuplicateRate() float64 { return rate(m.Duplicates, m.Decided) }
 
 // SeverityRow is one severity: reports submitted as it, rated it now,
 // valid ones rated it, and what those earned.
@@ -291,6 +296,9 @@ func Analyse(all []store.MyReport, rg Range, zone *time.Location, published map[
 		}
 		if i, ok := idx[monthOf(r.SubmittedAt, zone)]; ok {
 			m := &a.Months[i]
+			if Decided(r.State) {
+				m.Decided++
+			}
 			switch {
 			case valid:
 				m.Valid++

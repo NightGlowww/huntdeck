@@ -4532,7 +4532,7 @@
         ],
         "operationId": "reportsAnalytics",
         "summary": "Your numbers",
-        "description": "The Analytics page: your reports over a range (all time unless asked), by outcome, month, severity, platform and program; how triage treated the severities you submitted; your times from submission, against the ones programs publish. Reports count by when you submitted them, money by when it was awarded. Rates are null when nothing is decided.",
+        "description": "The Analytics page: your reports over a range (all time unless asked), by outcome, month, severity, platform and program; how triage treated the severities you submitted; your times from submission, against the ones programs publish. Reports count by when you submitted them, money by when it was awarded. Rates are null when nothing is decided. Months group reports by submission date and include decided and duplicate_rate. The rate is null when there are no decisions.",
         "parameters": [
           {
             "name": "range",
