@@ -194,11 +194,16 @@ same pattern: they append \`msg=\` to the page they return to.
 
 ## The hunt queue (`/queue`)
 
-The board offers five program-diverse recommendations; the queue shows fifty
-matching targets per page. **Scoring breakdown** opens in the reason area, with
-normalized inputs, effects, evidence/default flags and comparison sample counts.
-The number is relative priority, not an hourly-return forecast. Program value
-(HuntScore), target opportunity and action priority are explained separately.
+The queue shows up to fifty results per page. The header switches between
+**One per program** and **All targets**. Platform, filter options and status
+are grouped in the list toolbar. **Ranking overview** contains the coverage
+and score definitions.
+
+**Score details** expands a separate row across the full table. Wide screens
+use two columns and narrow screens stack the values. Each entry retains its
+inputs, effects, evidence flags and sample counts. Press Escape on the focused
+button to collapse its row. Without JavaScript the native disclosure below the
+record has the same information. The page scrolls as a single document.
 
 | Filter | Meaning |
 | --- | --- |

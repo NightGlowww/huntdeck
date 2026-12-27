@@ -90,7 +90,7 @@
 }
 @media (max-width: 700px) {
   @supports (animation-timeline: scroll(self inline)) {
-    :is(.tabs, .stabs, .segs, .queue-filters, .rsubnav, .rstatus-segs, .chipbar, .scope-bar nav.seg) {
+    :is(.tabs, .stabs, .segs, .rsubnav, .rstatus-segs, .chipbar, .scope-bar nav.seg) {
       animation: rail-fade linear both; animation-timeline: scroll(self inline);
       -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--rail-l), #000 calc(100% - var(--rail-r)), transparent 100%);
       mask-image: linear-gradient(to right, transparent 0, #000 var(--rail-l), #000 calc(100% - var(--rail-r)), transparent 100%);

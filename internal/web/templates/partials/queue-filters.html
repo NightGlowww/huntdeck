@@ -1,0 +1,69 @@
+{{/* Show the two views once, keeping the server-provided switch URL. */}}
+{{define "queue-view"}}
+  {{$default := .DefaultDiverse}}
+  {{range .Chips}}{{if eq .Label "One per program"}}
+    <nav class="q-view" aria-label="{{T "Queue view"}}">
+      {{if .On}}
+        <span aria-current="true"{{if $default}} title="{{T "Curated mode"}} · {{T "One top target per program."}}"{{end}}>{{T .Label}}</span>
+        <a href="{{if eq .Href "/queue"}}/queue?one=0{{else}}{{.Href}}{{end}}" title="{{T "View all targets"}}">{{T "All targets"}}</a>
+      {{else}}
+        <a href="{{.Href}}">{{T .Label}}</a><span aria-current="true">{{T "All targets"}}</span>
+      {{end}}
+    </nav>
+  {{end}}{{end}}
+{{end}}
+
+{{define "queue-option"}}
+  <a href="{{.Href}}"{{if .On}} aria-current="true"{{end}}>
+    <svg class="i" aria-hidden="true"><use href="#i-check"/></svg>
+    <span>{{if isQueueChipLabel .Label}}{{T .Label}}{{else}}{{platformLabel .Label}}{{end}}</span>
+    {{if .HasCount}}<span class="q-option-count">{{num .Count}}</span>{{end}}
+  </a>
+{{end}}
+
+{{define "queue-filters"}}
+  {{$selected := 0}}{{$status := ""}}
+  {{range .Chips}}
+    {{if and .On .HasCount}}{{$status = .Label}}
+    {{else if and .On (isQueueChipLabel .Label) (ne .Label "All platforms") (ne .Label "One per program")}}{{$selected = add $selected 1}}{{end}}
+  {{end}}
+  <nav class="q-filters" aria-label="{{T "Filters"}}">
+    {{if not .Filter.Program}}
+    <details class="q-picker" name="queue-picker">
+      <summary{{if .Filter.Platform}} class="active"{{end}}>
+        <svg class="i" aria-hidden="true"><use href="#i-globe"/></svg>
+        {{if .Filter.Platform}}<span>{{platformLabel .Filter.Platform}}</span>{{else}}
+        <span class="q-wide-label">{{T "All platforms"}}</span><span class="q-short-label">{{T "Platform"}}</span>
+        {{end}}
+        <svg class="i" aria-hidden="true"><use href="#i-chev-down"/></svg>
+      </summary>
+      <div class="q-options">
+        {{range .Chips}}{{if or (eq .Label "All platforms") (not (isQueueChipLabel .Label))}}{{template "queue-option" .}}{{end}}{{end}}
+      </div>
+    </details>
+    {{end}}
+    <details class="q-picker" name="queue-picker">
+      <summary{{if $selected}} class="active"{{end}}>
+        <svg class="i" aria-hidden="true"><use href="#i-filter"/></svg>
+        <span class="q-wide-label">{{T "Filter options"}}</span><span class="q-short-label">{{T "Filters"}}</span>{{if $selected}}<span class="q-choice-count">{{num $selected}}</span>{{end}}
+        <svg class="i" aria-hidden="true"><use href="#i-chev-down"/></svg>
+      </summary>
+      <div class="q-options">
+        {{range .Chips}}{{if and (isQueueChipLabel .Label) (not .Clear) (not .HasCount) (ne .Label "One per program") (ne .Label "All platforms")}}{{template "queue-option" .}}{{end}}{{end}}
+      </div>
+    </details>
+    <details class="q-picker" name="queue-picker">
+      <summary{{if $status}} class="active"{{end}}>
+        <svg class="i" aria-hidden="true"><use href="#i-layers"/></svg>
+        {{if $status}}<span>{{T $status}}</span>{{else}}
+        <span class="q-wide-label">{{T "Handoff status"}}</span><span class="q-short-label">{{T "Status"}}</span>
+        {{end}}
+        <svg class="i" aria-hidden="true"><use href="#i-chev-down"/></svg>
+      </summary>
+      <div class="q-options">
+        {{range .Chips}}{{if .HasCount}}{{template "queue-option" .}}{{end}}{{end}}
+      </div>
+    </details>
+    {{range .Chips}}{{if .Clear}}<a class="chip clear" href="{{.Href}}">{{T "Clear filters"}}</a>{{end}}{{end}}
+  </nav>
+{{end}}

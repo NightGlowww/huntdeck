@@ -19,19 +19,6 @@
 .decision-back { display: inline-block; margin-bottom: 6px; font-size: calc(12px * var(--fs, 1)); }
 .decision-selection { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 16px; }
 .decision-selection code { overflow-wrap: anywhere; }
-.ranking-evidence { margin: 12px 0 16px; padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius-lg, var(--radius)); background: var(--surface); box-shadow: var(--shadow-xs);
-  transition: border-color .16s ease, box-shadow .16s ease; }
-.queue-mode-banner { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 12px; padding: 9px 14px; border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border)); border-left: 3px solid var(--accent); border-radius: var(--radius); background: linear-gradient(100deg, var(--accent-weak), var(--surface)); box-shadow: var(--shadow-xs); }
-.queue-hero-title-row { display: flex; align-items: center; gap: 6px; }
-.queue-mode-copy { display: flex; align-items: center; gap: 10px; min-width: 0; color: var(--text-2); font-size: calc(12.5px * var(--fs, 1)); }
-.queue-mode-copy > div { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
-.queue-mode-copy strong { color: var(--text); font-size: calc(13px * var(--fs, 1)); }
-.queue-mode-icon { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 9px; background: var(--accent); color: var(--on-accent); box-shadow: var(--shadow-xs); }
-.queue-mode-icon .i { width: 15px; height: 15px; }
-.queue-mode-all { display: inline-flex; align-items: center; gap: 5px; flex: none; font-weight: 650; white-space: nowrap; }
-.queue-mode-all .i { width: 14px; height: 14px; transition: transform .14s ease; }
-.queue-mode-all:hover .i { transform: translateX(2px); }
-.ranking-evidence:hover { border-color: var(--border-2); }
 .ranking-evidence > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; cursor: pointer; list-style: none; }
 .ranking-evidence > summary::-webkit-details-marker { display: none; }
 .ranking-evidence > summary .chev { width: 14px; height: 14px; color: var(--accent); flex: none; transition: transform .15s; }
@@ -71,37 +58,20 @@ html[lang="zh"] .qkind { font-family: var(--sans); letter-spacing: 0; text-trans
 .qlist .q-prepare .i { width: 13px; height: 13px; }
 .qlist span.q-prepare { border-color: var(--border); background: var(--surface-2); color: var(--muted); font-weight: 500; }
 .qlist span.q-prepare:hover { background: var(--surface-2); border-color: var(--border); color: var(--muted); }
-.factors .fval small { display: block; white-space: normal; font-size: calc(10.5px * var(--fs, 1)); }
-.factors .fname small { display: block; color: var(--muted); font-size: calc(10.5px * var(--fs, 1)); }
 .score-evidence { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 10px 16px; border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--surface-2) 60%, var(--surface)); color: var(--text-2); font-size: calc(12px * var(--fs, 1)); }
 .score-evidence p { flex-basis: 100%; margin: 0; color: var(--muted); }
 .score-cohorts { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 0; margin: 6px 0 0; list-style: none; color: var(--muted); font-size: calc(11px * var(--fs, 1)); }
 .qstrip .qtarget-link { min-width: 0; overflow-wrap: anywhere; }
 
-/* Queue filter chips scale with --fs without clipping and keep clear active affordance. */
-.queue-filters .chip { min-height: 28px; height: auto; padding: 5px 11px; }
-.queue-filters .chip.on { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent); }
-
 @media (max-width: 700px) {
-  .queue-lead { margin-bottom: 8px; }
-  .queue-lead .lead { margin-bottom: 4px; font-size: calc(12.5px * var(--fs, 1)); line-height: 1.45; }
-  .queue-hero { align-items: flex-start; flex-direction: column; gap: 13px; padding: 17px 16px 15px; }
-  .queue-hero-title { font-size: 22px; }
-  .queue-hero-meta { justify-content: flex-start; }
   .lead-more > summary { min-height: 36px; }
-  .ranking-evidence { margin: 8px 0 10px; padding: 6px 12px; }
   .ranking-evidence > summary { min-height: 40px; gap: 4px 8px; font-size: calc(12.5px * var(--fs, 1)); }
   .board-status { margin-bottom: 8px; padding: 7px 12px; font-size: calc(11.5px * var(--fs, 1)); line-height: 1.4; }
   .score-meaning { grid-template-columns: minmax(0, 1fr); }
-  .queue-filters { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; margin: 8px 0 10px; padding-bottom: 2px; }
-  .queue-filters::-webkit-scrollbar { display: none; }
-  .queue-filters .chip { flex: none; min-height: 36px; padding: 6px 12px; }
   .qlist .q-prepare { min-height: 44px; padding: 8px 14px; max-width: 100%; font-size: calc(13px * var(--fs, 1)); }
   .qlist .qtarget { display: flex; align-items: flex-start; gap: 6px; width: 100%; }
   .qlist .qtarget-link { flex: 1 1 auto; align-items: flex-start; min-width: 0; }
   .queue-selection .link { min-height: 36px; display: inline-flex; align-items: center; }
-  .queue-mode-banner { align-items: flex-start; flex-direction: column; gap: 9px; padding: 11px 12px; }
-  .queue-mode-all { min-height: 36px; }
   button.icon-btn.qcopy, .icon-btn.qcopy { width: 40px; height: 40px; min-width: 40px; min-height: 40px; }
 }
 
@@ -115,25 +85,7 @@ table.qblocked th.c-why { width: 220px; }
 .qblocked .qtarget { display: flex; align-items: flex-start; gap: 6px; max-width: 100%; min-width: 0; }
 table.qblocked td.c-target code { max-width: 100%; overflow-wrap: anywhere; }
 
-/* Explanations belong in the full-width reason area, never in the score cell. */
 table.qlist th.c-qscore { width: 100px; }
-table.qlist td { vertical-align: top; padding-block: 12px; }
-.qlist tbody tr { transition: background-color .14s ease, box-shadow .14s ease; }
-.qlist tbody tr:first-child { background: linear-gradient(90deg, color-mix(in srgb, var(--accent-weak) 58%, transparent), transparent 72%); box-shadow: inset 3px 0 0 var(--accent); }
-.qlist tbody tr:hover { background: color-mix(in srgb, var(--accent-weak) 42%, transparent); box-shadow: inset 3px 0 0 var(--accent); }
-.qlist td.c-prog .link { font-weight: 650; }
-.qlist td.c-prog .prog-platform { display: block; margin-top: 3px; }
-.qlist .qtarget { max-width: 100%; }
-.qlist .queue-reasons { margin: 0; }
-.qlist .why-score { margin-top: 8px; max-width: 100%; }
-.qlist .why-score > summary { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border: 1px solid var(--border); border-radius: var(--radius-badge);
-  background: var(--surface-2); color: var(--accent); font-size: calc(12px * var(--fs, 1)); font-weight: 600; transition: border-color .14s ease, background-color .14s ease; }
-.qlist .why-score > summary:hover { border-color: var(--accent); background: var(--accent-weak); }
-table.qlist .why-score .factors { min-width: 0; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
-table.qlist .why-score .factors li { grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 5px 10px; white-space: normal; }
-table.qlist .why-score .factors .fname { min-width: 0; overflow-wrap: anywhere; }
-table.qlist .why-score .factors .fval { grid-column: 2; grid-row: 1; max-width: 140px; }
-table.qlist .why-score .factors .fbar { grid-column: 1 / -1; grid-row: 2; }
 .qlist .qtarget-link code, .qstrip .qtarget-link code { display: block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 700px) {
   .qlist .qtarget-link code, .qstrip .qtarget-link code { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
@@ -148,14 +100,9 @@ table.qlist .why-score .factors .fbar { grid-column: 1 / -1; grid-row: 2; }
   table.cards:is(.qlist, .qblocked) td.c-wide[data-label]::before { display: block; margin-bottom: 5px; }
   table.cards:is(.qlist, .qblocked) td.c-wide[data-label] { border: 0; border-top: 1px solid var(--border); border-radius: 0; background: transparent; padding: 8px 0 0; }
   .qblocked .pn a.link { white-space: normal; overflow-wrap: anywhere; }
-  .qlist .why-score > summary { min-height: 44px; padding: 8px 12px; }
 }
 @media (max-width: 520px) {
   .evidence-grid { grid-template-columns: minmax(0, 1fr); }
-}
-@media (max-width: 480px) {
-  .qtag { white-space: normal; overflow-wrap: anywhere; }
-  table.qlist .why-score .factors .fval { max-width: 112px; overflow-wrap: anywhere; }
 }
 
 .mw-75 { width: 75%; }

@@ -44,6 +44,7 @@ copy adds yours.
   stay consistent across the page, API, CLI and MCP. Each daily queue snapshot
   keeps the scores used to build it, even after later polls update the charts.
   **Ranking overview** shows when the next 90-day observation window ends.
+  **Score details** expands below the selected row across the full table.
 - **Keep the chosen scope.** Open a recommended target in its exact scope entry,
   review the rules before exporting, and prepare a program/target-scoped scanner
   handoff. Previewing does not start a scan; eligibility is checked again before

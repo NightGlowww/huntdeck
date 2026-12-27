@@ -276,6 +276,11 @@ the other sync mode. The one-off menu posts only its selected mode. Opening
 an editor or a menu never starts a sync. Test with `TestScheduleSummaryKeepsIndependentFailures`
 and the opt-in configuration browser fixture.
 
+The queue uses a separate, full-width table row for each score disclosure.
+Keep record navigation on the data rows only. Preserve the native disclosure
+when scripting is unavailable. See `TestQueueDisclosureLayout` and
+`TestListUXGuards`.
+
 ### Report compatibility
 
 The local changes through [mdpsec/huntdeck v1.8.1](https://github.com/mdpsec/huntdeck/releases/tag/v1.8.1)

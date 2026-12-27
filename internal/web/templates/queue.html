@@ -1,34 +1,15 @@
 {{define "topbar-title"}}<nav class="trail" aria-label="{{T "Main"}}"><span class="here">{{T .Title}}</span></nav>{{end}}
 
 {{define "content"}}{{with .Data}}
-<div class="queue-lead">
-  <div class="queue-hero">
-    <div class="queue-hero-copy">
-      <div class="queue-hero-title-row"><h1 class="queue-hero-title">{{T "Hunt queue"}}</h1>{{template "info-tip" (T "Known currencies use approximate USD conversion for ranking; missing disclosure counts do not imply low competition.")}}</div>
-    </div>
-    <div class="queue-hero-meta">
-      {{if .DefaultDiverse}}<span class="queue-hero-badge">{{T "Curated shortlist"}}</span>{{end}}
-      <span class="queue-hero-count">{{TF "%d targets" .Total}}</span>
-      {{if not .ComputedAt.IsZero}}<span class="queue-hero-updated">{{T "Updated"}} <span data-ago data-at="{{iso .ComputedAt}}">{{ago .ComputedAt}}</span></span>{{end}}
-    </div>
+<script src="{{static "queue-layout.js"}}" defer></script>
+<header class="queue-lead">
+  <div class="q-title">
+    <h1>{{T "Hunt queue"}}</h1>
+    {{template "info-tip" (T "Known currencies use approximate USD conversion for ranking; missing disclosure counts do not imply low competition.")}}
+    {{if not .ComputedAt.IsZero}}<span class="q-updated">{{T "Updated"}} <span data-ago data-at="{{iso .ComputedAt}}">{{ago .ComputedAt}}</span></span>{{end}}
   </div>
-  <details class="lead-more score-guide">
-    <summary>{{T "What do these scores mean?"}}<svg class="i chev-d" aria-hidden="true"><use href="#i-chev"/></svg></summary>
-    <dl class="score-meaning">
-      <div><dt>{{T "Program value"}} · {{T "HuntScore"}}</dt><dd>{{T "Compares a program's fresh scope, competition, payout and responsiveness."}}</dd></div>
-      <div><dt>{{T "Target opportunity"}}</dt><dd>{{T "Describes newly available attack surface and the value of that individual target."}}</dd></div>
-      <div><dt>{{T "Action priority"}} · {{T "HuntQueue"}}</dt><dd>{{T "Combines recorded target eligibility, program quality, payout evidence and practical constraints. It is not an hourly earnings estimate or a probability of success."}}</dd></div>
-    </dl>
-    <p>{{T "Queue candidates are dated recent or newly accessible targets from the scoring window. Older stable scope remains available in Programs and Targets."}}</p>
-    <a class="link icon-link" href="/methodology#huntqueue">{{T "Scoring formula"}}<svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
-  </details>
-</div>
-{{if .DefaultDiverse}}
-<div class="queue-mode-banner" role="status">
-  <div class="queue-mode-copy"><span class="queue-mode-icon"><svg class="i" aria-hidden="true"><use href="#i-compass"/></svg></span><div><strong>{{T "Curated mode"}}</strong>{{template "info-tip" (T "One top target per program.")}}</div></div>
-  <a class="link queue-mode-all" href="/queue?one=0">{{T "View all targets"}}<svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
-</div>
-{{end}}
+  {{if not .ComputedAt.IsZero}}{{template "queue-view" .}}{{end}}
+</header>
 <details class="ranking-evidence">
   <summary>
     <svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg><strong>{{T "Ranking overview"}}</strong>
@@ -39,7 +20,8 @@
       {{else if or .Evidence.ScoreDays .Evidence.QueueDays}}{{T "No comparable snapshots"}}
       {{else}}{{T "No ranking history yet"}}{{end}}
     </span>
-    {{if .Coverage.Known}}<span class="muted small">{{TF "%s retained of %s evaluated (%d programs)" (num .Coverage.Retained) (num .Coverage.Candidates) .Coverage.RetainedPrograms}}</span>{{end}}
+    {{if .Coverage.Known}}<span class="queue-coverage">{{TF "%s retained of %s evaluated (%d programs)" (num .Coverage.Retained) (num .Coverage.Candidates) .Coverage.RetainedPrograms}}</span>{{end}}
+    {{if and .BelowFloor (not .BelowFloorUnknown)}}<span class="queue-floor">{{TF "Another %s target(s) scored under the floor and are not listed." (num .BelowFloor)}}</span>{{end}}
   </summary>
   <div class="evidence-sections">
     <section class="evidence-block">
@@ -72,6 +54,16 @@
       {{end}}
     </section>
   </div>
+  <details class="lead-more score-guide">
+    <summary>{{T "What do these scores mean?"}}<svg class="i chev-d" aria-hidden="true"><use href="#i-chev"/></svg></summary>
+    <dl class="score-meaning">
+      <div><dt>{{T "Program value"}} · {{T "HuntScore"}}</dt><dd>{{T "Compares a program's fresh scope, competition, payout and responsiveness."}}</dd></div>
+      <div><dt>{{T "Target opportunity"}}</dt><dd>{{T "Describes newly available attack surface and the value of that individual target."}}</dd></div>
+      <div><dt>{{T "Action priority"}} · {{T "HuntQueue"}}</dt><dd>{{T "Combines recorded target eligibility, program quality, payout evidence and practical constraints. It is not an hourly earnings estimate or a probability of success."}}</dd></div>
+    </dl>
+    <p>{{T "Queue candidates are dated recent or newly accessible targets from the scoring window. Older stable scope remains available in Programs and Targets."}}</p>
+    <a class="link icon-link" href="/methodology#huntqueue">{{T "Scoring formula"}}<svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
+  </details>
 </details>
 
 {{if .ComputedAt.IsZero}}
@@ -88,17 +80,15 @@
   </section>
 {{else}}
 {{if .IgnoredWindow}}<p class="board-status warn">{{TF "The window %s was ignored: say a number of days, like 7d." .IgnoredWindow}}</p>{{end}}
-{{if .BelowFloorUnknown}}<p class="board-status muted">{{T "How many targets the floor left out could not be read."}}</p>{{else if .BelowFloor}}<p class="board-status muted">{{TF "Another %s target(s) scored under the floor and are not listed." (num .BelowFloor)}}</p>{{end}}
+{{if .BelowFloorUnknown}}<p class="board-status muted">{{T "How many targets the floor left out could not be read."}}</p>{{end}}
 {{if .Stale}}<p class="board-status warn">{{T "Queue is older than expected: is HuntDeck still running?"}}</p>{{end}}
 
 {{with .Filter.Program}}<div class="note-bar decision-selection queue-selection"><span>{{T "Selected program"}}: <code>{{.}}</code></span><a class="link" href="{{$.Data.ProgramClearURL}}">{{T "Clear program selection"}}</a></div>{{end}}
-{{if .Chips}}
-<nav class="queue-filters" aria-label="{{T "Filters"}}">
-  {{range .Chips}}<a href="{{.Href}}"{{if .On}} class="chip on" aria-current="true"{{else if .Clear}} class="chip clear"{{else}} class="chip"{{end}}>{{if .Clear}}<svg class="i" aria-hidden="true"><use href="#i-close"/></svg><span>{{T "Clear filters"}}</span>{{else if eq .Label "All platforms"}}{{T "All platforms"}}{{else if eq .Label "Paying only"}}{{T "Paying only"}}{{else if eq .Label "Added in 7 days"}}{{T "Added in 7 days"}}{{else if isQueueChipLabel .Label}}{{T .Label}}{{else}}{{platformLabel .Label}}{{end}}{{if .HasCount}} <span class="n muted">{{num .Count}}</span>{{end}}</a> {{end}}
-</nav>
-{{end}}
-<section class="panel queue-panel">
-  <div class="panel-head"><h2>{{T "Recommended targets"}}</h2><span class="sub">{{TF "%d of %d targets" (len .Rows) .Total}}</span></div>
+<section class="panel queue-panel q-results">
+  <div class="panel-head q-toolbar">
+    <div class="q-total"><h2>{{T "Recommended targets"}}</h2><span>{{TF "%d of %d targets" (len .Rows) .Total}}</span></div>
+    {{if .Chips}}{{template "queue-filters" .}}{{end}}
+  </div>
   {{if and (not .Rows) .Pager.Beyond}}
   {{template "past-end" .Pager}}
   {{else if not .Rows}}
@@ -112,29 +102,53 @@
     {{end}}
   </div>
   {{else}}
-  <div class="table-wrap tall" id="list" tabindex="-1">
+  <div class="table-wrap q-table" id="list" tabindex="-1">
   <table class="fixed cards qlist">
     <thead><tr><th class="c-prog">{{T "Program"}}</th><th>{{T "Target"}}</th><th class="c-qscore">{{T "Score"}}</th><th>{{T "Why"}}</th></tr></thead>
     <tbody>
-    {{range .Rows}}
+    {{range $i, $item := .Rows}}
       <tr data-href="{{.ScopeURL}}">
         <td class="c-prog"><a class="link" href="{{.ProgramURL}}">{{or .Name .Handle}}</a><span class="muted small prog-platform">{{platformLabel .Platform}}</span></td>
         <td class="c-target"><div class="qtarget"><a class="qtarget-link" href="{{.ScopeURL}}" title="{{T "View this target in its current scope"}}"><span class="qkind">{{template "kind-name" .Kind}}</span><code class="mono small">{{.Value}}</code></a><button type="button" class="icon-btn qcopy" data-copy-text="{{.Value}}" title="{{T "Copy"}}: {{.Value}}" aria-label="{{T "Copy"}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg></button></div>{{if .ManualOnly}}<span class="small muted q-prepare">{{T "Manual testing only"}}</span>{{else if .CanHandoff}}<a class="link small q-prepare" href="{{.ScanURL}}">{{T "Prepare handoff"}}<svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>{{end}}</td>
         <td class="c-open c-qscore" data-label="{{T "Score"}}"><span class="qscore-wrap"><span class="qscore">{{printf "%.1f" .Score}}</span><svg class="qmeter" viewBox="0 0 100 5" preserveAspectRatio="none" aria-hidden="true"><rect class="qmeter-bg" width="100%" height="5" rx="2.5"/><rect class="qmeter-fill" width="{{printf "%.1f" .Score}}%" height="5" rx="2.5"/></svg></span></td>
         <td class="c-wide small muted" data-label="{{T "Why"}}">
-          {{template "qtags" .Tags}}
-          {{if .Factors}}<details class="why-score"><summary>{{T "Scoring breakdown"}}<svg class="i chev-d" aria-hidden="true"><use href="#i-chev"/></svg></summary>
-            <ul class="factors">
-              {{$pct := .LossPct}}{{with .LossName}}<li class="loss"><span class="fname">{{T "Biggest loss"}}</span><span class="muted">{{T .}} −{{$pct}}%</span></li>{{end}}
-              {{range .Factors}}<li>
-                <span class="fname">{{T .Name}}{{if not .Known}}<small class="factor-unknown">{{T "Incomplete evidence: defaults used"}}</small>{{else if .Samples}}<small>{{if eq .Name "personal"}}{{TF "%d reports in your history" .Samples}}{{else}}{{TF "%d comparison programs" .Samples}}{{end}}</small>{{end}}</span>
-                <svg class="fbar" viewBox="0 0 100 5" preserveAspectRatio="none" aria-hidden="true"><rect class="fbar-bg" width="100%" height="5" rx="2.5"/><rect class="fbar-fill" width="{{percent .Effect}}" height="5" rx="2.5"/></svg>
-                <span class="muted fval">×{{printf "%.2f" .Effect}}<small>{{if eq .Name "personal"}}{{T "Personal history multiplier"}}{{else}}{{TF "input %s · weight %s" (printf "%.2f" .Value) (percent .Weight)}}{{end}}</small></span>
-              </li>{{end}}
-            </ul>
-          </details>{{end}}
+          <div class="q-notes">
+            {{template "qtags" .Tags}}
+            {{if .Factors}}<button type="button" class="q-disclosure" aria-expanded="false" aria-controls="score-row-{{$i}}" hidden>
+              <span class="q-show">{{T "Score details"}}</span><span class="q-hide">{{T "Hide details"}}</span>
+              <span class="sr-only">{{or .Name .Handle}} · {{.Value}}</span>
+              <svg class="i" aria-hidden="true"><use href="#i-chev-down"/></svg>
+            </button>{{end}}
+          </div>
         </td>
       </tr>
+      {{if .Factors}}
+      <tr id="score-row-{{$i}}" class="q-detail-row">
+        <td colspan="4">
+          <details class="why-score">
+            <summary><span class="q-show">{{T "Scoring breakdown"}}</span><span class="q-hide">{{T "Hide breakdown"}}</span>
+              <svg class="i" aria-hidden="true"><use href="#i-chev-down"/></svg>
+            </summary>
+            <div class="q-breakdown" role="group" aria-labelledby="score-title-{{$i}}">
+              <div class="q-detail-heading">
+                <h3 id="score-title-{{$i}}">{{T "Scoring breakdown"}}<span class="sr-only"> · {{or .Name .Handle}} · {{.Value}}</span></h3>
+                {{with .LossName}}<span>{{T "Biggest loss"}} <b>{{T .}} −{{$item.LossPct}}%</b></span>{{end}}
+              </div>
+              <ul class="factors">
+                {{range .Factors}}<li>
+                  <span class="fname">{{T .Name}}</span>
+                  <span class="fdata">{{if eq .Name "personal"}}{{T "Personal history multiplier"}}{{else}}{{TF "input %s · weight %s" (printf "%.2f" .Value) (percent .Weight)}}{{end}}</span>
+                  <svg class="fbar" viewBox="0 0 100 5" preserveAspectRatio="none" aria-hidden="true"><rect class="fbar-bg" width="100%" height="5" rx="2.5"/><rect class="fbar-fill" width="{{percent .Effect}}" height="5" rx="2.5"/></svg>
+                  <span class="fval">×{{printf "%.2f" .Effect}}</span>
+                  {{if not .Known}}<small class="factor-unknown">{{T "Incomplete evidence: defaults used"}}</small>
+                  {{else if .Samples}}<small>{{if eq .Name "personal"}}{{TF "%d reports in your history" .Samples}}{{else}}{{TF "%d comparison programs" .Samples}}{{end}}</small>{{end}}
+                </li>{{end}}
+              </ul>
+            </div>
+          </details>
+        </td>
+      </tr>
+      {{end}}
     {{end}}
     </tbody>
   </table>

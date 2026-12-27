@@ -147,7 +147,16 @@ func requireRankedQueueRows(t *testing.T, body string) []*html.Node {
 	if len(bodies) != 1 {
 		t.Fatalf("ranked table has %d bodies, want one", len(bodies))
 	}
-	rows := contractElements(bodies[0], "tr", "")
+	var rows []*html.Node
+	for _, row := range contractElements(bodies[0], "tr", "") {
+		if hasClass(row, "q-detail-row") {
+			if hasAttr(row, "data-href") || len(contractElements(row, "details", "why-score")) != 1 {
+				t.Fatal("a score disclosure must be separate from row navigation")
+			}
+			continue
+		}
+		rows = append(rows, row)
+	}
 	if len(rows) == 0 {
 		t.Fatal("ranked fixture rendered no target rows")
 	}
