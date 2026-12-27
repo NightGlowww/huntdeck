@@ -62,6 +62,7 @@ A stdio-capable client can instead launch `huntdeck-mcp` with the arguments abov
 | `huntdeck_programs_csv` | The matching programs as CSV text, every column |
 | `huntdeck_targets` | In-scope targets (`kind`, `platform`, `q`, `scope`, `bounty`, `added`, `tag`, `sort`, `limit`, `offset`) |
 | `huntdeck_match` | Which programs list a host, IP or URL in scope |
+| `huntdeck_scope_validate` | Review an existing inventory in one program. Requires `program` (platform/handle) and `hosts` (array of up to 5,000 strings). Optional `max_age_seconds` rejects stale data. See [scope validation](api.md#scope-validation). |
 | `huntdeck_match_many` | The same for a list of hosts (one per line, up to 5,000): recon output straight in, the in-scope subset out |
 | `huntdeck_changes` | What changed (`since`, `platform`, `kind`, `program`, `limit`) |
 | `huntdeck_changes_text` | The same changes as text: date, program, what happened, asset |

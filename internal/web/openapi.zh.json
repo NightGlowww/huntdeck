@@ -107,6 +107,10 @@
       "summary": "检查一份清单",
       "description": "请求体是一份主机、IP 或 URL 清单，每行一个（跳过空行、# 注释与重复项；最多 20,000 行 / 4 MB；只读演示为 2,000 行）。每项给出判定：in（属于某个项目的范围内）、out（仅被排除）或 none。format=txt 只返回在范围内的行。"
     },
+    "validateScope": {
+      "summary": "批量复核项目范围",
+      "description": "按原顺序逐项核对指定项目的本地记录，保留重复和无效输入。只有 in_scope 表示范围内。具体条目撤下后若仍匹配更宽泛的规则，需人工复核。removed_at 为空表示没有可确认的撤销时间。不会联系平台或修改数据。"
+    },
     "listChanges": {
       "summary": "列出变更",
       "description": "平台上的变更：项目新增、下架、暂停与重开，范围新增、移除与编辑，赏金与政策变化，公告。默认最早在前，order=newest 时最新在前。"
@@ -270,6 +274,7 @@
     "poll.mode": "quick 快速同步（默认）、full 全量同步、web 网页同步或 reports 个人报告。"
   },
   "bodies": {
-    "checkHosts": "每行一个主机、IP 或 URL。"
+    "checkHosts": "每行一个主机、IP 或 URL。",
+    "validateScope": "提交项目标识和主机清单，可指定允许的最长数据时效（秒）。最多 5,000 项、4 MiB。"
   }
 }

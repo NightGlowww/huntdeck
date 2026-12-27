@@ -2,6 +2,7 @@ package mcpserver
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"strconv"
@@ -199,6 +200,22 @@ var tools = []tool{
 			// wants the structured list.
 			q.Set("format", "json")
 			return s.get(ctx, "/api/v1/targets", q)
+		},
+	},
+	{
+		Name:        "huntdeck_scope_validate",
+		Description: "Recheck an existing inventory against one program's local scope and withdrawal history. Only in_scope is positive. Never contacts the platform.",
+		Schema: object(map[string]any{
+			"program":         prop("string", "original program as platform/handle"),
+			"hosts":           map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "minItems": 1, "maxItems": 5000, "description": "ordered list of hosts, IPs or HTTP(S) URLs"},
+			"max_age_seconds": map[string]any{"type": "integer", "minimum": 1, "maximum": 31536000, "description": "mark an older check as stale"},
+		}, "program", "hosts"),
+		Call: func(ctx context.Context, s *Server, args map[string]any) (string, error) {
+			body, err := json.Marshal(args)
+			if err != nil {
+				return "", err
+			}
+			return s.postText(ctx, "/api/v1/scope/validate", "application/json", string(body))
 		},
 	},
 	{

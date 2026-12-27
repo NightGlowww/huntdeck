@@ -174,7 +174,7 @@ var mcpCategories = []mcpCategorySpec{
 		id:          "targets-matching",
 		name:        "Targets & Matching",
 		description: "Filter in-scope assets, match hosts in bulk and export scanner scopes.",
-		tools:       []string{"huntdeck_targets", "huntdeck_match", "huntdeck_match_many", "huntdeck_export"},
+		tools:       []string{"huntdeck_targets", "huntdeck_match", "huntdeck_match_many", "huntdeck_scope_validate", "huntdeck_export"},
 	},
 	{
 		id:          "changes-actions",
@@ -320,6 +320,9 @@ func mcpExampleValue(toolName string, arg mcpserver.ArgInfo) any {
 	case "host":
 		return "api.example.com"
 	case "hosts":
+		if toolName == "huntdeck_scope_validate" {
+			return []string{"app.example.com", "shop.example.com"}
+		}
 		return "api.example.com\nadmin.example.com"
 	case "program":
 		return "hackerone/acme"

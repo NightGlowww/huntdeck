@@ -40,6 +40,8 @@ func argsFor(name string) map[string]any {
 	switch name {
 	case "huntdeck_accounts", "huntdeck_onepassword_verify":
 		return nil
+	case "huntdeck_scope_validate":
+		return map[string]any{"program": "hackerone/acme", "hosts": []string{"app.example.com"}}
 	case "huntdeck_program":
 		return map[string]any{"platform": "hackerone", "handle": "acme"}
 	case "huntdeck_programs":

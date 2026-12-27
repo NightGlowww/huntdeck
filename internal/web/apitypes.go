@@ -408,6 +408,22 @@ type apiBulkMatchJSON struct {
 	Results []apiBulkResult `json:"results"`
 }
 
+type apiScopeValidationJSON struct {
+	AllInScope bool             `json:"all_in_scope"`
+	Results    []apiScopeReview `json:"results"`
+}
+
+type apiScopeReview struct {
+	Index          int        `json:"index"`
+	Input          string     `json:"input"`
+	InScope        bool       `json:"in_scope"`
+	Status         string     `json:"status"`
+	Program        string     `json:"program"`
+	Via            string     `json:"via"`
+	RemovedAt      *time.Time `json:"removed_at"`
+	ScopeCheckedAt *time.Time `json:"scope_checked_at"`
+}
+
 type apiBulkResult struct {
 	Input   string         `json:"input"`
 	Verdict string         `json:"verdict"` // in, out or none

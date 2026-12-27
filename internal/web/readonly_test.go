@@ -25,6 +25,7 @@ func TestReadOnly(t *testing.T) {
 		{http.MethodGet, "/stats", http.StatusOK},
 		{http.MethodGet, "/api/v1/programs", http.StatusOK},
 		{http.MethodPost, "/api/v1/match", http.StatusOK},
+		{http.MethodPost, "/api/v1/scope/validate", http.StatusNotFound},
 		{http.MethodGet, "/settings", http.StatusOK},
 		{http.MethodGet, "/settings?tab=accounts", http.StatusOK},
 		{http.MethodGet, "/settings?tab=browser", http.StatusOK},

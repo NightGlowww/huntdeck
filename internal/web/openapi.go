@@ -36,7 +36,7 @@ var openapiZhJSON []byte
 func apiSchemaRoots() []any {
 	return []any{apiErrorJSON{}, apiOKJSON{}, apiStatusJSON{}, apiAccountListJSON{}, apiOnePasswordStatusJSON{}, apiOnePasswordVerifyJSON{}, apiProgramListJSON{}, apiProgramJSON{},
 		apiProgramListV2JSON{}, apiProgramV2JSON{}, apiStatsListJSON{},
-		apiTargetListJSON{}, apiChangeListJSON{}, apiDisclosedListJSON{}, apiPaidListJSON{}, apiHostMatchJSON{}, apiBulkMatchJSON{},
+		apiTargetListJSON{}, apiChangeListJSON{}, apiDisclosedListJSON{}, apiPaidListJSON{}, apiHostMatchJSON{}, apiBulkMatchJSON{}, apiScopeValidationJSON{},
 		apiStatsOverviewJSON{}, apiStatsPlatformJSON{}, apiBoardJSON{}, apiMyReportListJSON{}, apiMyReportDetailJSON{}, apiReportsAnalyticsJSON{}, apiTestCredentialsJSON{}}
 }
 

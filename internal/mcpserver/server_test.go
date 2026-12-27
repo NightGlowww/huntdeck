@@ -147,6 +147,16 @@ func instance(t *testing.T, password string) *httptest.Server {
 		}
 		_, _ = fmt.Fprintf(w, `{"targets":[{"value":"a.example.com"}],"query":%q}`, r.URL.RawQuery)
 	}))
+	mux.HandleFunc("/api/v1/scope/validate", auth(func(w http.ResponseWriter, r *http.Request) {
+		var q struct {
+			Program string
+			Hosts   []string
+		}
+		if r.Method != http.MethodPost || r.Header.Get("Content-Type") != "application/json" || json.NewDecoder(r.Body).Decode(&q) != nil || q.Program != "hackerone/acme" || !slices.Equal(q.Hosts, []string{"app.example.com"}) {
+			t.Error("scope review lost its program or input list")
+		}
+		_, _ = io.WriteString(w, `{"all_in_scope":false,"results":[{"status":"unknown","in_scope":false}]}`)
+	}))
 	mux.HandleFunc("/api/v1/match", auth(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			t.Errorf("bulk match used %s, want POST", r.Method)

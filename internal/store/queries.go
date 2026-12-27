@@ -266,6 +266,16 @@ type cidrRule struct {
 	prefix netip.Prefix
 }
 
+func (b *BulkRules) addRule(r scope.Rule) {
+	if r.Target.Kind == scope.KindCIDR {
+		if p, err := netip.ParsePrefix(r.Target.Value); err == nil {
+			b.cidrs = append(b.cidrs, cidrRule{rule: r, prefix: p})
+		}
+		return
+	}
+	b.byHost[r.Target.Host] = append(b.byHost[r.Target.Host], r)
+}
+
 // For returns the rules that could match input, for scope.Match: an IP
 // gets only the ranges holding it.
 func (b *BulkRules) For(input string) []scope.Rule {
@@ -335,7 +345,7 @@ func (s *Store) MatchRulesBulk(ctx context.Context, inputs []string) (*BulkRules
 			return nil, err
 		}
 		for _, r := range rules {
-			b.byHost[r.Target.Host] = append(b.byHost[r.Target.Host], r)
+			b.addRule(r)
 		}
 	}
 	if anyIP {
@@ -344,9 +354,7 @@ func (s *Store) MatchRulesBulk(ctx context.Context, inputs []string) (*BulkRules
 			return nil, err
 		}
 		for _, r := range cidrs {
-			if p, err := netip.ParsePrefix(r.Target.Value); err == nil {
-				b.cidrs = append(b.cidrs, cidrRule{rule: r, prefix: p})
-			}
+			b.addRule(r)
 		}
 	}
 	return b, nil

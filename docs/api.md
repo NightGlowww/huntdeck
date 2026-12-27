@@ -191,6 +191,46 @@ curl -s -o /dev/null -w '%{http_code}\n' -H "If-None-Match: $(sed -n 's/^[Ee][Tt
 curl -s "http://127.0.0.1:8080/api/v1/targets?kind=wildcards&since=24h&comment=1"
 ```
 
+## Scope validation
+
+`POST /api/v1/scope/validate` reviews an existing inventory against **one**
+program. It reads one local snapshot. It never polls a platform, checks a
+remote host, starts a task, or stops one.
+
+```json
+{
+  "program": "fake/acme",
+  "hosts": ["app.example.com", "https://shop.example.com/account"],
+  "max_age_seconds": 3600
+}
+```
+
+Use the original `platform/handle`. The body can contain 1–5,000 hostnames,
+IPs or HTTP(S) URLs, up to 4 MiB. The optional age limit is 1–31,536,000
+seconds. Omitting it imposes no age limit. An unknown project returns 404.
+An empty or malformed request returns 400 and an oversized one returns 413.
+Public demo installs hide the endpoint.
+
+The response has `all_in_scope` and an ordered `results` array. Every item
+retains its zero-based `index`, including repeats. `input` drops query strings
+and fragments and is blank for invalid inputs. `program` is the canonical key.
+`via` identifies the deciding rule when available. `scope_checked_at` dates
+the last successful fetch or confirmation of unchanged scope, never this
+request. `removed_at` dates a known withdrawal and is null otherwise.
+
+| Status | Meaning |
+| --- | --- |
+| `in_scope` | The current local rule includes the item. Only this status sets `in_scope` to true. |
+| `excluded` | An active exclusion applies. An in-place reversal can have a withdrawal time. |
+| `removed` | A former inclusion matched and no current rule does. |
+| `review` | A narrower inclusion disappeared while a broader one remains, or a rule needs query-specific review. |
+| `unknown`, `invalid` | No matching grant, or no unambiguous input to check. |
+| `unchecked`, `unavailable`, `stale` | No confirmed check, platform access lost, or older than the requested limit. |
+| `program_removed`, `not_open`, `pending_invite`, `terms_pending` | The listing was withdrawn, the program is not open, or access remains pending. |
+
+A failed fetch cannot establish a withdrawal. Check the timestamp even on
+an otherwise positive answer. See [revocation notifications](notifications.md#scope-withdrawals).
+
 ## Program answers
 
 `GET /api/v1/programs/{platform}/{handle}` (and `/api/v2/programs/{platform}/{handle}`) returns `rules`: what a tester must do, quoted from the policy where it states it. Both also include `testability`, the deterministic v8 preflight assessment (`policy_known`, `auth_testing_banned`, `ai_agents_banned`, `policy_no_automation`, `temporary_bounty_pause`, `self_signup_mentioned`, `phone_or_otp_required`, `manual_coupon_or_request`, `paid_plan_required`, `sandbox_or_api_docs`, `captcha_or_bot_block`, `account_access`, `two_account_ready`, `verdict`, `ready`, `effective_in_scope`, `new_roots_90d`, `staging_only_scope`, `verified_payout_90d`, `zero_valid_history`, `artex_ready`, `authorized_hosts_and_paths`, and `authorized_roots`). For ARTEX preflight, filter candidates via `/api/v1/queue?artex=1` first, then verify the chosen target's concrete host and path against `authorized_hosts_and_paths` (exact single domains such as `api.sub.acme.example`, path-scoped URLs such as `app.acme.example/v2`, and wildcards such as `*.suite.acme.example`); `authorized_roots` holds non-shared wildcard suffixes only (such as `suite.acme.example`), so never require a single-domain target's apex to appear in `authorized_roots`. Always run `/api/v1/queue?artex=1` before checking `authorized_hosts_and_paths`, because `authorized_hosts_and_paths` includes all authorized web/API scope entries including static download paths (such as `downloads.acme.example/ext/latest.xpi`) that ARTEX must not select directly. When a model has read that policy (`huntdeck ai-extract`, or the button in Settings), the same answer carries `ai_rules` with `ai_model` and `ai_read_at`: a paraphrase to check against the quotes, never a replacement for them.

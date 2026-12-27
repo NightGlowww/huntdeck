@@ -4,10 +4,10 @@ System › Notifications can deliver changes to **Discord**, **Telegram**,
 **Bark**, **ServerChan** or a **webhook**. Add as many channels as you like; each picks its events, which
 programs count, and when it's sent.
 
-- **Events:** new private invites, new programs, scope added, programs
+- **Events:** new private invites, new programs, scope added or removed, programs
   reopened, bounties raised and platform problems (polls failing three times
-  in a row, and when they work again) are on by default. Scope removed,
-  out-of-scope changes, scope edits, programs paused or no longer listed,
+  in a row, and when they work again) are on by default. Changes to the
+  out-of-scope list, scope edits, programs paused or no longer listed,
   other bounty table changes, rules edits and program announcements
   (Bugcrowd) can be turned on. On your own reports, a bounty awarded, a
   new state and a program waiting on your reply are on for new channels;
@@ -82,6 +82,23 @@ Setting up a channel:
 
 Channel URLs and tokens are stored in the database (the same place as your
 private program data) and are never shown again or logged.
+
+## Scope withdrawals
+
+New channels include **Scope removed**. For a channel already saved, select
+it in System › Notifications and choose delivery after each poll for immediate
+alerts. Existing event filters, ignored programs and digest settings still
+apply. A change is detectable only after the platform supplies it.
+
+A `scope_removed` event includes both deleted grants and entries explicitly
+switched from in scope to out of scope. Its assets have `in_scope: false`,
+`bounty: false` and `removed_at` (the recorded change time). Channels that
+also subscribe to `scope_changed` keep the edit event for a side change.
+A withdrawal, edit, exclusion change, pause, delisting or policy change
+carries `revalidate_scope: true`. Review the program's **whole** saved
+inventory with [scope validation](api.md#scope-validation). A webhook lists
+at most 200 entries per event and `assets_total` covers the full count.
+Delivery does not control external tasks.
 
 ## Bark (iOS push)
 

@@ -147,6 +147,8 @@ func TestAPIResponsesFitSchemas(t *testing.T) {
 		{"GET", "/api/v1/match?host=nothing.invalid", "", 200, "HostMatch"},
 		{"GET", "/api/v1/match", "", 400, "Error"},
 		{"POST", "/api/v1/match", "shop.acme.example\nadmin.acme.example\n192.0.2.7\nnothing.invalid\n", 200, "BulkMatch"},
+		{"POST", "/api/v1/scope/validate", `{"program":"fake/acme","hosts":["admin.acme.example","shop.acme.example","unknown.example"]}`, 200, "ScopeValidation"},
+		{"POST", "/api/v1/scope/validate", `{"program":"fake/missing","hosts":["shop.acme.example"]}`, 404, "Error"},
 		{"GET", "/api/v1/changes?since=3650d", "", 200, "ChangeList"},
 		{"GET", "/api/v1/changes?since=3650d&kind=scope_added", "", 200, "ChangeList"},
 		{"GET", "/api/v1/changes?since=3650d&program=fake/acme", "", 200, "ChangeList"},
@@ -173,7 +175,9 @@ func TestAPIResponsesFitSchemas(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if tt.body != "" {
+		if tt.path == "/api/v1/scope/validate" {
+			req.Header.Set("Content-Type", "application/json")
+		} else if tt.body != "" {
 			req.Header.Set("Content-Type", "text/plain")
 		}
 		res, err := c.Do(req)

@@ -542,6 +542,7 @@ func (s *server) apiRoutes() []apiRoute {
 		{"GET /api/v1/targets", s.apiTargets},
 		{"GET /api/v1/match", s.conditional(s.apiMatch)},
 		{"POST /api/v1/match", s.apiMatchMany},
+		{"POST /api/v1/scope/validate", s.apiScopeValidate},
 		// Tokens are the one pair that is not /api/vN: they manage the gate itself.
 		{"POST /api/tokens", s.createAPIToken},
 		{"POST /api/tokens/revoke", s.revokeAPIToken},

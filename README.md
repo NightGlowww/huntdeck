@@ -31,6 +31,10 @@ copy adds yours.
   last 7, 14 or 30 days by how promising it is.
 - **Private invites alongside public programs.** Pending invitations are
   listed, and on HackerOne, Bugcrowd and Intigriti accepted from HuntDeck.
+- **Review scope withdrawals.** [Batch validation](docs/api.md#scope-validation)
+  checks an existing inventory against its original program, including
+  archived entries and the last successful scope check. New notification
+  channels include [removal alerts](docs/notifications.md#scope-withdrawals).
 - **The full history.** Scope added, removed and edited, policy and bounty
   table changes with word-level diffs, programs launched, paused and reopened,
   dated from the platforms' own history where they keep one.

@@ -84,7 +84,7 @@ var EventKinds = []EventKind{
 	{EventAnnouncement, "Program announcements", "announcements", "A program posted news for researchers, such as a bonus or new targets (Bugcrowd)", GroupOpportunities, false},
 	{EventScanHandoff, "Scan handoff", "scan handoffs", "Targets were handed to the scanner", GroupOpportunities, false},
 	{EventScanBlocked, "Scan blocked", "scan blocks", "A check or the decision model stopped a scan batch", GroupOpportunities, false},
-	{EventScopeRemoved, "Scope removed", "scope removed", "In-scope assets taken out", GroupWatching, false},
+	{EventScopeRemoved, "Scope removed", "scope removed", "In-scope assets taken out", GroupWatching, true},
 	{EventScopeOut, "Out-of-scope changes", "out-of-scope changes", "Assets added to or removed from the out-of-scope list", GroupWatching, false},
 	{EventScopeChanged, "Scope edited", "scope edits", "An asset's bounty eligibility or scope side changed", GroupWatching, false},
 	{EventPaused, "Program paused or closed", "pauses", "Programs that pause and reopen again and again are sent once a pause has lasted a day", GroupWatching, false},
@@ -109,17 +109,18 @@ const maxAssets = 200
 // payload's event object, so its JSON is a public format: add fields,
 // don't rename them.
 type Event struct {
-	Kind        string    `json:"kind"`
-	At          time.Time `json:"at"`
-	Platform    string    `json:"platform"`
-	Program     *Program  `json:"program,omitempty"`
-	Assets      []Asset   `json:"assets,omitempty"`
-	AssetsTotal int       `json:"assets_total,omitempty"` // all of them, when Assets is cut short
-	Old         string    `json:"old,omitempty"`          // state, top bounty…, before
-	New         string    `json:"new,omitempty"`          // and after
-	Detail      string    `json:"detail,omitempty"`       // a sentence about it
-	ChangeID    int64     `json:"change_id,omitempty"`    // the change with a diff page
-	Report      *Report   `json:"report,omitempty"`       // the user's own report it's about
+	Kind            string    `json:"kind"`
+	At              time.Time `json:"at"`
+	Platform        string    `json:"platform"`
+	Program         *Program  `json:"program,omitempty"`
+	Assets          []Asset   `json:"assets,omitempty"`
+	RevalidateScope bool      `json:"revalidate_scope,omitempty"`
+	AssetsTotal     int       `json:"assets_total,omitempty"` // all of them, when Assets is cut short
+	Old             string    `json:"old,omitempty"`          // state, top bounty…, before
+	New             string    `json:"new,omitempty"`          // and after
+	Detail          string    `json:"detail,omitempty"`       // a sentence about it
+	ChangeID        int64     `json:"change_id,omitempty"`    // the change with a diff page
+	Report          *Report   `json:"report,omitempty"`       // the user's own report it's about
 }
 
 // Program is the program an event is about.
@@ -140,12 +141,13 @@ type Program struct {
 
 // Asset is a scope entry an event is about.
 type Asset struct {
-	Identifier  string `json:"identifier"`
-	Type        string `json:"type"`
-	InScope     bool   `json:"in_scope"`
-	Bounty      bool   `json:"bounty"`
-	MaxSeverity string `json:"max_severity,omitempty"`
-	NewRoot     bool   `json:"new_root,omitempty"` // a root domain new to the program
+	Identifier  string     `json:"identifier"`
+	Type        string     `json:"type"`
+	InScope     bool       `json:"in_scope"`
+	Bounty      bool       `json:"bounty"`
+	MaxSeverity string     `json:"max_severity,omitempty"`
+	RemovedAt   *time.Time `json:"removed_at,omitempty"`
+	NewRoot     bool       `json:"new_root,omitempty"` // a root domain new to the program
 }
 
 // count is how many assets an event is about.
@@ -182,7 +184,12 @@ func FromChanges(changes []store.NotifyChange) []Event {
 		if !ok {
 			i = len(out)
 			index[key] = i
-			out = append(out, Event{Kind: kind, At: c.OccurredAt, Platform: c.Program.Platform, Program: programOf(c.Program)})
+			event := Event{Kind: kind, At: c.OccurredAt, Platform: c.Program.Platform, Program: programOf(c.Program)}
+			switch kind {
+			case EventScopeRemoved, EventScopeOut, EventScopeChanged, EventPaused, EventRemoved, EventPolicyChanged:
+				event.RevalidateScope = true
+			}
+			out = append(out, event)
 		}
 		fill(&out[i])
 	}
@@ -193,8 +200,17 @@ func FromChanges(changes []store.NotifyChange) []Event {
 		e.AssetsTotal = e.count() + 1
 		if len(e.Assets) < maxAssets {
 			en := c.Entry
-			e.Assets = append(e.Assets, Asset{Identifier: assetName(en.Identifier), Type: en.AssetType, InScope: en.InScope,
-				Bounty: en.Bounty && c.Program.OffersBounty, MaxSeverity: en.MaxSeverity, NewRoot: en.NewRoot && en.InScope})
+			a := Asset{Identifier: assetName(en.Identifier), Type: en.AssetType, InScope: en.InScope,
+				Bounty: en.Bounty && c.Program.OffersBounty, MaxSeverity: en.MaxSeverity, NewRoot: en.NewRoot && en.InScope}
+			if e.Kind == EventScopeRemoved {
+				// Entry is today's row and might already have been restored.
+				if c.Kind == store.ChangeScopeRemoved && c.OldValue != "" {
+					a.Identifier = assetName(c.OldValue)
+				}
+				a.InScope, a.Bounty, a.NewRoot = false, false, false
+				a.RemovedAt = &c.OccurredAt
+			}
+			e.Assets = append(e.Assets, a)
 		}
 	}
 	for _, c := range changes {
@@ -265,7 +281,12 @@ func FromChanges(changes []store.NotifyChange) []Event {
 			}
 			add(c, kind, func(e *Event) { addAsset(e, c) })
 		case store.ChangeScopeUpdated:
-			if c.Field == "in_scope" || c.Field == "bounty_eligible" {
+			// An in-place exclusion withdraws the grant just as a deletion
+			// does. Keep the edit for existing scope_changed subscribers.
+			if c.Field == "in_scope" && c.OldValue == "true" && c.NewValue == "false" {
+				add(c, EventScopeRemoved, func(e *Event) { addAsset(e, c) })
+			}
+			if c.Field == "in_scope" || c.Field == "bounty_eligible" || c.Field == "identifier" {
 				add(c, EventScopeChanged, func(e *Event) { addAsset(e, c) })
 			}
 		}

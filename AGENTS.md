@@ -237,6 +237,15 @@ itself was green for a day of changes.
   failures. Use fake providers; configuration work does not authorize real scans,
   model calls or notification sends during development checks.
 
+### Scope review
+
+- Keep `POST /api/v1/scope/validate` and `huntdeck_scope_validate` bound to
+  one original program. Preserve order and repeats, explicit exclusions,
+  historical withdrawals, and the timestamp of the last successful check.
+  Only a positive current result can set `in_scope`. Never trigger a poll
+  or external task. Keep saved notification subscriptions intact.
+  See `TestScopeValidation` and `TestScopeRevocationDelivery`.
+
 ### Ranking and decision contracts
 
 - HuntScore and HuntQueue expose independent model revisions. Comparisons require
