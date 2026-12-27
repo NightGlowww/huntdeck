@@ -44,20 +44,24 @@ import (
 // seen; its submission from either), title, url and severity (disclosed only), priority (Bugcrowd's 1
 // to 5, else 0), by_disclosure (1 when paid_at is that disclosure, so
 // when it was paid isn't known) and by_resolution (1 when paid_at is a
-// later activity than the bounty: it was paid on or before).
+// later activity than the bounty: it was paid on or before). award_at is
+// strictly an observed award event. Never substitute the feed's display date.
 const paidUnion = `WITH paid AS (
 	SELECT r.program_id, r.report_id, r.bounty, r.reporter, r.submitted_at, r.resolved_at AS paid_at,
-		'' AS title, '' AS url, '' AS severity, 0 AS priority, 0 AS by_disclosure, r.action <> 'bounty' AS by_resolution
+		'' AS title, '' AS url, '' AS severity, 0 AS priority, 0 AS by_disclosure, r.action <> 'bounty' AS by_resolution,
+		CASE WHEN r.action = 'bounty' THEN r.resolved_at END AS award_at
 	FROM resolved_reports r
 	WHERE (r.bounty > 0 OR (r.bounty IS NULL AND r.action = 'bounty')) AND NOT EXISTS (SELECT 1 FROM disclosed_reports d WHERE d.program_id = r.program_id AND d.report_id = r.report_id)
 	UNION ALL
 	SELECT d.program_id, d.report_id, d.bounty, d.reporter, COALESCE(d.submitted_at, r.submitted_at),
 		COALESCE(d.bounty_awarded_at, d.resolved_at, r.resolved_at, d.disclosed_at),
-		d.title, d.url, d.severity, 0, COALESCE(d.bounty_awarded_at, d.resolved_at, r.resolved_at) IS NULL, 0
+		d.title, d.url, d.severity, 0, COALESCE(d.bounty_awarded_at, d.resolved_at, r.resolved_at) IS NULL, 0,
+		CASE WHEN r.action = 'bounty' AND (d.bounty_awarded_at IS NULL OR r.resolved_at > d.bounty_awarded_at)
+			THEN r.resolved_at ELSE d.bounty_awarded_at END
 	FROM disclosed_reports d LEFT JOIN resolved_reports r ON r.program_id = d.program_id AND r.report_id = d.report_id
 	WHERE d.bounty > 0 OR (d.bounty IS NULL AND (r.action = 'bounty' OR d.bounties_awarded > 0))
 	UNION ALL
-	SELECT a.program_id, a.report_id, a.bounty, a.reporter, a.submitted_at, a.accepted_at, '', '', '', COALESCE(a.priority, 0), 0, 0
+	SELECT a.program_id, a.report_id, a.bounty, a.reporter, a.submitted_at, a.accepted_at, '', '', '', COALESCE(a.priority, 0), 0, 0, NULL
 	FROM accepted_reports a WHERE a.bounty > 0
 )`
 

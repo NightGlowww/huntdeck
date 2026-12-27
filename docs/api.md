@@ -231,6 +231,38 @@ request. `removed_at` dates a known withdrawal and is null otherwise.
 A failed fetch cannot establish a withdrawal. Check the timestamp even on
 an otherwise positive answer. See [revocation notifications](notifications.md#scope-withdrawals).
 
+## Payment evidence
+
+Program and invite lists and program details in v1 and v2 include three
+fields. Their meaning stays the same in the MCP results.
+
+| Field | Interpretation |
+| --- | --- |
+| `payout_confidence` | `high` requires a positive non-estimated 90-day amount, a supported currency and public statistics captured in the last seven days. `medium` covers weaker evidence including old figures, estimates, published averages, rewarded counts and individual awards. `none` means no positive evidence here. |
+| `paid_source` | `actual` when a reported amount is known, `estimated` when only estimated amounts are available, or `actual` when only awards, their count or a published average are confirmed. `table` means only an advertised table or listing. No evidence gives null. |
+| `last_paid_at` | Latest observed public award timestamp. Some timelines date only the first award. Acceptance, resolution, disclosure and poll timestamps cannot supply this value. |
+
+Program details include `payout_evidence` even with the default MCP projection.
+`advertised` contains only the reward table or listing range. The historical
+`paid_90d` and `paid_total` each carry their own value, currency, source and
+calculation method. One can be estimated while the other is observed.
+An unknown value and its source are null. A published zero stays zero.
+`stats_captured_at` and `stats_status` describe that snapshot, independent of
+the time HuntDeck last checked scope. Estimates extrapolate saved totals or
+multiply a reported average by a count. There is no forecast or calibrated
+prediction interval.
+
+`rewarded_reports` is the platform's own count when provided.
+`observed_paid_reports` counts individual paid reports visible in the stored
+public feeds, including hidden amounts. The same report appearing first in
+activity and then in disclosures counts once. `by_severity` groups those
+reports in the program's currency. Each row gives `paid_reports`,
+`amounts_shown`, `average_bounty` and `max_bounty`. Only visible amounts
+enter the average and maximum. Both are null when every amount is hidden.
+An empty array means no individual paid reports were observed. This can
+happen even when the platform publishes a total. The existing
+`program_stats.by_severity.reports` counts **resolved** reports.
+
 ## Program answers
 
 `GET /api/v1/programs/{platform}/{handle}` (and `/api/v2/programs/{platform}/{handle}`) returns `rules`: what a tester must do, quoted from the policy where it states it. Both also include `testability`, the deterministic v8 preflight assessment (`policy_known`, `auth_testing_banned`, `ai_agents_banned`, `policy_no_automation`, `temporary_bounty_pause`, `self_signup_mentioned`, `phone_or_otp_required`, `manual_coupon_or_request`, `paid_plan_required`, `sandbox_or_api_docs`, `captcha_or_bot_block`, `account_access`, `two_account_ready`, `verdict`, `ready`, `effective_in_scope`, `new_roots_90d`, `staging_only_scope`, `verified_payout_90d`, `zero_valid_history`, `artex_ready`, `authorized_hosts_and_paths`, and `authorized_roots`). For ARTEX preflight, filter candidates via `/api/v1/queue?artex=1` first, then verify the chosen target's concrete host and path against `authorized_hosts_and_paths` (exact single domains such as `api.sub.acme.example`, path-scoped URLs such as `app.acme.example/v2`, and wildcards such as `*.suite.acme.example`); `authorized_roots` holds non-shared wildcard suffixes only (such as `suite.acme.example`), so never require a single-domain target's apex to appear in `authorized_roots`. Always run `/api/v1/queue?artex=1` before checking `authorized_hosts_and_paths`, because `authorized_hosts_and_paths` includes all authorized web/API scope entries including static download paths (such as `downloads.acme.example/ext/latest.xpi`) that ARTEX must not select directly. When a model has read that policy (`huntdeck ai-extract`, or the button in Settings), the same answer carries `ai_rules` with `ai_model` and `ai_read_at`: a paraphrase to check against the quotes, never a replacement for them.

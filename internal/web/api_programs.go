@@ -213,14 +213,21 @@ func (s *server) apiProgramList(w http.ResponseWriter, r *http.Request, invites,
 		s.apiServerError(w, r, err)
 		return
 	}
+	now := s.Store.Now()
 	var rows []programRow
 	if isTrue(q.Get("trends")) {
-		if rows, err = s.programRows(r.Context(), progs, time.Now()); err != nil {
+		if rows, err = s.programRows(r.Context(), progs, now); err != nil {
 			s.apiServerError(w, r, err)
 			return
 		}
 	}
-	times, err := s.Store.ProgramTimesOf(r.Context(), programIDs(progs))
+	ids := programIDs(progs)
+	payments, err := s.Store.PaymentsFor(r.Context(), ids)
+	if err != nil {
+		s.apiServerError(w, r, err)
+		return
+	}
+	times, err := s.Store.ProgramTimesOf(r.Context(), ids)
 	if err != nil {
 		s.apiServerError(w, r, err)
 		return
@@ -228,7 +235,7 @@ func (s *server) apiProgramList(w http.ResponseWriter, r *http.Request, invites,
 	out := apiProgramListJSON{Total: total, Programs: []apiProgramItem{}}
 	outV2 := apiProgramListV2JSON{Total: total, Programs: []apiProgramItemV2{}}
 	for i, p := range progs {
-		item := apiProgramItem{refJSON(p.ProgramRef), inviteJSON(p), p.OffersBounty, p.FirstSeenAt, p.RemovedAt,
+		item := apiProgramItem{refJSON(p.ProgramRef), payoutSummary(p, payments[p.ID], now), inviteJSON(p), p.OffersBounty, p.FirstSeenAt, p.RemovedAt,
 			p.InScope, p.OutOfScope, p.Wildcards, p.Domains, p.StartedAt, p.ScopeChangedAt, statsJSON(p.Stats),
 			p.Credentials, reqsJSON(p.Requirements), p.Disclosed, p.Hunt, p.Ignored, nonNil(p.Tags), bountyJSON(p), p.Fresh, p.Apps, p.APIs,
 			p.ResumedAt, numbersJSON(p), nil, freshnessJSON(times[p.ID])}
@@ -382,10 +389,22 @@ func (s *server) apiProgramDetail(w http.ResponseWriter, r *http.Request, v2 boo
 		return
 	}
 	out.apiProgramFreshness = freshnessJSON(times[p.ID])
+	payments, err := s.Store.PaymentsFor(r.Context(), []int64{p.ID})
+	if err != nil {
+		s.apiServerError(w, r, err)
+		return
+	}
+	info := store.ProgramListItem{ProgramRef: p.ProgramRef, Currency: p.Currency}
+	if len(items) > 0 {
+		info = items[0]
+	}
+	now := s.Store.Now()
+	out.apiPayoutSummary = payoutSummary(info, payments[p.ID], now)
+	out.PayoutEvidence = payoutEvidence(info, payments[p.ID], now)
 	var meta *apiProgramMetaV2
 	if len(items) > 0 {
 		meta = ptrTo(programMetaV2(items[0], times[p.ID]))
-		rows, err := s.programRows(r.Context(), items, time.Now())
+		rows, err := s.programRows(r.Context(), items, now)
 		if err != nil {
 			s.apiServerError(w, r, err)
 			return
@@ -430,13 +449,13 @@ func (s *server) apiProgramDetail(w http.ResponseWriter, r *http.Request, v2 boo
 	if want("disclosed") {
 		out.Disclosed = disclosuresJSON(reports, sum)
 	}
-	res, err := s.Store.ProgramResolutions(r.Context(), p.ID, time.Now(), 24)
+	res, err := s.Store.ProgramResolutions(r.Context(), p.ID, now, 24)
 	if err != nil {
 		s.apiServerError(w, r, err)
 		return
 	}
 	out.Resolved = resolutionsJSON(res)
-	acc, err := s.Store.ProgramAccepted(r.Context(), p.ID, time.Now(), 24)
+	acc, err := s.Store.ProgramAccepted(r.Context(), p.ID, now, 24)
 	if err != nil {
 		s.apiServerError(w, r, err)
 		return

@@ -53,6 +53,10 @@ copy adds yours.
   review the rules before exporting, and prepare a program/target-scoped scanner
   handoff. Previewing does not start a scan; eligibility is checked again before
   task creation.
+- **Payment evidence.** The [program API](docs/api.md#payment-evidence)
+  and MCP show advertised amounts separately from reported totals and
+  estimates. Each severity lists paid reports and how many amounts were
+  visible for its average and maximum.
 - **Public program stats.** Bounties paid, reports received and resolved in
   the last 90 days, average bounty, response times, disclosed reports,
   charted over time, and a feed of every bounty HackerOne and Bugcrowd show

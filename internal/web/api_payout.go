@@ -1,0 +1,137 @@
+package web
+
+import (
+	"time"
+
+	"github.com/mdpsec/huntdeck/internal/huntscore"
+	"github.com/mdpsec/huntdeck/internal/store"
+)
+
+// apiPayoutSummary describes the strength of past payment evidence. It is
+// independent of bounty eligibility, ranking and any future payment.
+type apiPayoutSummary struct {
+	PayoutConfidence string     `json:"payout_confidence" doc:"Strength of past payment evidence (high, medium or none)."`
+	PaidSource       *string    `json:"paid_source" doc:"The strongest available evidence is actual, estimated, table or null. Each amount has its own source."`
+	LastPaidAt       *time.Time `json:"last_paid_at" doc:"Latest explicitly dated public award seen, never a resolution, acceptance or disclosure date."`
+}
+
+type apiPayoutEvidence struct {
+	Advertised          *apiBounty           `json:"advertised"`
+	StatsCapturedAt     *time.Time           `json:"stats_captured_at"`
+	StatsStatus         string               `json:"stats_status"`
+	Paid90d             apiPayoutAmount      `json:"paid_90d"`
+	PaidTotal           apiPayoutAmount      `json:"paid_total"`
+	RewardedReports     *int                 `json:"rewarded_reports"`
+	ObservedPaidReports int                  `json:"observed_paid_reports" doc:"Distinct public report records with evidence of an award. Coverage may be partial."`
+	AmountsShown        int                  `json:"amounts_shown"`
+	BySeverity          []apiSeverityPayment `json:"by_severity"`
+}
+
+type apiPayoutAmount struct {
+	Value    *float64 `json:"value"`
+	Currency string   `json:"currency"`
+	Source   *string  `json:"source"`
+	Method   string   `json:"method,omitempty" doc:"Published, calculated from saved totals, or estimated from report counts."`
+}
+
+type apiSeverityPayment struct {
+	Severity      string   `json:"severity"`
+	Currency      string   `json:"currency"`
+	PaidReports   int      `json:"paid_reports"`
+	AmountsShown  int      `json:"amounts_shown"`
+	AverageBounty *float64 `json:"average_bounty"`
+	MaxBounty     *float64 `json:"max_bounty"`
+}
+
+func payoutAmount(v *float64, currency string, estimated bool, method string) apiPayoutAmount {
+	a := apiPayoutAmount{Value: rounded(v), Currency: currency}
+	if v == nil {
+		return a
+	}
+	a.Source, a.Method = ptrTo("actual"), method
+	if estimated {
+		a.Source = ptrTo("estimated")
+	}
+	return a
+}
+
+func paidWindowMethod(p store.ProgramListItem) string {
+	switch {
+	case p.Paid90dEstimated:
+		return "accepted_times_average"
+	case p.CountedDays == nil:
+		return "published"
+	case p.Platform == "bugcrowd":
+		return "rewarded_times_average"
+	case p.Paid90dIsEstimate():
+		return "estimated_from_totals"
+	default:
+		return "counted_from_totals"
+	}
+}
+
+func statsRecency(at *time.Time, now time.Time) string {
+	switch {
+	case at == nil || at.IsZero() || at.After(now):
+		return "missing"
+	case now.Sub(*at) > huntscore.StatsMaxAge:
+		return "stale"
+	default:
+		return "current"
+	}
+}
+
+func payoutSummary(p store.ProgramListItem, paid store.ProgramPayments, now time.Time) apiPayoutSummary {
+	out := apiPayoutSummary{PayoutConfidence: "none", LastPaidAt: paid.LastPaidAt}
+	has90 := p.Paid90d != nil && *p.Paid90d > 0
+	hasTotal := p.PaidAll != nil && *p.PaidAll > 0
+	direct90 := has90 && !p.Paid90dIsEstimate()
+	switch {
+	case direct90 || (hasTotal && !p.PaidAllEstimated) || paid.AmountsShown > 0:
+		out.PaidSource = ptrTo("actual")
+	case has90 || hasTotal:
+		out.PaidSource = ptrTo("estimated")
+	case paid.PaidReports > 0 || (p.Rewarded != nil && *p.Rewarded > 0) || (p.AvgPayout != nil && *p.AvgPayout > 0):
+		// Published averages and counts can confirm past payments without
+		// revealing a single dated amount.
+		out.PaidSource = ptrTo("actual")
+	default:
+		if p.BountyFrom == store.PayFromListing || p.BountyFrom == store.PayFromTable {
+			out.PaidSource = ptrTo("table")
+		}
+		return out
+	}
+	out.PayoutConfidence = "medium"
+	if _, known := store.USDValue(1, p.StatsCurrency); direct90 && known && statsRecency(p.StatsCapturedAt, now) == "current" {
+		out.PayoutConfidence = "high"
+	}
+	return out
+}
+
+func payoutEvidence(p store.ProgramListItem, paid store.ProgramPayments, now time.Time) apiPayoutEvidence {
+	totalMethod := "published"
+	if p.PaidAllEstimated {
+		totalMethod = "rewarded_times_average"
+	}
+	out := apiPayoutEvidence{StatsCapturedAt: p.StatsCapturedAt, StatsStatus: statsRecency(p.StatsCapturedAt, now),
+		Paid90d:         payoutAmount(p.Paid90d, p.StatsCurrency, p.Paid90dIsEstimate(), paidWindowMethod(p)),
+		PaidTotal:       payoutAmount(p.PaidAll, p.StatsCurrency, p.PaidAllEstimated, totalMethod),
+		RewardedReports: p.Rewarded, ObservedPaidReports: paid.PaidReports, AmountsShown: paid.AmountsShown,
+		BySeverity: []apiSeverityPayment{}}
+	if p.BountyFrom == store.PayFromListing || p.BountyFrom == store.PayFromTable {
+		out.Advertised = &apiBounty{Min: p.BountyMin, Max: p.BountyMax, Currency: p.Currency, From: p.BountyFrom}
+	}
+	for _, key := range []string{"critical", "high", "medium", "low", "none", "unknown"} {
+		v, ok := paid.BySeverity[key]
+		if !ok {
+			continue
+		}
+		b := apiSeverityPayment{Severity: key, Currency: p.Currency, PaidReports: v.PaidReports, AmountsShown: v.AmountsShown}
+		if v.AmountsShown > 0 {
+			b.AverageBounty = ptrTo(round2(v.Sum / float64(v.AmountsShown)))
+			b.MaxBounty = rounded(&v.Max)
+		}
+		out.BySeverity = append(out.BySeverity, b)
+	}
+	return out
+}

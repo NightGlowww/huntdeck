@@ -99,6 +99,7 @@ type apiProgramListJSON struct {
 // apiProgramItem is a program as the Programs list has it.
 type apiProgramItem struct {
 	apiProgramRef
+	apiPayoutSummary
 	Invite         *apiInvite        `json:"invite,omitempty"` // private programs only
 	OffersBounty   bool              `json:"offers_bounty"`
 	FirstSeenAt    time.Time         `json:"first_seen_at"`
@@ -188,22 +189,24 @@ type apiProgramTrends struct {
 // reports.
 type apiProgramJSON struct {
 	apiProgramRef
-	Invite             *apiInvite      `json:"invite,omitempty"` // private programs only
-	OffersBounty       bool            `json:"offers_bounty"`
-	Currency           string          `json:"currency,omitempty"`
-	FastPayments       bool            `json:"fast_payments"`
-	SafeHarbor         bool            `json:"safe_harbor"`
-	StartedAt          *time.Time      `json:"started_at,omitempty"`
-	JoinedAt           *time.Time      `json:"joined_at,omitempty"`
-	FirstSeenAt        time.Time       `json:"first_seen_at"`
-	LastSeenAt         time.Time       `json:"last_seen_at"`
-	RemovedAt          *time.Time      `json:"removed_at,omitempty"`
-	ScopeSyncedAt      *time.Time      `json:"scope_synced_at,omitempty"`
-	ScopeCheckedAt     *time.Time      `json:"scope_checked_at,omitempty"`
-	ScopeUnavailableAt *time.Time      `json:"scope_unavailable_at,omitempty"`
-	Stats              *apiYourStats   `json:"your_stats,omitempty"`
-	PublicStats        *apiPublicStats `json:"program_stats,omitempty"`
-	Scope              []apiScopeEntry `json:"scope"`
+	apiPayoutSummary
+	PayoutEvidence     apiPayoutEvidence `json:"payout_evidence"`
+	Invite             *apiInvite        `json:"invite,omitempty"` // private programs only
+	OffersBounty       bool              `json:"offers_bounty"`
+	Currency           string            `json:"currency,omitempty"`
+	FastPayments       bool              `json:"fast_payments"`
+	SafeHarbor         bool              `json:"safe_harbor"`
+	StartedAt          *time.Time        `json:"started_at,omitempty"`
+	JoinedAt           *time.Time        `json:"joined_at,omitempty"`
+	FirstSeenAt        time.Time         `json:"first_seen_at"`
+	LastSeenAt         time.Time         `json:"last_seen_at"`
+	RemovedAt          *time.Time        `json:"removed_at,omitempty"`
+	ScopeSyncedAt      *time.Time        `json:"scope_synced_at,omitempty"`
+	ScopeCheckedAt     *time.Time        `json:"scope_checked_at,omitempty"`
+	ScopeUnavailableAt *time.Time        `json:"scope_unavailable_at,omitempty"`
+	Stats              *apiYourStats     `json:"your_stats,omitempty"`
+	PublicStats        *apiPublicStats   `json:"program_stats,omitempty"`
+	Scope              []apiScopeEntry   `json:"scope"`
 	// ScopeTotal is every entry the program has, however many this answer
 	// carries: with ?scope_limit and ?scope_offset they page it.
 	ScopeTotal int                `json:"scope_total,omitempty"`

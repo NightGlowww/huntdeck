@@ -45,11 +45,11 @@
     },
     "listPrograms": {
       "summary": "列出项目",
-      "description": "按项目页的筛选与排序返回项目，含狩猎评分、赏金区间、范围计数与门槛；未指定 sort 时按名称排序。每个项目带数字（近 90 天已付与收到、累计支付、平均赏金、近 90 天已解决、响应时间），以及平台公开的统计。"
+      "description": "按项目页的筛选与排序返回项目，含狩猎评分、赏金区间、范围计数与门槛；未指定 sort 时按名称排序。每个项目带数字（近 90 天已付与收到、累计支付、平均赏金、近 90 天已解决、响应时间），以及平台公开的统计。 含历史付款证据等级、来源与最近确认的授奖时间。"
     },
     "listProgramsV2": {
       "summary": "列出项目（每个数字带新鲜度）",
-      "description": "同「列出项目」，但每个可估算或被轮询刷新的数字是对象：value、estimated、source、updated_at。"
+      "description": "同「列出项目」，但每个可估算或被轮询刷新的数字是对象：value、estimated、source、updated_at。 含历史付款证据等级、来源与最近确认的授奖时间。"
     },
     "listInvites": {
       "summary": "列出邀请",
@@ -69,11 +69,11 @@
     },
     "getProgram": {
       "summary": "获取单个项目",
-      "description": "单个项目的完整信息，与项目页一致：赏金区间与狩猎评分、范围条目及其目标、公开统计（响应 / 分诊 / 发放 / 解决时间、按危害的数量、赏金表）、门槛、测试凭据与测试流量规则、确定性可测性预检字段 testability（含 artex_ready、用于精确 host/path 授权预检的 authorized_hosts_and_paths、仅用于非共享通配符后缀核对的 authorized_roots、verified_payout_90d、staging_only_scope、zero_valid_history、captcha_or_bot_block），以及平台对项目运营的说明。"
+      "description": "单个项目的完整信息，与项目页一致：赏金区间与狩猎评分、范围条目及其目标、公开统计（响应 / 分诊 / 发放 / 解决时间、按危害的数量、赏金表）、门槛、测试凭据与测试流量规则、确定性可测性预检字段 testability（含 artex_ready、用于精确 host/path 授权预检的 authorized_hosts_and_paths、仅用于非共享通配符后缀核对的 authorized_roots、verified_payout_90d、staging_only_scope、zero_valid_history、captcha_or_bot_block），以及平台对项目运营的说明。 含历史付款证据等级、来源与最近确认的授奖时间。 payout_evidence 分开列出公示范围、实付统计、估算值及各严重度的可见金额样本。"
     },
     "getProgramV2": {
       "summary": "获取单个项目（每个数字带新鲜度）",
-      "description": "同「获取单个项目」，同样包含确定性可测性预检字段 testability（artex_ready、用于精确 host/path 授权预检的 authorized_hosts_and_paths、仅用于非共享通配符后缀核对的 authorized_roots、verified_payout_90d、staging_only_scope、zero_valid_history、captcha_or_bot_block）；数字为对象：value、estimated、source、updated_at；另含 updated_at 与 last_synced_at。"
+      "description": "同「获取单个项目」，同样包含确定性可测性预检字段 testability（artex_ready、用于精确 host/path 授权预检的 authorized_hosts_and_paths、仅用于非共享通配符后缀核对的 authorized_roots、verified_payout_90d、staging_only_scope、zero_valid_history、captcha_or_bot_block）；数字为对象：value、estimated、source、updated_at；另含 updated_at 与 last_synced_at。 含历史付款证据等级、来源与最近确认的授奖时间。 payout_evidence 分开列出公示范围、实付统计、估算值及各严重度的可见金额样本。"
     },
     "burpScope": {
       "summary": "Burp Suite 范围",

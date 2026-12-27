@@ -124,7 +124,8 @@ type ProgramListItem struct {
 	// leaderboards (see platform.ProgramStats).
 	Points90d, PointsAll, Hunters90d *int
 	StatsCurrency                    string
-	Credentials                      bool // hands out test credentials for some scope
+	StatsCapturedAt                  *time.Time // time of the public snapshot, distinct from listing freshness
+	Credentials                      bool       // hands out test credentials for some scope
 	Requirements                     ProgramRequirements
 	Disclosed                        int        // publicly disclosed reports
 	ResumedAt                        *time.Time // last went from paused or closed to open, if known
@@ -532,7 +533,7 @@ const selectProgramList = `
 			COALESCE(ps.bounties_paid_90d, ` + paidAcceptedExpr + ` * ps.avg_bounty_high) AS paid90_any,
 			ps.avg_bounty_low, (COALESCE(ps.avg_bounty_low, ps.avg_bounty_high) + ps.avg_bounty_high) / 2 AS avg_bounty,
 			ps.counted_days, ps.total_reports, COALESCE(ps.hunters, ps.hackers_thanked),
-			p.invite_pending, p.invited_at, p.joined_at, ps.points_90d, ps.points_all, ps.hunters_90d, ` + listedPrivate + `
+			p.invite_pending, p.invited_at, p.joined_at, ps.points_90d, ps.points_all, ps.hunters_90d, ps.captured_at, ` + listedPrivate + `
 		FROM programs p
 		LEFT JOIN st ON st.program_id = p.id AND st.rn = 1
 		LEFT JOIN program_public_stats ps ON ps.program_id = p.id AND ps.captured_at = p.stats_at`
@@ -551,7 +552,7 @@ func scanProgramList(rows *sql.Rows, total int) ([]ProgramListItem, int, error) 
 		var bmin, bmax, top, frh, val, topSort, quiet, response, avgPayout, paidAllSort sql.NullFloat64
 		var rewarded, paidAccepted, counted, totalReports, hunters, acceptedAll sql.NullInt64
 		var paid90Sort, avgLow, avgSort sql.NullFloat64
-		var invited, joined, listed sql.NullString
+		var invited, joined, listed, statsCaptured sql.NullString
 		var points90, pointsAll, hunters90 sql.NullInt64
 		dest := []any{&it.ID, &it.Platform, &it.Handle, &it.Name, &it.URL, &it.Private, &it.State, &it.OffersBounty,
 			&started, &firstSeen, &removed, &changed, &it.InScope, &it.OutOfScope, &it.Wildcards, &it.Domains,
@@ -559,7 +560,7 @@ func scanProgramList(rows *sql.Rows, total int) ([]ProgramListItem, int, error) 
 		dest = append(dest, it.Requirements.scanTargets()...)
 		dest = append(dest, &it.Currency, &rewards, &bmin, &bmax, &top, &r7, &rm, &acc, &frh, &val,
 			&it.Fresh, &res90, &it.Resolved90dEstimated, &acceptedAll, &it.Apps, &it.APIs, &topSort, &quiet, &response, &rewarded, &avgPayout, &paidAllSort, &paidAccepted, &paid90Sort, &avgLow, &avgSort, &counted, &totalReports, &hunters,
-			&it.InvitePending, &invited, &joined, &points90, &pointsAll, &hunters90, &listed)
+			&it.InvitePending, &invited, &joined, &points90, &pointsAll, &hunters90, &statsCaptured, &listed)
 		if err := rows.Scan(dest...); err != nil {
 			return nil, 0, err
 		}
@@ -588,6 +589,7 @@ func scanProgramList(rows *sql.Rows, total int) ([]ProgramListItem, int, error) 
 		}
 		it.Tags = splitTags(tags)
 		it.StartedAt = parseTSPtr(started)
+		it.StatsCapturedAt = parseTSPtr(statsCaptured)
 		it.FirstSeenAt = parseTS(firstSeen)
 		it.RemovedAt = parseTSPtr(removed)
 		it.ScopeChangedAt = parseTSPtr(changed)

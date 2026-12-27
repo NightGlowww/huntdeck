@@ -86,7 +86,7 @@ var tools = []tool{
 	},
 	{
 		Name:        "huntdeck_programs",
-		Description: "Search programs: HuntScore, bounty range, 90-day numbers. Filter by a word, platform, state or bounties.",
+		Description: "Search programs by word, platform, state or bounty. Includes payout_confidence, paid_source, last_paid_at, advertised ranges and 90-day numbers.",
 		Schema: object(map[string]any{
 			"q":        prop("string", "Words to match in the name or handle"),
 			"platform": prop("string", "hackerone, bugcrowd, intigriti, yeswehack, vulbox, issuehunt, gobugfree, inspectiv, cyberbay, independent or custom"),
@@ -124,7 +124,7 @@ var tools = []tool{
 	},
 	{
 		Name:        "huntdeck_program",
-		Description: "One program in full: what it pays, its numbers, its policy, deterministic testability preflight fields (artex_ready, authorized_hosts_and_paths for exact host/path ARTEX scope preflight after filtering candidates with huntdeck_queue(artex=true), authorized_roots for wildcard suffixes only — never use authorized_roots to reject single-domain targets, plus verified_payout_90d, staging_only_scope, zero_valid_history, captcha_or_bot_block), and its assets in scope.",
+		Description: "One program with payout_evidence distinguishing advertised ranges, estimates and observed payments by severity. Includes its numbers, policy, deterministic testability preflight fields (artex_ready, authorized_hosts_and_paths for exact host/path ARTEX scope preflight after filtering candidates with huntdeck_queue(artex=true), authorized_roots for wildcard suffixes only — never use authorized_roots to reject single-domain targets, plus verified_payout_90d, staging_only_scope, zero_valid_history, captcha_or_bot_block), and its assets in scope.",
 		Schema: object(map[string]any{
 			"platform":     prop("string", "hackerone, bugcrowd, intigriti, yeswehack, vulbox, issuehunt, gobugfree, inspectiv, cyberbay, independent or custom"),
 			"handle":       prop("string", "the program's handle on its platform"),

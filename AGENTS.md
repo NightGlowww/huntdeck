@@ -252,6 +252,10 @@ itself was green for a day of changes.
   compatible model/preset snapshots and complete outcome windows; a count of
   snapshots is never a validation verdict. `docs/design/strengthening.md` records
   the current upgrade and `docs/web-ui.md` describes the evidence UI.
+- Program payment evidence separates advertised ranges from reported totals
+  and estimates. Count distinct paid reports, average only visible amounts
+  and date only explicit awards. Keep `TestProgramPayoutEvidence` and
+  `TestPaymentsFor` aligned with the public payment feed.
 - Missing, stale and true-zero inputs are different. Monetary comparisons must
   carry their currency; unknown units must never be treated as face-value USD.
 - Every queue entry point uses `QueueInput.ScoringInputs`; do not assemble a
