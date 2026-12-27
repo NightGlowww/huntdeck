@@ -237,7 +237,7 @@
       <div class="tb-right">
         <span class="poll-run" data-poll-watch hidden title="{{T "A poll is running: the numbers below move when it finishes"}}"><span class="dot" aria-hidden="true"></span><span class="poll-run-label">{{T "Polling"}}</span></span>
         <a class="poll-run" data-reload-hint hidden href="{{.Path}}" data-no-pjax><span class="dot" aria-hidden="true"></span><span class="poll-run-label">{{T "New data: reload"}}</span></a>
-        {{- if not .Updated.IsZero}}<a class="updated" href="/settings#history" title="{{if readOnly}}{{TF "HuntDeck Public's data was last refreshed from the platforms %s" (datetime .Updated)}}{{else}}{{TF "The latest poll finished %s" (datetime .Updated)}}{{end}}"><svg class="i" aria-hidden="true"><use href="#i-activity"/></svg><span>{{T "Updated"}} </span><span data-ago data-at="{{iso .Updated}}">{{ago .Updated}}</span></a>{{end}}
+        {{- if not .Updated.IsZero}}<a class="updated" href="/settings#history" title="{{if readOnly}}{{TF "HuntDeck Public's data was last refreshed from the platforms %s" (datetime .Updated)}}{{else}}{{TF "The latest poll finished %s" (datetime .Updated)}}{{end}}">{{T "Updated"}} <span data-ago data-at="{{iso .Updated}}">{{ago .Updated}}</span></a>{{end}}
         {{if not .Section}}{{block "topbar-actions" .}}{{end}}{{end}}
         <button type="button" class="keys-trigger" data-keys-open hidden title="{{T "Keyboard shortcuts"}} (?)" aria-label="{{T "Keyboard shortcuts"}}" aria-haspopup="dialog"><svg class="i" aria-hidden="true"><use href="#i-keyboard"/></svg></button>
         {{template "theme-menu"}}

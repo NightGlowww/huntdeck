@@ -155,7 +155,7 @@
   </section>
 
   <section class="panel bx" data-box="invites" data-place="9 3" data-place-wide="10 2" data-title="{{T "Private invites"}}">
-    <div class="panel-head"><h2><svg class="i" aria-hidden="true"><use href="#i-mail"/></svg>{{T "Invites"}}</h2>{{with .Invites}}{{if .Any}}<span class="sub">{{num .PendingTotal}} {{T "waiting"}} · {{num .JoinedTotal}} {{T "joined in 30 days"}}</span>{{end}}{{end}}</div>
+    <div class="panel-head"><div class="board-section-name"><svg class="i" aria-hidden="true"><use href="#i-mail"/></svg><h2>{{T "Invites"}}</h2></div>{{with .Invites}}{{if .Any}}<span class="sub">{{num .PendingTotal}} {{T "waiting"}} · {{num .JoinedTotal}} {{T "joined in 30 days"}}</span>{{end}}{{end}}</div>
     {{with .Invites}}{{if .Any}}
     {{if .Pending}}<div class="inv-group">{{T "Waiting for you"}} · {{num .PendingTotal}}</div>
     <ul class="picks">
@@ -180,7 +180,7 @@
   </section>
 
   <section class="panel bx" data-box="picks" data-place="9 3" data-place-wide="10 2" data-title="{{T "Top picks"}}">
-    <div class="panel-head"><h2><svg class="i" aria-hidden="true"><use href="#i-star"/></svg>{{T "Top picks"}}</h2></div>
+    <div class="panel-head"><div class="board-section-name"><svg class="i" aria-hidden="true"><use href="#i-star"/></svg><h2>{{T "Top picks"}}</h2></div></div>
     {{if .TopHunts}}
     <ul class="picks">
       {{range $i, $p := .TopHunts}}{{with $p}}

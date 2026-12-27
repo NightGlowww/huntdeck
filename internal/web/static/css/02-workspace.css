@@ -24,7 +24,6 @@
 .topbar .theme-toggle { padding: 0; width: 34px; justify-content: center; color: var(--muted); }
 .topbar .updated { display: inline-flex; align-items: center; gap: 5px; padding: 4px 12px 4px 0; margin-right: 4px; border-right: 1px solid var(--border-2); }
 .topbar a.updated:hover { color: var(--text); }
-.topbar .updated .i { width: 14px; height: 14px; margin-right: 3px; }
 @container topbar (max-width: 858px) {
   .topbar .updated { display: none; }
 }

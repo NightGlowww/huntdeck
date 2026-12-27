@@ -122,6 +122,15 @@ func (pd pageData) returnPath(r *http.Request) string {
 		q := r.URL.Query()
 		q.Del("msg")
 		q.Del("err")
+		// A disabled optional tab falls back to Overview. Never put
+		// the unavailable URL back in the reload link or language form.
+		if program, ok := pd.Data.(programData); ok {
+			if program.Tab == "overview" {
+				q.Del("tab")
+			} else {
+				q.Set("tab", program.Tab)
+			}
+		}
 		u.RawQuery = q.Encode()
 	}
 	return u.String()
