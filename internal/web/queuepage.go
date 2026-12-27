@@ -75,6 +75,7 @@ type queueRowView struct {
 	Name                          string
 	ProgramURL, ScopeURL, ScanURL string
 	ManualOnly, CanHandoff        bool
+	ManualTagged                  bool // the warning is already visible in the reasons column
 	Kind                          string
 	Value                         string
 	Score                         float64
@@ -223,8 +224,12 @@ func (s *server) queueViews(r *http.Request, rows []store.HuntQueueRow) []queueR
 		manualOnly := slices.ContainsFunc(row.Reasons, func(reason huntqueue.Reason) bool {
 			return reason.Key == "automation banned: hand testing only" || reason.Key == "AI agents prohibited by program policy"
 		})
+		manualTagged := false
 		kept := make([]huntqueue.Reason, 0, len(row.Reasons))
 		for _, reason := range row.Reasons {
+			if reason.Key == "automation banned: hand testing only" {
+				manualTagged = true
+			}
 			if reason.Key != "nothing to arrange: start now" {
 				kept = append(kept, reason)
 			}
@@ -236,7 +241,8 @@ func (s *server) queueViews(r *http.Request, rows []store.HuntQueueRow) []queueR
 			ScopeURL:   decisionURL("/programs/"+url.PathEscape(row.Platform)+"/"+url.PathEscape(row.Handle), url.Values{"tab": {"scope"}, "target": {row.Value}, "target_kind": {row.Kind}}, r.URL.RequestURI()) + "#scope",
 			ScanURL:    decisionURL("/scan", url.Values{"program": {row.Platform + "/" + row.Handle}, "target": {row.Value}}, r.URL.RequestURI()),
 			Score:      row.Score, Reasons: huntqueue.Render(kept, t), Tags: queueTags(row.Reasons, t), Factors: row.Factors, LossName: loss.Name, LossPct: loss.Pct,
-			ManualOnly: manualOnly, CanHandoff: !manualOnly && slices.Contains([]string{"wildcard", "domain", "url", "ip", "cidr"}, row.Kind),
+			ManualTagged: manualTagged,
+			ManualOnly:   manualOnly, CanHandoff: !manualOnly && slices.Contains([]string{"wildcard", "domain", "url", "ip", "cidr"}, row.Kind),
 		})
 	}
 	return out

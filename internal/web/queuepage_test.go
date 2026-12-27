@@ -321,7 +321,7 @@ func TestQueueTagsV5Pills(t *testing.T) {
 		enText, zhText   string
 		enTitle, zhTitle string
 	}{
-		{"AI agents prohibited by program policy", "tag-warn", "AI banned", "禁智能体", "AI agents prohibited by program policy", "项目规则禁止使用 AI 智能体"},
+		{"AI agents prohibited by program policy", "tag-warn", "AI banned", "禁止使用 AI 智能体", "AI agents prohibited by program policy", "项目规则禁止使用 AI 智能体"},
 		{"bounties temporarily paused or capped at token amounts", "tag-warn", "Paused cap", "暂停/低封顶", "bounties temporarily paused or capped at token amounts", "赏金临时暂停或仅为象征性金额"},
 		{"phone number, SMS OTP or messenger login required", "tag-warn", "Phone / OTP", "需手机/验证", "phone number, SMS OTP or messenger login required", "需要手机号、短信验证码或即时通讯登录"},
 		{"coupon or manual credential request required", "tag-warn", "Coupon / req", "需领券/申请", "coupon or manual credential request required", "需要申请优惠券或人工获取测试凭据"},

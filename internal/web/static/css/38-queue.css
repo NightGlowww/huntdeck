@@ -17,7 +17,6 @@
 .ranking-evidence {
   margin: 0 0 16px; font-size: calc(12.5px * var(--fs, 1)); line-height: 1.5; color: var(--muted);
 }
-.ranking-evidence > summary { gap: 7px 12px; min-height: 34px; }
 .ranking-evidence > summary strong { font-weight: 580; color: var(--text-2); }
 .ranking-evidence > summary:hover strong { color: var(--accent); }
 .ranking-evidence > summary .chev { color: var(--muted); margin-right: -6px; }
