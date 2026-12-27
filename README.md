@@ -95,6 +95,11 @@ copy adds yours.
 reports and mail. They're your own data, so HuntDeck Public doesn't show
 them.</sub>
 
+HackerOne reports display their platform state, including retests. In
+**System › Notifications**, opt in to **New comment** for comment counts
+and timestamps without the comment text. **Skip automated comments**
+can filter out HackerOne bot comments.
+
 ## Quick start
 
 You need Docker with Compose.
@@ -118,7 +123,9 @@ including on Apple Silicon and ARM servers. No `.env` file is required.
    imports everything within a few minutes and keeps it fresh from then on.
    Settings › Account connections updates connection badges as syncs finish. After a
    restart, **Last sync OK** shows the previous result until the platform
-   checks the connection again. Settings › Polling schedule lists each credential.
+   checks the connection again. In **Settings › Polling schedule**, open a
+   platform with **Edit** to see each credential or change its intervals.
+   **Sync now** opens the menu for a single quick or full sync.
    [Account status](docs/api.md#account-and-sync-health) and the
    `huntdeck_accounts` MCP tool show each platform's sign-in checks, report
    coverage and saved researcher metrics without a fresh login.

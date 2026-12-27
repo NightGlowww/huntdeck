@@ -44,8 +44,16 @@ try {
   await viewport(1280);await navigate('/settings');
   const quick=await ev("document.querySelector('#sched')?.elements.namedItem('quick_fake')?.value");
   check('fixture exposes a scheduled platform',!!quick);
+  check('overview keeps intervals readable without exposing every form',await ev("!document.querySelector('#quick-fake').offsetHeight && !!document.querySelector('.sched-row [data-cadence=quick]')?.innerText.trim()"));
+  await click('[data-run-menu] summary');
+  check('sync picker opens without submitting a job',await ev("!!document.querySelector('[data-run-menu][open]') && document.querySelectorAll('[data-run-menu][open] button[name=mode]').length===2 && location.pathname==='/settings'"));
+  await click('[data-schedule-details]');
+  check('the editor opens in place and closes the one-off action picker',await ev("!!document.querySelector('#quick-fake').offsetHeight && !document.querySelector('[data-run-menu][open]')"));
   await fill('quick_fake',quick==='31m'?'32m':'31m');
   check('one change uses a localized singular count',await ev(`document.querySelector('[data-schedule-changes]').textContent==='1 unsaved change'&&!document.querySelector('[data-save-schedule]').disabled`));
+  await click('[data-schedule-details]');
+  check('collapsing a draft keeps the changed schedule visible',await ev("document.querySelector('[data-cadence=quick]').textContent.includes(document.querySelector('#quick-fake').value.slice(0,-1)) && document.querySelector('#sched').hasAttribute('data-unsaved')"));
+  await click('[data-schedule-details]');
   await fill('full_fake','8h');await fill('quick_fake','1m');
   check('invalid intervals stop submission without losing other edits',await ev(`!document.querySelector('#sched').checkValidity()&&document.querySelector('[name=quick_fake]').getAttribute('aria-invalid')==='true'&&document.querySelector('[name=full_fake]').value==='8h'`));
   await fill('quick_fake','1h30m');

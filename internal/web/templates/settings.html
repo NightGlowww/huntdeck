@@ -23,85 +23,30 @@
 </nav>
 
 {{if eq .Tab "polling"}}
-<div class="stack">
+<div class="stack plan-stack">
 <section class="panel" id="platforms">
-  <div class="panel-head schedule-bar">
-    <h2>{{T "Platforms"}}<span class="count">{{len .Platforms}}</span></h2>
-    {{if .Runs}}<a class="schedule-history link" href="#history"><svg class="i" aria-hidden="true"><use href="#i-activity"/></svg>{{T "Poll history"}}</a>{{end}}
-    {{if .Platforms}}<div class="schedule-actions">
-      <span role="status" aria-live="polite" data-schedule-changes data-message="{{T "%s unsaved changes"}}" data-single="{{T "1 unsaved change"}}" hidden></span>
-      <button type="reset" form="sched" class="secondary small" data-schedule-undo hidden>{{T "Discard edits"}}</button>
-      <button type="submit" form="sched" class="small" data-save-schedule>{{T "Save schedule"}}</button>
-    </div>{{end}}
-  </div>
   {{if .Platforms}}
   <form method="post" action="/settings/platform" id="sched" data-busy="{{T "Saving…"}}">{{range .Platforms}}<input type="hidden" name="platform" value="{{.Name}}">{{with .Web}}<input type="hidden" name="web" value="{{.Name}}">{{end}}{{with .Reports}}<input type="hidden" name="reports" value="{{.Name}}">{{end}}{{with .Terms}}<input type="hidden" name="terms" value="{{.Name}}">{{end}}{{end}}</form>
-  <div class="sched-head" aria-hidden="true"><span>{{T "Platform"}}</span><span>{{T "Sign-in"}}</span><span class="schedule-labels"><span>{{T "Quick interval"}}</span><span>{{T "Full interval"}}</span></span><span>{{T "Run now"}}</span><span>{{T "Options"}}</span></div>
+  <div class="sched-head">
+    <h2>{{TF "Platforms (%d)" (len .Platforms)}}</h2>
+    <span>{{T "Connection status"}}</span>
+    <span>{{T "Quick sync"}}</span>
+    <span>{{T "Full sync"}}</span>
+    <span>{{T "Last sync"}}</span>
+    {{if .Runs}}<a class="schedule-history" href="#history"><svg class="i" aria-hidden="true"><use href="#i-activity"/></svg>{{T "Poll history"}}</a>{{end}}
+  </div>
   <div class="sched-list">
-    {{range $p := .Platforms}}
-    <article class="sched-row{{if not $p.Enabled}} off{{end}}">
-      <div class="sched-main">
-        <div class="sched-pf">
-          <label class="toggle" title="{{TF "Enable %s" $p.Name}}"><input type="checkbox" name="enabled_{{$p.Name}}" value="1" form="sched" aria-label="{{TF "Enable %s" $p.Name}}"{{if $p.Enabled}} checked{{end}}></label>
-          <div class="sched-pf-meta">
-            <div class="sched-pf-top">{{template "pf" $p.Name}} <span class="chip disabled" data-schedule-off{{if $p.Enabled}} hidden{{end}}>{{T "disabled"}}</span>{{if $p.Overridden}}<form method="post" action="/settings/platform/reset" class="inline" data-busy="{{T "Saving…"}}"><input type="hidden" name="platform" value="{{$p.Name}}"><button type="submit" class="ghost small" title="{{TF "Use the recommended intervals (quick %s, full %s) and enable the platform" (interval $p.Default.Quick) (interval $p.Default.Full)}}">{{T "Reset"}}</button></form>{{end}}</div>
-            {{if $p.CapsCap}}<span class="muted small caps-line">{{TF "%d of %d submissions left this week" $p.CapsRemaining $p.CapsCap}}</span>{{end}}
-          </div>
-        </div>
-        <div class="sched-signin c-wide" id="signin-{{$p.Name}}">{{if $p.SignIn}}<div class="signins">{{range $p.SignIn}}{{template "signin" .}}{{end}}</div>{{else}}<span class="zero">—</span>{{end}}</div>
-        <div class="sched-intervals">
-          <div class="sched-ival">
-            <label class="sched-ival-label" for="quick-{{$p.Name}}">{{T "Quick interval"}}</label>
-            <div class="ival-box"><input type="text" id="quick-{{$p.Name}}" class="interval" data-kind="quick" name="quick_{{$p.Name}}" value="{{interval $p.Quick}}" form="sched" aria-label="{{TF "%s quick poll interval" $p.Name}}" spellcheck="false" autocomplete="off" maxlength="12"
-              aria-describedby="quick-hint-{{$p.Name}}"><span class="ival-hint" id="quick-hint-{{$p.Name}}" aria-live="polite"{{if $p.Overridden}} data-default-note="{{TF "; default %s" (interval $p.Default.Quick)}}"{{end}}></span></div>
-            {{range $.Data.LatestRuns}}{{if and (eq .Platform $p.Name) (eq .Mode "quick")}}<span class="sched-ival-meta" title="{{datetime .StartedAt}} · {{TF "took %s" (runTook .)}}"><span class="sched-dot {{.DisplayStatus}}" aria-hidden="true"></span>{{ago .StartedAt}}</span>{{end}}{{end}}
-            {{with $p.NextQuick}}<span class="sched-ival-meta muted next-due">{{if eq . "now"}}{{T "next about now"}}{{else}}{{TF "next about %s" .}}{{end}}</span>{{end}}
-          </div>
-          <div class="sched-ival">
-            <label class="sched-ival-label" for="full-{{$p.Name}}">{{T "Full interval"}}</label>
-            <div class="ival-box"><input type="text" id="full-{{$p.Name}}" class="interval" data-kind="full" name="full_{{$p.Name}}" value="{{interval $p.Full}}" form="sched" aria-label="{{TF "%s full poll interval" $p.Name}}" spellcheck="false" autocomplete="off" maxlength="12"
-              aria-describedby="full-hint-{{$p.Name}}"><span class="ival-hint" id="full-hint-{{$p.Name}}" aria-live="polite"{{if $p.Overridden}} data-default-note="{{TF "; default %s" (interval $p.Default.Full)}}"{{end}}></span></div>
-            {{range $.Data.LatestRuns}}{{if and (eq .Platform $p.Name) (eq .Mode "full")}}<span class="sched-ival-meta" title="{{datetime .StartedAt}} · {{TF "took %s" (runTook .)}}"><span class="sched-dot {{.DisplayStatus}}" aria-hidden="true"></span>{{ago .StartedAt}}</span>{{end}}{{end}}
-            {{with $p.NextFull}}<span class="sched-ival-meta muted next-due">{{if eq . "now"}}{{T "next about now"}}{{else}}{{TF "next about %s" .}}{{end}}</span>{{end}}
-          </div>
-        </div>
-        <div class="sched-acts">
-          {{if $p.Enabled}}<form method="post" action="/settings/poll" class="inline sched-poll-group" data-busy="{{T "Polling…"}}"><input type="hidden" name="platform" value="{{$p.Name}}"><button name="mode" value="quick" type="submit" class="secondary small" aria-label="{{TF "Quick poll %s" (platformLabel $p.Name)}}" title="{{T "Quick poll now"}}"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg><span class="bl">{{T "Quick sync"}}</span></button><button name="mode" value="full" type="submit" class="secondary small" aria-label="{{TF "Full poll %s" (platformLabel $p.Name)}}">{{T "Full sync"}}</button></form>{{else}}<span class="zero" title="{{T "Not configured"}}">—</span>{{end}}
-        </div>
-        <button type="button" hidden class="schedule-details" data-schedule-details aria-expanded="true" aria-controls="signin-{{$p.Name}}{{if or $p.Reports $p.Web $p.Terms}} options-{{$p.Name}}{{end}}" aria-label="{{TF "Login and sync options for %s" (platformLabel $p.Name)}}">
-          <svg class="i" aria-hidden="true"><use href="#i-chev-down"/></svg>
-        </button>
-      </div>
-      {{if or $p.Reports $p.Web $p.Terms}}
-      <div class="sched-extras" id="options-{{$p.Name}}">
-        {{with $y := $p.Reports}}
-        <div class="sched-extra{{if not (and $y.Enabled $y.Configured $p.Enabled)}} off{{end}}">
-          <label class="toggle toggle-sm"><input type="checkbox" name="reports_enabled_{{$y.Name}}" value="1" form="sched" aria-label="{{TF "Read your %s reports" $y.Name}}"{{if $y.Enabled}} checked{{end}}><span class="sched-extra-name">{{T "Sync my reports"}}</span></label>
-          {{if $y.Count}}<a class="sched-pill-link" href="/reports?platform={{$y.Name}}">{{num $y.Count}} {{plural $y.Count "report" "reports"}}</a>{{end}}
-          {{if not $y.Configured}}<span class="muted small">{{T "Needs website login"}}</span>{{else if $y.SyncedAt}}<span class="muted small" title="{{datetime $y.SyncedAt}}">{{T "Last read"}} {{ago $y.SyncedAt}}</span>{{else}}<span class="muted small">{{T "Synced with polls"}}</span>{{end}}
-        </div>
-        {{end}}
-        {{with $t := $p.Terms}}
-        <div class="sched-extra{{if not (and $t.Enabled $p.Enabled)}} off{{end}}">
-          <label class="toggle toggle-sm"><input type="checkbox" name="terms_enabled_{{$t.Name}}" value="1" form="sched" aria-label="{{TF "Automatically accept %s rules of engagement" $t.Name}}"{{if $t.Enabled}} checked{{end}}><span class="sched-extra-name">{{T "Auto-accept rules"}}</span></label>
-          <span class="muted small terms-consequence">{{T "When enabled, HuntDeck accepts new program rules on your behalf."}}</span>
-          {{if $t.Pending}}<span class="muted small">{{TF "%d pending" $t.Pending}}</span>{{else}}<span class="muted small">{{T "All accepted"}}</span>{{end}}
-        </div>
-        {{end}}
-        {{with $w := $p.Web}}
-        <div class="sched-extra sched-extra-web{{if not (and $w.Enabled $w.Running)}} off{{end}}" id="websync-{{$w.Name}}">
-          <label class="toggle toggle-sm"><input type="checkbox" name="web_enabled_{{$w.Name}}" value="1" form="sched" aria-label="{{TF "Enable the %s browser sync" $w.Name}}"{{if $w.Enabled}} checked{{end}}><span class="sched-extra-name">{{T "Browser sync"}}</span></label>
-          <span class="muted small" title="{{TF "Reads for each program: %s" $w.PullsText}}">{{T "uses the website login, every"}}</span>
-          <div class="ival-box"><input type="text" class="interval interval-sm" data-kind="web" aria-describedby="web-hint-{{$w.Name}}" name="web_interval_{{$w.Name}}" value="{{interval $w.Interval}}" form="sched" aria-label="{{TF "%s browser sync interval" $w.Name}}" spellcheck="false" autocomplete="off" maxlength="12"><span class="ival-hint" id="web-hint-{{$w.Name}}" aria-live="polite"></span></div>
-          {{with $w.Last}}<span class="sched-extra-run">{{template "lastrun" .}}</span>{{else}}<span class="zero">{{T "never"}}</span>{{end}}
-          {{if $w.Overridden}}<form method="post" action="/settings/websync/reset" class="inline" data-busy="{{T "Saving…"}}"><input type="hidden" name="platform" value="{{$w.Name}}"><button type="submit" class="ghost small" title="{{T "Back to on, once a day"}}">{{T "Reset"}}</button></form>{{end}}
-          {{if $w.Running}}<form method="post" action="/settings/poll" class="inline sched-extra-act" data-busy="{{T "Polling…"}}"><input type="hidden" name="platform" value="{{$w.Name}}"><button name="mode" value="web" type="submit" class="secondary small"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg>{{T "Run"}}</button></form>{{end}}
-        </div>
-        {{end}}
-      </div>
-      {{end}}
-    </article>
-    {{end}}
+    {{range .Platforms}}{{template "schedule-row" .}}{{end}}
+  </div>
+  <div class="schedule-bar" data-save-bar>
+    <div class="schedule-feedback">
+      <span role="status" aria-live="polite" data-schedule-changes data-message="{{T "%s unsaved changes"}}" data-single="{{T "1 unsaved change"}}" hidden></span>
+      <span class="small" data-terms-feedback hidden></span>
+    </div>
+    <div class="schedule-actions">
+      <button type="reset" form="sched" class="secondary small" data-schedule-undo hidden>{{T "Discard edits"}}</button>
+      <button type="submit" form="sched" class="small" data-save-schedule>{{T "Save schedule"}}</button>
+    </div>
   </div>
   {{else}}
   <div class="empty-state">
@@ -117,8 +62,9 @@
 </section>
 
 {{if .Runs}}
-<section class="panel" id="history"{{if .Live}} data-live-refresh="10"{{end}}>
-  <div class="panel-head"><h2>{{T "Poll history"}}</h2></div>
+<details class="panel plan-history"{{if .Live}} open{{end}}>
+  <summary class="panel-head"><h2>{{T "Poll history"}}</h2><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></summary>
+  <section id="history"{{if .Live}} data-live-refresh="10"{{end}}>
   <div class="table-wrap">
   <table class="runs">
     <thead><tr><th>{{T "Started"}}</th><th>{{T "Platform"}}</th><th>{{T "Mode"}}</th><th>{{T "Trigger"}}</th><th>{{T "Status"}}</th><th class="num">{{T "Took"}}</th>
@@ -143,7 +89,8 @@
   </table>
   </div>
   <p class="panel-foot">{{TF "The latest %d polls" (len .Runs)}}{{with .MoreRuns}} · <a class="link" href="{{.}}">{{T "show more"}}</a>{{end}}</p>
-</section>
+  </section>
+</details>
 <details class="panel schedule-other">
   <summary class="panel-head"><h2>{{T "Additional tools"}}</h2><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></summary>
   <div class="panel-body">

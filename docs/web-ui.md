@@ -45,15 +45,21 @@ Links to individual settings, platform accounts and fields still work.
 
 | Destination | URL | What you can change |
 |---|---|---|
-| Polling schedule | `/settings` | Turn scheduled checks on or off and edit quick and full intervals. Row options contain login and report controls. **Run now** uses its own action. The interval fields flag invalid values before you leave the page. Compound intervals such as `1h30m` are supported. **Save schedule** applies the edited schedule across platforms. **Discard edits** restores the values you opened. |
+| Polling schedule | `/settings` | Review connections, quick and full frequencies, and the last sync. Choose **Edit** for a platform's details, or **Sync now** to choose a one-time quick or full sync. |
 | Account connections | `/settings?tab=accounts` | Search platforms and services, then edit one connection at a time. Switching entries on this page preserves unsaved fields in the open form. |
 | Login sessions | `/settings?tab=browser` | Open or check the login browser when available. **Browser settings** opens the separate configuration form. |
 | Preferences | `/settings?tab=display` | Appearance and time zone. **Report preferences** (`?tab=reports`) controls follow-up timing, replies and local write-ups. **Program scoring** (`?tab=you`) selects the weighting preset. |
 | Application & security | `/settings?tab=application` | Access protection, application language, login browser configuration, custom sources and diagnostics. |
 
-**Poll history** jumps to recent runs. Below the history, **Additional tools**
-contains optional features. A previous successful sync and a currently verified
-login have distinct labels.
+Open several rows to edit them together. Each row shows its pending frequency
+even when closed. **Save schedule** applies changes across platforms.
+**Discard edits** restores the saved values. A validation error opens the
+affected row. Compound intervals such as `1h30m` work. Without JavaScript
+the forms are expanded from the start.
+
+**Poll history** opens the recent runs. **Additional tools** contains optional
+features. A failed website login is visible even when the API token works.
+A previous successful sync and a currently verified login have distinct labels.
 
 ### Report states and program activity
 

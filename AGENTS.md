@@ -270,6 +270,21 @@ System overview share `visibleSettingsTabs`. Keep the individual preference
 URLs and the account-return query and field anchors intact. See
 [Navigation](docs/web-ui.md#navigation) and `TestNavigationBoundaries`.
 
+Keep the schedule overview and editor on one set of latest runs. The
+overview must retain failed and pending credential states and problems in
+the other sync mode. The one-off menu posts only its selected mode. Opening
+an editor or a menu never starts a sync. Test with `TestScheduleSummaryKeepsIndependentFailures`
+and the opt-in configuration browser fixture.
+
+### Report compatibility
+
+The local changes through [mdpsec/huntdeck v1.8.1](https://github.com/mdpsec/huntdeck/releases/tag/v1.8.1)
+were ported by commit, independently of this fork's own version tags.
+Keep raw platform labels separate from the normalized report groups used by
+filters and analytics. Do not include comment bodies, write-ups or internal
+notes in comment notifications. See `TestReportCommentNotices` and
+`TestReportStateNames`.
+
 ### Performance
 
 The numbers, the budgets and the history are in

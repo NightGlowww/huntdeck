@@ -94,6 +94,8 @@
  "Open a page: h board, q queue, p programs, t targets, c changes, d disclosed, s settings, a API": "打开页面：h 面板、q 队列、p 项目、t 目标、c 变更、d 已披露、s 设置、a API",
  "off: no scheduled polls": "停用此项定时同步",
  "every %s": "每 %s",
+ "Check interval": "检查间隔",
+ "Off": "已关闭",
  "every %s %s": "每 %s %s",
  "minute": "分钟",
  "minutes": "分钟",

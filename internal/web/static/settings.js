@@ -67,7 +67,9 @@
     // The controls are outside the form so "Run now" and "Reset to defaults"
     // remain separate POSTs. Only count edits to this form's actual fields.
     const fields = [...form.elements].filter(e => e.matches('input[type="checkbox"], input.interval'));
+    const bar = root.querySelector("[data-save-bar]");
     const count = root.querySelector("[data-schedule-changes]");
+    const terms = root.querySelector("[data-terms-feedback]");
     const save = root.querySelector("[data-save-schedule]");
     const undo = root.querySelector("[data-schedule-undo]");
     const changed = input => input.type === "checkbox"
@@ -76,6 +78,11 @@
       event.preventDefault();
       event.returnValue = true;
     };
+    const syncTerms = () => {
+      const notes = [...root.querySelectorAll(".plan-editor[hidden] .sched-extra:has(input.edited:checked) .terms-consequence")];
+      terms.hidden = !notes.length;
+      terms.textContent = notes.map(node => node.dataset.saveNote).join(" ");
+    };
     const update = () => {
       const edits = fields.filter(changed);
       for (const input of fields) input.classList.toggle("edited", changed(input));
@@ -83,14 +90,22 @@
       form.toggleAttribute("data-unsaved", dirty);
       if (dirty) window.addEventListener("beforeunload", warn, { signal });
       else window.removeEventListener("beforeunload", warn);
-      count.hidden = undo.hidden = !dirty;
+      bar.hidden = count.hidden = undo.hidden = !dirty;
+      syncTerms();
       count.textContent = edits.length === 1 ? count.dataset.single : count.dataset.message.replace("%s", edits.length);
       save.disabled = !dirty || document.documentElement.hasAttribute("data-read-only");
       for (const row of root.querySelectorAll(".sched-row")) {
-        const enabled = row.querySelector(".sched-pf input").checked;
+        const enabled = row.querySelector(".plan-field-head input").checked;
         row.classList.toggle("off", !enabled);
         row.querySelector("[data-schedule-off]").hidden = enabled;
-        row.classList.toggle("edited", !!row.querySelector("input.edited"));
+        const edited = !!row.querySelector("input.edited");
+        row.classList.toggle("edited", edited);
+        row.querySelector("[data-plan-edited]").hidden = !edited;
+        const menu = row.querySelector("[data-run-menu]");
+        if (menu) {
+          if (!enabled) menu.open = false;
+          menu.hidden = !enabled;
+        }
       }
     };
     root.addEventListener("input", event => {
@@ -108,18 +123,72 @@
         update();
       }, 0);
     }, { signal });
+    const closeMenus = except => {
+      for (const menu of root.querySelectorAll("[data-run-menu][open]")) {
+        if (menu !== except) menu.open = false;
+      }
+    };
+    document.addEventListener("click", e => closeMenus(e.target.closest("[data-run-menu]")), { signal });
+    document.addEventListener("focusin", e => {
+      closeMenus(e.target.closest("[data-run-menu]"));
+      if (bar.hidden || !e.target.closest(".sched-row")) return;
+      if (e.target.getBoundingClientRect().bottom > bar.getBoundingClientRect().top) {
+        e.target.scrollIntoView({ block: "center" });
+      }
+    }, { signal });
+    for (const menu of root.querySelectorAll("[data-run-menu]")) {
+      const trigger = menu.querySelector("summary");
+      menu.addEventListener("toggle", () => {
+        if (!menu.open) return;
+        closeMenus(menu);
+        const space = window.innerHeight - trigger.getBoundingClientRect().bottom;
+        menu.classList.toggle("above", space < menu.querySelector("form").offsetHeight + 82);
+      }, { signal });
+      menu.addEventListener("keydown", event => {
+        if (!menu.open || event.key !== "Escape") return;
+        event.preventDefault();
+        event.stopPropagation();
+        menu.open = false;
+        trigger.focus({ preventScroll: true });
+      }, { signal });
+    }
+
+    const onFragment = () => {
+      const target = document.getElementById(location.hash.slice(1));
+      if (!target || !root.contains(target)) return;
+      const editor = target.closest(".plan-editor");
+      if (editor?.hidden) editor.closest(".sched-row").querySelector("[data-schedule-details]").click();
+      const history = target.closest(".plan-history");
+      if (history) history.open = true;
+      if (editor || history) target.scrollIntoView({ block: "nearest" });
+    };
     for (const button of root.querySelectorAll("[data-schedule-details]")) {
       const row = button.closest(".sched-row");
-      if (!row.querySelector(".signin-acts, .signin .sp:not([data-recent-sync]), .sched-extras:not(:has(.terms-consequence))")) continue;
+      const panel = document.getElementById(button.getAttribute("aria-controls"));
       const expand = on => {
-        row.classList.toggle("compact", !on);
+        panel.hidden = !on;
+        row.classList.toggle("expanded", on);
         button.setAttribute("aria-expanded", String(on));
+        button.setAttribute("aria-label", on ? button.dataset.labelClose : button.dataset.labelOpen);
+        button.querySelector("span").textContent = on ? button.dataset.close : button.dataset.open;
+        if (!bar.hidden) syncTerms();
       };
-      expand(!!row.querySelector(".signin-why, .signin .failed, .ival-hint.bad, .sched-extra-web:target"));
-      button.title = button.getAttribute("aria-label");
       button.hidden = false;
-      button.addEventListener("click", () => expand(row.classList.contains("compact")), { signal });
+      expand(!!panel.querySelector(".ival-hint.bad, :target"));
+      row.querySelector(".sched-main").addEventListener("click", event => {
+        if (event.target.closest("details, a, input")) return;
+        if (!button.contains(event.target) && window.getSelection()?.type === "Range") return;
+        expand(panel.hidden);
+      }, { signal });
+      panel.addEventListener("invalid", () => expand(true), { capture: true, signal });
+      row.addEventListener("keydown", event => {
+        if (event.key !== "Escape" || panel.hidden || event.defaultPrevented) return;
+        expand(false);
+        button.focus();
+      }, { signal });
     }
+    window.addEventListener("hashchange", onFragment, { signal });
+    onFragment();
     update();
   }
 

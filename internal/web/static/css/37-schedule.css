@@ -1,0 +1,188 @@
+/* The schedule is a list until an editor opens. The connection summary
+   and last run remain separate even on a narrow screen. */
+#platforms {
+  container: schedule / inline-size;
+  --line-pad: clamp(16px, 1.7vw, 28px);
+  --plan-text: calc(14px * var(--fs, 1));
+  --plan-small: calc(13px * var(--fs, 1));
+  --plan-grid: minmax(192px, 1.5fr) minmax(108px, 1fr) repeat(2, minmax(114px, 1fr)) minmax(122px, 1fr) minmax(182px, 1.12fr);
+  z-index: 1; position: relative; overflow: visible;
+}
+.sched-head, .sched-main {
+  display: grid; align-items: center; grid-template-columns: var(--plan-grid);
+  column-gap: clamp(10px, 1.3vw, 24px); padding-inline: var(--line-pad);
+}
+.sched-head {
+  background: var(--surface-2); color: var(--muted); font-size: var(--plan-small);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0; min-height: 50px;
+  font-weight: 550; border-bottom: 1px solid var(--border);
+}
+.sched-head h2 { display: flex; align-items: center; gap: 6px; font: inherit; color: inherit; }
+.schedule-history { display: inline-flex; align-items: center; gap: 7px; justify-self: end; color: var(--accent); min-height: 40px; font-weight: 550; }
+.schedule-history .i { width: 16px; height: 16px; }
+.sched-list, .sched-row { min-width: 0; }
+.sched-row + .sched-row { border-top: 1px solid var(--border); }
+.sched-main {
+  color: var(--text-2); font-size: var(--plan-text); line-height: 1.45;
+  min-height: 65px; padding-block: 10px; transition: background-color .14s ease;
+}
+.sched-row:has(.schedule-details:not([hidden])) .sched-main { cursor: pointer; }
+.sched-main:hover { background: var(--row-hover); }
+.sched-row.expanded .sched-main { background: var(--surface-2); }
+.sched-row.edited { box-shadow: inset 3px 0 var(--accent); }
+.sched-pf { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.sched-pf h3 { margin: 0; color: var(--text); font-size: calc(15px * var(--fs, 1)); font-weight: 620; letter-spacing: -.018em; overflow-wrap: anywhere; }
+.plan-logo {
+  display: inline-grid; place-items: center; width: 34px; height: 34px;
+  background: color-mix(in srgb, var(--pf, var(--muted)) 8%, var(--surface));
+  color: var(--pf, var(--text-2)); border-radius: 10px; flex: none;
+  font-size: 11px; font-weight: 720; letter-spacing: -.015em;
+}
+.plan-edited { font-size: calc(11.5px * var(--fs, 1)); color: var(--accent); font-weight: 600; }
+.plan-state, .plan-latest { font-size: var(--plan-small); min-width: 0; }
+.plan-health, .plan-signing { display: inline-flex; gap: 8px; align-items: center; font-weight: 520; color: var(--text-2); }
+.plan-health::before, .plan-signing::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
+.plan-health.good::before { background: var(--good); }
+.plan-health.pending, .plan-notice.partial, .plan-notice.interrupted { color: var(--warn); }
+.plan-health.bad, .plan-notice.failed, .plan-freq .bad { color: var(--bad); }
+.plan-health.running, .plan-notice.running, .plan-signing { color: var(--accent); }
+.plan-health:is(.running,.bad,.pending)::before, .plan-signing::before { background: currentColor; }
+.plan-signing, .sched-row:has(.bwr-signin-inline .is-busy) [data-schedule-connection], .sched-row.off [data-schedule-connection] { display: none; }
+.sched-row:not(.off):has(.bwr-signin-inline .is-busy) .plan-signing { display: inline-flex; }
+.sched-row.off .plan-logo { color: var(--muted); background: var(--surface-3); }
+.sched-row.off :is(.plan-freq,.sched-pf h3) { color: var(--muted); }
+.plan-label { display: none; }
+.plan-freq, .plan-latest { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.plan-latest { display: flex; gap: 2px 8px; flex-wrap: wrap; color: var(--muted); }
+.plan-notice { font-weight: 550; }
+.sched-acts { display: flex; justify-content: flex-end; align-items: center; min-width: 0; gap: 12px; }
+#platforms .schedule-details, .plan-run > summary, #platforms .sched-poll-group button {
+  background: transparent; color: var(--text-2); font-size: var(--plan-small); font-weight: 550;
+  border-radius: var(--radius-ctrl); display: inline-flex; gap: 6px; align-items: center; justify-content: center;
+  min-height: 36px; height: auto; padding: 6px 9px; text-decoration: none;
+  box-shadow: none; border: 0; line-height: 1.45; cursor: pointer; white-space: nowrap;
+}
+#platforms .schedule-details { color: var(--accent); min-width: 44px; margin-right: -7px; }
+.sched-acts .i { width: 14px; height: 14px; }
+.sched-acts .i:last-child { width: 13px; height: 13px; }
+.plan-run[open] > summary .i:last-child { transform: rotate(180deg); }
+.plan-run { position: relative; }
+.plan-run:not([open]) > form { display: none; }
+.plan-run > summary { list-style: none; }
+.plan-run > summary::-webkit-details-marker { display: none; }
+.plan-run > summary:focus-visible, .plan-stack summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#platforms .schedule-details:is(:hover, [aria-expanded=true]), .plan-run[open] > summary,
+.plan-run > summary:hover, #platforms .sched-poll-group button:hover:not(:disabled) { background: var(--accent-weak); color: var(--accent); }
+.sched-poll-group {
+  position: absolute; right: 0; top: calc(100% + 4px); z-index: 10; padding: 5px;
+  background: var(--surface); border-radius: 12px; border: 1px solid var(--border-2);
+  box-shadow: var(--shadow-pop, 0 8px 30px #081a3a24); min-width: 150px;
+}
+.plan-run.above .sched-poll-group { bottom: calc(100% + 4px); top: auto; }
+#platforms .sched-poll-group button { width: 100%; justify-content: flex-start; padding-inline: 13px; }
+.plan-editor {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px 32px; padding: 6px var(--line-pad) 22px; background: var(--surface-2);
+  scroll-margin-top: 90px; font-size: var(--plan-small);
+}
+.plan-editor :is(h4,.toggle) { font-weight: 600; color: var(--text); font-size: var(--plan-small); }
+.plan-editor h4 { margin: 0 0 10px; display: flex; align-items: center; min-height: 32px; }
+.plan-field-head { display: flex; align-items: center; min-height: 32px; justify-content: space-between; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+.plan-field-head button.link { font-size: var(--plan-small); }
+.sched-intervals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.sched-ival { display: grid; min-width: 0; gap: 6px; }
+.sched-ival-label { color: var(--text-2); font-size: var(--plan-small); font-weight: 520; }
+#platforms .ival-box { min-width: 0; }
+#platforms .sched-ival input.interval { min-width: 0; width: 100%; height: 39px; font-size: var(--plan-text); background: var(--surface); }
+#platforms input.interval.edited { border-color: var(--accent); }
+#platforms input.interval[aria-invalid=true] { border-color: var(--bad); }
+#platforms .ival-hint { margin-top: 5px; font-size: calc(12.5px * var(--fs, 1)); }
+.sched-row.off .next-due, .sched-ival:has(input.edited) .next-due { display: none; }
+.sched-time { display: flex; flex-wrap: wrap; gap: 2px 12px; }
+.sched-ival-meta { font-size: calc(12px * var(--fs, 1)); color: var(--muted); font-variant-numeric: tabular-nums; }
+.sched-dot { display: inline-block; vertical-align: middle; margin-right: 3px; }
+.plan-auth { border-left: 1px solid var(--border); padding-left: 30px; min-width: 0; }
+.plan-auth .signins { gap: 10px; }
+#platforms .plan-auth .signin { gap: 8px 10px; }
+.plan-auth .signin-acts { margin-left: auto; }
+#platforms .plan-auth .signin-why { max-width: none; }
+.sched-extras { grid-column: 1/-1; border-top: 1px solid var(--border); padding-top: 16px; display: grid; gap: 14px; }
+.sched-extra { display: flex; gap: 6px 12px; align-items: center; flex-wrap: wrap; }
+.sched-extra .toggle { flex: none; }
+.sched-extra-web .ival-box { max-width: 160px; }
+.sched-extra-web .interval-sm { background: var(--surface); }
+#platforms .schedule-bar {
+  display: flex; position: sticky; bottom: 12px; z-index: 6; justify-content: space-between;
+  align-items: center; flex-wrap: wrap; margin: 0 12px 10px; padding: 10px 12px 10px 18px;
+  background: var(--surface); border: 1px solid var(--border-2); border-radius: 12px;
+  box-shadow: 0 4px 22px -6px #081a3a30; gap: 8px 16px;
+}
+.schedule-feedback { display: grid; gap: 2px; flex: 1 1 0; min-width: 80px; }
+.schedule-feedback [data-terms-feedback] { font-weight: 520; line-height: 1.4; color: var(--text); }
+.schedule-actions { display: flex; margin-left: auto; gap: 9px; }
+.schedule-bar [role="status"] { color: var(--accent); font-weight: 600; font-size: var(--plan-small); }
+.schedule-bar button.small { min-height: 36px; height: auto; padding-inline: 15px; font-size: var(--plan-small); }
+#platforms .sched-help { border-top: 1px solid var(--border); padding: 0; margin: 0; }
+#platforms .sched-help summary { min-height: 44px; padding-inline: var(--line-pad); }
+.plan-history > summary, .schedule-other > summary { list-style: none; cursor: pointer; padding-inline: clamp(16px, 1.7vw, 28px); }
+.plan-history:not([open]) > summary, .schedule-other:not([open]) > summary { border-bottom: 0; border-radius: inherit; }
+.plan-history > summary::-webkit-details-marker, .schedule-other > summary::-webkit-details-marker { display: none; }
+.plan-history > summary .chev, .schedule-other > summary .chev { color: var(--muted); width: 16px; height: 16px; }
+.plan-history[open] > summary .chev, .schedule-other[open] > summary .chev { transform: rotate(90deg); }
+@container schedule (max-width: 1080px) {
+  .sched-main,.sched-head { column-gap: 10px; padding-inline: 16px; }
+  .sched-acts { gap: 6px; }
+  .plan-auth { padding-left: 20px; }
+}
+@container schedule (max-width: 940px) {
+  .sched-head { display: flex; justify-content: space-between; gap: 6px; min-height: 44px; }
+  .sched-head > span { display: none; }
+  .sched-main { grid-template-columns: minmax(150px,1.2fr) minmax(120px,1fr) minmax(100px,1fr) auto;
+    grid-template-areas: "pf state recent actions" "quick full recent actions"; row-gap: 3px; }
+  .sched-pf { grid-area: pf; gap: 8px; }
+  .plan-logo { display: none; }
+  .plan-state { grid-area: state; }
+  .plan-quick { grid-area: quick; }
+  .plan-full { grid-area: full; }
+  .plan-latest { grid-area: recent; }
+  .sched-acts { grid-area: actions; }
+  .plan-label { display: block; font-weight: 500; }
+  .plan-freq { display: flex; flex-wrap: wrap; gap: 0 6px; align-items: baseline; font-size: var(--plan-small); color: var(--muted); }
+  .plan-editor { grid-template-columns: minmax(0,1fr); row-gap: 16px; padding-inline: 16px; }
+  .plan-auth { padding: 14px 0 0; border-left: 0; border-top: 1px solid var(--border); }
+  .plan-auth .signin-acts { margin-left: 0; }
+}
+@container schedule (max-width: 660px) {
+  .sched-main { grid-template-columns: minmax(0,1fr) minmax(0,1fr); grid-template-areas: "pf state" "quick full" "recent actions";
+    padding: 15px 15px 4px; row-gap: 6px; }
+  .plan-state { justify-self: end; }
+  .plan-freq, .plan-latest, .sched-acts { font-size: calc(12.5px * var(--fs,1)); }
+  .plan-freq { color: var(--text-2); }
+  .plan-full { justify-self: end; justify-content: flex-end; text-align: right; }
+  .plan-latest { margin-right: 14px; }
+  .plan-run > summary, #platforms .schedule-details, #platforms .sched-poll-group button { min-height: 44px; padding-inline: 7px; }
+  #platforms .sched-acts { justify-self: end; gap: 2px; }
+  .plan-editor .toggle, .plan-field-head button.link { min-height: 40px; }
+  #platforms .sched-ival input.interval { height: 44px; font-size: max(16px,var(--plan-text)); }
+  .sched-intervals { gap: 12px; }
+  .sched-extra { align-items: center; }
+  .sched-extra .toggle { flex: auto; }
+  .plan-run > summary { font-size: calc(13px * var(--fs, 1)); }
+  .plan-quick, .plan-full { overflow-wrap: anywhere; }
+  #platforms .schedule-bar { margin-inline: 6px; padding: 8px 10px; }
+  .schedule-actions { gap: 6px; }
+  .schedule-bar button.small { min-height: 44px; padding-inline: 10px; }
+}
+@container schedule (max-width: 365px) {
+  .sched-main { padding-inline: 12px; }
+  .sched-pf { flex-wrap: wrap; }
+  .plan-run > summary { padding-inline: 4px; }
+  .plan-latest { margin-right: 36px; }
+  .plan-editor { padding-inline: 12px; }
+}
+@media (max-width: 700px) {
+  #platforms .schedule-bar { bottom: calc(66px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (pointer: coarse) {
+  #platforms .schedule-details, .plan-run > summary, #platforms .sched-poll-group button { min-height: 44px; }
+}

@@ -894,6 +894,18 @@ mount((root, signal) => {
         const doc = new DOMParser().parseFromString(await res.text(), "text/html");
         const next = current.id && doc.getElementById(current.id);
         if (!next || !current.isConnected) return;
+        if (current.id === "history") {
+          // Keep schedule inputs and unsubmitted edits in place during a poll.
+          for (const row of root.querySelectorAll(".sched-row")) {
+            const fresh = doc.getElementById(row.getAttribute("aria-labelledby"))?.closest(".sched-row");
+            if (!fresh) continue;
+            row.querySelector(".plan-latest")?.replaceWith(fresh.querySelector(".plan-latest"));
+            const times = fresh.querySelectorAll(".sched-time");
+            row.querySelectorAll(".sched-time").forEach((el, i) => {
+              if (times[i]) el.replaceWith(times[i]);
+            });
+          }
+        }
         current.replaceWith(next);
         current = next;
         if (next.hasAttribute("data-live-refresh")) timer = setTimeout(tick, every);
@@ -1690,6 +1702,9 @@ mount((root, signal) => {
         const nextCell = nextForm?.closest(".signins, .bwr-item");
         if (nextCell) {
           curCell.innerHTML = nextCell.innerHTML;
+          const current = curCell.closest(".sched-row")?.querySelector("[data-schedule-connection]");
+          const updated = nextCell.closest(".sched-row")?.querySelector("[data-schedule-connection]");
+          if (current && updated) current.replaceWith(updated);
         }
       }
     } catch {

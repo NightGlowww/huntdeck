@@ -59,6 +59,11 @@
           hint.classList.toggle("bad", !!error);
           const message = error || phrase(raw, value) + (hint.dataset.defaultNote || "");
           if (hint.textContent !== message) hint.textContent = message;
+          const label = row.querySelector(`[data-cadence="${input.dataset.kind}"]`);
+          if (label) {
+            label.classList.toggle("bad", !!error);
+            label.textContent = error ? t("Check interval") : value ? phrase(raw, value) : t("Off");
+          }
         }
       };
       describe();

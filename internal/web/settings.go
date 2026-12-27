@@ -15,7 +15,6 @@ import (
 	"github.com/mdpsec/huntdeck/internal/reports"
 	"github.com/mdpsec/huntdeck/internal/scheduler"
 	"github.com/mdpsec/huntdeck/internal/store"
-	"github.com/mdpsec/huntdeck/internal/syncer"
 )
 
 type settingsData struct {
@@ -62,8 +61,9 @@ type platformRow struct {
 	// The scheduler keeps the real time; this is the same arithmetic it does,
 	// from the last run and the interval, and the page says "about" because of
 	// that.
-	NextQuick, NextFull    string
-	CapsRemaining, CapsCap int
+	NextQuick, NextFull         string
+	LastQuick, LastFull, Latest *store.Run
+	CapsRemaining, CapsCap      int
 	// CapsRemaining and CapsCap are the Bugcrowd submission allowance; a zero cap
 	// means there is nothing to show. The template composes the sentence, so the
 	// words stay translatable.
@@ -182,7 +182,10 @@ func (s *server) renderSettings(w http.ResponseWriter, r *http.Request, status i
 			}
 		}
 		d.Live = s.liveRuns(r.Context(), d.Runs)
-		s.fillNextDue(r.Context(), d.Platforms)
+		now := time.Now()
+		for i := range d.Platforms {
+			d.Platforms[i].setRuns(d.LatestRuns, now)
+		}
 		s.fillBugcrowdCaps(r.Context(), d.Platforms)
 	}
 	if err == nil {
@@ -413,32 +416,6 @@ func (s *server) startPoll(platformName, mode string) string {
 		return "err=poll-unknown"
 	}
 	return "msg=poll-started"
-}
-
-// fillNextDue puts "in 12m" under each interval, from the last run and the
-// interval the scheduler will use. It is the same arithmetic the scheduler
-// does, not the scheduler's own timer: a manual run or a busy retry moves the
-// real one, which is why the page says "about".
-func (s *server) fillNextDue(ctx context.Context, rows []platformRow) {
-	if s.Schedule == nil {
-		return
-	}
-	last, err := s.Store.LatestRuns(ctx)
-	if err != nil {
-		return
-	}
-	started := map[string]time.Time{}
-	for _, r := range last {
-		started[r.Platform+"|"+r.Mode] = r.StartedAt
-	}
-	now := time.Now()
-	for i := range rows {
-		name := rows[i].Name
-		if rows[i].Enabled {
-			rows[i].NextQuick = dueIn(started[name+"|"+syncer.ModeQuick], rows[i].Interval(syncer.ModeQuick), now)
-			rows[i].NextFull = dueIn(started[name+"|"+syncer.ModeFull], rows[i].Interval(syncer.ModeFull), now)
-		}
-	}
 }
 
 // dueIn is how long until the next poll, given when the last one started and
