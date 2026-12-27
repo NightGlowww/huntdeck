@@ -8,6 +8,25 @@ start) stay compatible within a major version.
 
 ## [Unreleased]
 
+## [2.18.0] - 2026-12-28
+
+### Added
+
+- **Quick navigation (SEC-470)** opens with ⌘ K or Ctrl K. The board now compares open programs by platform and links to each filtered list.
+- **Appearance** adds the warm Amber palette and reversible mouse previews. All six palettes support light, dark and system modes. The theme menu and Preferences share the saved choice.
+- **Sync & accounts** opens directly from the sidebar. Filter the schedule by problems, disabled platforms or unsaved edits, and review the last twelve runs in the history strip.
+
+### Changed
+
+- Project changes now sit with programs, assets and invitations. Personal reports and analytics stay together, separate from platform disclosures and payouts.
+- Page actions move beside their titles. Common filters are available from the folded toolbar. Program metrics stay expanded on Overview and fold on other tabs.
+- The new sign-in screen, dashboard, settings and integrations share a color system. Existing routes, saved views and board layouts remain compatible.
+- **Workspace reads (SEC-476)** reuse platform timestamps until the database changes. The schedule reads report counts without loading private write-ups, and preference pages skip unrelated platform checks.
+
+### Fixed
+
+- Switching languages retains filters and the current settings tab. The column chooser stays above the mobile dock. The board distinguishes private program totals from pending invitations.
+
 ## [2.17.0] - 2026-12-27
 
 ### Added
@@ -1319,7 +1338,9 @@ The first public release.
   it begins with months of history for the public programs
   (`HUNTDECK_SEED_URL=off` to start empty).
 
-[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.16.1...HEAD
+[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.18.0...HEAD
+[2.18.0]: https://github.com/NightGlowww/huntdeck/compare/v2.17.0...v2.18.0
+[2.17.0]: https://github.com/NightGlowww/huntdeck/compare/v2.16.1...v2.17.0
 [2.16.1]: https://github.com/NightGlowww/huntdeck/compare/v2.16.0...v2.16.1
 [2.16.0]: https://github.com/NightGlowww/huntdeck/compare/v2.15.2...v2.16.0
 [2.15.2]: https://github.com/NightGlowww/huntdeck/compare/v2.15.1...v2.15.2
