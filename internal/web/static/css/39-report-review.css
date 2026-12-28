@@ -60,7 +60,7 @@
 .review-fields :is(input, textarea, select), .review-search input {
   min-width: 0; padding: 7px 10px; font: inherit; border-radius: var(--radius-ctrl); background-color: var(--surface); color: var(--text); border: 1px solid var(--border-input);
 }
-.review-fields :is(input, textarea, select) { width: 100%; min-height: 36px; }
+.review-fields input, .review-fields textarea, .review-fields select { width: 100%; min-height: 36px; }
 .review-fields select { padding-inline-end: 32px; }
 .review-fields textarea { white-space: pre-wrap; overflow-wrap: anywhere; }
 .review-fields :is(input,textarea,select):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -72,17 +72,17 @@
 @media (max-width: 780px) {
   .review-tools { padding: 10px 12px; }
   .review-tabs { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .review-tabs a { justify-content: space-between; min-height: 40px; }
+  .review-tabs a { justify-content: space-between; min-height: 44px; }
   .review-search { width: 100%; }
-  .review-search input { flex: 1; height: 40px; }
-  .review-search .button, .review-next .button, .review-record .button { min-height: 40px; }
+  .review-search input { flex: 1; height: 44px; }
+  .review-search .button, .review-next .button, .review-record .button, .review-exports .button { min-height: 44px; }
   .review-list li { padding: 16px; grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .review-next { flex-direction: row; flex-wrap: wrap; align-items: center; border: 0; padding: 0; }
   .review-next .button { margin-inline-start: auto; }
   .decision-dates { flex-direction: column; gap: 7px; }
   .decision-dates div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; }
   .review-fields { grid-template-columns: minmax(0,1fr); }
-  .review-fields :is(input, select) { min-height: 42px; font-size: 16px; }
+  .review-fields input, .review-fields select { min-height: 44px; font-size: 16px; }
   .review-record, .review-decision { padding: 15px; }
   .review-record summary { line-height: 32px; }
   .review-excerpt { white-space: normal; }
