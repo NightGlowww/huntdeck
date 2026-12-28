@@ -145,6 +145,6 @@
 </section>
 {{end}}
 {{define "amount-evidence"}}
- {{if .Value}}{{if .Currency}}{{amountFull .Value .Currency}}{{else}}{{.Value}} · {{T "Currency unknown"}}{{end}} <span class="muted small">· {{if .Estimated}}{{T "Estimated"}}{{else if eq .Method "counted_from_totals"}}{{T "From totals"}}{{else}}{{T "Reported amount"}}{{end}}</span>
+ {{if .Value}}{{if .Currency}}<data value="{{.Value}}"{{if not .Estimated}} title="{{amountFull .Value .Currency}}"{{end}}>{{amount .Value .Currency}}</data>{{else}}{{.Value}} · {{T "Currency unknown"}}{{end}} <span class="muted small">· {{if .Estimated}}{{T "Estimated"}}{{else if eq .Method "counted_from_totals"}}{{T "From totals"}}{{else}}{{T "Reported amount"}}{{end}}</span>
  {{else}}<span class="muted">{{T "Not reported"}}</span>{{end}}
 {{end}}
