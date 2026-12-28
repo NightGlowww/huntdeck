@@ -154,19 +154,32 @@ type ReportPayment struct {
 // ReportEvent is one step of a report's timeline. For comment events, Body
 // holds the reply text (never internal notes or write-ups/PoCs).
 type ReportEvent struct {
-	At         time.Time
-	Kind       string // state, severity, bounty, comment_program, comment_you
-	From       string // CommentAutomated for an automated program comment
-	To         string
-	Author     string // platform username/handle when available (never email/IP)
-	AuthorRole string // EventRole* or ""
-	Body       string // reply/comment text (Markdown/plain); never internal notes or write-ups
-	ExternalID string // platform event/comment ID when available
+	At          time.Time
+	Kind        string // state, severity, bounty, comment_program, comment_you
+	From        string // CommentAutomated for an automated program comment
+	To          string
+	Author      string // platform username/handle when available (never email/IP)
+	AuthorRole  string // EventRole* or ""
+	Body        string // reply/comment text (Markdown/plain); never internal notes or write-ups
+	ExternalID  string // platform event/comment ID when available
+	Origin      string // status_history, activity or platform_page when known
+	Attachments []ReportAttachment
+}
+
+// ReportAttachment deliberately excludes download links, their signatures and payloads.
+type ReportAttachment struct {
+	Name        string `json:"name"`
+	ContentType string `json:"content_type,omitempty"`
+	Bytes       *int64 `json:"bytes,omitempty"`
 }
 
 // Report event kinds.
 const (
 	EventState          = "state"
+	EventAssignment     = "assignment"
+	EventActivity       = "activity"
+	EventRejection      = "rejection"
+	EventReopened       = "reopened"
 	EventSeverity       = "severity"
 	EventBounty         = "bounty"
 	EventCommentProgram = "comment_program"

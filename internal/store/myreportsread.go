@@ -16,6 +16,10 @@ import (
 
 // MyReport is one of the user's reports as stored, with its payments.
 type MyReport struct {
+	FeedbackHistorical bool
+	ReportFeedback
+	ReportRetest
+	platform.ReportDecisions
 	ID                int64
 	Platform          string
 	Key               string
@@ -99,16 +103,7 @@ const handPayment = `ref LIKE 'hand:%'`
 func (p MyPayment) ByHand() bool { return strings.HasPrefix(p.Ref, HandPaymentRef) }
 
 // MyReportEvent is one step of a report's timeline.
-type MyReportEvent struct {
-	At         time.Time
-	Kind       string
-	From       string
-	To         string
-	Author     string
-	AuthorRole string
-	Body       string
-	ExternalID string
-}
+type MyReportEvent = platform.ReportEvent
 
 // ReportFilter narrows MyReports. Zero values match everything.
 type ReportFilter struct {
@@ -124,6 +119,17 @@ const myReportCols = `r.id, r.platform, r.report_key, r.program_id, COALESCE(p.h
 	r.last_activity_at, r.last_program_activity_at, r.last_hunter_activity_at, r.waiting_on, r.comments, r.unread,
 	r.duplicate_of, r.source, r.gone_at, r.snoozed_until, r.muted, r.edits, r.first_seen_at, r.updated_at, r.detail_at,
 	r.body, r.poc, r.impact, r.body_synced_at,
+ CASE WHEN r.platform='gobugfree' THEN r.raw ELSE '' END,
+ CASE WHEN r.platform='gobugfree' AND (lower(r.raw_state)<>'rejected' OR
+    (COALESCE(json_extract(r.raw,'$.rejectionCategory'),'')='' AND COALESCE(json_extract(r.raw,'$.rejectionReason'),'')=''))
+   THEN COALESCE((SELECT json_object('rejectionCategory',category,'rejectionReason',reason)
+     FROM my_report_rejections WHERE report_id=r.id ORDER BY revision DESC LIMIT 1),'') ELSE '' END,
+ r.first_rejected_at,r.reopened_at,r.reopened_reason,r.reopened_source,r.last_decision_at,r.decision_source,r.rejected_again_at,r.first_reopened_at,r.first_rejected_again_at,
+ COALESCE(rv.revision,0),rv.recorded_at,COALESCE(rv.retest_status,'not_requested'),rv.last_retested_at,COALESCE(rv.retest_outcome,''),
+ COALESCE(rv.artex_finding_id,''),COALESCE(rv.artex_task_id,''),COALESCE(rv.target_version,''),COALESCE(rv.evidence_ref,''),COALESCE(rv.blocked_reason,''),rv.hours_spent,COALESCE(rv.result_summary,''),
+ CASE WHEN r.decision_version=0 AND r.platform<>'gobugfree' AND r.detail_at IS NOT NULL THEN
+    (SELECT json_group_array(json_object('At',at,'Kind',kind,'From',from_value,'To',to_value)) FROM my_report_events WHERE report_id=r.id)
+ ELSE '' END,
 	r.original_severity, r.original_severity_from, r.original_cvss, r.original_submitted_at, r.original_state,
 	r.original_title, r.original_vrt, r.original_target, r.submitted_vrt, r.submitted_vrt_severity, r.vrt, r.vrt_severity,
 	(SELECT o.id FROM my_reports o WHERE r.duplicate_of <> '' AND o.platform = r.platform
@@ -131,6 +137,8 @@ const myReportCols = `r.id, r.platform, r.report_key, r.program_id, COALESCE(p.h
 
 func scanMyReport(sc interface{ Scan(...any) error }) (MyReport, error) {
 	var r MyReport
+	var feedback, legacy, priorFeedback string
+	var firstRejected, reopened, decision, again, firstReopened, firstAgain, reviewed, lastRetest sql.NullString
 	var programID sql.NullInt64
 	var cvss sql.NullFloat64
 	var submitted, seen, updated, edits string
@@ -145,10 +153,34 @@ func scanMyReport(sc interface{ Scan(...any) error }) (MyReport, error) {
 		&firstResp, &triaged, &firstBounty, &closed, &lastAct, &lastProg, &lastHunter, &r.WaitingOn, &r.Comments, &r.Unread,
 		&r.DuplicateOf, &r.Source, &gone, &snoozed, &r.Muted, &edits, &seen, &updated, &detailAt,
 		&r.Body, &r.PoC, &r.Impact, &bodySyncedAt,
+		&feedback, &priorFeedback, &firstRejected, &reopened, &r.ReopenedReason, &r.ReopenedSource, &decision, &r.DecisionSource, &again, &firstReopened, &firstAgain,
+		&r.Revision, &reviewed, &r.RetestStatus, &lastRetest, &r.RetestOutcome, &r.ARTEXFindingID, &r.ARTEXTaskID, &r.TargetVersion, &r.EvidenceRef, &r.BlockedReason, &r.HoursSpent, &r.ResultSummary, &legacy,
 		&orig.Severity, &orig.SeverityFrom, &origCVSS, &origAt, &orig.State,
 		&orig.Title, &orig.VRT, &orig.Target, &vrt.Submitted, &vrt.SubmittedSeverity, &vrt.Now, &vrt.NowSeverity, &ownOrig)
 	if err != nil {
 		return r, err
+	}
+	if feedback != "" {
+		if err := json.Unmarshal([]byte(feedback), &r.ReportFeedback); err != nil {
+			return r, fmt.Errorf("decode report feedback: %w", err)
+		}
+		if priorFeedback != "" {
+			if err := json.Unmarshal([]byte(priorFeedback), &r.ReportFeedback); err != nil {
+				return r, err
+			}
+			r.FeedbackHistorical = true
+		}
+
+	}
+	r.FirstRejectedAt, r.ReopenedAt, r.LastDecisionAt, r.RejectedAgainAt = parseTSPtr(firstRejected), parseTSPtr(reopened), parseTSPtr(decision), parseTSPtr(again)
+	r.FirstReopenedAt, r.FirstRejectedAgainAt = parseTSPtr(firstReopened), parseTSPtr(firstAgain)
+	r.RecordedAt, r.LastRetestedAt = parseTSPtr(reviewed), parseTSPtr(lastRetest)
+	if legacy != "" {
+		var history []platform.ReportEvent
+		if err := json.Unmarshal([]byte(legacy), &history); err != nil {
+			return r, fmt.Errorf("decode report history: %w", err)
+		}
+		r.ReportDecisions = platform.DecisionHistory(history)
 	}
 	if origCVSS.Valid {
 		orig.CVSS = &origCVSS.Float64
@@ -177,6 +209,16 @@ func scanMyReport(sc interface{ Scan(...any) error }) (MyReport, error) {
 	r.DetailAt = parseTSPtr(detailAt)
 	r.BodySyncedAt = parseTSPtr(bodySyncedAt)
 	r.Edits = parseEdits(edits)
+	// A copied submission rating is not proof of a separate platform
+	// decision. Other adapters may, however, have recorded a real change.
+	if r.Source == ReportFromPlatform {
+		if r.ClaimedSeverity == "" && !r.Edits["submitted_severity"] {
+			r.ClaimedSeverity = r.SubmittedSeverity
+		}
+		if r.Platform != "gobugfree" && r.SeverityChanged && !r.Edits["severity"] && r.Severity != "" {
+			r.DecidedSeverity = r.Severity
+		}
+	}
 	return r, nil
 }
 
@@ -270,7 +312,8 @@ func (s *Store) myReports(ctx context.Context, f ReportFilter) ([]MyReport, erro
 		b, _ := json.Marshal(f.IDs)
 		where, args = append(where, "r.id IN (SELECT value FROM json_each(?))"), append(args, string(b))
 	}
-	q := `SELECT ` + myReportCols + ` FROM my_reports r LEFT JOIN programs p ON p.id = r.program_id`
+	q := `SELECT ` + myReportCols + ` FROM my_reports r LEFT JOIN programs p ON p.id = r.program_id
+ LEFT JOIN my_report_retests rv ON rv.report_id=r.id AND rv.revision=(SELECT MAX(revision) FROM my_report_retests WHERE report_id=r.id)`
 	if len(where) > 0 {
 		q += " WHERE " + strings.Join(where, " AND ")
 	}
@@ -346,23 +389,7 @@ func (s *Store) MyReportByID(ctx context.Context, id int64) (MyReport, error) {
 
 // MyReportEvents returns a report's timeline, oldest first.
 func (s *Store) MyReportEvents(ctx context.Context, id int64) ([]MyReportEvent, error) {
-	rows, err := s.db.R.QueryContext(ctx, `SELECT at, kind, from_value, to_value, author, author_role, body, external_id FROM my_report_events
-		WHERE report_id = ? ORDER BY at, rowid`, id)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-	var out []MyReportEvent
-	for rows.Next() {
-		var e MyReportEvent
-		var at string
-		if err := rows.Scan(&at, &e.Kind, &e.From, &e.To, &e.Author, &e.AuthorRole, &e.Body, &e.ExternalID); err != nil {
-			return nil, err
-		}
-		e.At = parseTS(at)
-		out = append(out, e)
-	}
-	return out, rows.Err()
+	return readReportEvents(ctx, s.db.R, id)
 }
 
 // CountMyReports is how many reports are stored (any source).
@@ -582,7 +609,7 @@ func (s *Store) DeleteManualReport(ctx context.Context, id int64) error {
 // wakes it).
 func (s *Store) SnoozeReport(ctx context.Context, id int64, until *time.Time) error {
 	return s.Write(ctx, func(tx *Tx) error {
-		_, err := tx.tx.ExecContext(ctx, `UPDATE my_reports SET snoozed_until = ? WHERE id = ?`, tsPtr(until), id)
+		_, err := tx.tx.ExecContext(ctx, `UPDATE my_reports SET snoozed_until = ?,updated_at=? WHERE id = ?`, tsPtr(until), tx.now, id)
 		return err
 	})
 }
@@ -590,7 +617,7 @@ func (s *Store) SnoozeReport(ctx context.Context, id int64, until *time.Time) er
 // MuteReport turns a report's notifications and attention flags off or on.
 func (s *Store) MuteReport(ctx context.Context, id int64, muted bool) error {
 	return s.Write(ctx, func(tx *Tx) error {
-		_, err := tx.tx.ExecContext(ctx, `UPDATE my_reports SET muted = ? WHERE id = ?`, muted, id)
+		_, err := tx.tx.ExecContext(ctx, `UPDATE my_reports SET muted = ?,updated_at=? WHERE id = ?`, muted, tx.now, id)
 		return err
 	})
 }

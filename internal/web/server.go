@@ -403,6 +403,7 @@ func NewHandler(d Deps) (http.Handler, error) {
 	mux.HandleFunc("POST /reports/{id}/mute", s.muteReport)
 	mux.HandleFunc("POST /reports/{id}/reset", s.resetReport)
 	mux.HandleFunc("POST /reports/{id}/sync", s.syncReport)
+	mux.HandleFunc("POST /reports/{id}/retest", s.saveRetest)
 	mux.HandleFunc("POST /reports/{id}/delete", s.deleteReport)
 	mux.HandleFunc("GET /email", s.mailInbox)
 	mux.HandleFunc("GET /email/stats", s.mailStats)
@@ -555,6 +556,8 @@ func (s *server) apiRoutes() []apiRoute {
 		{"GET /api/v1/paid", s.apiPaid},
 		{"GET /api/v1/reports", s.apiMyReports},
 		{"GET /api/v1/reports/{id}", s.apiMyReport},
+		{"POST /api/v1/reports/{id}/retest", s.apiSaveRetest},
+		{"GET /api/v1/reports/{id}/evidence", s.apiReportEvidence},
 		{"GET /api/v1/reports/analytics", s.apiReportsAnalytics},
 		{"GET /api/v1/stats", s.apiStats},
 		{"GET /api/v1/stats/platforms", s.apiStatsPlatforms},

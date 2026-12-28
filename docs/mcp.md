@@ -39,6 +39,14 @@ different instance.
 `--read-only` offers only the look-ups and refuses write tools even if a client
 asks for them by name. It is a client behavior, not a separate role or token scope.
 
+### One redacted report over stdio
+
+Run `huntdeck reports evidence --id N --format mcp` on the host that owns
+the data. This offline process reads exactly one report, closes SQLite and
+serves only `huntdeck_report` with empty arguments. Other tools, selector
+changes and full-detail requests are rejected. It holds no platform grant
+or HuntDeck API credential. Restart the reader to load a new snapshot.
+
 ### Failures
 
 A tool failure is `isError: true` with a concise explanation. A session refusal
@@ -68,9 +76,9 @@ A stdio-capable client can instead launch `huntdeck-mcp` with the arguments abov
 | `huntdeck_changes_text` | The same changes as text: date, program, what happened, asset |
 | `huntdeck_disclosed` | Disclosed reports (`q`, `platform`, `severity`, `cve`, `sort`, `limit`) |
 | `huntdeck_paid` | Paid reports feed across platforms (`q`, `platform`, `visibility`, `min`, `disclosed`, `since`, `sort`, `limit`, `offset`) |
-| `huntdeck_reports` | Personal reports, with optional `platform`, numeric `program`, `q`, `status` (including `duplicate`), `state`, `severity`, `year`, `since`, `sort`, `limit` and `offset` |
-| `huntdeck_report` | One of your own reports in full detail (`id`): timeline events and synced replies (author, role, body), excluding write-ups, PoCs and internal notes |
-| `huntdeck_reports_analytics` | Personal report analytics including monthly decisions and duplicate rates, for one `platform` or all platforms, with `range`, `from` and `to` |
+| `huntdeck_reports` | Personal reports with `platform`, numeric `program`, `q`, `status` (including `reopened`, `reopened_then_rejected`, `needs_retest`, `retested`), `state`, `severity`, `year`, `since`, `updated_since`, `last_activity_since`, `reopened`, `rejection_reason`, `needs_retest`, `sort`, `limit` and `offset`. See [report filters](api.md#report-reviews). |
+| `huntdeck_report` | One local `id`. The default `view` of `full` includes official feedback, decision sources, timeline, synced replies, opted-in write-up and review history. Set `view` to `evidence` for redacted JSON. Both views read the local snapshot without using platform credentials. |
+| `huntdeck_reports_analytics` | Personal report analytics including decisions, duplicate rates, rejection categories, review times and outcomes, for one `platform` or all platforms, with `range`, `from` and `to` |
 | `huntdeck_scope_text` | A program's scope entries as plain text, one per line |
 | `huntdeck_export` | The scope as a Burp, ZAP or Caido import file (the body to save) |
 | `huntdeck_queue` | Relative target priority (v8 testability-first and strict ARTEX execution readiness) with filtered pagination (`program=platform/handle`, `platform`, `kind`, `added`, `paying`, `bounty`, `ready`, `artex`, `one`, `scanned`, `limit`, `offset`) and optional `explain`; each row includes `artex_ready` (hard-gated on verified 90d payouts, production non-staging HTTP/API surface excluding static/installer downloads and binaries, no CAPTCHA/OTP gates even with held credentials, healthy competition density, and no 0-valid personal history). Treat `artex: true` as the execution-ready candidate pool, then verify concrete host/path scope against `huntdeck_program` `testability.authorized_hosts_and_paths`; evidence/coverage status, not an earnings forecast |

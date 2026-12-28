@@ -1,0 +1,67 @@
+{{define "report-retest"}}
+<section class="panel review-record" id="retest">
+  <header><h2>{{T "Retest record"}}</h2>
+    {{if and .NeedsRetest .LastRetestedAt .RetestOutcome}}<span class="review-tag">{{T "New review needed"}}</span>{{else if or .NeedsRetest .Revision}}<span class="review-tag">{{template "review-state" .RetestStatus}}</span>{{end}}
+    {{with .RetestOutcome}}<b>{{template "review-outcome" .}}</b>{{end}}
+    {{if not .Revision}}<form method="post" action="/reports/{{.ID}}/retest"><input type="hidden" name="revision" value="0"><input type="hidden" name="status" value="pending"><button class="button small secondary" type="submit">{{if .NeedsRetest}}{{T "Confirm retest"}}{{else}}{{T "Add to retest list"}}{{end}}</button></form>{{end}}
+  </header>
+  {{if and .NeedsRetest .ReviewHint}}
+    <div class="review-hint"><svg class="i" aria-hidden="true"><use href="#i-flag"/></svg>
+      {{template "review-hint-text" .ReviewHint}}
+    </div>
+  {{end}}
+  {{if .Revision}}<div class="review-last">
+   {{with .LastRetestedAt}}<span>{{T "Last retested"}} · {{datetime .}}</span>{{end}}
+   {{with .TargetVersion}}<span>{{T "Version"}} · {{.}}</span>{{end}}
+   {{with .BlockedReason}}<span>{{T "Blocked by"}} · {{.}}</span>{{end}}
+   {{with .ResultSummary}}<span>{{.}}</span>{{end}}
+  </div>{{end}}
+  <details class="review-editor">
+   <summary>{{T "Record progress or result"}}</summary>
+   <form method="post" action="/reports/{{.ID}}/retest" class="review-fields" data-review-form>
+     <input type="hidden" name="revision" value="{{.Revision}}">
+     <label>{{T "Retest status"}}<select name="status" required>
+       <option value="pending">{{T "Pending retest"}}</option>
+       <option value="in_progress"{{if eq .RetestStatus "in_progress"}} selected{{end}}>{{T "In progress"}}</option>
+       <option value="blocked"{{if eq .RetestStatus "blocked"}} selected{{end}}>{{T "Blocked"}}</option>
+       <option value="completed">{{T "Retested"}}</option>
+       <option value="skipped">{{T "Skip retest"}}</option>
+     </select></label>
+     <label>{{T "Target version"}}<input name="target_version" value="{{.TargetVersion}}" maxlength="80"></label>
+     <label data-for-status="completed">{{T "Retest outcome"}}<select name="outcome">
+       <option value="">{{T "Select a result"}}</option>
+       <option value="overturned">{{T "Rejection overturned"}}</option>
+       <option value="upheld">{{T "Rejection upheld"}}</option>
+       <option value="verified">{{T "Verified"}}</option>
+       <option value="not_reproduced">{{T "Not reproduced"}}</option>
+       <option value="inconclusive">{{T "Inconclusive"}}</option>
+     </select></label>
+     <label data-for-status="completed">{{T "Retested at (defaults to now)"}} · {{.ReviewZone}}<input type="datetime-local" name="retested_at"></label>
+     <label data-for-status="blocked" class="full">{{T "Blocked by"}}<input name="blocked_reason" maxlength="150" value="{{.BlockedReason}}"></label>
+     <label>{{T "ARTEX finding ID"}}<input name="finding" maxlength="128" pattern="[a-zA-Z0-9][a-zA-Z0-9_.:\-]{0,127}" value="{{.ARTEXFindingID}}"></label>
+     <label>{{T "ARTEX task ID"}}<input name="task" maxlength="128" pattern="[a-zA-Z0-9][a-zA-Z0-9_.:\-]{0,127}" value="{{.ARTEXTaskID}}"></label>
+     <label>{{T "Evidence reference"}}<input name="evidence_ref" maxlength="150" value="{{.EvidenceRef}}"></label>
+     <label>{{T "Hours spent"}}<input name="hours" type="number" min="0" step="0.01" max="100000"></label>
+     <label class="full">{{T "Result summary"}}<textarea name="result_summary" rows="2" maxlength="1000"></textarea></label>
+     <footer class="full"><span class="muted small">{{T "Saved in HuntDeck only"}}</span><button type="submit" class="button small">{{T "Save retest record"}}</button></footer>
+   </form>
+  </details>
+  {{if .Retests}}
+  <details class="review-history"><summary>{{T "Retest history"}} · {{num (len .Retests)}}</summary>
+    <ol>{{range .Retests}}<li>
+      <div><b>{{template "review-state" .RetestStatus}}</b>{{with .RetestOutcome}} · {{template "review-outcome" .}}{{end}} {{with .RecordedAt}}<time datetime="{{iso .}}">{{datetime .}}</time>{{end}}</div>
+      <div>{{with .TargetVersion}}<span>{{T "Version"}} {{.}}</span>{{end}}{{with .HoursSpent}}<span>{{.}} {{T "hours"}}</span>{{end}}{{with .BlockedReason}}<span>{{T "Blocked by"}} · {{.}}</span>{{end}}
+      {{with .ARTEXFindingID}}<span>{{T "ARTEX finding ID"}} · {{.}}</span>{{end}}{{with .ARTEXTaskID}}<span>{{T "ARTEX task ID"}} · {{.}}</span>{{end}}{{with .EvidenceRef}}<span>{{T "Evidence reference"}} · {{.}}</span>{{end}}</div>
+      {{with .ResultSummary}}<p dir="auto">{{.}}</p>{{end}}
+    </li>{{end}}</ol>
+  </details>
+  {{end}}
+</section>
+<script src="{{static "report-review.js"}}"></script>
+{{end}}
+
+{{define "review-hint-text"}}
+  {{- if eq . "data"}}{{T "Check the dates and validity of the submitted sample data."}}
+  {{- else if eq . "version"}}{{T "Compare the recorded versions and dates of the two environments."}}
+  {{- else}}{{T "Check that the submitted evidence is still accessible and dated."}}{{end}}
+{{end}}

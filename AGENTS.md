@@ -311,6 +311,15 @@ when scripting is unavailable. See `TestQueueDisclosureLayout` and
 
 ### Report compatibility
 
+Preserve the distinction between a reported state, a dated decision and
+post-closure activity. Keep the original event kind for notification logic.
+Record official feedback separately from the optional submitted text. A
+listing-only poll must retain details. A body clear must remove all local
+versions. Keep review writes append-only and local, and build the export
+from an explicit allow-list. See `TestReportFeedbackSurvivesListing`,
+`TestDecisionEvidence`, `TestReportRetestFlow`, `TestReportEvidenceRedaction`
+and `TestEncryptedSessionRenewal`. Only the service manages OAuth renewal.
+
 The local changes through [mdpsec/huntdeck v1.8.1](https://github.com/mdpsec/huntdeck/releases/tag/v1.8.1)
 were ported by commit, independently of this fork's own version tags.
 Keep raw platform labels separate from the normalized report groups used by

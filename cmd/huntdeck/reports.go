@@ -11,6 +11,9 @@ import (
 // reportsCmd reads the user's own reports from each configured platform
 // that has them, as polls do, and prints counts (never titles).
 func reportsCmd(args []string, stdout, stderr io.Writer) int {
+	if len(args) > 0 && args[0] == "evidence" {
+		return reportEvidenceCmd(args[1:], stdout, stderr)
+	}
 	fs := flag.NewFlagSet("reports", flag.ContinueOnError)
 	platformName := fs.String("platform", "", "only this platform (e.g. h1); default all configured")
 	pos, code, ok := parseFlags(fs, args, stderr)

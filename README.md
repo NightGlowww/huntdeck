@@ -71,12 +71,13 @@ copy adds yours.
   and a REST API with an OpenAPI description.
 - **Notifications.** Discord, Telegram, Bark (iOS), ServerChan (WeChat) or webhooks: new invites, launches,
   new scope, bounty raises, as they happen or as a daily digest.
-- **Your reports and your numbers.** Your own reports on HackerOne, Bugcrowd
-  and Intigriti, read with the logins HuntDeck already has (titles, states,
-  severities, dates and bounties; never write-ups or comments), plus any you
-  add by hand: which need your reply, which have gone quiet, and Analytics:
-  acceptance, monthly decisions and duplicate rates, earnings by month, how triage treats the
-  severities you submit, and your times against the ones programs publish.
+- **Your reports.** See the platform decision, severity changes, replies and
+  activity. GObugfree rejection categories and explanations are searchable.
+  [Retest desk](docs/web-ui.md#report-reviews) separates explicit reopenings
+  from inferred activity after closure. Record progress and outcomes locally
+  or download a redacted history. Analytics includes decision times and
+  reversal rates. Replies sync by default. Write-ups and their version
+  history require opt-in. Internal notes are excluded.
 - **Email for signups.** With [HuntMail](https://github.com/mdpsec/huntmail)
   (a catch-all inbox on your own Cloudflare account), each program gets an
   Email tab: make a fresh address for it in one click, and read its mail with

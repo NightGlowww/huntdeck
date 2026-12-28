@@ -29,6 +29,7 @@ func (r Range) has(t time.Time) bool {
 
 // Analytics is what the Analytics page shows.
 type Analytics struct {
+	Reviews                                                          ReviewAnalysis
 	Reports, Decided, Valid, Duplicates, Informative, Rejected, Open int
 	// Acceptance is valid of decided, DuplicateRate duplicates of decided:
 	// NaN with nothing decided.
@@ -207,6 +208,7 @@ func Analyse(all []store.MyReport, rg Range, zone *time.Location, published map[
 		}
 	}
 	a.Originals = analyseOriginals(inRange)
+	a.Reviews = analyseReviews(inRange)
 	a.Earned = Earned(all, func(p store.MyPayment) bool { return rg.has(p.AwardedAt) })
 	if len(a.Earned) > 0 {
 		a.Main = a.Earned[0].Currency

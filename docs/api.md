@@ -236,13 +236,26 @@ request. `removed_at` dates a known withdrawal and is null otherwise.
 | `removed` | A former inclusion matched and no current rule does. |
 | `review` | A narrower inclusion disappeared while a broader one remains, or a rule needs query-specific review. |
 | `unknown`, `invalid` | No matching grant, or no unambiguous input to check. |
+| `sync_failed` | A scope request failed after the last check. The saved snapshot cannot establish a current grant. |
 | `unchecked`, `unavailable`, `stale` | No confirmed check, platform access lost, or older than the requested limit. |
 | `program_removed`, `not_open`, `pending_invite`, `terms_pending` | The listing was withdrawn, the program is not open, or access remains pending. |
 
 A failed fetch cannot establish a withdrawal. Check the timestamp even on
 an otherwise positive answer. See [revocation notifications](notifications.md#scope-withdrawals).
 
+Program details distinguish `scope_snapshot` values `recorded`, `empty`,
+`unchecked`, `sync_failed`, `unavailable`, `private_unavailable` and `stale`.
+The age indication uses the configured full sync interval when enabled.
+`scope_failed_at` records an outstanding fetch failure separately from
+`scope_checked_at`. The validation endpoint retains its caller-specified
+age limit.
+
 ## Payment evidence
+
+The amount objects in `payout_evidence` have an `observation` of `unknown`,
+`zero`, `positive` or `negative`. The source and method remain independent.
+`rewarded_reports_known` distinguishes a published count of zero from a
+missing count. Missing `first_response_hours` is null.
 
 Program and invite lists and program details in v1 and v2 include three
 fields. Their meaning stays the same in the MCP results.
@@ -383,6 +396,60 @@ contacting a platform or 1Password. Public demo instances return 404.
 `GET /api/v1/reports/analytics?platform=bugcrowd` filters before computing
 totals, currencies and rates. `GET /api/v1/reports?program=42` filters by
 the local numeric program ID.
+
+## Report reviews
+
+`GET /api/v1/reports`, `/reports` and `/reports.csv` share the following
+filters. The API defaults to all reports. Filters apply before pagination.
+
+| Filter | Meaning |
+| --- | --- |
+| `since` | Submission time |
+| `updated_since` | Local report update, including a review |
+| `last_activity_since` | Platform activity, excluding unknown timestamps |
+| `rejection_reason` | Case-insensitive substring of category or official reason |
+| `reopened` | Boolean, including inferred post-closure activity |
+| `needs_retest` | Boolean, a pending review, a new reopening or one of the supported review categories |
+| `status` | Additional views `needs_retest`, `reopened`, `reopened_then_rejected` and `retested` |
+
+Use RFC 3339 or a relative duration such as `7d` for time filters. The last
+two booleans take `true` or `false`. CSV includes feedback and review fields
+by default or with `cols=state` or `cols=feedback`.
+
+`GET /api/v1/reports/{id}` returns `rejection_category`, `rejection_reason`,
+`triage_mode`, rating data, `rejection_history` and `retest_history`. When
+`feedback_historical` is true the displayed rejection is a previous decision.
+The original `platform_state` is independent of `state`, `reopened_at`,
+`reopened_source`, `reopened_reason`, `last_decision_at`, `decision_source`
+and `rejected_again_at`. Unknown timestamps are null. A later public action
+can imply reopening. Repeated terminal labels alone never establish a cycle.
+Each event retains `kind` and exposes `event_type`, source and available
+attachment metadata. Internal notes and download links are excluded.
+
+`POST /api/v1/reports/{id}/retest` appends a local record. Send the current
+`retest_revision` (zero initially) with `retest_status`. Choose `pending`,
+`in_progress`, `skipped`, `blocked` with `blocked_reason`, or `completed`
+with `retest_outcome`. Outcomes are `overturned`, `upheld`, `verified`,
+`not_reproduced` and `inconclusive`. A completed record defaults to server
+time unless `last_retested_at` is supplied. Optional fields are
+`artex_finding_id`, `artex_task_id`, `target_version`, `evidence_ref`,
+`hours_spent` and `result_summary`. Each revision is a full work record.
+A stale revision returns 409. This route never contacts a platform or task
+runner.
+
+`GET /api/v1/reports/{id}/evidence?format=json` or `format=markdown` returns
+a redacted history. It retains known status labels, a fixed vocabulary of
+reason fragments, event times, attachment counts and changed write-up
+sections and lengths by version. Names, identifiers, arbitrary free text,
+URLs and attachments are omitted. The first version is the oldest local
+copy available. Clearing stored write-ups also removes the version history.
+
+The `reviews` object on `GET /api/v1/reports/analytics` uses the same
+submission cohort as the rest of the page. It counts distinct reports,
+shows the top five categories per program, compares explicit severity pairs
+and reports time samples, means and medians for dated decisions. The two
+rates use reports whose latest record explicitly says `overturned` or
+`upheld`. Without such records both rates are null.
 
 ## 1Password (`/api/v1/1password/*`)
 

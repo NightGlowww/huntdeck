@@ -1883,8 +1883,8 @@ func TestFetchReportDetail_MilestonesActivityAndFallbacks(t *testing.T) {
 			t.Fatalf("got %d reports, want 1", len(got))
 		}
 		rep := got[0]
-		if !strings.HasPrefix(rep.Marker, "v2|") || !strings.HasSuffix(rep.Marker, "|2026-10-04T09:00:00Z") {
-			t.Errorf("unexpected v2 marker: %q", rep.Marker)
+		if !strings.HasPrefix(rep.Marker, "v3|") || !strings.HasSuffix(rep.Marker, "|2026-10-04T09:00:00Z") {
+			t.Errorf("unexpected v3 marker: %q", rep.Marker)
 		}
 		if rep.WaitingOn != "you" {
 			t.Errorf("WaitingOn = %q, want you", rep.WaitingOn)

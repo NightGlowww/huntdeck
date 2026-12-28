@@ -23,7 +23,7 @@ var reportViews = []struct{ Label, Title, Query string }{
 var reportViewKeeps = []string{"q", "platform", "program"}
 
 // reportViewKeys are the query keys saved views keep.
-var reportViewKeys = []string{"status", "platform", "state", "severity", "year", "q", "program", "sort", "rev"}
+var reportViewKeys = []string{"status", "platform", "state", "severity", "year", "q", "program", "sort", "rev", "rejection_reason", "updated_since", "last_activity_since", "reopened", "needs_retest"}
 
 // reportViewGroup is the rail's Views: the one matching the query (what
 // views keep aside) is on, and turning it off clears it.

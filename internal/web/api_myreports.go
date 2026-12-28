@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mdpsec/huntdeck/internal/platform"
 	"github.com/mdpsec/huntdeck/internal/reports"
 	"github.com/mdpsec/huntdeck/internal/store"
 )
@@ -16,8 +17,7 @@ import (
 // list), /api/v1/reports/{id} (one report with its timeline and replies),
 // and /api/v1/reports/analytics (the Analytics page's numbers).
 // Private like the pages: a read-only copy doesn't serve them
-// (readOnlyHidden). Titles, states, timeline events and synced replies only:
-// HuntDeck keeps no write-ups, PoCs or internal notes.
+// (readOnlyHidden). Only the detail can include opted-in write-ups.
 
 type apiMyReportListJSON struct {
 	Total   int              `json:"total"`
@@ -35,30 +35,38 @@ type apiReportProgram struct {
 }
 
 type apiMyReportRow struct {
-	ID                int64            `json:"id"`
-	Platform          string           `json:"platform"`
-	Key               string           `json:"key"` // the platform's own ID
-	Program           apiReportProgram `json:"program"`
-	Title             string           `json:"title"`
-	URL               string           `json:"url"`
-	State             string           `json:"state"`
-	RawState          string           `json:"platform_state"`
-	Severity          string           `json:"severity"`
-	SeverityLabel     string           `json:"severity_label"`
-	SubmittedSeverity string           `json:"submitted_severity"`
-	Agreement         string           `json:"severity_agreement"` // match, upgraded, downgraded, changed or ""
-	CVSS              *float64         `json:"cvss"`
-	SubmittedAt       time.Time        `json:"submitted_at"`
-	FirstResponseAt   *time.Time       `json:"first_response_at"`
-	TriagedAt         *time.Time       `json:"triaged_at"`
-	FirstBountyAt     *time.Time       `json:"first_bounty_at"`
-	ClosedAt          *time.Time       `json:"closed_at"`
-	LastActivityAt    *time.Time       `json:"last_activity_at"`
-	WaitingOn         string           `json:"waiting_on"` // you, program or ""
-	NeedsYou          bool             `json:"needs_you"`
-	Stale             bool             `json:"gone_quiet"`
-	Comments          int              `json:"comments"`
-	DuplicateOf       string           `json:"duplicate_of"` // the original's ID on the platform, when it says
+	apiReportFeedback
+	platform.ReportDecisions
+	store.ReportRetest
+	UpdatedAt            time.Time        `json:"updated_at"`
+	Reopened             bool             `json:"reopened"`
+	ReopenedThenRejected bool             `json:"reopened_then_rejected"`
+	NeedsRetest          bool             `json:"needs_retest"`
+	ReviewHint           string           `json:"review_hint"`
+	ID                   int64            `json:"id"`
+	Platform             string           `json:"platform"`
+	Key                  string           `json:"key"` // the platform's own ID
+	Program              apiReportProgram `json:"program"`
+	Title                string           `json:"title"`
+	URL                  string           `json:"url"`
+	State                string           `json:"state"`
+	RawState             string           `json:"platform_state"`
+	Severity             string           `json:"severity"`
+	SeverityLabel        string           `json:"severity_label"`
+	SubmittedSeverity    string           `json:"submitted_severity"`
+	Agreement            string           `json:"severity_agreement"` // match, upgraded, downgraded, changed or ""
+	CVSS                 *float64         `json:"cvss"`
+	SubmittedAt          time.Time        `json:"submitted_at"`
+	FirstResponseAt      *time.Time       `json:"first_response_at"`
+	TriagedAt            *time.Time       `json:"triaged_at"`
+	FirstBountyAt        *time.Time       `json:"first_bounty_at"`
+	ClosedAt             *time.Time       `json:"closed_at"`
+	LastActivityAt       *time.Time       `json:"last_activity_at"`
+	WaitingOn            string           `json:"waiting_on"` // you, program or ""
+	NeedsYou             bool             `json:"needs_you"`
+	Stale                bool             `json:"gone_quiet"`
+	Comments             int              `json:"comments"`
+	DuplicateOf          string           `json:"duplicate_of"` // the original's ID on the platform, when it says
 	apiReportOriginal
 	Source       string             `json:"source"` // platform or manual
 	GoneAt       *time.Time         `json:"gone_at"`
@@ -95,7 +103,8 @@ func amountsJSON(as []reports.Amount) []apiAmount {
 }
 
 func myReportJSON(r store.MyReport, now time.Time, quiet time.Duration) apiMyReportRow {
-	row := apiMyReportRow{ID: r.ID, Platform: r.Platform, Key: r.Key, Title: r.Title, URL: r.URL, State: r.State, RawState: r.RawState,
+	row := apiMyReportRow{apiReportFeedback: feedbackJSON(r), ReportDecisions: r.ReportDecisions, ReportRetest: r.ReportRetest,
+		UpdatedAt: r.UpdatedAt, Reopened: r.Reopened(), ReopenedThenRejected: r.ReopenedThenRejected(), NeedsRetest: r.NeedsRetest(), ReviewHint: r.ReviewHint(), ID: r.ID, Platform: r.Platform, Key: r.Key, Title: r.Title, URL: r.URL, State: r.State, RawState: r.RawState,
 		Program:  apiReportProgram{Platform: r.Platform, Handle: r.ProgramHandle, Name: r.ProgramName, Private: r.ProgramPrivate, Known: r.ProgramID != nil},
 		Severity: r.Severity, SeverityLabel: r.SeverityLabel, SubmittedSeverity: r.SubmittedSeverity, Agreement: reports.AgreementOf(r),
 		CVSS: r.CVSS, SubmittedAt: r.SubmittedAt, FirstResponseAt: r.FirstResponseAt, TriagedAt: r.TriagedAt, FirstBountyAt: r.FirstBountyAt,
@@ -125,6 +134,8 @@ func (s *server) myReportRowJSON(r store.MyReport, now time.Time, quiet time.Dur
 }
 
 type apiMyReportDetailJSON struct {
+	Rejections []store.ReportRejection `json:"rejection_history"`
+	Retests    []store.ReportRetest    `json:"retest_history"`
 	apiMyReportRow
 	Body         string           `json:"body,omitempty"`
 	PoC          string           `json:"poc,omitempty"`
@@ -134,14 +145,17 @@ type apiMyReportDetailJSON struct {
 }
 
 type apiReportEvent struct {
-	At         time.Time `json:"at"`
-	Kind       string    `json:"kind"`
-	From       string    `json:"from,omitempty"`
-	To         string    `json:"to,omitempty"`
-	Author     string    `json:"author,omitempty"`
-	AuthorRole string    `json:"author_role,omitempty"`
-	Body       string    `json:"body,omitempty"`
-	ExternalID string    `json:"external_id,omitempty"`
+	EventType   string                      `json:"event_type"`
+	Origin      string                      `json:"origin,omitempty"`
+	Attachments []platform.ReportAttachment `json:"attachments,omitempty"`
+	At          time.Time                   `json:"at"`
+	Kind        string                      `json:"kind"`
+	From        string                      `json:"from,omitempty"`
+	To          string                      `json:"to,omitempty"`
+	Author      string                      `json:"author,omitempty"`
+	AuthorRole  string                      `json:"author_role,omitempty"`
+	Body        string                      `json:"body,omitempty"`
+	ExternalID  string                      `json:"external_id,omitempty"`
 }
 
 func (s *server) apiMyReport(w http.ResponseWriter, r *http.Request) {
@@ -166,7 +180,17 @@ func (s *server) apiMyReport(w http.ResponseWriter, r *http.Request) {
 	}
 	now := s.Store.Now()
 	_, quiet := s.quietAfter(r.Context())
-	out := apiMyReportDetailJSON{
+	history, err := s.Store.ReportRetests(r.Context(), id)
+	if err != nil {
+		s.apiServerError(w, r, err)
+		return
+	}
+	rejections, err := s.Store.ReportRejections(r.Context(), id)
+	if err != nil {
+		s.apiServerError(w, r, err)
+		return
+	}
+	out := apiMyReportDetailJSON{Retests: history, Rejections: rejections,
 		apiMyReportRow: s.myReportRowJSON(rep, now, quiet),
 		Body:           rep.Body,
 		PoC:            rep.PoC,
@@ -174,8 +198,9 @@ func (s *server) apiMyReport(w http.ResponseWriter, r *http.Request) {
 		BodySyncedAt:   rep.BodySyncedAt,
 		Events:         []apiReportEvent{},
 	}
-	for _, ev := range events {
+	for _, ev := range reviewTimeline(rep, events) {
 		out.Events = append(out.Events, apiReportEvent{
+			EventType: platform.EventType(ev.Kind, ev.From, ev.To), Origin: ev.Origin, Attachments: ev.Attachments,
 			At:         ev.At,
 			Kind:       ev.Kind,
 			From:       ev.From,
@@ -209,13 +234,17 @@ func (s *server) apiMyReports(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if g := q.Get("status"); g != "" && g != "all" && reportGroupOf(g) == nil {
-		writeJSONError(w, http.StatusBadRequest, "status must be one of open, you, stale, unpaid, valid, duplicate, closed, paid or all")
+		writeJSONError(w, http.StatusBadRequest, "unknown report status")
 		return
 	}
 	limit, offset := clampInt(q.Get("limit"), 100, 1, 1000), clampInt(q.Get("offset"), 0, 0, 1<<30)
 	now := s.Store.Now()
 	_, quiet := s.quietAfter(r.Context())
 	f := reportQueryFrom(q, "", s.shownZone(), now, quiet)
+	if f.review.err != nil {
+		writeJSONError(w, http.StatusBadRequest, f.review.err.Error())
+		return
+	}
 	var shown []store.MyReport
 	for _, rep := range all {
 		if f.match(rep, "") && (since.IsZero() || !rep.SubmittedAt.Before(since)) {
@@ -234,6 +263,7 @@ func (s *server) apiMyReports(w http.ResponseWriter, r *http.Request) {
 // null when there are none; money is per currency, and the months,
 // severities and programs' earnings are in main_currency.
 type apiReportsAnalyticsJSON struct {
+	Reviews               apiReviewsJSON         `json:"reviews"`
 	Range                 apiAnalyticsRange      `json:"range"`
 	Reports               int                    `json:"reports"`
 	Open                  int                    `json:"open"`
@@ -407,8 +437,8 @@ func (s *server) apiReportsAnalytics(w http.ResponseWriter, r *http.Request) {
 		EarnedPerMonth: math.Round(a.EarnedPerMonth*100) / 100, Times: timesJSON(a.Times),
 		EarnedPerReport: moneyJSON(a.EarnedPerReport), EarnedPerNonDuplicate: moneyJSON(a.EarnedPerNonDuplicate),
 		Agreement: apiAnalyticsAgreement{a.Agreement.Match, a.Agreement.Upgraded, a.Agreement.Downgraded, a.Agreement.Changed, a.Agreement.NotRated, a.Agreement.Unknown},
-		Originals: originalsJSON(a.Originals),
-		Months:    []apiAnalyticsMonth{}, Severities: []apiAnalyticsSeverity{}, Platforms: []apiAnalyticsPlatform{}, Programs: []apiAnalyticsProgram{}}
+		Originals: originalsJSON(a.Originals), Reviews: reviewsJSON(a.Reviews),
+		Months: []apiAnalyticsMonth{}, Severities: []apiAnalyticsSeverity{}, Platforms: []apiAnalyticsPlatform{}, Programs: []apiAnalyticsProgram{}}
 	if !rg.From.IsZero() {
 		from := rg.From.UTC()
 		out.Range.From = &from
@@ -436,4 +466,18 @@ func (s *server) apiReportsAnalytics(w http.ResponseWriter, r *http.Request) {
 			Theirs: apiPublishedTimes{t.FirstResponse, t.Triage, t.Validation, t.Bounty, t.Resolution}})
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+type apiReviewsJSON struct {
+	reports.ReviewStats
+	ToReopen     apiTime  `json:"first_rejection_to_reopen"`
+	ToRepeat     apiTime  `json:"reopen_to_rejection"`
+	FullCycle    apiTime  `json:"first_to_repeat_rejection"`
+	OverturnRate *float64 `json:"overturn_rate"`
+	UpholdRate   *float64 `json:"uphold_rate"`
+}
+
+func reviewsJSON(v reports.ReviewAnalysis) apiReviewsJSON {
+	return apiReviewsJSON{ReviewStats: v.ReviewStats, ToReopen: timeJSON(v.ToReopen), ToRepeat: timeJSON(v.ToRepeat), FullCycle: timeJSON(v.FullCycle),
+		OverturnRate: rateJSON(v.OverturnRate), UpholdRate: rateJSON(v.UpholdRate)}
 }

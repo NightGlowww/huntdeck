@@ -282,8 +282,8 @@
       <button type="submit" class="small">{{T "Save sync settings"}}</button>
     </div>
   </form>
-  <form method="post" action="/settings/reports/clear-bodies" class="panel-body zone-form report-clear-row" data-busy="{{T "Clearing…"}}" data-confirm="{{T "Remove all stored report write-ups (description, PoC, impact) from the database? Your reports and timeline replies stay."}}">
-    <p class="muted small">{{T "Clearing write-ups removes the local copies permanently. Reports, replies and platform originals are kept."}}</p>
+  <form method="post" action="/settings/reports/clear-bodies" class="panel-body zone-form report-clear-row" data-busy="{{T "Clearing…"}}" data-confirm="{{T "Remove all stored report write-ups and every saved version permanently? Reports and replies stay."}}">
+    <p class="muted small">{{T "All local versions will be deleted permanently. Reports, replies and platform originals are kept."}}</p>
     <button type="submit" class="button secondary danger small">{{T "Clear stored write-ups"}}</button>
   </form>
 </section>

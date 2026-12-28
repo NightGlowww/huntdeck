@@ -479,22 +479,27 @@ var tools = []tool{
 	},
 	{
 		Name:        "huntdeck_reports",
-		Description: "Your own submitted reports (titles, states, dates and bounties only — never write-ups).",
+		Description: "Personal reports with platform decisions, rejection feedback, activity and local retest records.",
 		Schema: object(map[string]any{
-			"q":        prop("string", "words to match in the title or program"),
-			"platform": prop("string", "One platform or a comma-separated list of platforms."),
-			"program":  prop("integer", "Positive HuntDeck program ID."),
-			"status":   prop("string", "open, you, stale, unpaid, valid, duplicate, closed, paid or all"),
-			"state":    prop("string", "comma-separated report states"),
-			"severity": prop("string", "comma-separated severities"),
-			"year":     prop("string", "comma-separated submission years"),
-			"since":    prop("string", "submitted in the last duration (24h, 7d, 30d) or RFC 3339 date"),
-			"sort":     prop("string", "report ordering"),
-			"limit":    prop("integer", "How many to return (default 50, at most 1000)"),
-			"offset":   prop("integer", "Skip this many"),
+			"q":                   prop("string", "words to match in the title or program"),
+			"platform":            prop("string", "One platform or a comma-separated list of platforms."),
+			"program":             prop("integer", "Positive HuntDeck program ID."),
+			"status":              prop("string", "open, you, stale, unpaid, valid, duplicate, closed, paid, reopened, reopened_then_rejected, needs_retest, retested or all"),
+			"state":               prop("string", "comma-separated report states"),
+			"severity":            prop("string", "comma-separated severities"),
+			"year":                prop("string", "comma-separated submission years"),
+			"since":               prop("string", "submitted in the last duration (24h, 7d, 30d) or RFC 3339 date"),
+			"updated_since":       prop("string", "Local report change at or after an RFC 3339 time or duration such as 7d"),
+			"last_activity_since": prop("string", "Platform activity at or after an RFC 3339 time or duration such as 7d"),
+			"reopened":            prop("boolean", "Include or exclude platform reopenings and post-closure activity"),
+			"needs_retest":        prop("boolean", "Include or exclude reports awaiting review"),
+			"rejection_reason":    prop("string", "Substring of the rejection category or official explanation"),
+			"sort":                prop("string", "report ordering"),
+			"limit":               prop("integer", "How many to return (default 50, at most 1000)"),
+			"offset":              prop("integer", "Skip this many"),
 		}),
 		Call: func(ctx context.Context, s *Server, args map[string]any) (string, error) {
-			q := query(args, "q", "platform", "status", "state", "severity", "year", "since", "sort")
+			q := query(args, "q", "platform", "status", "state", "severity", "year", "since", "sort", "updated_since", "last_activity_since", "reopened", "needs_retest", "rejection_reason")
 			if _, given := args["program"]; given {
 				id, err := strconv.ParseInt(stringArg(args, "program"), 10, 64)
 				if err != nil || id <= 0 {
@@ -511,16 +516,25 @@ var tools = []tool{
 	},
 	{
 		Name:        "huntdeck_report",
-		Description: "One of your own reports in full detail: timeline events and synced replies (author, role, body), excluding write-ups, PoCs and internal notes.",
+		Description: "One personal report with platform feedback, decisions, retest history, timeline, synced replies and any opted-in write-up. No internal notes.",
 		Schema: object(map[string]any{
-			"id": prop("integer", "HuntDeck report ID (positive integer, from huntdeck_reports)"),
+			"id":   prop("integer", "HuntDeck report ID (positive integer, from huntdeck_reports)"),
+			"view": prop("string", "full (default), or evidence for a redacted read-only history without report text or identifiers"),
 		}, "id"),
 		Call: func(ctx context.Context, s *Server, args map[string]any) (string, error) {
 			id := numberArg(args, "id", 0)
 			if id <= 0 {
 				return "", fmt.Errorf("id must be a positive integer")
 			}
-			return s.get(ctx, "/api/v1/reports/"+strconv.Itoa(id), nil)
+			path := "/api/v1/reports/" + strconv.Itoa(id)
+			switch stringArg(args, "view") {
+			case "evidence":
+				return s.get(ctx, path+"/evidence", nil)
+			case "full", "":
+				return s.get(ctx, path, nil)
+			default:
+				return "", fmt.Errorf("view must be full or evidence")
+			}
 		},
 	},
 	{
@@ -601,6 +615,9 @@ var tools = []tool{
 
 // toolList is the tools, declared for the client.
 func (s *Server) toolList() []map[string]any {
+	if s.evidenceOnly != "" {
+		return []map[string]any{{"name": "huntdeck_report", "description": "Read the fixed, redacted report history selected when this process was started.", "inputSchema": object(nil)}}
+	}
 	out := make([]map[string]any, 0, len(tools))
 	for _, t := range tools {
 		if s.ReadOnly && t.Write {
@@ -615,6 +632,12 @@ func (s *Server) toolList() []map[string]any {
 func (s *Server) callTool(ctx context.Context, name string, args map[string]any) (string, error) {
 	if wait, ready := s.allowCall(); !ready {
 		return "", fmt.Errorf("too many calls: %d a minute is the budget, and the instance is shared; try again in %s", callBudget, wait.Round(time.Second))
+	}
+	if s.evidenceOnly != "" {
+		if ctx.Err() != nil || name != "huntdeck_report" || len(args) != 0 {
+			return "", fmt.Errorf("only the selected redacted report is available without arguments")
+		}
+		return s.evidenceOnly, nil
 	}
 	for _, t := range tools {
 		if t.Name != name {

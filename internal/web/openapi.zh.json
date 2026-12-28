@@ -31,7 +31,7 @@
     },
     "Your reports": {
       "name": "我的报告",
-      "description": "你在各平台上提交的报告：标题、状态、危害等级、时间节点、赏金，以及已同步的时间线事件与回复（不含漏洞详情、PoC 与内部备注）。"
+      "description": "个人报告、平台反馈、时间线、复测记录和统计。仅报告详情可包含选择同步的正文。"
     },
     "Tokens": {
       "name": "API 令牌",
@@ -169,15 +169,15 @@
     },
     "getMyReport": {
       "summary": "获取单份报告",
-      "description": "单份报告的完整详情，包含时间线事件与已同步的回复正文、作者及角色；当在设置中开启漏洞正文同步时，同时返回提交的报告正文（body、poc、impact）。内部备注始终不同步。"
+      "description": "包含官方拒绝理由、评级、恢复与再次判定、事件来源、公开附件元数据、已同步的回复及复测历史。仅在选择同步正文后保存报告内容，始终排除内部备注。"
     },
     "listMyReports": {
       "summary": "列出我的报告",
-      "description": "你的报告（来自平台同步或手工添加），支持「我的报告」页面的筛选条件，按最近活动时间倒序。状态已归一化（new、triaged、accepted、resolved、accepted_risk、duplicate、informative、not_applicable、out_of_scope、spam）；platform_state 为平台原始状态。收入按各币种分别统计，不做汇率换算。"
+      "description": "你的报告（来自平台同步或手工添加），支持「我的报告」页面的筛选条件，按最近活动时间倒序。状态已归一化（new、triaged、accepted、resolved、accepted_risk、duplicate、informative、not_applicable、out_of_scope、spam）；platform_state 为平台原始状态。收入按各币种分别统计，不做汇率换算。 可按拒绝原因、更新时间、最近活动、恢复和待复测状态筛选。"
     },
     "reportsAnalytics": {
       "summary": "我的数字",
-      "description": "「报告分析」页面数据：指定时间范围（默认全部时间）内，按结果、月份、严重程度、平台与项目统计你的报告；分诊对你提交严重程度的判定情况；以及从提交到各阶段的耗时（对比平台公开耗时）。报告按提交时间统计，赏金按发放时间统计；尚无已定结果时比率为 null。 每月按提交时间分组，列出已决定的报告数和其中的重复率。没有已决报告时重复率为 null。"
+      "description": "「报告分析」页面数据：指定时间范围（默认全部时间）内，按结果、月份、严重程度、平台与项目统计你的报告；分诊对你提交严重程度的判定情况；以及从提交到各阶段的耗时（对比平台公开耗时）。报告按提交时间统计，赏金按发放时间统计；尚无已定结果时比率为 null。 每月按提交时间分组，列出已决定的报告数和其中的重复率。没有已决报告时重复率为 null。 含拒绝至恢复、再拒绝的时间分布、各项目前五类拒绝原因、评级对比和复测判定比例。"
     },
     "createToken": {
       "summary": "签发 API 令牌",
@@ -202,6 +202,14 @@
     "deleteTokensBulk": {
       "summary": "删除所选已吊销令牌",
       "description": "批量删除所选的已吊销 API 令牌记录。生效中的令牌会保留，需先吊销。"
+    },
+    "saveReportRetest": {
+      "summary": "保存复测记录",
+      "description": "按当前版本追加本地复测记录。已完成时须提供结果，受阻时须提供原因。此操作只写入 HuntDeck。"
+    },
+    "getReportEvidence": {
+      "summary": "下载脱敏证据包",
+      "description": "只读取已同步的报告。保留状态、可识别的原因短语、时间线、附件数量和正文版本变化，去掉姓名、标识、链接及原文。"
     }
   },
   "params": {
@@ -271,10 +279,18 @@
     "onePasswordVerify.platform": "仅验证这个平台，留空时验证全部绑定。",
     "listMyReports.program": "HuntDeck 项目 ID，须为正整数。",
     "reportsAnalytics.platform": "仅统计指定平台的报告。",
-    "poll.mode": "quick 快速同步（默认）、full 全量同步、web 网页同步或 reports 个人报告。"
+    "poll.mode": "quick 快速同步（默认）、full 全量同步、web 网页同步或 reports 个人报告。",
+    "listMyReports.status": "按报告分组或复测队列过滤，默认返回全部。",
+    "listMyReports.updated_since": "本地记录更新时间下限，接受 RFC 3339 或 7d 等时长。",
+    "listMyReports.last_activity_since": "平台活动时间下限，缺少时间时不命中。",
+    "listMyReports.reopened": "是否发生明确恢复或终态后活动。",
+    "listMyReports.rejection_reason": "匹配官方拒绝类别或原因，忽略大小写。",
+    "listMyReports.needs_retest": "是否需要复测或复核。",
+    "getReportEvidence.format": "下载 JSON（默认）或 Markdown。"
   },
   "bodies": {
     "checkHosts": "每行一个主机、IP 或 URL。",
-    "validateScope": "提交项目标识和主机清单，可指定允许的最长数据时效（秒）。最多 5,000 项、4 MiB。"
+    "validateScope": "提交项目标识和主机清单，可指定允许的最长数据时效（秒）。最多 5,000 项、4 MiB。",
+    "saveReportRetest": "提交报告当前的 retest_revision 和 retest_status，可选填外部记录编号和版本。"
   }
 }

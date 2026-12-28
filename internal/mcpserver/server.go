@@ -26,8 +26,11 @@ const protocolVersion = "2025-06-18"
 
 // Server is one HuntDeck instance, seen through its API.
 type Server struct {
-	Base     string // https://huntdeck.example, no trailing slash
-	Password string
+	// evidenceOnly is set only by the offline, single-snapshot stdio reader.
+	// The normal REST adapter never has it.
+	evidenceOnly string
+	Base         string // https://huntdeck.example, no trailing slash
+	Password     string
 	// Token is a bearer token from the API page, for a script that has no
 	// password to give. When it is set, no session is made.
 	Token   string // the configured stdio bearer credential
@@ -100,6 +103,19 @@ type response struct {
 type rpcError struct {
 	Code    int    `json:"code"`
 	Message string `json:"message"`
+}
+
+// ServeEvidence serves one already redacted snapshot. There is no upstream,
+// access key, session, mutable selector or route back into the normal tools.
+func ServeEvidence(ctx context.Context, version string, snapshot []byte, in io.Reader, out io.Writer) error {
+	var meta struct {
+		Redacted bool `json:"redacted"`
+	}
+	if len(snapshot) > maxReply || json.Unmarshal(snapshot, &meta) != nil || !meta.Redacted {
+		return errors.New("expected a redacted report snapshot")
+	}
+	s := Server{ReadOnly: true, Version: version, evidenceOnly: string(snapshot), now: time.Now}
+	return s.Run(ctx, in, out)
 }
 
 // Run reads requests line by line and writes answers, until in ends.

@@ -21,133 +21,6 @@ import (
 // and those added by hand, with what needs them. Private: never in a
 // read-only copy (readOnlyHidden).
 
-// reportGroups are the values ?status= takes. The rail's Status filter
-// lists the ones not marked View; those are the built-in views'
-// (reportViews).
-var reportGroups = []struct {
-	Key, Label, Title string
-	View              bool
-}{
-	{"open", "Open", "Not decided yet, or valid and waiting for a fix", false},
-	{"you", "Needs you", "The program is waiting on you", true},
-	{"stale", "Gone quiet", "Not decided yet, and no word from the program for a while (Settings › Reports sets how long)", true},
-	{"unpaid", "Awaiting bounty", "Valid, with nothing paid yet", true},
-	{"valid", "Valid", "Accepted, resolved, or valid but not to be fixed", false},
-	{"duplicate", "Duplicate", "Closed as a duplicate of an earlier report", false},
-	{"closed", "Closed", "Decided and not open", false},
-	{"paid", "Paid", "Earned a bounty, bonus or retest", false},
-}
-
-// reportGroupOf is the status value's group, or nil.
-func reportGroupOf(key string) *struct {
-	Key, Label, Title string
-	View              bool
-} {
-	for i := range reportGroups {
-		if reportGroups[i].Key == key {
-			return &reportGroups[i]
-		}
-	}
-	return nil
-}
-
-func inReportGroup(r store.MyReport, group string, now time.Time, quiet time.Duration) bool {
-	switch group {
-	case "open":
-		return reports.Open(r.State) && r.GoneAt == nil
-	case "you":
-		return reports.NeedsYou(r, now)
-	case "stale":
-		return reports.Stale(r, now, quiet)
-	case "valid":
-		return reports.Valid(r.State)
-	case "duplicate":
-		return r.State == platform.ReportDuplicate
-	case "closed":
-		return !reports.Open(r.State)
-	case "paid":
-		return len(r.Payments) > 0
-	case "unpaid":
-		return reports.Valid(r.State) && len(r.Payments) == 0 && r.GoneAt == nil
-	}
-	return true
-}
-
-// reportQuery is the Reports list's filters, as its query gives them;
-// the page, its CSV and the API read them alike. Platform, state,
-// severity and year take several values, comma-separated; status one.
-type reportQuery struct {
-	group                          string
-	platforms, states, sevs, years []string
-	search                         string
-	program                        int64 // a program page's "All" link
-	zone                           *time.Location
-	now                            time.Time
-	quiet                          time.Duration // gone quiet after
-}
-
-// reportQueryFrom reads the filters; status falls back to def ("open" on
-// the page, "" (all) in the API), and "all" is every report.
-func reportQueryFrom(q url.Values, def string, zone *time.Location, now time.Time, quiet time.Duration) reportQuery {
-	f := reportQuery{group: q.Get("status"), platforms: listParam(q, "platform"), states: listParam(q, "state"),
-		sevs: listParam(q, "severity"), years: listParam(q, "year"), search: strings.ToLower(strings.TrimSpace(q.Get("q"))),
-		zone: zone, now: now, quiet: quiet}
-	if f.group == "" {
-		f.group = def
-	}
-	if f.group == "all" {
-		f.group = ""
-	}
-	f.program, _ = strconv.ParseInt(q.Get("program"), 10, 64)
-	return f
-}
-
-// listParam reads a comma-separated parameter.
-func listParam(q url.Values, key string) []string {
-	var out []string
-	for _, v := range strings.Split(q.Get(key), ",") {
-		if v = strings.TrimSpace(v); v != "" && !slices.Contains(out, v) {
-			out = append(out, v)
-		}
-	}
-	return out
-}
-
-// match reports whether rep passes every filter but skip's (a rail
-// group counts its choices without its own filter).
-func (f reportQuery) match(rep store.MyReport, skip string) bool {
-	sev := effectiveSeverity(rep)
-	if sev == "" {
-		sev = "unrated"
-	}
-	switch {
-	case f.program != 0 && (rep.ProgramID == nil || *rep.ProgramID != f.program):
-	case skip != "status" && f.group != "" && !inReportGroup(rep, f.group, f.now, f.quiet):
-	case skip != "platform" && len(f.platforms) > 0 && !slices.Contains(f.platforms, rep.Platform):
-	case skip != "state" && len(f.states) > 0 && !slices.Contains(f.states, rep.State):
-	case skip != "severity" && len(f.sevs) > 0 && !slices.Contains(f.sevs, sev):
-	case skip != "year" && len(f.years) > 0 && !slices.Contains(f.years, strconv.Itoa(rep.SubmittedAt.In(f.zone).Year())):
-	case f.search != "" && !strings.Contains(strings.ToLower(rep.Title+" "+rep.ProgramName+" "+rep.ProgramHandle), f.search):
-	default:
-		return true
-	}
-	return false
-}
-
-// multiOption is a choice among several of key's values: it turns itself
-// on or off, keeping the others chosen (in order, so a list has one
-// address).
-func multiOption(lq listQuery, label, title, key, value string, chosen, order []string, count int) railOption {
-	on := slices.Contains(chosen, value)
-	var next []string
-	for _, v := range order {
-		if v == value && !on || v != value && slices.Contains(chosen, v) {
-			next = append(next, v)
-		}
-	}
-	return railOption{Label: label, Title: title, Count: count, Counted: true, On: on, URL: lq.with(key, strings.Join(next, ","))}
-}
-
 // reportRow is one report in the list.
 type reportRow struct {
 	store.MyReport
@@ -201,6 +74,9 @@ type reportsView struct {
 	Dist           []reportDistPart
 	PlatformCounts []reportPlatformCount
 	StatusTabs     []reportStatusTab
+	ReviewTabs     []reportStatusTab
+	Reason         string
+	Workbench      bool
 }
 
 // SortURL is the list sorted by key (again: turned around).
@@ -261,6 +137,12 @@ func (s *server) myReports(w http.ResponseWriter, r *http.Request) {
 	}
 
 	f := reportQueryFrom(q, "open", s.shownZone(), now, quiet)
+	if f.review.err != nil {
+		s.renderError(w, r, http.StatusBadRequest, "Invalid report filters.")
+		return
+	}
+	v.Reason = q.Get("rejection_reason")
+	v.Workbench = f.group == "needs_retest" || f.group == "reopened" || f.group == "reopened_then_rejected" || f.group == "retested"
 	match := f.match
 	count := func(skip string, pick func(store.MyReport) bool) int {
 		n := 0
@@ -289,14 +171,26 @@ func (s *server) myReports(w http.ResponseWriter, r *http.Request) {
 	// The filter rail. Status is one choice, Open by default; the rest
 	// take several.
 	status := q.Get("status")
+	if status == "" && f.review.applied() {
+		status = "all"
+	}
+	for _, g := range reportGroups[:4] {
+		n := count("status", func(rep store.MyReport) bool { return inReportGroup(rep, g.Key, now, quiet) })
+		v.ReviewTabs = append(v.ReviewTabs, reportStatusTab{Key: g.Key, Label: g.Label, Title: g.Title, URL: lq.with("status", g.Key), Count: n, On: status == g.Key})
+	}
+	openURL := lq.with("status", "")
+	if f.review.applied() {
+		openURL = lq.with("status", "open")
+	}
 	openCount := count("status", func(rep store.MyReport) bool { return inReportGroup(rep, "open", now, quiet) })
 	statusOpts := []railOption{lq.fallback("Open", "Not decided yet, or valid and waiting for a fix (the default)", "status",
 		status == "" || status == "open", openCount, true)}
+	statusOpts[0].URL = openURL
 	v.StatusTabs = []reportStatusTab{{
 		Key:   "open",
 		Label: "Open",
 		Title: "Not decided yet, or valid and waiting for a fix (the default)",
-		URL:   lq.with("status", ""),
+		URL:   openURL,
 		Count: openCount,
 		On:    status == "" || status == "open",
 	}}
@@ -380,12 +274,17 @@ func (s *server) myReports(w http.ResponseWriter, r *http.Request) {
 		Hidden: hiddenParams(q, "q", "page"), Views: newMyViews("/reports", reportViewKeys, reportColumns.Name),
 		Groups: append([]railGroup{reportViewGroup(q)}, groups...)}
 	// Each filter on is a pill that drops it (a view's status too).
-	if g := reportGroupOf(status); g != nil && g.View {
+	if g := reportGroupOf(status); g != nil && g.View && !v.Workbench {
 		v.Pills = append(v.Pills, pill{Label: g.Label, URL: lq.with("status", "")})
 	}
 	for _, p := range lq.pills(groups) {
 		if !p.Search {
 			v.Pills = append(v.Pills, p)
+		}
+	}
+	for _, k := range []string{"updated_since", "last_activity_since", "reopened", "needs_retest"} {
+		if q.Get(k) != "" {
+			v.Pills = append(v.Pills, pill{Label: k + " = " + q.Get(k), URL: lq.with(k, ""), Search: true})
 		}
 	}
 	if f.program != 0 {
@@ -402,7 +301,9 @@ func (s *server) myReports(w http.ResponseWriter, r *http.Request) {
 		v.Pills = append(v.Pills, pill{Label: "“" + q.Get("q") + "”", URL: lq.with("q", ""), Search: true})
 	}
 	v.ClearURL = "/reports"
-	if q.Get("q") != "" {
+	if v.Workbench {
+		v.ClearURL = "/reports?status=" + status
+	} else if q.Get("q") != "" {
 		v.ClearURL += "?" + url.Values{"q": {q.Get("q")}}.Encode()
 	}
 	s.render(w, r, http.StatusOK, "reports", pageData{Title: "Reports", Nav: "reports", Data: v})

@@ -29,31 +29,41 @@ type reportStep struct {
 }
 
 type reportEventView struct {
-	Index      int
-	At         time.Time
-	Kind       string
-	Label      string
-	LabelKey   string
-	Arg1       string
-	Arg2       string
-	ArgCount   int
-	Class      string
-	Author     string
-	AuthorRole string
-	RoleLabel  string
-	RoleClass  string
-	Initial    string
-	Body       string
-	BodyHTML   template.HTML
-	HasBody    bool
-	IsComment  bool
-	IsRich     bool
-	IsStatus   bool
-	IsLong     bool
-	ExternalID string
+	Attachments []platform.ReportAttachment
+	Index       int
+	At          time.Time
+	Kind        string
+	Label       string
+	LabelKey    string
+	Arg1        string
+	Arg2        string
+	ArgCount    int
+	Class       string
+	Author      string
+	AuthorRole  string
+	RoleLabel   string
+	RoleClass   string
+	Initial     string
+	Body        string
+	BodyHTML    template.HTML
+	HasBody     bool
+	IsComment   bool
+	IsRich      bool
+	IsStatus    bool
+	IsLong      bool
+	ExternalID  string
+}
+
+// Some platforms attach a public reply to a status transition. It
+// belongs in both filters, unlike an automated assignment or system note.
+func (e reportEventView) IsReply() bool {
+	return e.IsComment || e.HasBody && e.Kind == platform.EventState
 }
 
 type reportView struct {
+	ReviewZone string
+	Rejections []store.ReportRejection
+	Retests    []store.ReportRetest
 	reportRow
 	CanSync         bool
 	DetailSynced    bool
@@ -147,7 +157,7 @@ func (s *server) myReport(w http.ResponseWriter, r *http.Request) {
 	now := s.Store.Now()
 	_, quiet := s.quietAfter(r.Context())
 	v := reportView{
-		reportRow:       s.reportRow(rep, now, quiet),
+		reportRow: s.reportRow(rep, now, quiet), ReviewZone: s.shownZone().String(),
 		CanSync:         rep.Source == store.ReportFromPlatform && s.SyncPlatformReports != nil,
 		DetailSynced:    rep.DetailAt != nil,
 		SyncBodyEnabled: syncBody,
@@ -171,9 +181,19 @@ func (s *server) myReport(w http.ResponseWriter, r *http.Request) {
 		{Label: "First bounty", At: rep.FirstBountyAt, After: after(rep.FirstBountyAt), Reached: rep.FirstBountyAt != nil},
 		{Label: "Closed", At: rep.ClosedAt, After: after(rep.ClosedAt), Reached: rep.ClosedAt != nil},
 	}
-	v.Events = reportTimeline(events, rep.Payments)
+	v.Rejections, err = s.Store.ReportRejections(r.Context(), id)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	v.Retests, err = s.Store.ReportRetests(r.Context(), id)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	v.Events = reportTimeline(reviewTimeline(rep, events), rep.Payments)
 	for _, ev := range v.Events {
-		if ev.IsComment || ev.HasBody {
+		if ev.IsReply() {
 			v.ReplyCount++
 			if ev.RoleClass == platform.EventRoleYou {
 				v.YouReplies++
@@ -293,15 +313,16 @@ func paymentLabel(p store.MyPayment) (string, string, string) {
 func eventView(e store.MyReportEvent) reportEventView {
 	body := strings.TrimSpace(e.Body)
 	ev := reportEventView{
-		At:         e.At,
-		Kind:       e.Kind,
-		Author:     strings.TrimSpace(e.Author),
-		ExternalID: strings.TrimSpace(e.ExternalID),
-		Body:       body,
-		HasBody:    body != "",
-		IsComment:  e.Kind == platform.EventCommentProgram || e.Kind == platform.EventCommentYou,
-		IsRich:     body != "",
-		IsStatus:   e.Kind == platform.EventState || e.Kind == platform.EventSeverity || e.Kind == platform.EventBounty,
+		Attachments: e.Attachments,
+		At:          e.At,
+		Kind:        e.Kind,
+		Author:      strings.TrimSpace(e.Author),
+		ExternalID:  strings.TrimSpace(e.ExternalID),
+		Body:        body,
+		HasBody:     body != "",
+		IsComment:   e.Kind == platform.EventCommentProgram || e.Kind == platform.EventCommentYou,
+		IsRich:      body != "",
+		IsStatus:    e.Kind != platform.EventCommentProgram && e.Kind != platform.EventCommentYou,
 	}
 	if ev.HasBody {
 		ev.BodyHTML = markdown(ev.Body)
@@ -322,8 +343,27 @@ func eventView(e store.MyReportEvent) reportEventView {
 		ev.Initial = authorInitial(ev.Author)
 	}
 	switch e.Kind {
+	case platform.EventReopened:
+		ev.Class, ev.LabelKey = "state", "Report reopened"
+		if e.Origin == "inferred" || e.Origin == "listing_activity" {
+			ev.LabelKey = "Activity after closure · inferred reopening"
+		}
+	case platform.EventRejection:
+		ev.Class, ev.LabelKey = "state", "Report rejected"
+	case platform.EventAssignment:
+		ev.Class, ev.LabelKey = "state", "Triage assignment"
+	case platform.EventActivity:
+		ev.Class, ev.LabelKey = "state", "Platform activity"
 	case platform.EventState:
 		ev.Class = "state"
+		if e.To == "" {
+			ev.LabelKey = "State change · destination unavailable"
+			break
+		}
+		if strings.EqualFold(e.To, "submitted") {
+			ev.LabelKey = "Submitted"
+			break
+		}
 		if e.From != "" {
 			ev.Label = "State: " + e.From + " → " + e.To
 			ev.LabelKey, ev.Arg1, ev.Arg2, ev.ArgCount = "State: %s → %s", e.From, e.To, 2

@@ -1,7 +1,6 @@
 package gobugfree
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -163,7 +162,7 @@ func (c *Client) saveReportItems(ctx context.Context, items []reportItemJSON, pa
 		}
 		if known[r.Key] != r.Marker && details < maxDetails {
 			details++
-			detail, ok, err := c.fetchReportDetail(ctx, id)
+			detail, ok, err := c.fetchReportDetail(ctx, id, strings.EqualFold(item.Status, "rejected"))
 			if err != nil {
 				_ = flush()
 				return err
@@ -366,13 +365,8 @@ func (c *Client) convertReport(item reportItemJSON, payments []platform.ReportPa
 		}
 	}
 
-	var closedAt *time.Time
-	if isTerminalReportState(state) && updatedAt != nil {
-		closedAt = updatedAt
-	}
-
 	var cvss *float64
-	if item.CVSSScore != nil && *item.CVSSScore > 0 {
+	if item.CVSSScore != nil && *item.CVSSScore >= 0 {
 		v := *item.CVSSScore
 		cvss = &v
 	}
@@ -390,13 +384,12 @@ func (c *Client) convertReport(item reportItemJSON, payments []platform.ReportPa
 		SeverityChanged:   subSev != "" && decidedSev != "" && subSev != decidedSev,
 		CVSS:              cvss,
 		FirstBountyAt:     firstBountyAt,
-		ClosedAt:          closedAt,
 		LastActivityAt:    updatedAt,
 		WaitingOn:         waitingOn,
 		Detailed:          false,
 		PaymentsKnown:     paymentsKnown,
 		Payments:          payments,
-		Marker:            fmt.Sprintf("v2|%s|%s|%.2f|%s|%s", item.Status, sev, totalPaid, item.UpdatedAt, item.InfoRequestedAt),
+		Marker:            fmt.Sprintf("v3|%s|%s|%.2f|%s|%s", item.Status, sev, totalPaid, item.UpdatedAt, item.InfoRequestedAt),
 	}
 	if submittedAt != nil {
 		r.SubmittedAt = *submittedAt
@@ -423,9 +416,21 @@ func marshalReportRaw(item reportItemJSON, detail *reportDetailJSON) json.RawMes
 		m["infoRequestedAt"] = item.InfoRequestedAt
 	}
 	if detail != nil {
+		if sub := strings.TrimSpace(item.SeveritySubmitted); sub != "" {
+			m["claimedSeverity"] = sub
+		}
+		if sev := strings.TrimSpace(item.Severity); sev != "" {
+			m["decidedSeverity"] = sev
+		}
+		if item.CVSSScore != nil && item.Severity == "" && item.SeveritySubmitted != "" {
+			m["claimedCVSS"] = *item.CVSSScore
+		}
+		if files := attachmentMetadata(detail.Attachments); len(files) > 0 {
+			m["attachments"] = files
+		}
 		setIf := func(k, v string) {
 			if strings.TrimSpace(v) != "" {
-				m[k] = v
+				m[k] = platform.TrimEventBody(v)
 			}
 		}
 		setIf("assetIdentifier", detail.AssetIdentifier)
@@ -435,6 +440,8 @@ func marshalReportRaw(item reportItemJSON, detail *reportDetailJSON) json.RawMes
 		setIf("infoRequestedAt", detail.InfoRequestedAt)
 		setIf("resolvedAt", detail.ResolvedAt)
 		setIf("rejectionCategory", detail.RejectionCategory)
+		setIf("feedback", detail.Feedback)
+		setIf("rejectedAt", detail.RejectedAt)
 		setIf("rejectionReason", detail.RejectionReason)
 		setIf("triageMode", detail.TriageMode)
 		if detail.Points != nil {
@@ -444,7 +451,20 @@ func marshalReportRaw(item reportItemJSON, detail *reportDetailJSON) json.RawMes
 			setIf("assetIdentifier", detail.StructuredContent.AssetIdentifier)
 			setIf("cwe", detail.StructuredContent.CWE)
 			setIf("scopeEntryId", detail.StructuredContent.ScopeEntryID)
-			if detail.StructuredContent.Decided != nil {
+			setIf("feedback", detail.StructuredContent.Feedback)
+			if submitted := detail.StructuredContent.Submitted; submitted != nil {
+				setIf("claimedSeverity", submitted.Severity)
+				if submitted.CVSSScore != nil {
+					m["claimedCVSS"] = *submitted.CVSSScore
+				}
+				setIf("claimedVector", submitted.CVSSVector)
+			}
+			if decided := detail.StructuredContent.Decided; decided != nil {
+				setIf("decidedVector", decided.CVSSVector)
+				setIf("ratingJustification", decided.Justification)
+				if decided.CVSSScore != nil {
+					m["decidedCVSS"] = *decided.CVSSScore
+				}
 				if detail.StructuredContent.Decided.Severity != "" {
 					m["decidedSeverity"] = detail.StructuredContent.Decided.Severity
 				}
@@ -458,552 +478,11 @@ func marshalReportRaw(item reportItemJSON, detail *reportDetailJSON) json.RawMes
 	return b
 }
 
-type commentActorJSON struct {
-	Username     string `json:"username"`
-	Handle       string `json:"handle"`
-	DisplayName  string `json:"displayName"`
-	Name         string `json:"name"`
-	Role         string `json:"role"`
-	Type         string `json:"type"`
-	IsStaff      *bool  `json:"isStaff"`
-	IsResearcher *bool  `json:"isResearcher"`
-}
-
-// flexibleActor decodes either a JSON string username or a commentActorJSON object.
-type flexibleActor struct {
-	Name         string
-	Role         string
-	IsStaff      *bool
-	IsResearcher *bool
-}
-
-func (a *flexibleActor) UnmarshalJSON(b []byte) error {
-	trimmed := bytes.TrimSpace(b)
-	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
-		*a = flexibleActor{}
-		return nil
-	}
-	var s string
-	if json.Unmarshal(trimmed, &s) == nil {
-		*a = flexibleActor{Name: strings.TrimSpace(s)}
-		return nil
-	}
-	var obj commentActorJSON
-	if err := json.Unmarshal(trimmed, &obj); err != nil {
-		return err
-	}
-	*a = flexibleActor{
-		Name:         firstNonEmpty(obj.Username, obj.Handle, obj.DisplayName, obj.Name),
-		Role:         firstNonEmpty(obj.Role, obj.Type),
-		IsStaff:      obj.IsStaff,
-		IsResearcher: obj.IsResearcher,
-	}
-	return nil
-}
-
-type reportBodyJSON struct {
-	Description    string `json:"description"`
-	Steps          string `json:"steps"`
-	PoC            string `json:"poc"`
-	Impact         string `json:"impact"`
-	Recommendation string `json:"recommendation"`
-}
-
-type reportActivityJSON struct {
-	ID          json.RawMessage `json:"id"`
-	Kind        string          `json:"kind"`
-	At          string          `json:"at"`
-	CreatedAt   string          `json:"createdAt"`
-	Author      flexibleActor   `json:"author"`
-	AuthorParty string          `json:"authorParty"`
-	Body        string          `json:"body"`
-	From        string          `json:"from"`
-	To          string          `json:"to"`
-	Visibility  string          `json:"visibility"`
-	Internal    bool            `json:"internal"`
-	IsInternal  bool            `json:"isInternal"`
-	Private     bool            `json:"private"`
-	fromSSR     bool
-}
-
-type reportStatusHistoryJSON struct {
-	From string `json:"from"`
-	To   string `json:"to"`
-	At   string `json:"at"`
-}
-
-type reportCommentJSON struct {
-	ID          json.RawMessage `json:"id"`
-	Body        string          `json:"body"`
-	Comment     string          `json:"comment"`
-	Message     string          `json:"message"`
-	Content     string          `json:"content"`
-	Text        string          `json:"text"`
-	Internal    bool            `json:"internal"`
-	IsInternal  bool            `json:"isInternal"`
-	Private     bool            `json:"private"`
-	Visibility  string          `json:"visibility"`
-	AuthorParty string          `json:"authorParty"`
-	Role        string          `json:"role"`
-	AuthorRole  string          `json:"authorRole"`
-	UserRole    string          `json:"userRole"`
-	Type        string          `json:"type"`
-	CreatedAt   string          `json:"createdAt"`
-	Created     string          `json:"created_at"`
-	UpdatedAt   string          `json:"updatedAt"`
-	Author      flexibleActor   `json:"author"`
-	User        flexibleActor   `json:"user"`
-	CreatedBy   flexibleActor   `json:"createdBy"`
-	Attachments json.RawMessage `json:"attachments"`
-}
-
-type reportAssessmentJSON struct {
-	Severity      string   `json:"severity"`
-	CVSSScore     *float64 `json:"cvssScore"`
-	CVSSVector    string   `json:"cvssVector"`
-	Justification string   `json:"justification"`
-}
-
-type reportStructuredContentJSON struct {
-	AssetIdentifier string                `json:"assetIdentifier"`
-	CWE             string                `json:"cwe"`
-	ScopeEntryID    string                `json:"scopeEntryId"`
-	Feedback        string                `json:"feedback"`
-	Submitted       *reportAssessmentJSON `json:"submitted"`
-	Decided         *reportAssessmentJSON `json:"decided"`
-}
-
-type reportDetailJSON struct {
-	Content           string                       `json:"content"`
-	Body              *reportBodyJSON              `json:"body"`
-	Activity          []reportActivityJSON         `json:"activity"`
-	StatusHistory     []reportStatusHistoryJSON    `json:"statusHistory"`
-	Comments          []reportCommentJSON          `json:"comments"`
-	AssetIdentifier   string                       `json:"assetIdentifier"`
-	CWE               string                       `json:"cwe"`
-	CVSSScore         *float64                     `json:"cvssScore"`
-	CVSSVector        string                       `json:"cvssVector"`
-	FirstRespondedAt  string                       `json:"firstRespondedAt"`
-	InfoRequestedAt   string                       `json:"infoRequestedAt"`
-	ResolvedAt        string                       `json:"resolvedAt"`
-	Points            *int                         `json:"points"`
-	RejectionCategory string                       `json:"rejectionCategory"`
-	RejectionReason   string                       `json:"rejectionReason"`
-	TriageMode        string                       `json:"triageMode"`
-	StructuredContent *reportStructuredContentJSON `json:"structuredContent"`
-}
-
-func (c *Client) fetchReportDetail(ctx context.Context, reportID string) (reportDetailJSON, bool, error) {
-	path := fmt.Sprintf("/reports/%s", url.PathEscape(reportID))
-	var detail reportDetailJSON
-	err := c.getJSON(ctx, path, &detail)
-	if err != nil {
-		if errors.Is(err, ErrSessionExpired) || ctx.Err() != nil {
-			return reportDetailJSON{}, false, err
-		}
-		if errors.Is(err, errNotFound) {
-			return reportDetailJSON{}, false, nil
-		}
-		var ae *apiError
-		if errors.As(err, &ae) && (ae.Status == 403 || ae.Status == 404 || ae.Status == 405) {
-			return reportDetailJSON{}, false, nil
-		}
-		// Non-auth decode/HTML or unexpected non-403/404/405 error: fall back to SSR HTML.
-		body, herr := c.getHTMLNoRefuse(ctx, path)
-		if herr == nil && len(body) > 0 {
-			if parsed, ok := parseReportDetailHTML(body); ok {
-				return parsed, true, nil
-			}
-		}
-		c.log.Debug("gobugfree: report detail fetch unavailable", "report", reportID, "err", err)
-		return reportDetailJSON{}, false, nil
-	}
-
-	if !hasReportDetailContent(detail) {
-		if body, herr := c.getHTMLNoRefuse(ctx, path); herr == nil && len(body) > 0 {
-			if parsed, ok := parseReportDetailHTML(body); ok {
-				mergeReportDetail(&detail, parsed)
-			}
-		}
-	}
-	return detail, true, nil
-}
-
-func hasReportDetailContent(d reportDetailJSON) bool {
-	if strings.TrimSpace(d.Content) != "" || len(d.Activity) > 0 || len(d.StatusHistory) > 0 || len(d.Comments) > 0 {
-		return true
-	}
-	if d.Body != nil && (strings.TrimSpace(d.Body.Description) != "" ||
-		strings.TrimSpace(d.Body.Steps) != "" ||
-		strings.TrimSpace(d.Body.PoC) != "" ||
-		strings.TrimSpace(d.Body.Impact) != "" ||
-		strings.TrimSpace(d.Body.Recommendation) != "") {
-		return true
-	}
-	return false
-}
-
-func mergeReportDetail(dst *reportDetailJSON, src reportDetailJSON) {
-	dst.Content = firstNonEmpty(dst.Content, src.Content)
-	if src.Body != nil {
-		if dst.Body == nil {
-			cp := *src.Body
-			dst.Body = &cp
-		} else {
-			dst.Body.Description = firstNonEmpty(dst.Body.Description, src.Body.Description)
-			dst.Body.Steps = firstNonEmpty(dst.Body.Steps, src.Body.Steps)
-			dst.Body.PoC = firstNonEmpty(dst.Body.PoC, src.Body.PoC)
-			dst.Body.Impact = firstNonEmpty(dst.Body.Impact, src.Body.Impact)
-			dst.Body.Recommendation = firstNonEmpty(dst.Body.Recommendation, src.Body.Recommendation)
-		}
-	}
-	if len(dst.Activity) == 0 && len(src.Activity) > 0 {
-		dst.Activity = src.Activity
-	}
-	if len(dst.StatusHistory) == 0 && len(src.StatusHistory) > 0 {
-		dst.StatusHistory = src.StatusHistory
-	}
-	if len(dst.Comments) == 0 && len(src.Comments) > 0 {
-		dst.Comments = src.Comments
-	}
-}
-
-func (c *Client) applyReportDetail(r *platform.Report, item reportItemJSON, detail reportDetailJSON, opt platform.ReportSyncOptions) {
-	r.Detailed = true
-
-	if sc := detail.StructuredContent; sc != nil {
-		if sc.Submitted != nil && r.SubmittedSeverity == "" {
-			if sub := mapReportSeverity(sc.Submitted.Severity); sub != "" {
-				r.SubmittedSeverity = sub
-			}
-		}
-		var decided string
-		if sc.Decided != nil {
-			decided = mapReportSeverity(sc.Decided.Severity)
-			if decided != "" {
-				r.Severity = decided
-			}
-			if sc.Decided.CVSSScore != nil && *sc.Decided.CVSSScore > 0 {
-				v := *sc.Decided.CVSSScore
-				r.CVSS = &v
-			}
-		}
-		if r.Severity == "" && r.SubmittedSeverity != "" && isOpenOrValidReportState(r.State) {
-			r.Severity = r.SubmittedSeverity
-		}
-		if r.SubmittedSeverity != "" && decided != "" {
-			r.SeverityChanged = r.SubmittedSeverity != decided
-		}
-	}
-	if r.CVSS == nil && detail.CVSSScore != nil && *detail.CVSSScore > 0 {
-		v := *detail.CVSSScore
-		r.CVSS = &v
-	}
-
-	if strings.TrimSpace(detail.InfoRequestedAt) != "" && !isTerminalReportState(r.State) {
-		r.WaitingOn = "you"
-	}
-	if resAt := parseTime(detail.ResolvedAt); resAt != nil {
-		r.ClosedAt = resAt
-	}
-
-	stateEvents, hadSubmitted := buildStateEvents(r, detail)
-	commentEvents := c.buildCommentEvents(r, detail, opt.IncludeComments)
-
-	r.Comments = len(commentEvents)
-
-	var earliestProgramComment *time.Time
-	for i := range commentEvents {
-		at := commentEvents[i].At
-		if commentEvents[i].Kind == platform.EventCommentYou {
-			if r.LastHunterActivityAt == nil || at.After(*r.LastHunterActivityAt) {
-				t := at
-				r.LastHunterActivityAt = &t
-			}
-		} else {
-			if earliestProgramComment == nil || at.Before(*earliestProgramComment) {
-				t := at
-				earliestProgramComment = &t
-			}
-			if r.LastProgramActivityAt == nil || at.After(*r.LastProgramActivityAt) {
-				t := at
-				r.LastProgramActivityAt = &t
-			}
-		}
-	}
-
-	if fr := parseTime(detail.FirstRespondedAt); fr != nil {
-		r.FirstResponseAt = fr
-	} else if earliestProgramComment != nil {
-		r.FirstResponseAt = earliestProgramComment
-	}
-
-	allEvents := make([]platform.ReportEvent, 0, len(stateEvents)+len(commentEvents))
-	allEvents = append(allEvents, stateEvents...)
-	allEvents = append(allEvents, commentEvents...)
-	if len(allEvents) == 0 && !r.SubmittedAt.IsZero() && hadSubmitted {
-		allEvents = append(allEvents, platform.ReportEvent{
-			At:         r.SubmittedAt,
-			Kind:       platform.EventState,
-			To:         firstNonEmpty(r.RawState, "new"),
-			ExternalID: "submitted:0",
-		})
-	}
-	slices.SortStableFunc(allEvents, func(a, b platform.ReportEvent) int {
-		return a.At.Compare(b.At)
-	})
-	for i := range allEvents {
-		at := allEvents[i].At
-		if r.LastActivityAt == nil || at.After(*r.LastActivityAt) {
-			t := at
-			r.LastActivityAt = &t
-		}
-	}
-	r.Events = allEvents
-
-	if opt.IncludeBody {
-		bodyText, pocText, impactText := assembleReportWriteup(detail)
-		r.Body = platform.TrimReportBody(bodyText)
-		r.PoC = platform.TrimReportBody(pocText)
-		r.Impact = platform.TrimReportBody(impactText)
-		r.BodySynced = true
-	} else {
-		r.Body = ""
-		r.PoC = ""
-		r.Impact = ""
-		r.BodySynced = false
-	}
-
-	r.Raw = marshalReportRaw(item, &detail)
-}
-
-func buildStateEvents(r *platform.Report, detail reportDetailJSON) (events []platform.ReportEvent, hadSubmitted bool) {
-	for i, sh := range detail.StatusHistory {
-		at := parseTime(sh.At)
-		if at == nil {
-			continue
-		}
-		to := strings.TrimSpace(sh.To)
-		events = append(events, platform.ReportEvent{
-			At:         *at,
-			Kind:       platform.EventState,
-			From:       strings.TrimSpace(sh.From),
-			To:         to,
-			ExternalID: fmt.Sprintf("status:%d:%s", i, strings.TrimSpace(sh.At)),
-		})
-		if isTriagedStatus(to) && (r.TriagedAt == nil || at.Before(*r.TriagedAt)) {
-			t := *at
-			r.TriagedAt = &t
-		}
-	}
-	for i, act := range detail.Activity {
-		k := strings.ToLower(strings.TrimSpace(act.Kind))
-		if k == "submitted" {
-			hadSubmitted = true
-		}
-		if len(detail.StatusHistory) > 0 {
-			continue
-		}
-		if k != "transition" && k != "status" && k != "submitted" {
-			continue
-		}
-		atStr := firstNonEmpty(act.At, act.CreatedAt)
-		at := parseTime(atStr)
-		if at == nil && act.fromSSR && !r.SubmittedAt.IsZero() {
-			t := r.SubmittedAt
-			at = &t
-		}
-		if at == nil {
-			continue
-		}
-		to := firstNonEmpty(act.To, r.RawState, "new")
-		extID := strings.Trim(strings.TrimSpace(string(act.ID)), `"`)
-		if extID == "" || extID == "null" {
-			if k == "submitted" {
-				extID = "submitted:0"
-			} else {
-				extID = fmt.Sprintf("activity:%d:%s", i, atStr)
-			}
-		}
-		events = append(events, platform.ReportEvent{
-			At:         *at,
-			Kind:       platform.EventState,
-			From:       strings.TrimSpace(act.From),
-			To:         to,
-			ExternalID: extID,
-		})
-		if k != "submitted" && isTriagedStatus(to) && (r.TriagedAt == nil || at.Before(*r.TriagedAt)) {
-			t := *at
-			r.TriagedAt = &t
-		}
-	}
-	if len(events) == 0 && !r.SubmittedAt.IsZero() && hadSubmitted {
-		events = append(events, platform.ReportEvent{
-			At:         r.SubmittedAt,
-			Kind:       platform.EventState,
-			To:         firstNonEmpty(r.RawState, "new"),
-			ExternalID: "submitted:0",
-		})
-	}
-	return events, hadSubmitted
-}
-
-func isTriagedStatus(status string) bool {
-	switch strings.ToLower(strings.TrimSpace(status)) {
-	case "triaging", "triaged", "validated", "accepted":
-		return true
-	default:
-		return false
-	}
-}
-
-func (c *Client) buildCommentEvents(r *platform.Report, detail reportDetailJSON, includeBodies bool) []platform.ReportEvent {
-	var events []platform.ReportEvent
-	account := c.Account()
-
-	if len(detail.Comments) > 0 {
-		for _, cm := range detail.Comments {
-			if isInternalReportNote(cm.Internal, cm.IsInternal, cm.Private, cm.Visibility, cm.AuthorParty) {
-				continue
-			}
-			at := parseTime(firstNonEmpty(cm.CreatedAt, cm.Created, cm.UpdatedAt))
-			if at == nil {
-				continue
-			}
-			actor := cm.Author
-			if actor.Name == "" && actor.Role == "" && actor.IsStaff == nil && actor.IsResearcher == nil {
-				switch {
-				case cm.User.Name != "" || cm.User.Role != "" || cm.User.IsStaff != nil || cm.User.IsResearcher != nil:
-					actor = cm.User
-				case cm.CreatedBy.Name != "" || cm.CreatedBy.Role != "" || cm.CreatedBy.IsStaff != nil || cm.CreatedBy.IsResearcher != nil:
-					actor = cm.CreatedBy
-				}
-			}
-			author := actor.Name
-			roleStr := strings.ToLower(firstNonEmpty(cm.AuthorParty, cm.AuthorRole, cm.UserRole, cm.Role, actor.Role, cm.Type))
-			kind, role := classifyDetailRole(actor, roleStr, author, account)
-			body := ""
-			if includeBodies {
-				body = platform.TrimEventBody(firstNonEmpty(cm.Body, cm.Comment, cm.Message, cm.Content, cm.Text))
-			}
-			extID := strings.Trim(strings.TrimSpace(string(cm.ID)), `"`)
-			if extID == "null" {
-				extID = ""
-			}
-			events = append(events, platform.ReportEvent{
-				At:         *at,
-				Kind:       kind,
-				Author:     author,
-				AuthorRole: role,
-				Body:       body,
-				ExternalID: extID,
-			})
-		}
-		return events
-	}
-
-	for i, act := range detail.Activity {
-		k := strings.ToLower(strings.TrimSpace(act.Kind))
-		if k != "comment" && k != "message" {
-			continue
-		}
-		if isInternalReportNote(act.Internal, act.IsInternal, act.Private, act.Visibility, act.AuthorParty) {
-			continue
-		}
-		at := parseTime(firstNonEmpty(act.At, act.CreatedAt))
-		if at == nil && act.fromSSR && !r.SubmittedAt.IsZero() {
-			t := r.SubmittedAt
-			at = &t
-		}
-		if at == nil {
-			continue
-		}
-		author := act.Author.Name
-		roleStr := strings.ToLower(firstNonEmpty(act.AuthorParty, act.Author.Role))
-		kind, role := classifyDetailRole(act.Author, roleStr, author, account)
-		body := ""
-		if includeBodies {
-			body = platform.TrimEventBody(act.Body)
-		}
-		extID := strings.Trim(strings.TrimSpace(string(act.ID)), `"`)
-		if extID == "" || extID == "null" {
-			extID = fmt.Sprintf("activity-comment:%d", i)
-		}
-		events = append(events, platform.ReportEvent{
-			At:         *at,
-			Kind:       kind,
-			Author:     author,
-			AuthorRole: role,
-			Body:       body,
-			ExternalID: extID,
-		})
-	}
-	return events
-}
-
-func isInternalReportNote(internal, isInternal, private bool, visibility, authorParty string) bool {
-	if internal || isInternal || private {
-		return true
-	}
-	switch strings.ToLower(strings.TrimSpace(visibility)) {
-	case "internal", "private", "researcher_internal":
-		return true
-	}
-	switch strings.ToLower(strings.TrimSpace(authorParty)) {
-	case "internal", "researcher_internal":
-		return true
-	}
-	return false
-}
-
-func classifyDetailRole(actor flexibleActor, roleStr, author, account string) (kind, role string) {
-	if (actor.IsResearcher != nil && *actor.IsResearcher) ||
-		roleStr == "researcher" || roleStr == "hunter" || roleStr == "reporter" ||
-		roleStr == "author" || roleStr == "submitter" || roleStr == "you" ||
-		(author != "" && account != "" && strings.EqualFold(author, account)) {
-		return platform.EventCommentYou, platform.EventRoleYou
-	}
-	if strings.Contains(roleStr, "triage") {
-		return platform.EventCommentProgram, platform.EventRoleTriage
-	}
-	if (actor.IsStaff != nil && *actor.IsStaff) ||
-		strings.Contains(roleStr, "staff") || strings.Contains(roleStr, "admin") ||
-		strings.Contains(roleStr, "moderator") || strings.Contains(roleStr, "gobugfree") {
-		return platform.EventCommentProgram, platform.EventRoleStaff
-	}
-	if strings.Contains(roleStr, "bot") || strings.Contains(roleStr, "system") {
-		return platform.EventCommentProgram, platform.EventRoleBot
-	}
-	return platform.EventCommentProgram, platform.EventRoleProgram
-}
-
-func assembleReportWriteup(detail reportDetailJSON) (bodyText, pocText, impactText string) {
-	if detail.Body != nil {
-		var parts []string
-		if d := strings.TrimSpace(detail.Body.Description); d != "" {
-			parts = append(parts, d)
-		}
-		if s := strings.TrimSpace(detail.Body.Steps); s != "" {
-			parts = append(parts, "## Reproduction Steps\n\n"+s)
-		}
-		if rec := strings.TrimSpace(detail.Body.Recommendation); rec != "" {
-			parts = append(parts, "## Recommendation\n\n"+rec)
-		}
-		bodyText = strings.Join(parts, "\n\n")
-		pocText = strings.TrimSpace(detail.Body.PoC)
-		impactText = strings.TrimSpace(detail.Body.Impact)
-	}
-	if bodyText == "" && pocText == "" && impactText == "" {
-		bodyText = strings.TrimSpace(detail.Content)
-	}
-	return bodyText, pocText, impactText
-}
-
 func mapReportState(status string) (state, waitingOn string) {
 	switch strings.ToLower(strings.TrimSpace(status)) {
 	case "new", "draft":
 		return platform.ReportNew, "program"
-	case "triaging", "reopened":
+	case "triaging", "reopened", "in_analysis", "in analysis", "in_review", "triaged":
 		return platform.ReportTriaged, "program"
 	case "needs_more_info", "info_requested":
 		return platform.ReportTriaged, "you"

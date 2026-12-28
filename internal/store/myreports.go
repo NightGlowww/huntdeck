@@ -83,6 +83,7 @@ type storedReport struct {
 	id                int64
 	state, severity   string
 	rawState          string
+	lastActivityAt    sql.NullString
 	submittedSeverity string
 	waitingOn         string
 	edits             map[string]bool
@@ -207,13 +208,17 @@ func (t *Tx) saveReport(ctx context.Context, platformName string, r platform.Rep
 			severity_changed = CASE WHEN ?26 THEN ?12 ELSE MAX(severity_changed, ?12) END, cvss_score = COALESCE(?13, cvss_score),
 			submitted_at = CASE WHEN json_extract(edits, '$.submitted_at') THEN submitted_at ELSE ?14 END,
 			first_response_at = COALESCE(?15, first_response_at), triaged_at = COALESCE(?16, triaged_at),
-			first_bounty_at = COALESCE(?17, first_bounty_at), closed_at = ?18, last_activity_at = COALESCE(?19, last_activity_at),
+			first_bounty_at = COALESCE(?17, first_bounty_at),
+   closed_at = CASE WHEN platform='gobugfree' AND NOT ?26 AND raw_state=?8 THEN closed_at ELSE ?18 END,
+   last_activity_at = CASE WHEN NOT ?26 AND last_activity_at>?19 THEN last_activity_at ELSE COALESCE(?19,last_activity_at) END,
 			last_program_activity_at = COALESCE(?20, last_program_activity_at),
 			last_hunter_activity_at = COALESCE(?21, last_hunter_activity_at),
 			waiting_on = CASE WHEN ?26 OR ?22 <> '' THEN ?22 ELSE waiting_on END,
 			comments = CASE WHEN ?26 OR ?23 > 0 THEN ?23 ELSE comments END, unread = ?24,
 			duplicate_of = CASE WHEN ?26 OR ?25 <> '' THEN ?25 ELSE duplicate_of END, marker = CASE WHEN ?26 THEN ?27 ELSE marker END, detail_at = COALESCE(?28, detail_at),
-			raw = ?29, gone_at = NULL, updated_at = ?30, payments_at = CASE WHEN ?31 THEN ?30 ELSE payments_at END,
+			raw = CASE WHEN platform='gobugfree' AND (NOT ?26 OR (?8=raw_state AND ?8='rejected' AND json_extract(?29,'$.rejectionCategory') IS NULL AND json_extract(?29,'$.rejectionReason') IS NULL)) THEN json_patch(raw,?29) ELSE ?29 END, gone_at = NULL,
+   updated_at = CASE WHEN ?26 OR ?8<>raw_state OR ?4<>program_name OR ?5<>title OR ?9<>severity OR ?24<>unread OR gone_at IS NOT NULL
+    OR (?19 IS NOT NULL AND ?19 IS NOT last_activity_at) THEN ?30 ELSE updated_at END, payments_at = CASE WHEN ?31 THEN ?30 ELSE payments_at END,
 			body = CASE WHEN ?32 THEN ?33 ELSE body END,
 			poc = CASE WHEN ?32 THEN ?34 ELSE poc END,
 			impact = CASE WHEN ?32 THEN ?35 ELSE impact END,
@@ -245,6 +250,9 @@ func (t *Tx) saveReport(ctx context.Context, platformName string, r platform.Rep
 		}
 	}
 	var comments newComments
+	if newPostDecisionActivity(platformName, r, old) {
+		r.Events = append(slices.Clone(r.Events), platform.ReportEvent{At: *r.LastActivityAt, Kind: platform.EventReopened, From: old.rawState, Origin: "listing_activity"})
+	}
 	if r.Detailed {
 		// The first read of a report's details is its past, not news.
 		if old != nil && old.detailed {
@@ -252,14 +260,23 @@ func (t *Tx) saveReport(ctx context.Context, platformName string, r platform.Rep
 				return nil, err
 			}
 		}
-		if _, err := t.tx.ExecContext(ctx, `DELETE FROM my_report_events WHERE report_id = ?`, id); err != nil {
+		if err := t.replaceReportEvents(ctx, id, platformName, r.Events); err != nil {
 			return nil, err
 		}
-		for _, e := range r.Events {
-			if _, err := t.tx.ExecContext(ctx, `INSERT INTO my_report_events (report_id, at, kind, from_value, to_value, author, author_role, body, external_id)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, ts(e.At), e.Kind, e.From, e.To, e.Author, e.AuthorRole, e.Body, e.ExternalID); err != nil {
+		if platformName == "gobugfree" {
+			if err := t.recordRejection(ctx, id, raw); err != nil {
 				return nil, err
 			}
+		}
+	}
+	if platformName == "gobugfree" && !r.Detailed && len(r.Events) > 0 && r.Events[len(r.Events)-1].Origin == "listing_activity" {
+		if err := t.replaceReportEvents(ctx, id, platformName, r.Events[len(r.Events)-1:]); err != nil {
+			return nil, err
+		}
+	}
+	if r.BodySynced {
+		if err := t.recordReportVersion(ctx, id, body, poc, impact); err != nil {
+			return nil, err
 		}
 	}
 	var newPayments []platform.ReportPayment
@@ -374,9 +391,9 @@ func reportChanges(id int64, platformName string, programID *int64, r platform.R
 func (t *Tx) storedReport(ctx context.Context, platformName, key string) (*storedReport, error) {
 	var o storedReport
 	var edits string
-	err := t.tx.QueryRowContext(ctx, `SELECT id, state, raw_state, severity, submitted_severity, waiting_on, edits, payments_at IS NOT NULL, detail_at IS NOT NULL
+	err := t.tx.QueryRowContext(ctx, `SELECT id, state, raw_state, severity, submitted_severity, waiting_on, edits, payments_at IS NOT NULL, detail_at IS NOT NULL,last_activity_at
 		FROM my_reports WHERE platform = ? AND report_key = ?`, platformName, key).
-		Scan(&o.id, &o.state, &o.rawState, &o.severity, &o.submittedSeverity, &o.waitingOn, &edits, &o.paymentsRead, &o.detailed)
+		Scan(&o.id, &o.state, &o.rawState, &o.severity, &o.submittedSeverity, &o.waitingOn, &edits, &o.paymentsRead, &o.detailed, &o.lastActivityAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -492,7 +509,7 @@ func (s *Store) MarkReportsGone(ctx context.Context, platformName string, seen [
 	b, _ := json.Marshal(keys)
 	var n int64
 	err := s.Write(ctx, func(tx *Tx) error {
-		res, err := tx.tx.ExecContext(ctx, `UPDATE my_reports SET gone_at = ?1 WHERE platform = ?2 AND source = 'platform'
+		res, err := tx.tx.ExecContext(ctx, `UPDATE my_reports SET gone_at = ?1, updated_at=?1 WHERE platform = ?2 AND source = 'platform'
 			AND gone_at IS NULL AND report_key NOT IN (SELECT value FROM json_each(?3))`, tx.now, platformName, string(b))
 		if err != nil {
 			return err
@@ -633,9 +650,12 @@ func (s *Store) SetReportSyncComments(ctx context.Context, enabled bool) error {
 func (s *Store) ClearStoredReportBodies(ctx context.Context) (int64, error) {
 	var n int64
 	err := s.Write(ctx, func(tx *Tx) error {
+		if _, err := tx.tx.ExecContext(ctx, `DELETE FROM my_report_versions`); err != nil {
+			return err
+		}
 		res, err := tx.tx.ExecContext(ctx,
-			`UPDATE my_reports SET body = '', poc = '', impact = '', body_synced_at = NULL
-			 WHERE body <> '' OR poc <> '' OR impact <> '' OR body_synced_at IS NOT NULL`)
+			`UPDATE my_reports SET body = '', poc = '', impact = '', body_synced_at = NULL,updated_at=?
+			 WHERE body <> '' OR poc <> '' OR impact <> '' OR body_synced_at IS NOT NULL`, tx.now)
 		if err != nil {
 			return err
 		}

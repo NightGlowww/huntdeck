@@ -1312,7 +1312,8 @@ func parseReportDetailHTML(body []byte) (reportDetailJSON, bool) {
 		return reportDetailJSON{}, false
 	}
 
-	var d reportDetailJSON
+	d := reportDetailJSON{fromPage: true}
+	readFeedbackHTML(root, &d)
 	var repBody reportBodyJSON
 	hasBody := false
 
@@ -1395,6 +1396,9 @@ func parseFeedEntry(entry *html.Node) (reportActivityJSON, bool) {
 	authorAttr, _ := attrValue(entry, "data-feed-author")
 	partyAttr, _ := attrValue(entry, "data-author-party")
 	visAttr, _ := attrValue(entry, "data-feed-visibility")
+	if hasAnyAttr(entry, "data-internal", "data-private", "data-feed-internal", "data-feed-private") || isInternalReportNote(false, false, false, visAttr, partyAttr, kind) {
+		return reportActivityJSON{}, false
+	}
 	fromAttr, _ := attrValue(entry, "data-feed-from")
 	toAttr, _ := attrValue(entry, "data-feed-to")
 
@@ -1428,21 +1432,27 @@ func parseFeedEntry(entry *html.Node) (reportActivityJSON, bool) {
 	}
 
 	act := reportActivityJSON{
-		ID:          idRaw,
-		Kind:        kind,
-		At:          parseFeedTime(timeStr),
-		AuthorParty: strings.TrimSpace(partyAttr),
-		Visibility:  strings.TrimSpace(visAttr),
-		Body:        text,
-		From:        strings.TrimSpace(fromAttr),
-		To:          strings.TrimSpace(toAttr),
-		fromSSR:     true,
+		ID:            idRaw,
+		Kind:          kind,
+		At:            parseFeedTime(timeStr),
+		AuthorParty:   strings.TrimSpace(partyAttr),
+		Visibility:    strings.TrimSpace(visAttr),
+		Body:          text,
+		From:          strings.TrimSpace(fromAttr),
+		To:            strings.TrimSpace(toAttr),
+		fromSSR:       true,
+		localWallTime: len(timeStr) >= 5 && timeStr[len(timeStr)-3] == ':' && parseTime(timeStr) == nil,
 	}
 
 	switch kind {
 	case "transition", "status":
 		if act.From == "" && act.To == "" && title != "" {
 			act.From, act.To = parseFeedTransitionTitle(title)
+			if act.To == "" {
+				if tn := findClass(entry, "gbf-feed-title"); tn != nil {
+					act.From, act.To = feedBadgeStates(tn)
+				}
+			}
 		}
 	default:
 		if kind == "" && text != "" {
@@ -1471,12 +1481,23 @@ func cleanFeedCommentAuthor(title string) string {
 }
 
 func parseFeedTransitionTitle(title string) (from, to string) {
-	t := strings.TrimSpace(title)
-	for _, sep := range []string{"→", "->"} {
+	t := strings.TrimRight(strings.TrimSpace(title), ".")
+	low := strings.ToLower(t)
+	if i := strings.LastIndex(low, " from "); i >= 0 {
+		t = t[i+6:]
+		low = strings.ToLower(t)
+	}
+	if i := strings.LastIndex(low, " to "); i > 0 {
+		if strings.Contains(low[:i], "status") || strings.Contains(low[:i], "state") || strings.Contains(low[:i], "changed") {
+			return "", strings.TrimSpace(t[i+4:])
+		}
+		return strings.TrimSpace(t[:i]), strings.TrimSpace(t[i+4:])
+	}
+	for _, sep := range []string{"→", "->", "➜", "⟶", "⇒"} {
 		if l, r, ok := strings.Cut(t, sep); ok {
 			l = strings.TrimSpace(l)
 			r = strings.TrimSpace(r)
-			if idx := strings.LastIndex(l, " "); idx >= 0 {
+			if idx := strings.LastIndex(l, " "); idx >= 0 && (strings.Contains(strings.ToLower(l), "status") || strings.Contains(strings.ToLower(l), "changed")) {
 				// Strip leading words like "Status changed from new" -> "new"
 				fields := strings.Fields(l)
 				if len(fields) > 0 {
@@ -1486,7 +1507,7 @@ func parseFeedTransitionTitle(title string) (from, to string) {
 			return l, r
 		}
 	}
-	return "", ""
+	return feedBadgeStatesText(t)
 }
 
 func parseFeedTime(s string) string {

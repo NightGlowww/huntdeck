@@ -57,6 +57,9 @@ var hackerOneStates = []struct{ raw, state, label string }{
 // here as it does there; raw is the platform's own state. A state set by
 // hand (raw is empty, or counts as another state) has the shared name.
 func PlatformLabel(platformName, state, raw string) string {
+	if platformName == "gobugfree" && strings.EqualFold(raw, "rejected") && state == platform.ReportNotApplicable {
+		return "Rejected"
+	}
 	if platformName == "hackerone" {
 		for _, s := range hackerOneStates {
 			if s.raw == raw && s.state == state {

@@ -18,8 +18,13 @@ and the ones that can take `--data` say so.
 - **`huntdeck reports [--platform h1]`** — read your own reports from the
   configured platforms (HackerOne, Bugcrowd, Intigriti, YesWeHack, VulBox,
   IssueHunt, GObugfree, Inspectiv and CyberBay) now
-  (titles, states, severities, dates and bounties; never write-ups or comments),
-  the same reading the Polling tab switches on.
+  using your report content preferences. The command prints counts only.
+- **`huntdeck reports evidence --id N [--format json|markdown|mcp] [--data DIR]`**
+  reads one stored report from SQLite in read-only mode and prints the
+  [redacted evidence](api.md#report-reviews) to stdout. It opens no platform
+  client, needs no browser or platform grant and never initiates a sync.
+  With `--format mcp` the process closes SQLite, then serves only that
+  redacted snapshot over stdio until the input closes.
 - **`huntdeck score [-n 25]`** — recompute HuntsScores now and print the best.
 - **`huntdeck queue [--limit 40] [--explain] [--candidates 2000] [--platform P] [--program PLATFORM/HANDLE] [--kind K] [--paying] [--bounty] [--ready] [--artex] [--added Nd] [--one] [--scanned yes|no] [--fresh]`** —
   evidence-based target priority. Saved rows and `--fresh` use the same filters;

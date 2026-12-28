@@ -40,7 +40,7 @@
     },
     {
       "name": "Your reports",
-      "description": "Your own reports on the platforms, as the Reports and Analytics pages show them: titles, states, severities, times, earnings, timeline events and synced replies (never write-ups, PoCs or internal notes)."
+      "description": "Your own reports, platform feedback, activity, local review records and analytics. Only report details can include opted-in write-ups."
     }
   ],
   "paths": {
@@ -4288,12 +4288,12 @@
         ],
         "operationId": "listMyReports",
         "summary": "List your reports",
-        "description": "Your reports, as HuntDeck read them from the platforms or you added them by hand, with the Reports page's filters, latest activity first. States are normalised (new, triaged, accepted, resolved, accepted_risk, duplicate, informative, not_applicable, out_of_scope, spam); platform_state is the platform's own. Earnings are per currency, never converted.",
+        "description": "Your reports, as HuntDeck read them from the platforms or you added them by hand, with the Reports page's filters, latest activity first. States are normalised (new, triaged, accepted, resolved, accepted_risk, duplicate, informative, not_applicable, out_of_scope, spam); platform_state is the platform's own. Earnings are per currency, never converted. Includes platform feedback, decision provenance and local review records. Reopening may be inferred from post-decision activity. A second rejection requires separate later evidence.",
         "parameters": [
           {
             "name": "status",
             "in": "query",
-            "description": "Which reports: open, waiting on you, gone quiet (undecided, no word from the program for the days set in Settings › Reports, 14 by default), valid with nothing paid yet (unpaid), valid, duplicate, closed, paid, or all (the default).",
+            "description": "A report group or review queue. All reports by default.",
             "schema": {
               "type": "string",
               "enum": [
@@ -4305,7 +4305,11 @@
                 "duplicate",
                 "closed",
                 "paid",
-                "all"
+                "all",
+                "reopened",
+                "reopened_then_rejected",
+                "needs_retest",
+                "retested"
               ]
             },
             "example": "open"
@@ -4463,6 +4467,51 @@
               "type": "integer",
               "minimum": 1
             }
+          },
+          {
+            "name": "updated_since",
+            "description": "Local changes, inclusive. RFC 3339 or relative duration.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "7d",
+            "in": "query"
+          },
+          {
+            "name": "last_activity_since",
+            "description": "Platform activity, inclusive. Unknown activity does not match.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "30d",
+            "in": "query"
+          },
+          {
+            "name": "reopened",
+            "description": "Include or exclude explicit and inferred reopening events.",
+            "schema": {
+              "type": "boolean"
+            },
+            "example": true,
+            "in": "query"
+          },
+          {
+            "name": "rejection_reason",
+            "description": "Case-insensitive substring of the official category or reason.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "Not verifiable",
+            "in": "query"
+          },
+          {
+            "name": "needs_retest",
+            "description": "Include or exclude reports needing review.",
+            "schema": {
+              "type": "boolean"
+            },
+            "example": true,
+            "in": "query"
           }
         ],
         "responses": {
@@ -4499,7 +4548,7 @@
         ],
         "operationId": "getMyReport",
         "summary": "Get one report",
-        "description": "One of your reports with its timeline events and synced replies (author, role, body, external ID), plus optional submitted write-up sections (body, poc, impact) when write-up sync is enabled in Settings.",
+        "description": "One of your reports with its timeline events and synced replies (author, role, body, external ID), plus optional submitted write-up sections (body, poc, impact) when write-up sync is enabled in Settings. Includes official feedback, event types, public attachment metadata and local retest history. Internal notes are excluded.",
         "parameters": [
           {
             "name": "id",
@@ -4557,7 +4606,7 @@
         ],
         "operationId": "reportsAnalytics",
         "summary": "Your numbers",
-        "description": "The Analytics page: your reports over a range (all time unless asked), by outcome, month, severity, platform and program; how triage treated the severities you submitted; your times from submission, against the ones programs publish. Reports count by when you submitted them, money by when it was awarded. Rates are null when nothing is decided. Months group reports by submission date and include decided and duplicate_rate. The rate is null when there are no decisions.",
+        "description": "The Analytics page: your reports over a range (all time unless asked), by outcome, month, severity, platform and program; how triage treated the severities you submitted; your times from submission, against the ones programs publish. Reports count by when you submitted them, money by when it was awarded. Rates are null when nothing is decided. Months group reports by submission date and include decided and duplicate_rate. The rate is null when there are no decisions. Reviews include first rejection and reopening intervals, top five categories per program, explicit rating pairs, and local decisions. Overturn and uphold rates are null without explicit outcomes.",
         "parameters": [
           {
             "name": "range",
@@ -4627,6 +4676,162 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/reports/{id}/retest": {
+      "post": {
+        "tags": [
+          "Your reports"
+        ],
+        "operationId": "saveReportRetest",
+        "summary": "Save a local review",
+        "description": "Append a local review or retest result with the current revision. No platform updates or external tasks. A completed record requires an outcome. A blocked record requires a reason.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "HuntDeck report ID (positive integer).",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "example": 1
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Use the report’s current retest_revision and a retest_status of pending, in_progress, blocked, completed or skipped.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RetestRequest"
+              },
+              "example": {
+                "retest_revision": 0,
+                "retest_status": "pending"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportRetest"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid record",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown report",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Revision changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reports/{id}/evidence": {
+      "get": {
+        "tags": [
+          "Your reports"
+        ],
+        "operationId": "getReportEvidence",
+        "summary": "Download redacted report evidence",
+        "description": "Reads one stored report. Uses fixed categories, reason fragments, state and event metadata, attachment counts and write-up version changes. Withholds arbitrary free text, links, identifiers, file names and content.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "HuntDeck report ID (positive integer).",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "example": 1
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "description": "Download JSON (default) or Markdown.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "markdown"
+              ]
+            },
+            "example": "json"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Evidence"
+                }
+              },
+              "text/markdown": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid report ID.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Report not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }

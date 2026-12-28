@@ -1,0 +1,43 @@
+{{define "review-analytics"}}
+<section class="panel bx" data-box="reviews" data-place="0 12" data-place-wide="0 12" data-title="{{T "Decision history"}}">
+  <div class="panel-head">
+    <h2>{{T "Decision history"}}</h2>
+    <a class="link" href="/reports?status=needs_retest">{{T "Retest desk"}} →</a>
+  </div>
+  {{$v := .}}{{with .Reviews}}
+  <div class="review-metrics">
+    <div><span>{{T "Report reopenings"}}</span><strong>{{num .Reopened}}</strong><small>{{T "Inferred"}} · {{num .Inferred}}</small></div>
+    <div><span>{{T "Rejected again"}}</span><strong>{{num .RejectedAgain}}</strong><small>{{T "Pending retests"}} · {{num .Pending}}</small></div>
+    <div><span>{{T "Rejection overturned"}}</span><strong>{{$v.Pct .OverturnRate}}</strong><small>{{num .Overturned}} {{T "reports"}}</small></div>
+    <div><span>{{T "Rejection upheld"}}</span><strong>{{$v.Pct .UpholdRate}}</strong><small>{{num .Upheld}} {{T "reports"}}</small></div>
+  </div>
+  <div class="review-insights">
+    <div><h3>{{T "Median time"}}{{template "info-tip" (T "Only dated decisions count. Reopenings may include inferred activity after closure.")}}</h3>
+     <dl>
+      <div><dt>{{T "First rejection"}} → {{T "Report reopenings"}}</dt><dd>{{$v.Median .ToReopen}} <small>· {{num .ToReopen.N}}</small></dd></div>
+      <div><dt>{{T "Report reopenings"}} → {{T "Rejected again"}}</dt><dd>{{$v.Median .ToRepeat}} <small>· {{num .ToRepeat.N}}</small></dd></div>
+      <div><dt>{{T "Full cycle"}}</dt><dd>{{$v.Median .FullCycle}} <small>· {{num .FullCycle.N}}</small></dd></div>
+     </dl>
+    </div>
+    <div><h3>{{T "Other retest results"}}{{template "info-tip" (T "The two rates use only the latest explicit overturned or upheld results. Other outcomes are excluded.")}}</h3>
+      <dl><div><dt>{{T "Not reproduced"}}</dt><dd>{{num .NotReproduced}}</dd></div>
+      <div><dt>{{T "Verified"}}</dt><dd>{{num .Verified}}</dd></div>
+      <div><dt>{{T "Inconclusive"}}</dt><dd>{{num .Inconclusive}}</dd></div></dl>
+    </div>
+    <div><h3>{{T "Claimed severity"}} → {{T "Decided severity"}}</h3>
+     <dl>{{range .Ratings}}<div><dt>{{T .Claimed}} → {{T .Decided}}</dt><dd>{{num .Count}}</dd></div>{{else}}<div><dt>{{T "No comparable ratings"}}</dt><dd>—</dd></div>{{end}}</dl>
+    </div>
+  </div>
+  {{if .Categories}}
+  <details class="review-projects">
+    <summary>{{T "Rejection reasons by program"}}</summary>
+    <div>{{template "reason-totals" .Categories}}</div>
+    {{with .RepeatCategories}}<div>{{T "Rejected again"}} · {{template "reason-totals" .}}</div>{{end}}
+    {{range .Programs}}<div>{{template "ptag" .Platform}} <b>{{or .Name .Handle "—"}}</b> {{template "reason-totals" .Reasons}}</div>{{end}}
+  </details>
+  {{end}}
+  {{end}}
+</section>
+{{end}}
+
+{{define "reason-totals"}}{{range .}}<span class="review-category">{{if .Category}}{{.Category}}{{else}}{{T "No category"}}{{end}} <b>{{num .Reports}}</b></span>{{end}}{{end}}

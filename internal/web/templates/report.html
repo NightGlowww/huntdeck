@@ -29,6 +29,7 @@
 
 <div class="split rdetail">
 <div class="stack rmain">
+{{template "report-feedback" .}}
 <section class="panel rmilestones" aria-label="{{T "Milestones"}}">
   <ol class="rmile-list">
     {{range .Steps}}
@@ -43,6 +44,7 @@
   </ol>
 </section>
 
+{{template "report-retest" .}}
 {{if .HasWriteup}}
 <section class="panel rwriteup" data-rwriteup>
   <div class="panel-head rwriteup-head">
@@ -122,7 +124,7 @@
   {{if .Events}}
   <ol class="rstream" data-thread-list>
     {{range .Events}}
-    <li id="ev-{{.Index}}" class="rstream-item{{if .IsRich}} is-card role-{{.RoleClass}}{{else}} is-event is-{{.Class}}{{if .IsComment}} is-legacy{{end}}{{end}}" data-thread-item data-idx="{{.Index}}"{{if or .IsComment .HasBody}} data-reply="1"{{end}}{{if .IsStatus}} data-status="1"{{end}}>
+    <li id="ev-{{.Index}}" class="rstream-item{{if .IsRich}} is-card role-{{.RoleClass}}{{else}} is-event is-{{.Class}}{{if .IsComment}} is-legacy{{end}}{{end}}" data-thread-item data-idx="{{.Index}}"{{if .IsReply}} data-reply="1"{{end}}{{if .IsStatus}} data-status="1"{{end}}>
       {{if .IsRich}}
       <span class="rnode role-{{.RoleClass}}" aria-hidden="true">
         {{- if eq .RoleClass "you"}}<svg class="i" aria-hidden="true"><use href="#i-user"/></svg>
@@ -145,7 +147,7 @@
             {{if not .IsComment}}<span class="raction is-{{.Class}}">{{if .LabelKey}}{{if eq .ArgCount 2}}{{TF .LabelKey .Arg1 .Arg2}}{{else if eq .ArgCount 1}}{{TF .LabelKey .Arg1}}{{else}}{{T .LabelKey}}{{end}}{{else}}{{.Label}}{{end}}</span>{{end}}
           </div>
           <div class="rcomment-meta">
-            <a class="rtime" href="#ev-{{.Index}}" title="{{datetime .At}}"><time datetime="{{iso .At}}">{{date .At}}</time> <span class="rago" data-ago data-at="{{iso .At}}">{{ago .At}}</span></a>
+            <a class="rtime" href="#ev-{{.Index}}" title="{{datetime .At}}"><time datetime="{{iso .At}}">{{datetime .At}}</time> <span class="rago" data-ago data-at="{{iso .At}}">{{ago .At}}</span></a>
             <span hidden id="ev-raw-{{.Index}}">{{.Body}}</span>
             <button type="button" class="icon-btn rcopy" data-thread-copy="#ev-raw-{{.Index}}" title="{{T "Copy reply"}}" aria-label="{{T "Copy reply"}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg></button>
           </div>
@@ -164,15 +166,16 @@
           <span class="revent-label">{{if .LabelKey}}{{T .LabelKey}}{{else}}{{.Label}}{{end}}</span>
           <span class="rlegacy-note">{{T "Reply text not synced yet"}}</span>
         </div>
-        <a class="rtime" href="#ev-{{.Index}}" title="{{datetime .At}}"><time datetime="{{iso .At}}">{{date .At}}</time> <span class="rago" data-ago data-at="{{iso .At}}">{{ago .At}}</span></a>
+        <a class="rtime" href="#ev-{{.Index}}" title="{{datetime .At}}"><time datetime="{{iso .At}}">{{datetime .At}}</time> <span class="rago" data-ago data-at="{{iso .At}}">{{ago .At}}</span></a>
       </div>
       {{else}}
       <span class="rnode is-{{.Class}}" aria-hidden="true">{{if eq .Class "bounty"}}<svg class="i" aria-hidden="true"><use href="#i-coin"/></svg>{{else if eq .Class "severity"}}<svg class="i" aria-hidden="true"><use href="#i-alert"/></svg>{{else}}<span class="rnode-dot"></span>{{end}}</span>
       <div class="revent is-{{.Class}}">
         <div class="revent-main"><span class="revent-label">{{if .LabelKey}}{{if eq .ArgCount 2}}{{TF .LabelKey .Arg1 .Arg2}}{{else if eq .ArgCount 1}}{{TF .LabelKey .Arg1}}{{else}}{{T .LabelKey}}{{end}}{{else}}{{.Label}}{{end}}</span></div>
-        <a class="rtime" href="#ev-{{.Index}}" title="{{datetime .At}}"><time datetime="{{iso .At}}">{{date .At}}</time> <span class="rago" data-ago data-at="{{iso .At}}">{{ago .At}}</span></a>
+        <a class="rtime" href="#ev-{{.Index}}" title="{{datetime .At}}"><time datetime="{{iso .At}}">{{datetime .At}}</time> <span class="rago" data-ago data-at="{{iso .At}}">{{ago .At}}</span></a>
       </div>
       {{end}}
+      {{template "review-attachments" .Attachments}}
     </li>
     {{end}}
   </ol>
@@ -190,6 +193,13 @@
 </div>
 
 <div class="stack rside">
+<section class="panel review-download">
+  <div class="panel-head"><h2>{{T "Redacted evidence"}}</h2>{{template "info-tip" (T "Includes states, known reason phrases, event dates and version changes. Free text, names, links and file contents are withheld.")}}</div>
+  <div class="review-exports">
+   <a class="button secondary small" href="/api/v1/reports/{{.ID}}/evidence" download><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>JSON</a>
+   <a class="button secondary small" href="/api/v1/reports/{{.ID}}/evidence?format=markdown" download><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>Markdown</a>
+  </div>
+</section>
 <section class="panel">
   <div class="panel-head"><h2>{{T "Earned"}}</h2></div>
   {{if .Payments}}
