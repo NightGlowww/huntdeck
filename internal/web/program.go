@@ -20,7 +20,9 @@ import (
 // programData is a program's page. The head and the headline numbers
 // show on every tab; the rest is what the tab (Tab) needs.
 type programData struct {
-	P *store.ProgramDetail
+	P              *store.ProgramDetail
+	ScopeSnapshot  string
+	PaymentHistory apiPayoutEvidence
 	// StateSince is when it went paused or closed; zero if not known.
 	StateSince time.Time
 	Tab        string // "overview", "scope", "credentials", "policy", "stats", "changes", "email" or "notes"
@@ -187,7 +189,7 @@ func (s *server) program(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d := programData{
-		P:            p,
+		P: p, ScopeSnapshot: s.scopeSnapshot(p),
 		Tab:          oneOf(tab, programTabs...),
 		MailOn:       s.Mail != nil,
 		BackURL:      safeDecisionReturn(r.URL.Query().Get("from")),
@@ -275,6 +277,14 @@ func (s *server) program(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		d.Row = rows[0]
+		if d.Tab == "stats" {
+			paid, err := s.Store.PaymentsFor(ctx, []int64{p.ID})
+			if err != nil {
+				s.serverError(w, r, err)
+				return
+			}
+			d.PaymentHistory = payoutEvidence(items[0], paid[p.ID], s.Store.Now())
+		}
 	}
 	if d.CredsOn, d.CredsHeld, err = s.credsTab(ctx, p, d.Row.Credentials); err != nil {
 		s.serverError(w, r, err)

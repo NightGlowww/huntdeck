@@ -169,7 +169,7 @@ func (t *Tx) MarkProgramRemoved(ctx context.Context, id int64) error {
 // SetScopeSynced records a successful scope fetch and its hash.
 func (t *Tx) SetScopeSynced(ctx context.Context, programID int64, hash string) error {
 	_, err := t.tx.ExecContext(ctx, `
-		UPDATE programs SET scope_hash = ?1, scope_synced_at = ?2, scope_checked_at = ?2, scope_unavailable_at = NULL WHERE id = ?3`,
+		UPDATE programs SET scope_hash = ?1, scope_synced_at = ?2, scope_checked_at = ?2, scope_unavailable_at = NULL, scope_failed_at = NULL WHERE id = ?3`,
 		hash, t.now, programID)
 	return err
 }
@@ -177,7 +177,7 @@ func (t *Tx) SetScopeSynced(ctx context.Context, programID int64, hash string) e
 // MarkScopeChecked records that the platform says a program's scope hasn't
 // changed since it was last fetched, so the stored scope is current.
 func (t *Tx) MarkScopeChecked(ctx context.Context, programID int64) error {
-	_, err := t.tx.ExecContext(ctx, `UPDATE programs SET scope_checked_at = ? WHERE id = ?`, t.now, programID)
+	_, err := t.tx.ExecContext(ctx, `UPDATE programs SET scope_checked_at = ?, scope_failed_at = NULL WHERE id = ?`, t.now, programID)
 	return err
 }
 
@@ -185,7 +185,13 @@ func (t *Tx) MarkScopeChecked(ctx context.Context, programID int64) error {
 // scope (for example, terms not accepted). Quick polls skip such programs
 // until a full poll finds the scope available again.
 func (t *Tx) MarkScopeUnavailable(ctx context.Context, programID int64) error {
-	_, err := t.tx.ExecContext(ctx, `UPDATE programs SET scope_unavailable_at = ? WHERE id = ?`, t.now, programID)
+	_, err := t.tx.ExecContext(ctx, `UPDATE programs SET scope_unavailable_at = ?, scope_failed_at = NULL WHERE id = ?`, t.now, programID)
+	return err
+}
+
+// MarkScopeFailed preserves the last successful data and any access restriction.
+func (t *Tx) MarkScopeFailed(ctx context.Context, id int64) error {
+	_, err := t.tx.ExecContext(ctx, `UPDATE programs SET scope_failed_at=? WHERE id=?`, t.now, id)
 	return err
 }
 

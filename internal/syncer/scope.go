@@ -115,6 +115,9 @@ func (s *Syncer) syncScopes(ctx context.Context, log *slog.Logger, p platform.Pl
 				case err != nil:
 					failed++
 					if ctx.Err() == nil {
+						if werr := s.store.Write(ctx, func(tx *store.Tx) error { return tx.MarkScopeFailed(ctx, ids[prog.Handle]) }); werr != nil && ctx.Err() == nil {
+							log.Warn("cannot record failed scope fetch", "err", werr)
+						}
 						log.Warn("scope fetch failed; keeping previous scope", "program", prog.Handle, "err", err)
 					}
 				default:

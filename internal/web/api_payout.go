@@ -16,22 +16,25 @@ type apiPayoutSummary struct {
 }
 
 type apiPayoutEvidence struct {
-	Advertised          *apiBounty           `json:"advertised"`
-	StatsCapturedAt     *time.Time           `json:"stats_captured_at"`
-	StatsStatus         string               `json:"stats_status" enum:"current,stale,missing"`
-	Paid90d             apiPayoutAmount      `json:"paid_90d"`
-	PaidTotal           apiPayoutAmount      `json:"paid_total"`
-	RewardedReports     *int                 `json:"rewarded_reports"`
-	ObservedPaidReports int                  `json:"observed_paid_reports" doc:"Distinct public report records with evidence of an award. Coverage may be partial."`
-	AmountsShown        int                  `json:"amounts_shown"`
-	BySeverity          []apiSeverityPayment `json:"by_severity"`
+	Advertised           *apiBounty           `json:"advertised"`
+	StatsCapturedAt      *time.Time           `json:"stats_captured_at"`
+	StatsStatus          string               `json:"stats_status" enum:"current,stale,missing"`
+	Paid90d              apiPayoutAmount      `json:"paid_90d"`
+	PaidTotal            apiPayoutAmount      `json:"paid_total"`
+	RewardedReportsKnown bool                 `json:"rewarded_reports_known"`
+	FirstResponseHours   *float64             `json:"first_response_hours"`
+	RewardedReports      *int                 `json:"rewarded_reports"`
+	ObservedPaidReports  int                  `json:"observed_paid_reports" doc:"Distinct public report records with evidence of an award. Coverage may be partial."`
+	AmountsShown         int                  `json:"amounts_shown"`
+	BySeverity           []apiSeverityPayment `json:"by_severity"`
 }
 
 type apiPayoutAmount struct {
-	Value    *float64 `json:"value"`
-	Currency string   `json:"currency"`
-	Source   *string  `json:"source" enum:"actual,estimated"`
-	Method   string   `json:"method,omitempty" enum:"published,accepted_times_average,rewarded_times_average,estimated_from_totals,counted_from_totals" doc:"Published, calculated from saved totals, or estimated from report counts."`
+	Observation string   `json:"observation" enum:"unknown,zero,positive,negative" doc:"Missing, explicit zero, positive or negative recorded amount. Source marks estimates."`
+	Value       *float64 `json:"value"`
+	Currency    string   `json:"currency"`
+	Source      *string  `json:"source" enum:"actual,estimated"`
+	Method      string   `json:"method,omitempty" enum:"published,accepted_times_average,rewarded_times_average,estimated_from_totals,counted_from_totals" doc:"Published, calculated from saved totals, or estimated from report counts."`
 }
 
 type apiSeverityPayment struct {
@@ -44,9 +47,17 @@ type apiSeverityPayment struct {
 }
 
 func payoutAmount(v *float64, currency string, estimated bool, method string) apiPayoutAmount {
-	a := apiPayoutAmount{Value: rounded(v), Currency: currency}
+	a := apiPayoutAmount{Value: rounded(v), Currency: currency, Observation: "unknown"}
 	if v == nil {
 		return a
+	}
+	switch {
+	case *v > 0:
+		a.Observation = "positive"
+	case *v < 0:
+		a.Observation = "negative"
+	default:
+		a.Observation = "zero"
 	}
 	a.Source, a.Method = ptrTo("actual"), method
 	if estimated {
@@ -116,7 +127,7 @@ func payoutEvidence(p store.ProgramListItem, paid store.ProgramPayments, now tim
 	out := apiPayoutEvidence{StatsCapturedAt: p.StatsCapturedAt, StatsStatus: statsRecency(p.StatsCapturedAt, now),
 		Paid90d:         payoutAmount(p.Paid90d, p.StatsCurrency, p.Paid90dIsEstimate(), paidWindowMethod(p)),
 		PaidTotal:       payoutAmount(p.PaidAll, p.StatsCurrency, p.PaidAllEstimated, totalMethod),
-		RewardedReports: p.Rewarded, ObservedPaidReports: paid.PaidReports, AmountsShown: paid.AmountsShown,
+		RewardedReports: p.Rewarded, RewardedReportsKnown: p.Rewarded != nil, FirstResponseHours: p.FirstResponseHours, ObservedPaidReports: paid.PaidReports, AmountsShown: paid.AmountsShown,
 		BySeverity: []apiSeverityPayment{}}
 	if p.BountyFrom == store.PayFromListing || p.BountyFrom == store.PayFromTable {
 		out.Advertised = &apiBounty{Min: p.BountyMin, Max: p.BountyMax, Currency: p.Currency, From: p.BountyFrom}
@@ -135,3 +146,30 @@ func payoutEvidence(p store.ProgramListItem, paid store.ProgramPayments, now tim
 	}
 	return out
 }
+
+// A zero entry count alone says nothing about collection. Only label an
+// actual, successfully checked empty snapshot as empty.
+func (s *server) scopeSnapshot(p *store.ProgramDetail) string {
+	switch {
+	case p.ScopeFailedAt != nil:
+		return "sync_failed"
+	case p.ScopeUnavailableAt != nil:
+		if p.Private {
+			return "private_unavailable"
+		}
+		return "unavailable"
+	case p.ScopeCheckedAt == nil || p.ScopeCheckedAt.IsZero() || p.ScopeCheckedAt.After(s.Store.Now()):
+		return "unchecked"
+	}
+	if sch := s.platformSettings(p.Platform); sch.Enabled && sch.Full > 0 && s.Store.Now().Sub(*p.ScopeCheckedAt) > sch.Full {
+		return "stale"
+	}
+	for _, e := range p.Entries {
+		if e.RemovedAt == nil {
+			return "recorded"
+		}
+	}
+	return "empty"
+}
+
+func (p apiPayoutAmount) Estimated() bool { return p.Source != nil && *p.Source == "estimated" }

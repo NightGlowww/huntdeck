@@ -85,7 +85,7 @@ var seedTables = []seedTable{
 		// joined_at, the invitation, terms_accepted and ignored are the user's; the HuntScore is worked
 		// out again from the user's preset; the thanks list isn't kept,
 		// so its read time goes too and the next poll reads it afresh.
-		Omit: []string{"joined_at", "invited_at", "invite_pending", "hunt_score", "hunt_detail", "ignored", "thanks_read_at", "terms_accepted"},
+		Omit: []string{"scope_failed_at", "joined_at", "invited_at", "invite_pending", "hunt_score", "hunt_detail", "ignored", "thanks_read_at", "terms_accepted"},
 	},
 	{
 		Name: "scope_entries", Where: seedOfPublic,

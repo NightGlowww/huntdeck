@@ -32,7 +32,7 @@ func (s *Store) ScopeForValidation(ctx context.Context, key ProgramKey) (*ScopeS
 			GROUP BY c.scope_entry_id
 		)
 		SELECT p.id, p.state, p.invite_pending, p.req_terms AND p.terms_accepted IS NOT 1,
-			p.removed_at, p.scope_checked_at, p.scope_unavailable_at IS NOT NULL,
+			p.removed_at, p.scope_checked_at, p.scope_unavailable_at IS NOT NULL,p.scope_failed_at IS NOT NULL,
 			e.asset_type, e.identifier, e.in_scope, e.removed_at, r.at
 		FROM programs p LEFT JOIN scope_entries e ON e.program_id = p.id
 		LEFT JOIN revocations r ON r.scope_entry_id = e.id
@@ -45,10 +45,10 @@ func (s *Store) ScopeForValidation(ctx context.Context, key ProgramKey) (*ScopeS
 	for rows.Next() {
 		var id int64
 		var state string
-		var invite, terms, unavailable bool
+		var invite, terms, unavailable, failed bool
 		var removed, checked, kind, identifier, gone, revoked sql.NullString
 		var in sql.NullBool
-		if err := rows.Scan(&id, &state, &invite, &terms, &removed, &checked, &unavailable, &kind, &identifier, &in, &gone, &revoked); err != nil {
+		if err := rows.Scan(&id, &state, &invite, &terms, &removed, &checked, &unavailable, &failed, &kind, &identifier, &in, &gone, &revoked); err != nil {
 			return nil, err
 		}
 		if snapshot == nil {
@@ -66,6 +66,8 @@ func (s *Store) ScopeForValidation(ctx context.Context, key ProgramKey) (*ScopeS
 				snapshot.Blocked = "terms_pending"
 			case unavailable:
 				snapshot.Blocked = "unavailable"
+			case failed:
+				snapshot.Blocked = "sync_failed"
 			case !checked.Valid || snapshot.CheckedAt.IsZero():
 				snapshot.Blocked = "unchecked"
 			}

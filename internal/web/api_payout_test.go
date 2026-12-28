@@ -204,3 +204,32 @@ func TestPayoutMCP(t *testing.T) {
 		t.Errorf("default projection: %+v", d)
 	}
 }
+
+func TestRecordedAmountsAndScopeSnapshot(t *testing.T) {
+	e := newTestEnv(t)
+	for _, v := range []struct {
+		n    *float64
+		want string
+	}{{nil, "unknown"}, {ptrTo(0.0), "zero"}, {ptrTo(0.5), "positive"}} {
+		if a := payoutAmount(v.n, "EUR", false, "published"); a.Observation != v.want || (a.Value == nil) != (v.n == nil) {
+			t.Fatalf("amount observation %+v", a)
+		}
+	}
+	p, err := e.store.Program(t.Context(), "fake", "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.store.Write(t.Context(), func(tx *store.Tx) error { return tx.MarkScopeFailed(t.Context(), p.ID) }); err != nil {
+		t.Fatal(err)
+	}
+	for _, route := range []string{"/api/v1/programs/fake/acme", "/api/v2/programs/fake/acme"} {
+		res, body := e.do(e.client(), "GET", route, nil, nil)
+		var metadata struct {
+			Status string     `json:"scope_snapshot"`
+			At     *time.Time `json:"scope_failed_at"`
+		}
+		if res.StatusCode != 200 || json.Unmarshal([]byte(body), &metadata) != nil || metadata.Status != "sync_failed" || metadata.At == nil {
+			t.Fatalf("missing failure evidence %s", route)
+		}
+	}
+}

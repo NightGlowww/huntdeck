@@ -56,6 +56,7 @@ type ProgramDetail struct {
 	ScopeCheckedAt *time.Time
 	// ScopeUnavailableAt is when the platform last refused to show the scope.
 	ScopeUnavailableAt *time.Time
+	ScopeFailedAt      *time.Time
 	Entries            []EntryView // live entries first, then removed
 	Stats              []UserStatsSnapshot
 	PublicStats        *ProgramStats // latest public stats, if the platform has them
@@ -109,7 +110,7 @@ type EntryView struct {
 // Program returns one program's details, or ErrNotFound.
 func (s *Store) Program(ctx context.Context, platformName, handle string) (*ProgramDetail, error) {
 	var d ProgramDetail
-	var started, joined, invited, removed, synced, checked, unavailable, hunt sql.NullString
+	var started, joined, invited, removed, synced, checked, unavailable, failed, hunt sql.NullString
 	var firstSeen, lastSeen, rewards, profileJSON, tags string
 	var testingKnown bool
 	var testing platform.TestingRules
@@ -117,14 +118,14 @@ func (s *Store) Program(ctx context.Context, platformName, handle string) (*Prog
 	err := s.db.R.QueryRowContext(ctx, `
 		SELECT id, platform, handle, name, url, private, state, platform_id, offers_bounty, currency, fast_payments,
 			safe_harbor, triage_active, open_scope, started_at, joined_at, first_seen_at, last_seen_at, removed_at, scope_synced_at,
-			scope_checked_at, scope_unavailable_at, policy, COALESCE(rewards, '[]'), COALESCE(profile, ''), hunt_detail, ignored, `+tagsColumn+`,
+			scope_checked_at, scope_unavailable_at, scope_failed_at,policy, COALESCE(rewards, '[]'), COALESCE(profile, ''), hunt_detail, ignored, `+tagsColumn+`,
 			testing_known, COALESCE(test_rate_limit, 0), test_no_automation, test_user_agent, test_header, test_platform_email,
 			collaboration, industry, country, triage_service, report_cost, bounty_splitting, offers_swag, safe_harbor_level,
 			coordinated_disclosure, invite_pending, invited_at, `+requirementColumns+`
 		FROM programs p WHERE platform = ? AND handle = ?`, platformName, handle).
 		Scan(append([]any{&d.ID, &d.Platform, &d.Handle, &d.Name, &d.URL, &d.Private, &d.State, &d.PlatformID, &d.OffersBounty,
 			&d.Currency, &d.FastPayments, &d.SafeHarbor, &d.TriageActive, &d.OpenScope, &started, &joined,
-			&firstSeen, &lastSeen, &removed, &synced, &checked, &unavailable, &d.Policy, &rewards, &profileJSON, &hunt, &d.Ignored, &tags,
+			&firstSeen, &lastSeen, &removed, &synced, &checked, &unavailable, &failed, &d.Policy, &rewards, &profileJSON, &hunt, &d.Ignored, &tags,
 			&testingKnown, &testing.RateLimit, &testing.NoAutomation, &testing.UserAgent, &testing.Header, &testing.PlatformEmail,
 			&collab, &d.Industry, &d.Country, &d.TriageService, &cost, &splitting, &swag, &d.SafeHarborLevel, &disclosure, &d.InvitePending, &invited},
 			d.Requirements.scanTargets()...)...)
@@ -138,6 +139,7 @@ func (s *Store) Program(ctx context.Context, platformName, handle string) (*Prog
 	d.FirstSeenAt, d.LastSeenAt = parseTS(firstSeen), parseTS(lastSeen)
 	d.RemovedAt, d.ScopeSyncedAt, d.ScopeUnavailableAt = parseTSPtr(removed), parseTSPtr(synced), parseTSPtr(unavailable)
 	d.ScopeCheckedAt = parseTSPtr(checked)
+	d.ScopeFailedAt = parseTSPtr(failed)
 	d.Tags = splitTags(tags)
 	d.Collaboration, d.BountySplitting, d.OffersSwag, d.Disclosure = nullBool(collab), nullBool(splitting), nullBool(swag), nullBool(disclosure)
 	d.ReportCost = intPtr(cost)

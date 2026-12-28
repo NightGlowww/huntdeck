@@ -31,6 +31,20 @@ func TestFailedScopeFetchKeepsPreviousScope(t *testing.T) {
 	if got := e.targets(scope.KindDomain); !slices.Equal(got, []string{"app.globex.example"}) {
 		t.Errorf("globex scope lost after failed fetch: %v", got)
 	}
+	p, err := e.store.Program(t.Context(), e.fake.Name(), "globex")
+	if err != nil || p.ScopeFailedAt == nil || p.ScopeCheckedAt == nil || !p.ScopeFailedAt.After(*p.ScopeCheckedAt) {
+		t.Fatal("failed and successful check timestamps were conflated")
+	}
+	snap, err := e.store.ScopeForValidation(t.Context(), store.ProgramKey{Platform: e.fake.Name(), Handle: "globex"})
+	if err != nil || snap.Blocked != "sync_failed" {
+		t.Fatal("an old snapshot was treated as current after failure")
+	}
+	e.fake.FailScope("globex", nil)
+	e.poll(ModeFull, 0)
+	p, err = e.store.Program(t.Context(), e.fake.Name(), "globex")
+	if err != nil || p.ScopeFailedAt != nil {
+		t.Fatal("successful resync retained failure")
+	}
 }
 
 func TestUnavailableScopeIsNotAFailure(t *testing.T) {

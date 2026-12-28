@@ -44,7 +44,7 @@
     </table>
     </div>
     {{if $s.Limited}}<div class="more-rows"><span class="muted small">{{TF "Showing %s of %s" (num (len $s.Rows)) (num $s.Total)}}</span> {{if $s.Truncated}}{{T "the export has every row"}}{{else}}<a class="link" href="{{$s.AllURL}}" data-scope-query-link>{{T "Show all"}} →</a>{{end}}</div>{{end}}
-    {{else}}<div class="empty-state small">{{if $s.Target}}{{T "This target is not present in the current scope selection."}} <a class="link" href="{{$s.ClearTargetURL}}">{{T "Show full program scope"}}</a>{{else if or $s.Query $s.Type}}{{T "Nothing matches."}} <a class="link" href="{{$s.ClearURL}}">{{T "Clear"}}</a>{{else}}{{T "None listed."}}{{end}}</div>{{end}}
+    {{else}}<div class="empty-state small">{{if $s.Target}}{{T "This target is not present in the current scope selection."}} <a class="link" href="{{$s.ClearTargetURL}}">{{T "Show full program scope"}}</a>{{else if or $s.Query $s.Type}}{{T "Nothing matches."}} <a class="link" href="{{$s.ClearURL}}">{{T "Clear"}}</a>{{else if eq $.Data.ScopeSnapshot "unchecked"}}{{T "No scope snapshot"}}{{else if eq $.Data.ScopeSnapshot "sync_failed"}}{{T "Scope sync failed"}}{{else if eq $.Data.ScopeSnapshot "private_unavailable"}}{{T "Private scope unavailable"}}{{else if eq $.Data.ScopeSnapshot "unavailable"}}{{T "Scope unavailable"}}{{else if eq $.Data.ScopeSnapshot "empty"}}{{T "Empty scope snapshot"}}{{else}}{{T "None listed."}}{{end}}</div>{{end}}
   </section>
   <aside class="stack">
     {{template "program-before" .}}

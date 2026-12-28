@@ -19,6 +19,12 @@
       {{with shortHandle $p.Handle}}<span class="mono">{{.}}</span>{{end}}
       {{with $p.StartedAt}}<span>{{T "launched"}} <b title="{{datetime .}}">{{date .}}</b></span>{{end}}
       {{if $own}}<span title="{{T "Added by hand: HuntDeck only knows what you enter"}}">{{T "added by hand"}} · {{T "saved"}} {{agoPtr $p.ScopeCheckedAt}}</span>
+      {{else if eq .ScopeSnapshot "sync_failed"}}<span class="warn">{{T "Scope sync failed"}}</span>
+      {{else if eq .ScopeSnapshot "private_unavailable"}}<span class="warn">{{T "Private scope unavailable"}}</span>
+      {{else if eq .ScopeSnapshot "unavailable"}}<span class="warn">{{T "Scope unavailable"}}</span>
+      {{else if eq .ScopeSnapshot "unchecked"}}<span>{{T "No scope snapshot"}}</span>
+      {{else if eq .ScopeSnapshot "stale"}}<span class="warn">{{T "Scope check overdue"}} · {{agoPtr $p.ScopeCheckedAt}}</span>
+      {{else if eq .ScopeSnapshot "empty"}}<span>{{T "Empty scope snapshot"}} · {{agoPtr $p.ScopeCheckedAt}}</span>
       {{else}}<span{{with $p.ScopeSyncedAt}} title="{{TF "last downloaded %s" (datetime .)}}"{{end}}>{{T "scope checked"}} {{agoPtr $p.ScopeCheckedAt}}</span>{{end}}
       <details class="tb-menu addtag" data-menu>
         <summary><svg class="i" aria-hidden="true"><use href="#i-tag"/></svg>{{if $p.Tags}}{{T "Edit tags"}}{{else}}{{T "Add tag"}}{{end}}</summary>
@@ -81,6 +87,7 @@
 {{else if .Zero}}<p class="flash warn" role="status">{{T "No scan task was created: these targets were already handed over or are no longer eligible."}}</p>{{end}}
 {{if .BusyKey}}<p class="flash warn" role="status">{{TF "The scanner is queued, so nothing was created: %s" (T .BusyKey)}}</p>{{else if .Busy}}<p class="flash warn" role="status">{{TF "The scanner is queued, so nothing was created: %s" .Busy}}</p>{{end}}
 {{if .Error}}<p class="flash err" role="status">{{TF "The handoff did not run: %s" (T .Error)}} <a class="link" href="{{if $.Data.Scan}}{{$.Data.Scan.PreviewURL}}{{else}}/scan{{end}}">{{T "Scan handoff"}}</a></p>{{end}}{{end}}
+{{with $p.ScopeFailedAt}}<p class="flash warn" role="status">{{TF "Scope sync failed at %s." (datetime .)}} {{with $p.ScopeCheckedAt}}{{TF "Last successful check at %s." (datetime .)}}{{else}}{{T "No scope snapshot"}}{{end}}</p>{{end}}
 {{with $p.ScopeUnavailableAt}}<p class="flash err" role="status">{{TF "%s didn't show this program's scope when last checked (%s)." (platformLabel $p.Platform) (ago .)}}{{if $.Data.InScope}} {{T "This is the last scope HuntDeck saw."}}{{end}}
   {{T "This usually means its terms or a compliance step need accepting on the platform. Full polls keep checking."}}</p>{{end}}
 {{end}}{{end}}

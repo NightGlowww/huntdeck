@@ -3,6 +3,7 @@
    own numbers over every day saved, and disclosed reports. Each part
    takes the page's programData. */}}
 {{define "program-stats"}}{{with .Data}}
+{{if .P.OffersBounty}}{{template "payment-history" .PaymentHistory}}{{end}}
 {{template "program-resolved" .}}
 {{template "program-accepted" .}}
 {{template "program-history" .}}
@@ -129,3 +130,21 @@
       <div><dt title="{{$kind := "resolved report"}}{{if eq $p.Platform "bugcrowd"}}{{$kind = "valid submission"}}{{end}}{{TF "%s's own count of every %s. It won't match the list above: they're counted differently, and programs can keep reports off it." (platformLabel $p.Platform) (T $kind)}}">{{if eq $p.Platform "bugcrowd"}}{{T "Valid"}}{{else}}{{T "Resolved"}}{{end}} · {{T "all time"}}</dt><dd>{{.}}</dd>
         <dd class="d"><span class="muted">{{TF "%s's own count" (platformLabel $p.Platform)}}</span></dd></div>
 {{end}}{{end}}{{end}}
+
+{{define "payment-history"}}
+<section class="panel pstats">
+ <div class="panel-head"><h2>{{T "Payment history"}}</h2><span class="aside">{{if eq .StatsStatus "missing"}}{{T "No reliable timestamp"}}{{else}}{{if eq .StatsStatus "stale"}}{{T "Out of date"}} · {{end}}{{with .StatsCapturedAt}}{{datetime .}}{{end}}{{end}}</span></div>
+ <dl class="kv">
+  <div><dt>{{T "Paid · 90 days"}}</dt><dd>{{template "amount-evidence" .Paid90d}}</dd></div>
+  <div><dt>{{T "Total paid"}}</dt><dd>{{template "amount-evidence" .PaidTotal}}</dd></div>
+  <div><dt>{{T "Rewarded reports"}}</dt><dd>{{if .RewardedReportsKnown}}{{count .RewardedReports}}{{else}}{{T "Not reported"}}{{end}}</dd></div>
+  <div><dt>{{T "First response"}}</dt><dd>{{with hours .FirstResponseHours}}{{.}}{{else}}{{T "Not reported"}}{{end}}</dd></div>
+  <div><dt>{{T "Observed paid reports"}}{{template "info-tip" (T "Counts distinct awards visible in public records. Coverage may be partial.")}}</dt><dd>{{num .ObservedPaidReports}}</dd></div>
+  <div><dt>{{T "Reports with visible amounts"}}</dt><dd>{{num .AmountsShown}}</dd></div>
+ </dl>
+</section>
+{{end}}
+{{define "amount-evidence"}}
+ {{if .Value}}{{if .Currency}}{{amountFull .Value .Currency}}{{else}}{{.Value}} · {{T "Currency unknown"}}{{end}} <span class="muted small">· {{if .Estimated}}{{T "Estimated"}}{{else if eq .Method "counted_from_totals"}}{{T "From totals"}}{{else}}{{T "Reported amount"}}{{end}}</span>
+ {{else}}<span class="muted">{{T "Not reported"}}</span>{{end}}
+{{end}}

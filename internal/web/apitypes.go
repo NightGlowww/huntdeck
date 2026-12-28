@@ -204,6 +204,8 @@ type apiProgramJSON struct {
 	ScopeSyncedAt      *time.Time        `json:"scope_synced_at,omitempty"`
 	ScopeCheckedAt     *time.Time        `json:"scope_checked_at,omitempty"`
 	ScopeUnavailableAt *time.Time        `json:"scope_unavailable_at,omitempty"`
+	ScopeFailedAt      *time.Time        `json:"scope_failed_at,omitempty"`
+	ScopeSnapshot      string            `json:"scope_snapshot" enum:"unavailable,private_unavailable,sync_failed,unchecked,stale,empty,recorded" doc:"Last collection result, independent of eligibility. Stale means older than the configured full sync interval."`
 	Stats              *apiYourStats     `json:"your_stats,omitempty"`
 	PublicStats        *apiPublicStats   `json:"program_stats,omitempty"`
 	Scope              []apiScopeEntry   `json:"scope"`
@@ -420,7 +422,7 @@ type apiScopeReview struct {
 	Index          int        `json:"index"`
 	Input          string     `json:"input"`
 	InScope        bool       `json:"in_scope"`
-	Status         string     `json:"status" enum:"in_scope,excluded,removed,review,unknown,invalid,unchecked,unavailable,stale,program_removed,not_open,pending_invite,terms_pending"`
+	Status         string     `json:"status" enum:"in_scope,excluded,removed,review,unknown,invalid,unchecked,unavailable,sync_failed,stale,program_removed,not_open,pending_invite,terms_pending"`
 	Program        string     `json:"program" doc:"Original project key as platform/handle."`
 	Via            string     `json:"via"`
 	RemovedAt      *time.Time `json:"removed_at"`
