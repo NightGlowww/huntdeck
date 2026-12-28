@@ -8,6 +8,20 @@ start) stay compatible within a major version.
 
 ## [Unreleased]
 
+## [2.19.0] - 2026-12-29
+
+### Added
+
+- **Official feedback (SEC-605)** appears on the personal report list, individual reports, CSV, REST and MCP. Search rejection reasons and filter by local updates, platform activity or reopening history.
+- **Retest desk (SEC-606)** records progress, external references, versions, blockers and manual outcomes in HuntDeck. Analytics reports decision intervals, rating differences, categories by program and the proportion of explicit reversal and upheld outcomes.
+- **Redacted history (SEC-607)** downloads as JSON or Markdown. The local evidence command reads a single stored report without logging in. Opted-in write-up changes are versioned and the existing clear action removes all versions.
+- **Sync data quality (SEC-609)** distinguishes missing payment information, estimated amounts and zero values. Program details retain the last successful check when a scope fetch fails.
+
+### Fixed
+
+- A GObugfree list refresh no longer replaces detailed feedback. Missing historical destinations stay unknown. Reopened reports require a separate subsequent rejection to appear as rejected again.
+- **Session continuity (SEC-608)** stores renewable GObugfree grants encrypted in the data directory. Account changes and revocation invalidate them. Report readers receive no platform credentials.
+
 ## [2.18.0] - 2026-12-28
 
 ### Added
