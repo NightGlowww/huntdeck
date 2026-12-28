@@ -64,7 +64,9 @@ preserved.
 A report shows the platform decision above the write-up. A dated reopening
 is separate from an inference based on later activity. Only a new dated
 rejection puts a report in the repeat-rejection view. Previous explanations
-remain labelled as historical if the report returns to review.
+remain labelled as historical if the report returns to review. Unknown
+public state captions are preserved verbatim. A mirrored initial submission
+appears once in the timeline.
 
 Choose **Record progress or result** to enter a version, reference IDs,
 time spent, a blocker or a result. **Confirm retest** adds a local work

@@ -83,6 +83,7 @@ type reportActivityJSON struct {
 	Attachments   json.RawMessage `json:"attachments"`
 	Type          string          `json:"type"`
 	Message       string          `json:"message"`
+	statusLabel   string
 	fromSSR       bool
 	localWallTime bool
 }

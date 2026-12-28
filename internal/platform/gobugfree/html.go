@@ -1446,6 +1446,9 @@ func parseFeedEntry(entry *html.Node) (reportActivityJSON, bool) {
 
 	switch kind {
 	case "transition", "status":
+		if len(title) <= 256 {
+			act.statusLabel = title
+		}
 		if act.From == "" && act.To == "" && title != "" {
 			act.From, act.To = parseFeedTransitionTitle(title)
 			if act.To == "" {

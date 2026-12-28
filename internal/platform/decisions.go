@@ -42,7 +42,7 @@ func terminalState(s string) bool {
 
 func openState(s string) bool {
 	switch stateKey(s) {
-	case "new", "triaged", "triaging", "reopened", "re_opened", "in_review", "in_analysis", "under_review", "under_analysis", "pending", "needs_more_info", "info_requested", "pending_program_review", "retesting":
+	case "new", "triaged", "triaging", "analysis", "in_progress", "triage", "in_triage", "analyzing", "analysing", "being_analyzed", "being_analysed", "reopened", "re_opened", "in_review", "in_analysis", "under_review", "under_analysis", "pending", "needs_more_info", "info_requested", "pending_program_review", "retesting":
 		return true
 	}
 	return false

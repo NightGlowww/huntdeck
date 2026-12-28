@@ -95,3 +95,24 @@ func TestAssignmentWithoutRole(t *testing.T) {
 		t.Fatal("misclassified public activity")
 	}
 }
+
+func TestReportPageStatusLabels(t *testing.T) {
+	d, ok := parseReportDetailHTML([]byte(`<main data-report-detail>
+ <div data-activity-feed>
+ <div data-feed-entry data-feed-id="transition:0" data-feed-kind="transition"><span class="gbf-feed-title">Submitted</span><span class="gbf-feed-time">Dec 1, 2026 09:04</span></div>
+ <div data-feed-entry data-feed-id="submitted:0" data-feed-kind="submitted"><span class="gbf-feed-title">Submitted</span><span class="gbf-feed-time">Dec 1, 2026 09:04</span></div>
+ <div data-feed-entry data-feed-id="transition:1" data-feed-kind="transition"><span class="gbf-feed-title">Analysis</span><span class="gbf-feed-time">Dec 2, 2026 10:15</span></div>
+ <div data-feed-entry data-feed-id="transition:2" data-feed-kind="transition"><span class="gbf-feed-title">Awaiting documentation</span><span class="gbf-feed-time">Dec 2, 2026 10:16</span></div>
+ <div data-feed-entry data-feed-id="transition:3" data-feed-kind="transition" data-feed-visibility="internal"><span class="gbf-feed-title">INTERNAL LABEL</span><span class="gbf-feed-time">Dec 2, 2026 10:25</span></div>
+ </div></main>`))
+	if !ok {
+		t.Fatal("missing report")
+	}
+	c := newTestClient(t, Options{BaseURL: "https://example.com", Token: "fake"})
+	item := reportItemJSON{ID: "test", Status: "rejected", SubmittedAt: "2026-12-01T08:04:04Z"}
+	r := c.convertReport(item, nil, false)
+	c.applyReportDetail(&r, item, d, platform.ReportSyncOptions{})
+	if !strings.EqualFold(r.Events[2].To, "Analysis") || strings.Contains(string(r.Raw), "INTERNAL LABEL") || !strings.Contains(string(r.Raw), "Awaiting documentation") {
+		t.Error("presentation-only status labels lost or exposed")
+	}
+}

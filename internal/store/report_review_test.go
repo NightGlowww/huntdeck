@@ -177,3 +177,19 @@ func TestRejectionSurvivesReopening(t *testing.T) {
 		t.Fatalf("wrong history: %v, %v", log, err)
 	}
 }
+
+func TestMirroredSubmissionAndUnknownCaption(t *testing.T) {
+	at := reportAt(1).Add(5 * time.Second)
+	r := MyReport{SubmittedAt: at, Platform: "gobugfree"}
+	r.StatusLabels = map[string]string{"transition:1": "Awaiting documentation"}
+	events := []MyReportEvent{
+		{Kind: "state", To: "Submitted", Origin: "platform_page", At: at.Truncate(time.Minute), ExternalID: "transition:0"},
+		{Kind: "state", To: "submitted", Origin: "platform_page", At: at, ExternalID: "submitted:0"},
+		{Kind: "state", Origin: "platform_page", At: reportAt(2), ExternalID: "transition:1"},
+		{Kind: "state", To: "submitted", Origin: "platform_page", At: reportAt(3), ExternalID: "transition:2"},
+	}
+	got := r.Timeline(events)
+	if len(got) != 3 || !got[0].At.Equal(at) || got[1].PlatformLabel != "Awaiting documentation" || got[1].To != "" || events[0].ExternalID != "transition:0" {
+		t.Fatalf("wrong presentation: %+v", got)
+	}
+}

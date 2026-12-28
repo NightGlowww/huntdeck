@@ -140,6 +140,10 @@ func TestReportEvidenceRedaction(t *testing.T) {
 }
 
 func TestReportTimelineMixedReplyRoles(t *testing.T) {
+	caption := eventView(store.MyReportEvent{Kind: platform.EventState, PlatformLabel: "Awaiting documentation"})
+	if caption.Label != "Awaiting documentation" || caption.LabelKey != "" || !caption.IsStatus {
+		t.Fatal("unknown status caption lost")
+	}
 	status := eventView(store.MyReportEvent{Kind: platform.EventState, To: "triaging", Body: "public reply", AuthorRole: platform.EventRoleTriage})
 	assignment := eventView(store.MyReportEvent{Kind: platform.EventAssignment, Body: "assigned", AuthorRole: platform.EventRoleTriage})
 	if !status.IsStatus || !status.IsReply() || !assignment.IsStatus || assignment.IsReply() {

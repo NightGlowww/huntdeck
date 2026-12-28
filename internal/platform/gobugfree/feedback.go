@@ -223,7 +223,7 @@ func feedBadgeStatesText(s string) (string, string) {
 		}
 	}
 	switch strings.ToLower(s) {
-	case "submitted", "new", "in review", "in analysis", "triaging", "triaged", "reopened", "accepted", "validated", "declined", "rejected", "duplicate", "pending", "closed", "resolved", "fixed", "needs more info", "info requested", "out of scope", "informative", "spam":
+	case "submitted", "new", "in review", "in analysis", "analysis", "in progress", "in triage", "under analysis", "under review", "triage", "analyzing", "analysing", "being analyzed", "being analysed", "triaging", "triaged", "reopened", "accepted", "validated", "declined", "rejected", "duplicate", "pending", "closed", "resolved", "fixed", "needs more info", "info requested", "out of scope", "informative", "spam":
 		return "", s
 	}
 	return "", ""

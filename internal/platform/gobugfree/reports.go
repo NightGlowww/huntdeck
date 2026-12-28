@@ -389,7 +389,7 @@ func (c *Client) convertReport(item reportItemJSON, payments []platform.ReportPa
 		Detailed:          false,
 		PaymentsKnown:     paymentsKnown,
 		Payments:          payments,
-		Marker:            fmt.Sprintf("v3|%s|%s|%.2f|%s|%s", item.Status, sev, totalPaid, item.UpdatedAt, item.InfoRequestedAt),
+		Marker:            fmt.Sprintf("v4|%s|%s|%.2f|%s|%s", item.Status, sev, totalPaid, item.UpdatedAt, item.InfoRequestedAt),
 	}
 	if submittedAt != nil {
 		r.SubmittedAt = *submittedAt
@@ -416,6 +416,17 @@ func marshalReportRaw(item reportItemJSON, detail *reportDetailJSON) json.RawMes
 		m["infoRequestedAt"] = item.InfoRequestedAt
 	}
 	if detail != nil {
+		// Keep public status captions separately from parsed destinations.
+		// An unfamiliar label must not turn into a decision by default.
+		labels := map[string]string{}
+		for _, activity := range detail.Activity {
+			if id := eventID(activity.ID); id != "" && activity.statusLabel != "" && activity.fromSSR && !isInternalReportNote(activity.Internal, activity.IsInternal, activity.Private || activity.IsPrivate, activity.Visibility, activity.AuthorParty) {
+				labels[id] = activity.statusLabel
+			}
+		}
+		if len(labels) > 0 {
+			m["statusLabels"] = labels
+		}
 		if sub := strings.TrimSpace(item.SeveritySubmitted); sub != "" {
 			m["claimedSeverity"] = sub
 		}

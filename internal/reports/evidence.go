@@ -2,7 +2,6 @@ package reports
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
@@ -68,7 +67,7 @@ func evidenceState(s string) string {
 	switch strings.ToLower(s) {
 	case "":
 		return ""
-	case "submitted", "new", "draft", "triaged", "triaging", "pending", "pending-program-review", "needs-more-info", "needs_more_info", "info_requested", "in analysis", "in_analysis", "in review", "in_review", "under review", "accepted", "validated", "fixed", "resolved", "retesting", "reopened", "closed", "duplicate", "accepted_risk", "rejected", "declined", "invalid", "informative", "not applicable", "not_applicable", "out of scope", "out_of_scope", "spam", "unresolved", "notapplicable", "outofscope", "not accepted", "not_accepted":
+	case "submitted", "new", "draft", "triaged", "triaging", "pending", "pending-program-review", "needs-more-info", "needs_more_info", "info_requested", "in analysis", "in_analysis", "analysis", "in progress", "triage", "in triage", "under analysis", "analyzing", "analysing", "being analyzed", "being analysed", "in review", "in_review", "under review", "accepted", "validated", "fixed", "resolved", "retesting", "reopened", "closed", "duplicate", "accepted_risk", "rejected", "declined", "invalid", "informative", "not applicable", "not_applicable", "out of scope", "out_of_scope", "spam", "unresolved", "notapplicable", "outofscope", "not accepted", "not_accepted":
 		return s
 	default:
 		return "redacted"
@@ -123,8 +122,7 @@ func RedactedEvidence(data store.ReportEvidenceData) Evidence {
 	if SeverityRank(strings.ToLower(r.DecidedSeverity)) != 0 {
 		out.DecidedSeverity = r.DecidedSeverity
 	}
-	hasReopening := false
-	for _, e := range data.Events {
+	for _, e := range r.Timeline(data.Events) {
 		typ := platform.EventType(e.Kind, e.From, e.To)
 		v := EvidenceEvent{At: e.At, Attachments: len(e.Attachments), Type: typ}
 		switch typ {
@@ -138,14 +136,7 @@ func RedactedEvidence(data store.ReportEvidenceData) Evidence {
 		case "status_history", "activity", "platform_page", "comments", "rejected_at", "listing_activity":
 			v.Origin = e.Origin
 		}
-		if typ == platform.EventReopened && r.ReopenedAt != nil && e.At.Equal(*r.ReopenedAt) {
-			hasReopening = true
-		}
 		out.Events = append(out.Events, v)
-	}
-	if r.ReopenedAt != nil && !hasReopening {
-		out.Events = append(out.Events, EvidenceEvent{At: *r.ReopenedAt, Type: platform.EventReopened, Origin: r.ReopenedSource})
-		slices.SortStableFunc(out.Events, func(a, b EvidenceEvent) int { return a.At.Compare(b.At) })
 	}
 	var previous store.ReportVersion
 	for _, v := range data.Versions {

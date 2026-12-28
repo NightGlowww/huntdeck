@@ -14,6 +14,7 @@ import (
 // ReportFeedback is the allow-list decoded from GObugfree's raw metadata.
 // Unrelated platform JSON and submitted content never reach this projection.
 type ReportFeedback struct {
+	StatusLabels        map[string]string
 	RejectionCategory   string
 	RejectionReason     string
 	TriageMode          string
@@ -279,4 +280,34 @@ func (s *Store) ReportRejections(ctx context.Context, id int64) ([]ReportRejecti
 		out = append(out, entry)
 	}
 	return out, rows.Err()
+}
+
+// Timeline keeps both feed records in storage, but presents a mirrored
+// submission once, at the precise list timestamp. Never collapse a later
+// re-submission or discard a reply attached to a status change.
+func (r MyReport) Timeline(events []MyReportEvent) []MyReportEvent {
+	out := slices.Clone(events)
+	if r.Platform == "gobugfree" {
+		initial := func(e MyReportEvent) bool {
+			return e.Origin == "platform_page" && e.Kind == platform.EventState && strings.EqualFold(e.To, "submitted") && e.At.Truncate(time.Minute).Equal(r.SubmittedAt.Truncate(time.Minute))
+		}
+		hasSubmission := slices.ContainsFunc(out, func(e MyReportEvent) bool { return initial(e) && strings.HasPrefix(e.ExternalID, "submitted:") })
+		if hasSubmission {
+			out = slices.DeleteFunc(out, func(e MyReportEvent) bool {
+				return initial(e) && strings.HasPrefix(e.ExternalID, "transition:") && e.Body == "" && len(e.Attachments) == 0
+			})
+		}
+		for i, e := range out {
+			if e.Kind == platform.EventState {
+				out[i].PlatformLabel = r.StatusLabels[e.ExternalID]
+			}
+		}
+	}
+	if r.Reopened() && !slices.ContainsFunc(out, func(e MyReportEvent) bool {
+		return r.ReopenedAt.Equal(e.At) && platform.EventType(e.Kind, e.From, e.To) == platform.EventReopened
+	}) {
+		out = append(out, MyReportEvent{At: *r.ReopenedAt, Kind: platform.EventReopened, Origin: r.ReopenedSource})
+		slices.SortStableFunc(out, func(a, b MyReportEvent) int { return a.At.Compare(b.At) })
+	}
+	return out
 }

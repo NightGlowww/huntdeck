@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"slices"
 	"strconv"
 	"time"
 
@@ -37,22 +36,6 @@ func feedbackJSON(r store.MyReport) apiReportFeedback {
 		RatingJustification: r.RatingJustification, Points: r.Points, ClaimedSeverity: r.ClaimedSeverity, DecidedSeverity: r.DecidedSeverity,
 		ClaimedCVSS: r.ClaimedCVSS, DecidedCVSS: r.DecidedCVSS, ClaimedVector: r.ClaimedVector, DecidedVector: r.DecidedVector, Attachments: nonNil(r.Attachments),
 	}
-}
-
-// Make a derived reopening visible without changing the original comment,
-// assignment or state. It is never fed back into syncs or notifications.
-func reviewTimeline(r store.MyReport, events []store.MyReportEvent) []store.MyReportEvent {
-	if !r.Reopened() {
-		return events
-	}
-	for _, e := range events {
-		if r.ReopenedAt.Equal(e.At) && platform.EventType(e.Kind, e.From, e.To) == platform.EventReopened {
-			return events
-		}
-	}
-	out := append(slices.Clone(events), store.MyReportEvent{At: *r.ReopenedAt, Kind: platform.EventReopened, Origin: r.ReopenedSource})
-	slices.SortStableFunc(out, func(a, b store.MyReportEvent) int { return a.At.Compare(b.At) })
-	return out
 }
 
 type apiRetestRequest struct {

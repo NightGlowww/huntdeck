@@ -145,17 +145,18 @@ type apiMyReportDetailJSON struct {
 }
 
 type apiReportEvent struct {
-	EventType   string                      `json:"event_type"`
-	Origin      string                      `json:"origin,omitempty"`
-	Attachments []platform.ReportAttachment `json:"attachments,omitempty"`
-	At          time.Time                   `json:"at"`
-	Kind        string                      `json:"kind"`
-	From        string                      `json:"from,omitempty"`
-	To          string                      `json:"to,omitempty"`
-	Author      string                      `json:"author,omitempty"`
-	AuthorRole  string                      `json:"author_role,omitempty"`
-	Body        string                      `json:"body,omitempty"`
-	ExternalID  string                      `json:"external_id,omitempty"`
+	PlatformLabel string                      `json:"platform_label,omitempty"`
+	EventType     string                      `json:"event_type"`
+	Origin        string                      `json:"origin,omitempty"`
+	Attachments   []platform.ReportAttachment `json:"attachments,omitempty"`
+	At            time.Time                   `json:"at"`
+	Kind          string                      `json:"kind"`
+	From          string                      `json:"from,omitempty"`
+	To            string                      `json:"to,omitempty"`
+	Author        string                      `json:"author,omitempty"`
+	AuthorRole    string                      `json:"author_role,omitempty"`
+	Body          string                      `json:"body,omitempty"`
+	ExternalID    string                      `json:"external_id,omitempty"`
 }
 
 func (s *server) apiMyReport(w http.ResponseWriter, r *http.Request) {
@@ -198,9 +199,9 @@ func (s *server) apiMyReport(w http.ResponseWriter, r *http.Request) {
 		BodySyncedAt:   rep.BodySyncedAt,
 		Events:         []apiReportEvent{},
 	}
-	for _, ev := range reviewTimeline(rep, events) {
+	for _, ev := range rep.Timeline(events) {
 		out.Events = append(out.Events, apiReportEvent{
-			EventType: platform.EventType(ev.Kind, ev.From, ev.To), Origin: ev.Origin, Attachments: ev.Attachments,
+			PlatformLabel: ev.PlatformLabel, EventType: platform.EventType(ev.Kind, ev.From, ev.To), Origin: ev.Origin, Attachments: ev.Attachments,
 			At:         ev.At,
 			Kind:       ev.Kind,
 			From:       ev.From,

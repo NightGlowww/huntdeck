@@ -424,7 +424,9 @@ The original `platform_state` is independent of `state`, `reopened_at`,
 and `rejected_again_at`. Unknown timestamps are null. A later public action
 can imply reopening. Repeated terminal labels alone never establish a cycle.
 Each event retains `kind` and exposes `event_type`, source and available
-attachment metadata. Internal notes and download links are excluded.
+attachment metadata. GObugfree page transitions can carry the original
+`platform_label` even if the destination is unknown. A same-minute
+submission mirror is shown once, preserving the precise submission time. Internal notes and download links are excluded.
 
 `POST /api/v1/reports/{id}/retest` appends a local record. Send the current
 `retest_revision` (zero initially) with `retest_status`. Choose `pending`,

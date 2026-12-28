@@ -8,6 +8,12 @@ start) stay compatible within a major version.
 
 ## [Unreleased]
 
+## [2.19.1] - 2026-12-29
+
+### Fixed
+
+- **GObugfree timeline (SEC-605, SEC-623)** retains original public state labels alongside the interpreted transition. When the feed mirrors the original submission as a status update, report detail and evidence show one submission at the precise platform time. The two source records remain in storage.
+
 ## [2.19.0] - 2026-12-29
 
 ### Added

@@ -317,7 +317,8 @@ Record official feedback separately from the optional submitted text. A
 listing-only poll must retain details. A body clear must remove all local
 versions. Keep review writes append-only and local, and build the export
 from an explicit allow-list. See `TestReportFeedbackSurvivesListing`,
-`TestDecisionEvidence`, `TestReportRetestFlow`, `TestReportEvidenceRedaction`
+`TestDecisionEvidence`, `TestMirroredSubmissionAndUnknownCaption`,
+`TestReportRetestFlow`, `TestReportEvidenceRedaction`
 and `TestEncryptedSessionRenewal`. Only the service manages OAuth renewal.
 
 The local changes through [mdpsec/huntdeck v1.8.1](https://github.com/mdpsec/huntdeck/releases/tag/v1.8.1)

@@ -191,7 +191,7 @@ func (s *server) myReport(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	v.Events = reportTimeline(reviewTimeline(rep, events), rep.Payments)
+	v.Events = reportTimeline(rep.Timeline(events), rep.Payments)
 	for _, ev := range v.Events {
 		if ev.IsReply() {
 			v.ReplyCount++
@@ -357,6 +357,10 @@ func eventView(e store.MyReportEvent) reportEventView {
 	case platform.EventState:
 		ev.Class = "state"
 		if e.To == "" {
+			if e.PlatformLabel != "" {
+				ev.Label = e.PlatformLabel
+				break
+			}
 			ev.LabelKey = "State change · destination unavailable"
 			break
 		}
