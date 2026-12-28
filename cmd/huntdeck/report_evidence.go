@@ -52,14 +52,15 @@ func reportEvidenceCmd(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	e := reports.RedactedEvidence(data)
-	if *format == "mcp" {
+	switch *format {
+	case "mcp":
 		var b []byte
 		if b, err = json.Marshal(e); err == nil {
 			err = mcpserver.ServeEvidence(context.Background(), version.Version, b, os.Stdin, stdout)
 		}
-	} else if *format == "markdown" {
+	case "markdown":
 		_, err = io.WriteString(stdout, e.Markdown())
-	} else {
+	default:
 		err = json.NewEncoder(stdout).Encode(e)
 	}
 	if err != nil {
