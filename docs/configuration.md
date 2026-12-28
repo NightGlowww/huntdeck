@@ -200,6 +200,20 @@ a variable and silently change the value. Plain `docker run --env-file` is
 different: it keeps quotes as part of the value, so there either leave the
 value unquoted or put it in a file and use `BC_PASSWORD_FILE`.
 
+## GObugfree session storage
+
+After a verified login or successful grant rotation, HuntDeck seals the
+renewable OAuth pair and its deadlines under the installation key in
+`sessions/gobugfree-oauth.enc`. The file is bound to the configured account
+and token source. Switching accounts or explicitly disconnecting invalidates
+it. Revoked grants are discarded. The platform may still require an
+interactive sign-in when the grant expires. A working encrypted session
+does not imply that a copied browser cookie is valid.
+
+Local report readers use saved reports. Neither the report API, CLI nor
+MCP exports the grant. Protect the sessions directory and backups along
+with the database and key.
+
 ## Data and backups
 
 Data lives in the `/data` volume (`huntdeck.db` plus pre-upgrade backups in

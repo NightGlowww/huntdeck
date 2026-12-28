@@ -37,7 +37,8 @@ func (c *Client) browserSignInLocked(ctx context.Context) error {
 		cp = jar
 		checkpoint = cp.Checkpoint()
 	}
-	oldAccess, oldRefresh := c.tokens()
+	oldGrant := c.grant()
+	c.setGrant(oauthGrant{})
 
 	succeeded := false
 	defer func() {
@@ -47,7 +48,7 @@ func (c *Client) browserSignInLocked(ctx context.Context) error {
 		if cp != nil && len(checkpoint) > 0 {
 			_ = cp.Rollback(checkpoint)
 		}
-		c.setTokens(oldAccess, oldRefresh)
+		c.setGrant(oldGrant)
 	}()
 
 	err := c.logins.Login(ctx, c.browserLoginFn)
@@ -67,6 +68,9 @@ func (c *Client) browserSignInLocked(ctx context.Context) error {
 		return fmt.Errorf("%s: sign-in finished but GObugfree did not accept the session (%s)", who, reason)
 	}
 
+	if err := c.saveOAuth(); err != nil {
+		return err
+	}
 	succeeded = true
 	access, refresh := c.tokens()
 	var exp *time.Time
@@ -365,7 +369,7 @@ func (c *Client) deviceFlowLogin(ctx context.Context) error {
 		}
 		tr, status, err := c.postTokenForm(ctx, tokForm)
 		if err == nil {
-			c.setTokens(tr.AccessToken, tr.RefreshToken)
+			c.setResponse(tr)
 			return nil
 		}
 		switch tr.Error {

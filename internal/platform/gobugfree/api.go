@@ -84,10 +84,20 @@ func (c *Client) doJSON(ctx context.Context, method, path string, body any, into
 			return err
 		}
 
+		// GObugfree may return the signed-in report page directly for this
+		// GET. Check the document marker before treating HTML as a login.
+		if dst, ok := into.(*reportDetailJSON); ok && method == http.MethodGet && res.StatusCode == http.StatusOK &&
+			bytes.HasPrefix(bytes.TrimSpace(res.Body), []byte("<")) && bytes.Contains(res.Body, []byte("data-report-detail")) && !isHTMLAuthFailure(res) {
+			if parsed, ok := parseReportDetailHTML(res.Body); ok {
+				*dst = parsed
+				c.cred.Accepted()
+				return nil
+			}
+		}
 		if isAuthFailureResponse(res) {
 			if allowRenew && !renewed && c.authenticated() {
 				renewed = true
-				if rerr := c.renewSession(ctx); rerr != nil {
+				if rerr := c.renewRejectedSession(ctx, strings.TrimPrefix(req.Header.Get("Authorization"), "Bearer ")); rerr != nil {
 					return rerr
 				}
 				continue
@@ -155,7 +165,7 @@ func (c *Client) doHTML(ctx context.Context, path string, allowRenew, markRefuse
 		if c.authenticated() && isHTMLAuthFailure(res) {
 			if allowRenew && !renewed {
 				renewed = true
-				if rerr := c.renewSession(ctx); rerr != nil {
+				if rerr := c.renewRejectedSession(ctx, strings.TrimPrefix(req.Header.Get("Authorization"), "Bearer ")); rerr != nil {
 					return nil, rerr
 				}
 				continue
@@ -265,6 +275,9 @@ func (c *Client) refreshAccessTokenLocked(ctx context.Context) error {
 	if err != nil {
 		if status == http.StatusBadRequest || status == http.StatusUnauthorized {
 			c.setTokens("", "")
+			if clearErr := c.saveOAuth(); clearErr != nil {
+				return clearErr
+			}
 			if !c.canBrowserLogin() {
 				c.cred.Refused("GObugfree refresh token expired or revoked: set a fresh GBF_TOKEN", true)
 			}
@@ -273,7 +286,11 @@ func (c *Client) refreshAccessTokenLocked(ctx context.Context) error {
 		return err
 	}
 	newRefresh := firstNonEmpty(tokResp.RefreshToken, refresh)
-	c.setTokens(tokResp.AccessToken, newRefresh)
+	tokResp.RefreshToken = newRefresh
+	c.setResponse(tokResp)
+	if err := c.saveOAuth(); err != nil {
+		return err
+	}
 	exp := c.tokenExpiry(tokResp)
 	c.cred.SignedIn(exp)
 	if c.logins != nil {
@@ -304,10 +321,7 @@ func (c *Client) postTokenForm(ctx context.Context, form url.Values) (tokenRespo
 		_ = json.Unmarshal(res.Body, &tr)
 	}
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
-		msg := firstNonEmpty(tr.ErrorDescription, tr.Error)
-		if msg != "" {
-			return tr, res.StatusCode, fmt.Errorf("gobugfree: token endpoint HTTP %d: %s", res.StatusCode, msg)
-		}
+		// Provider errors can echo a supplied credential. Never pass them on.
 		return tr, res.StatusCode, fmt.Errorf("gobugfree: token endpoint HTTP %d", res.StatusCode)
 	}
 	if tr.AccessToken == "" {

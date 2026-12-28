@@ -34,6 +34,7 @@ import (
 	"github.com/mdpsec/huntdeck/internal/scope"
 	"github.com/mdpsec/huntdeck/internal/scopesentry"
 	"github.com/mdpsec/huntdeck/internal/secretbox"
+	"github.com/mdpsec/huntdeck/internal/sessionjar"
 	"github.com/mdpsec/huntdeck/internal/store"
 	"github.com/mdpsec/huntdeck/internal/syncer"
 	"github.com/mdpsec/huntdeck/internal/testcreds"
@@ -303,6 +304,13 @@ func serveOnce(parent context.Context, stderr io.Writer) (code int, again bool) 
 			} else {
 				log.Debug("on-demand login browser viewer unavailable", "err", err)
 			}
+		}
+	}
+	// Only an explicit disconnect or public-only configuration invalidates
+	// stored authorization. A temporary provider outage is not a disconnect.
+	if !runtimeCfg.ReadOnly && (runtimeCfg.GObugfree.PublicOnly || !runtimeCfg.GObugfree.Enabled() && !a.cfg.GObugfree.Enabled()) {
+		if err := sessionjar.ClearOAuth(runtimeCfg.DataDir, "gobugfree"); err != nil {
+			log.Warn("could not clear disconnected GObugfree authorization")
 		}
 	}
 	platforms, err := buildPlatforms(runtimeCfg, host, logins)

@@ -903,6 +903,13 @@ func buildPlatforms(cfg config.Config, host *weblogin.Host, logins map[string]we
 				host.Register(gobugfree.Name, gobugfree.WebHome, jar)
 			}
 		}
+		if !gbf.PublicOnly && !cfg.ReadOnly && cfg.DataDir != "" {
+			cache, err := sessionjar.NewOAuthFile(cfg.DataDir, gobugfree.Name, gbf.Email, gbf.Token.Reveal())
+			if err != nil {
+				return nil, fmt.Errorf("gobugfree: open encrypted session: %w", err)
+			}
+			o.OAuth = cache
+		}
 		c, err := gobugfree.New(o)
 		if err != nil {
 			return nil, err

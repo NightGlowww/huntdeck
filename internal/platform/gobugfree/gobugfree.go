@@ -30,6 +30,7 @@ import (
 
 	"github.com/mdpsec/huntdeck/internal/httpclient"
 	"github.com/mdpsec/huntdeck/internal/platform"
+	"github.com/mdpsec/huntdeck/internal/sessionjar"
 	"github.com/mdpsec/huntdeck/internal/weblogin"
 )
 
@@ -87,6 +88,7 @@ type Options struct {
 	Rate        float64 // default 1.5
 	Concurrency int     // default 2
 	ProxyURL    string
+	OAuth       *sessionjar.OAuthFile
 	Jar         http.CookieJar // *sessionjar.Jar for persistence + Checkpoint/Rollback
 	LoginState  string         // path to sessions/gobugfree-login.json
 	WebHost     *weblogin.Host
@@ -123,11 +125,13 @@ type Client struct {
 	authMu sync.Mutex
 	cred   platform.CredentialState
 
-	stateMu       sync.RWMutex
-	accessToken   string
-	refreshToken  string
-	accountHandle string
-	capHandles    []string
+	stateMu                   sync.RWMutex
+	oauth                     *sessionjar.OAuthFile
+	accessUntil, refreshUntil time.Time
+	accessToken               string
+	refreshToken              string
+	accountHandle             string
+	capHandles                []string
 
 	metaMu sync.Mutex
 	meta   map[string]engagementMeta // handle -> metadata learned during listing/invites
@@ -230,6 +234,12 @@ func New(opts Options) (*Client, error) {
 		c.updateTokenExpiry()
 	}
 
+	if c.authenticated() && opts.OAuth != nil {
+		c.oauth = opts.OAuth
+		if err := c.restoreOAuth(); err != nil {
+			c.log.Warn("gobugfree: unable to restore encrypted session; retaining only the configured connection")
+		}
+	}
 	ho := httpclient.Options{
 		RatePerSecond: rate,
 		Burst:         2,
@@ -298,14 +308,12 @@ func (c *Client) Credentials() []platform.Credential {
 
 // NextSessionCheck keeps the refresh token alive even when no polls are due.
 func (c *Client) NextSessionCheck() time.Time {
-	access, refresh := c.tokens()
-	if refresh != "" {
-		if expiry := parseJWTExpiry(refresh); expiry != nil {
-			return expiry.Add(-30 * time.Second)
-		}
+	g := c.grant()
+	if g.Refresh != "" && !g.RefreshUntil.IsZero() {
+		return g.RefreshUntil.Add(-30 * time.Second)
 	}
-	if expiry := parseJWTExpiry(access); expiry != nil {
-		return expiry.Add(-30 * time.Second)
+	if !g.AccessUntil.IsZero() {
+		return g.AccessUntil.Add(-30 * time.Second)
 	}
 	return time.Time{}
 }
@@ -370,16 +378,16 @@ func (c *Client) ensureSession(ctx context.Context) error {
 	c.authMu.Lock()
 	defer c.authMu.Unlock()
 
-	access, refresh := c.tokens()
-	if refresh != "" && (access == "" || c.isTokenExpiringSoon(access)) {
+	g := c.grant()
+	if g.due(c.now()) {
 		if err := c.refreshAccessTokenLocked(ctx); err == nil {
 			return nil
-		} else if !c.canBrowserLogin() {
+		} else if !errors.Is(err, ErrSessionExpired) || !c.canBrowserLogin() {
 			return err
 		}
+		g = c.grant()
 	}
-
-	if access != "" || c.hasSessionCookie() {
+	if g.Access != "" || c.hasSessionCookie() {
 		return nil
 	}
 
@@ -397,18 +405,24 @@ func (c *Client) ensureSession(ctx context.Context) error {
 // renewSession refreshes an expired token or re-runs browser sign-in after an
 // authenticated API call receives 401/302/HTML.
 func (c *Client) renewSession(ctx context.Context) error {
+	return c.renewRejectedSession(ctx, c.currentAccessToken())
+}
+
+func (c *Client) renewRejectedSession(ctx context.Context, used string) error {
 	c.authMu.Lock()
 	defer c.authMu.Unlock()
 
-	_, refresh := c.tokens()
+	active, refresh := c.tokens()
+	if active != "" && active != used {
+		return nil
+	} // another request already rotated it
 	if refresh != "" {
 		if err := c.refreshAccessTokenLocked(ctx); err == nil {
 			return nil
-		} else if !c.canBrowserLogin() {
+		} else if !errors.Is(err, ErrSessionExpired) || !c.canBrowserLogin() {
 			return err
 		}
 	}
-
 	if !c.canBrowserLogin() {
 		c.cred.Refused("GObugfree session expired or invalid (401): set a fresh GBF_TOKEN", true)
 		return ErrSessionExpired
@@ -556,10 +570,7 @@ func (c *Client) tokens() (access, refresh string) {
 }
 
 func (c *Client) setTokens(access, refresh string) {
-	c.stateMu.Lock()
-	c.accessToken = strings.TrimSpace(access)
-	c.refreshToken = strings.TrimSpace(refresh)
-	c.stateMu.Unlock()
+	c.setResponse(tokenResponse{AccessToken: access, RefreshToken: refresh})
 }
 
 func (c *Client) currentAccessToken() string {
@@ -567,14 +578,6 @@ func (c *Client) currentAccessToken() string {
 	tok := c.accessToken
 	c.stateMu.RUnlock()
 	return tok
-}
-
-func (c *Client) isTokenExpiringSoon(tok string) bool {
-	exp := parseJWTExpiry(tok)
-	if exp == nil {
-		return false
-	}
-	return !exp.After(c.now().Add(30 * time.Second))
 }
 
 func (c *Client) updateTokenExpiry() {
