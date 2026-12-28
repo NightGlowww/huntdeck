@@ -135,3 +135,17 @@
 .review-decision .review-history summary { font-size: 13px; color: var(--accent); cursor: pointer; }
 .review-history p { overflow-wrap: anywhere; }
 .review-history li > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; }
+
+/* Six observations, grouped in full rows at every available panel width. */
+.payment-history { container-type: inline-size; }
+.payment-history .kv { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.payment-history .kv > div { min-width: 0; }
+.payment-history .kv :is(dt, dd) { white-space: normal; overflow-wrap: anywhere; }
+.payment-history .kv dd span { display: inline-block; font-family: var(--sans); font-weight: 500; }
+@container (width < 660px) {
+  .payment-history .kv { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .payment-history .kv dd span { display: block; margin-top: 4px; }
+}
+@container (width >= 1512px) {
+  .payment-history .kv { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}

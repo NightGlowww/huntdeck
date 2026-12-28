@@ -132,7 +132,7 @@
 {{end}}{{end}}{{end}}
 
 {{define "payment-history"}}
-<section class="panel pstats">
+<section class="panel pstats payment-history">
  <div class="panel-head"><h2>{{T "Payment history"}}</h2><span class="aside">{{if eq .StatsStatus "missing"}}{{T "No reliable timestamp"}}{{else}}{{if eq .StatsStatus "stale"}}{{T "Out of date"}} · {{end}}{{with .StatsCapturedAt}}{{datetime .}}{{end}}{{end}}</span></div>
  <dl class="kv">
   <div><dt>{{T "Paid · 90 days"}}</dt><dd>{{template "amount-evidence" .Paid90d}}</dd></div>
