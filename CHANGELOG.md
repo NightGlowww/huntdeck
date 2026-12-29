@@ -8,6 +8,22 @@ start) stay compatible within a major version.
 
 ## [Unreleased]
 
+## [2.20.0] - 2026-12-29
+
+### Added
+
+- **Retest records (SEC-730)** can be appended with `huntdeck_report_retest` over HTTP or stdio using the report’s current revision. Read-only clients keep their existing restrictions.
+- **Unknown retest times (SEC-730)** can be saved in the form or by sending `last_retested_at: null`. The history shows the record date separately.
+
+### Changed
+
+- **Queue labels (SEC-731)** distinguish stored criteria from verified access. `metadata_ready` mirrors `ready` and `egress_verified` stays null when access is unknown.
+
+### Fixed
+
+- **Report reopenings (SEC-729)** exclude routine replies, assignments and listing timestamps. Find them in **After closure**. Explicit platform transitions and requests for more information remain separate from these hints.
+- Current duplicates and spam no longer create automatic retest work. Their timelines and manually recorded reviews remain available.
+
 ## [2.19.1] - 2026-12-29
 
 ### Fixed
@@ -1358,7 +1374,10 @@ The first public release.
   it begins with months of history for the public programs
   (`HUNTDECK_SEED_URL=off` to start empty).
 
-[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.18.0...HEAD
+[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.20.0...HEAD
+[2.20.0]: https://github.com/NightGlowww/huntdeck/compare/v2.19.1...v2.20.0
+[2.19.1]: https://github.com/NightGlowww/huntdeck/compare/v2.19.0...v2.19.1
+[2.19.0]: https://github.com/NightGlowww/huntdeck/compare/v2.18.0...v2.19.0
 [2.18.0]: https://github.com/NightGlowww/huntdeck/compare/v2.17.0...v2.18.0
 [2.17.0]: https://github.com/NightGlowww/huntdeck/compare/v2.16.1...v2.17.0
 [2.16.1]: https://github.com/NightGlowww/huntdeck/compare/v2.16.0...v2.16.1
