@@ -24,6 +24,18 @@ start) stay compatible within a major version.
 - **Report reopenings (SEC-729)** exclude routine replies, assignments and listing timestamps. Find them in **After closure**. Explicit platform transitions and requests for more information remain separate from these hints.
 - Current duplicates and spam no longer create automatic retest work. Their timelines and manually recorded reviews remain available.
 
+## [2.19.2] - 2026-12-29
+
+### Changed
+
+- **Navigation (SEC-728)** groups program invites, assets, scope checks, changes and the project inbox together. Personal reports and standing have their own section. The board, queue and management links stay within reach on shorter screens.
+- **Appearance** defaults to Blue White for new browsers. All six palettes retain saved choices. Compact tables and text size can be adjusted independently.
+- **Project inbox** separates Cloudflare deployment from connecting an existing HuntMail. On wide screens a message opens beside the list, and closing it returns focus to its subject.
+
+### Fixed
+
+- The public Standing preview now shows a separate example of personal platform statistics. Mobile menus and report filters leave more room for results.
+
 ## [2.19.1] - 2026-12-29
 
 ### Fixed
@@ -1375,7 +1387,8 @@ The first public release.
   (`HUNTDECK_SEED_URL=off` to start empty).
 
 [Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.20.0...HEAD
-[2.20.0]: https://github.com/NightGlowww/huntdeck/compare/v2.19.1...v2.20.0
+[2.20.0]: https://github.com/NightGlowww/huntdeck/compare/v2.19.2...v2.20.0
+[2.19.2]: https://github.com/NightGlowww/huntdeck/compare/v2.19.1...v2.19.2
 [2.19.1]: https://github.com/NightGlowww/huntdeck/compare/v2.19.0...v2.19.1
 [2.19.0]: https://github.com/NightGlowww/huntdeck/compare/v2.18.0...v2.19.0
 [2.18.0]: https://github.com/NightGlowww/huntdeck/compare/v2.17.0...v2.18.0
