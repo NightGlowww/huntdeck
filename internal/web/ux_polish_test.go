@@ -108,9 +108,22 @@ func TestUXPolish(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, want := range []string{`["q", "/queue"`, `["r", "/reports"`, `["e", "/email"`, `["a", "/api"`, `[",", "/settings"`, `["s", "/stats"`} {
-			if !strings.Contains(string(keysJS), want) {
-				t.Errorf("keys.js is missing shortcut %s", want)
+		if !strings.Contains(string(keysJS), "#main-nav a[data-go]") || !strings.Contains(string(keysJS), "link.dataset.go") {
+			t.Error("keys.js must use the shortcuts of the rendered navigation")
+		}
+		_, body := e.do(c, http.MethodGet, "/", nil, nil)
+		keys := map[string]string{}
+		for _, a := range mainNavLinks(t, body) {
+			if key := attrVal(a, "data-go"); key != "" {
+				if prior, ok := keys[key]; ok {
+					t.Errorf("duplicate shortcut %q already used by %s", key, prior)
+				}
+				keys[key] = attrVal(a, "href")
+			}
+		}
+		for k, href := range map[string]string{"q": "/queue", "r": "/reports", "e": "/email", "a": "/api", ",": "/settings", "s": "/stats"} {
+			if keys[k] != href {
+				t.Errorf("shortcut %q goes to %q, want %s", k, keys[k], href)
 			}
 		}
 	})

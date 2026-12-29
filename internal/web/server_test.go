@@ -118,7 +118,7 @@ func TestPagesRenderAndEscape(t *testing.T) {
 		want []string
 	}{
 		// Every page's name sits in the top bar; detail pages show the way back.
-		{"/", []string{`<div class="tb-title"><h1>Hunt board</h1></div>`, `<span class="l">Open programs</span><span class="v">2</span>`, `<div class="dl add">`, "https://api.acme.example/v2"}},
+		{"/", []string{`<div class="tb-title"><h1>Hunt board</h1></div>`, `<div class="dl add">`, "https://api.acme.example/v2"}},
 		{"/programs", []string{"Acme Corp", "2 open programs</span>", "$41,500"}},
 		{"/programs?sort=paid90", []string{`class="sort on" href="/programs?rev=1&amp;sort=paid90"`}},
 		{"/programs?sort=paid90&rev=1", []string{`class="sort on rev" href="/programs?sort=paid90"`, `class="sort" href="/programs?sort=scope"`}},
@@ -157,9 +157,9 @@ func TestPagesRenderAndEscape(t *testing.T) {
 		{"/match?q=admin.acme.example", []string{"out of scope"}},
 		{"/match?q=192.0.2.7", []string{"in scope", "192.0.2.0/24"}},
 		{"/settings", []string{"Quick poll", `name="quick_fake" value="15m"`, `name="full_fake" value="6h"`, "Save schedule",
-			`<a href="/settings" class="on" aria-current="page">`, "Polling schedule", `<a href="/settings?tab=display">`, "Appearance &amp; time zone"}},
+			`<a href="/settings" class="on" aria-current="page">`, "Polling schedule", "Appearance &amp; time zone"}},
 		{"/api", []string{`<nav class="trail" aria-label="Back to"><a href="/integrations">Integrations</a><span class="sep">/</span><span class="here">API</span></nav>`, `<section class="panel ep" id="listPrograms">`, `<span class="mth get">GET</span><code>/api/v1/programs</code>`,
-			`/api/v1/programs/fake/acme`, `<form class="try" data-try hidden>`, `href="/api/v1/openapi.json"`, `<a href="/api" aria-current="page">`}},
+			`/api/v1/programs/fake/acme`, `<form class="try" data-try hidden>`, `href="/api/v1/openapi.json"`}},
 		{"/settings?tab=display", []string{`<section class="panel" id="theme" data-palettes hidden>`, `<label class="palette" data-palette="midnight">`,
 			`<label class="palette" data-palette="nord">`, `<label class="palette" data-palette="graphite">`, `value="graphite" data-palette-pick>`}},
 		{"/programs/fake/evil", []string{"&lt;script&gt;alert(1)&lt;/script&gt;", "&lt;img src=x onerror=alert(1)&gt;", `<h2>Platform stats</h2>`}},
@@ -175,6 +175,26 @@ func TestPagesRenderAndEscape(t *testing.T) {
 			if !strings.Contains(body, w) {
 				t.Errorf("GET %s: missing %q", tt.path, w)
 			}
+		}
+		switch tt.path {
+		case "/":
+			found := false
+			for _, a := range contractElements(parseContractHTML(t, body), "a", "stat") {
+				if attrVal(a, "href") != "/programs" {
+					continue
+				}
+				labels, values := contractElements(a, "span", "l"), contractElements(a, "span", "v")
+				if len(labels) == 1 && contractText(labels[0]) == "Open programs" && len(values) == 1 && contractText(values[0]) == "2" {
+					found = true
+				}
+			}
+			if !found {
+				t.Error("dashboard open-program count or link is missing")
+			}
+		case "/settings":
+			requireSidebarLocation(t, body, "/settings", "/settings?tab=display")
+		case "/api":
+			requireSidebarLocation(t, body, "/api")
 		}
 		if strings.Contains(body, "<script>alert") || strings.Contains(body, "<img src=x") {
 			t.Errorf("GET %s: unescaped HTML", tt.path)

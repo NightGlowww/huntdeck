@@ -348,7 +348,12 @@ func TestReadOnlyTimesInUTC(t *testing.T) {
 	for _, ro := range []bool{false, true} {
 		e := newTestEnv(t, func(d *Deps) { d.ReadOnly, d.Timezone = ro, "America/New_York" })
 		_, body := e.do(e.client(), http.MethodGet, "/programs", nil, nil)
-		utc, eastern := strings.Contains(body, " UTC\">Updated"), strings.Contains(body, " EST\">Updated") || strings.Contains(body, " EDT\">Updated")
+		links := contractElements(parseContractHTML(t, body), "a", "updated")
+		if len(links) != 1 || attrVal(links[0], "href") != "/settings#history" || !strings.HasPrefix(contractText(links[0]), "Updated") {
+			t.Fatal("missing last update link")
+		}
+		title := attrVal(links[0], "title")
+		utc, eastern := strings.HasSuffix(title, " UTC"), strings.HasSuffix(title, " EST") || strings.HasSuffix(title, " EDT")
 		if utc != ro || eastern == ro {
 			t.Errorf("read-only %v: UTC %v, Eastern %v", ro, utc, eastern)
 		}

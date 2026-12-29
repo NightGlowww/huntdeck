@@ -9,6 +9,39 @@ import (
 	"golang.org/x/net/html"
 )
 
+// Read the actual sidebar, excluding the mobile dock and jump menu, which
+// may legitimately contain links to the same page.
+func mainNavLinks(t *testing.T, body string) []*html.Node {
+	t.Helper()
+	doc := parseContractHTML(t, body)
+	nav := findNodes(doc, func(n *html.Node) bool { return n.Data == "nav" && attrVal(n, "id") == "main-nav" })
+	if len(nav) != 1 {
+		t.Fatalf("expected one main navigation region, got %d", len(nav))
+	}
+	return contractElements(nav[0], "a", "")
+}
+
+func requireSidebarLocation(t *testing.T, body, current string, others ...string) {
+	t.Helper()
+	links := map[string]int{}
+	var active []string
+	for _, a := range mainNavLinks(t, body) {
+		href := attrVal(a, "href")
+		links[href]++
+		if attrVal(a, "aria-current") == "page" {
+			active = append(active, href)
+		}
+	}
+	if len(active) != 1 || active[0] != current {
+		t.Errorf("current links %v, want only %s", active, current)
+	}
+	for _, href := range append([]string{current}, others...) {
+		if links[href] != 1 {
+			t.Errorf("found %d links to %s in sidebar, want 1", links[href], href)
+		}
+	}
+}
+
 func TestNavGroupStylesAndMarkup(t *testing.T) {
 	shellCSS, err := fs.ReadFile(staticFS, "static/css/02-shell.css")
 	if err != nil {

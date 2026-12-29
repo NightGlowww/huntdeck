@@ -99,6 +99,8 @@ button.nav-group-toggle:focus-visible { background: transparent; color: var(--te
 .nav-section a .i { width: 15px; height: 15px; }
 .nav .group button:focus-visible { outline-offset: 1px; }
 
+.sidebar .foot { display: grid; margin-top: 8px; grid-template-columns: minmax(0, 1fr); gap: 7px; min-width: 0; padding: 10px 4px 0; border-top: 1px solid var(--border); }
+
 @media (min-width: 701px) and (max-height: 970px) {
   .nav, .nav-collections { gap: 1px; }
   .nav a, .nav-group-head { min-height: 33px; }
@@ -143,7 +145,6 @@ button.nav-group-toggle:focus-visible { background: transparent; color: var(--te
 }
 .sidebar-panel { display: contents; }
 .nav-backdrop, .nav-close-icon { display: none; }
-.sidebar .foot { display: grid; margin-top: 8px; grid-template-columns: minmax(0, 1fr); gap: 7px; min-width: 0; padding: 10px 4px 0; border-top: 1px solid var(--border); }
 .foot-row { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-width: 0; }
 .foot-actions { display: flex; align-items: center; gap: 2px; flex: none; margin-left: auto; }
 /* Folds the sidebar to its icons, and opens it again. */

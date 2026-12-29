@@ -29,8 +29,9 @@ func TestInvites(t *testing.T) {
 	if res.StatusCode != http.StatusOK {
 		t.Fatalf("/invites = %d", res.StatusCode)
 	}
+	requireSidebarLocation(t, body, "/invites")
 	for _, want := range []string{
-		`<a href="/invites" aria-current="page">`, "1 open invite</span>", "&lt;script&gt;", `<span class="chip waiting" title="Invited 2026-10-06`,
+		"1 open invite</span>", "&lt;script&gt;", `<span class="chip waiting" title="Invited 2026-10-06`,
 		`<span class="fl">Not accepted yet</span><em>1</em>`, `<form class="fsearch" method="get" action="/invites">`,
 		`<table class="fixed plist-table cards has-accept"`, `<form class="accept-form" method="post" action="/invites/fake/evil/accept" data-busy="Accepting…" data-stay-busy data-confirm="Accept the invitation to &lt;script&gt;`,
 		`<input type="hidden" name="back" value="/invites">`,

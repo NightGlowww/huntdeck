@@ -66,8 +66,8 @@ func TestListUXGuards(t *testing.T) {
 		}
 	})
 
-	t.Run("app_js_sidebar_i18n_and_single_status_poll", func(t *testing.T) {
-		b, err := os.ReadFile("static/app.js")
+	t.Run("sidebar_i18n_and_single_status_poll", func(t *testing.T) {
+		b, err := os.ReadFile("static/navigation.js")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -79,10 +79,14 @@ func TestListUXGuards(t *testing.T) {
 			`t("Fold the sidebar")`,
 		} {
 			if !strings.Contains(src, want) {
-				t.Errorf("app.js lacks %s", want)
+				t.Errorf("navigation.js lacks %s", want)
 			}
 		}
-		if got := strings.Count(src, `fetch("/api/v1/status"`); got != 1 {
+		app, err := os.ReadFile("static/app.js")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Count(string(app), `fetch("/api/v1/status"`); got != 1 {
 			t.Errorf("app.js has %d fetch(\"/api/v1/status\" calls, want 1", got)
 		}
 	})

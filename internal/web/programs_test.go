@@ -82,10 +82,11 @@ func TestProgramsPage(t *testing.T) {
 	}
 
 	// The methodology page explains them.
-	if resp, body := e.do(c, http.MethodGet, "/methodology", nil, nil); resp.StatusCode != http.StatusOK || !strings.Contains(body, "<h1>Methodology</h1>") ||
-		!strings.Contains(body, `<a href="/methodology" aria-current="page">`) {
-		t.Errorf("GET /methodology = %d", resp.StatusCode)
+	resp, method := e.do(c, http.MethodGet, "/methodology", nil, nil)
+	if resp.StatusCode != http.StatusOK || !strings.Contains(method, "<h1>Methodology</h1>") {
+		t.Errorf("missing methodology page or heading, HTTP %d", resp.StatusCode)
 	}
+	requireSidebarLocation(t, method, "/queue")
 
 	// The API has the list's new columns.
 	_, body := e.do(c, http.MethodGet, "/api/v1/programs?q=acme", nil, nil)

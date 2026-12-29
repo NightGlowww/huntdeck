@@ -23,6 +23,7 @@ start) stay compatible within a major version.
 
 - **Report reopenings (SEC-729)** exclude routine replies, assignments and listing timestamps. Find them in **After closure**. Explicit platform transitions and requests for more information remain separate from these hints.
 - Current duplicates and spam no longer create automatic retest work. Their timelines and manually recorded reviews remain available.
+- The sidebar footer keeps its compact spacing on shorter desktop screens.
 
 ## [2.19.2] - 2026-12-29
 

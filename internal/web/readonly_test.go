@@ -91,7 +91,7 @@ func TestReadOnly(t *testing.T) {
 	if _, body := e.do(c, http.MethodGet, "/settings?tab=browser", nil, nil); !strings.Contains(body, `class="pf pf-fake"`) {
 		t.Error("the Browser tab doesn't list the platforms")
 	}
-	if _, body := e.do(c, http.MethodGet, "/stats?visibility=private", nil, nil); !strings.Contains(body, "Private shows the stats of the private programs") {
+	if _, body := e.do(c, http.MethodGet, "/stats?visibility=private", nil, nil); !strings.Contains(body, "Private platform statistics are available only on your own installation.") {
 		t.Error("private stats lack their demo note")
 	}
 	for path, want := range map[string]string{"/": "Private invites", "/programs/fake/acme": "/tags\"", "/stats": `class="seg vis-toggle"`} {

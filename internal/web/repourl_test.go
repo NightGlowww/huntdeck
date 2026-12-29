@@ -20,7 +20,7 @@ func TestRepoURL(t *testing.T) {
 		want []string
 	}{
 		{"/", []string{`<a class="db-cta" href="` + repo + `"`, "Self-host free", "Get HuntDeck", `"sameAs":["` + repo + `"]`}},
-		{"/settings", []string{`<b>Self-hosted</b>`, `Self-host HuntDeck</a></span></p>`}},
+		{"/settings", []string{`<p class="demo-tour" role="note"><b>Preview</b>`, "Settings are read-only in the public demo.", `href="` + repo + `" target="_blank" rel="noopener noreferrer">Self-host HuntDeck</a>`}},
 		{"/feedback", []string{`href="` + repo + `/issues"`}},
 		{"/programs", []string{`<a href="` + repo + `/issues/new" target="_blank"`, "Open an issue on GitHub"}},
 		{"/.well-known/security.txt", []string{"Contact: " + repo + "/security/advisories/new\n"}},
