@@ -192,8 +192,8 @@ func TestProgramScanHandsOverExactTargetsAndComesBack(t *testing.T) {
 	if !strings.Contains(after, `class="flash ok"`) || !strings.Contains(after, "Created 1 scan task(s) for 2 target(s).") {
 		t.Fatal("the program page did not say what the handoff did")
 	}
-	if !strings.Contains(after, `scan-done`) || !strings.Contains(after, "Scanned <em>2</em>") {
-		t.Fatal("the head does not show the two handed-over targets")
+	if !strings.Contains(after, `scan-done`) || !strings.Contains(after, "Handoff history <em>2</em>") || strings.Contains(after, "Scanned <em>2</em>") {
+		t.Fatal("the head must show two handoffs without claiming that the scans finished")
 	}
 	if strings.Contains(after, `class="scan-now-form"`) {
 		t.Fatal("the Scan button is still offered with nothing waiting")

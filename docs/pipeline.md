@@ -106,10 +106,9 @@ capacity, node, confirmation and record-before-start guards still apply.
 
 ### Direct handoff from the program page
 
-`POST /programs/{platform}/{handle}/scan` (`internal/web/programscan.go`) is the
-Program head's "Scan in ScopeSentry" button: the same selected handoff as
-`/scan/now`, started where the hunter already is. It is not a second path:
-the handler calls `handOffSelection` → `scanhandoff.RunWith` (headroom, node,
+The **Scan in ScopeSentry** button under **More actions** posts to
+`/programs/{platform}/{handle}/scan` (`internal/web/programscan.go`).
+The handler shares the selected handoff used by `/scan/now`. It calls `handOffSelection` → `scanhandoff.RunWith` (headroom, node,
 second opinion, project binding, recheck, record-before-start) and then
 `notify.ReportHandoff`, so a block, a confirm and a busy scanner behave exactly
 as on /scan.
@@ -117,7 +116,7 @@ as on /scan.
 - **Opening the page never calls the scanner.** `programScanView` reads only
   HuntDeck's tables (`ScanConfigRow`, `ScanSelectedCandidates`,
   `ProgramScanHandoffCount`) and mints the return token; the button, the
-  "Scanned N" link and the setup link are all drawn from that. The scanner is
+  "Handoff history N" link and the setup link are all drawn from that. The scanner is
   asked only when the form is posted.
 - **Only that program's reviewed, exact targets can go.** The form carries the
   targets the page showed, `exact=1`, `program` and a `return_context` bound to
@@ -139,7 +138,7 @@ as on /scan.
 
 Guards (`internal/web/program_scan_test.go`): `TestProgramScanHandsOverExactTargetsAndComesBack`
 (zero scanner calls on GET, exactly the two in-scope targets plus the
-out-of-scope `ignore` on POST, records, flash and "Scanned 2"),
+out-of-scope `ignore` on POST, records, flash and "Handoff history 2"),
 `TestProgramScanRefusesAnythingButTheReviewedSelection` (removing the
 exact/targets guard turns it red: two tasks reach the scanner),
 `TestProgramScanButtonStates`, `TestProgramScanSecondOpinionAndBusyScannerCreateNothing`,
@@ -162,7 +161,7 @@ the page call it; the CLI prints to stdout instead.
 - /queue — the score, the reasons, and the "already handed to the scanner" marker.
 - /match — a scope check links to the queue and the scan page.
 - /programs/{p}/{h}?tab=scope — links to the queue (platform-filtered) and /scan.
-- /programs/{p}/{h} (every tab) — the head's Scan button hands that program's waiting targets over in place, and says "Scanned N" afterwards.
+- /programs/{p}/{h} (every tab) — the Scan button under **More actions** hands that program's waiting targets over in place, and says "Handoff history N" afterwards.
 - `huntdeck doctor` — the handoff line: nothing handed over yet / last handoff /
   stuck for N hours.
 - Notifications — two event kinds, routed by each channel's rules.

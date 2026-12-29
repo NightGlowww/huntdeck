@@ -1,0 +1,69 @@
+{{/* Keep the secondary actions in a native disclosure. Opening the
+     disclosure or one of its subgroups has no side effects. */}}
+{{define "program-actions"}}{{$p := .P}}{{$own := eq $p.Platform "independent"}}
+<details class="tb-menu ph-more" data-menu data-program-menu>
+  <summary class="button secondary" data-program-actions>
+    <span>{{T "More actions"}}</span>
+    <svg class="i ph-caret" aria-hidden="true"><use href="#i-chev-down"/></svg>
+    <svg class="i ph-ellipsis" aria-hidden="true"><use href="#i-more"/></svg>
+  </summary>
+  <div class="menu" id="program-actions">
+    <a class="ph-disclosed" href="/disclosed?q={{$p.Handle}}" title="{{T "Reports others have had paid here: the disclosed list, filtered to this program"}}"><svg class="i" aria-hidden="true"><use href="#i-archive"/></svg>{{T "Disclosed reports"}}{{with .DisclosedSum.Total}} <em>{{num .}}</em>{{end}}</a>
+    {{if or .Identifiers .OutTargets}}
+    <details class="ph-sub" name="project-tool">
+      <summary><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg>{{T "Copy targets"}}<svg class="i chev-d" aria-hidden="true"><use href="#i-chev"/></svg></summary>
+      <div class="ph-sub-items">
+        {{if .Wildcards}}<button type="button" data-copy="#copy-wildcards"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span class="label">{{num (len .Wildcards)}} {{plural (len .Wildcards) "wildcard" "wildcards"}}</span></button>{{end}}
+        {{if .Domains}}<button type="button" data-copy="#copy-domains"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span class="label">{{num (len .Domains)}} {{plural (len .Domains) "domain" "domains"}}</span></button>{{end}}
+        {{if .Identifiers}}<button type="button" data-copy="#copy-all" title="{{T "Every in-scope host, URL, IP and range: apps and other assets left out"}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span class="label">{{TF "All %s %s" (num (len .Identifiers)) (plural (len .Identifiers) "target" "targets")}}</span></button>{{end}}
+        {{if .Roots}}<button type="button" data-copy="#copy-roots" title="{{T "Root domains of the in-scope wildcards, domains and URLs, for recon: a root often isn't in scope itself"}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span class="label">{{num (len .Roots)}} {{T "root"}} {{plural (len .Roots) "domain" "domains"}}</span></button>{{end}}
+        {{if .OutTargets}}<button type="button" data-copy="#copy-out" title="{{T "Every out-of-scope host, URL, IP and range: to keep your tools away from"}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span class="label">{{num (len .OutTargets)}} {{T "out of scope"}}</span></button>{{end}}
+      </div>
+    </details>
+    {{template "program-copylists" .}}
+    {{end}}
+    <details class="ph-sub" name="project-tool">
+      <summary><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>{{T "Export scope"}}<svg class="i chev-d" aria-hidden="true"><use href="#i-chev"/></svg></summary>
+      <div class="ph-sub-items">
+        <a href="/api/v1/programs/{{$p.Platform}}/{{$p.Handle}}/scope.burp.json" title="{{T "Settings › Project › Scope, or Project options › Load"}}"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>{{T "Burp scope"}}</a>
+        <a href="/api/v1/programs/{{$p.Platform}}/{{$p.Handle}}/scope.zap.context" title="{{T "File › Import Context"}}"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>{{T "ZAP context"}}</a>
+        <a href="/api/v1/programs/{{$p.Platform}}/{{$p.Handle}}/scope.caido.json" title="{{T "A Caido configuration file with the scope as a preset: in scope allowed, out of scope denied. Start Caido with caido-cli --config on it (Caido's Scope page can't import files yet)"}}"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>{{T "Caido scope"}}</a>
+        {{with .CaidoSkipped}}<div class="menu-note" role="note"><b>{{T "Left out of Caido’s file"}}</b>{{range .Shown}}<span title="{{.Why}}">{{if not .InScope}}{{T "out of scope"}}: {{end}}{{.Value}} <i>{{.Why}}</i></span>{{end}}{{with .More}}<span>{{TF "and %d more" .}}</span>{{end}}</div>{{end}}
+      </div>
+    </details>
+    {{if and $own (not $p.RemovedAt)}}<a class="button secondary" href="/programs/independent/{{$p.Handle}}/edit"><svg class="i" aria-hidden="true"><use href="#i-edit"/></svg>{{T "Edit"}}</a>{{end}}
+    {{with .Scan}}{{if .Show}}{{if .ManualOnly}}<button type="button" class="button secondary scan-cta" disabled title="{{T "This program's rules forbid automated testing, so HuntDeck will not hand it to a scanner"}}"><svg class="i" aria-hidden="true"><use href="#i-radar"/></svg>{{T "Scan in ScopeSentry"}}</button>
+    {{else if .Ready}}<form class="scan-now-form" method="post" action="/programs/{{$p.Platform}}/{{$p.Handle}}/scan" data-busy="{{T "Handing over…"}}" data-stay-busy>
+      <input type="hidden" name="return_context" value="{{.ReturnContext}}">
+      <input type="hidden" name="selected" value="1">
+      <input type="hidden" name="exact" value="1">
+      <input type="hidden" name="program" value="{{.Program}}">
+      {{range .Targets}}<input type="hidden" name="target" value="{{.}}">{{end}}
+      <input type="hidden" name="from" value="{{.BackURL}}">
+      <button type="submit" class="button scan-cta" title="{{T "Hand this program's waiting in-scope targets to ScopeSentry as scan tasks, once"}}" data-confirm="{{TF "Create scan tasks for these %d targets now?" .Waiting}}"><svg class="i" aria-hidden="true"><use href="#i-radar"/></svg>{{T "Scan in ScopeSentry"}} <em>{{num .Waiting}}</em></button>
+    </form>
+    {{else if and .ConfigReady (gt .HandedOff 0)}}<a class="button secondary scan-done" href="{{.PreviewURL}}" title="{{T "This program's targets already handed to ScopeSentry: open the handoff history"}}"><svg class="i" aria-hidden="true"><use href="#i-radar"/></svg>{{T "Handoff history"}} <em>{{num .HandedOff}}</em></a>
+    {{else}}<a class="button secondary scan-setup" href="{{.PreviewURL}}" title="{{if .ConfigReady}}{{T "Nothing of this program is waiting for a scan"}}{{else}}{{T "Connect ScopeSentry and choose a template and node to scan from here"}}{{end}}"><svg class="i" aria-hidden="true"><use href="#i-radar"/></svg>{{if .ConfigReady}}{{T "Scan in ScopeSentry"}}{{else}}{{T "Set up scanning"}}{{end}}</a>
+    {{end}}{{end}}{{end}}
+    <form class="ph-ignore" method="post" action="/programs/{{$p.Platform}}/{{$p.Handle}}/ignore" data-busy="{{T "Saving…"}}">
+      {{if $p.Ignored}}<button type="submit" name="ignored" value="0" class="secondary"><svg class="i" aria-hidden="true"><use href="#i-eye"/></svg>{{T "Stop ignoring"}}</button>
+      {{else}}<button type="submit" name="ignored" value="1" class="ghost" aria-describedby="ignore-effect"><svg class="i" aria-hidden="true"><use href="#i-eye-off"/></svg>{{T "Ignore this program"}}</button>
+      <small id="ignore-effect">{{T "Hidden from lists, exports, recommendations and alerts until restored."}}</small>{{end}}
+    </form>
+  </div>
+</details>
+{{end}}
+
+{{/* The in-scope targets, for the copy buttons. */}}
+{{define "program-copylists"}}
+<textarea id="copy-wildcards" hidden readonly aria-hidden="true">{{range .Wildcards}}{{.}}
+{{end}}</textarea>
+<textarea id="copy-domains" hidden readonly aria-hidden="true">{{range .Domains}}{{.}}
+{{end}}</textarea>
+<textarea id="copy-all" hidden readonly aria-hidden="true">{{range .Identifiers}}{{.}}
+{{end}}</textarea>
+<textarea id="copy-roots" hidden readonly aria-hidden="true">{{range .Roots}}{{.}}
+{{end}}</textarea>
+<textarea id="copy-out" hidden readonly aria-hidden="true">{{range .OutTargets}}{{.}}
+{{end}}</textarea>
+{{end}}

@@ -635,14 +635,14 @@ func TestReportsStandingAndRefresh(t *testing.T) {
 func TestProgramSignalRequirementCaution(t *testing.T) {
 	ctx := context.Background()
 
-	seedH1Program := func(t *testing.T, e *testEnv, handle string, minSig *float64) {
+	seedH1Program := func(t *testing.T, e *testEnv, handle, state string, minSig *float64) {
 		t.Helper()
 		err := e.store.Write(ctx, func(tx *store.Tx) error {
 			pid, err := tx.UpsertProgram(ctx, "hackerone", platform.Program{
 				Handle: handle,
 				Name:   strings.ToUpper(handle),
 				URL:    "https://hackerone.com/" + handle,
-				State:  platform.StateOpen,
+				State:  state,
 			})
 			if err != nil {
 				return err
@@ -662,30 +662,31 @@ func TestProgramSignalRequirementCaution(t *testing.T) {
 		userPastYear   *float64
 		readOnly       bool
 		lang           string
+		state          string
 		wantCaution    bool
 		wantMet        bool
 		wantSubstrings []string
 	}{
 		{
-			name:           "below positive threshold shows Caution banner and chip",
+			name:           "below positive threshold shows one notice",
 			reqMinSignal:   2.0,
 			userPastYear:   ptr(-2.67),
 			wantCaution:    true,
-			wantSubstrings: []string{`class="state-banner paused signal-caution"`, `Caution: Signal Requirement`, `>2.0</b>`, `>-2.67</b>`, `class="chip signal-warn"`},
+			wantSubstrings: []string{`Signal below minimum`, `>2.0</b>`, `>-2.67</b>`, `Submitting now uses one trial report.`},
 		},
 		{
-			name:           "below 0.0 threshold shows Caution banner",
+			name:           "below zero threshold shows the actual minimum",
 			reqMinSignal:   0.0,
 			userPastYear:   ptr(-1.50),
 			wantCaution:    true,
-			wantSubstrings: []string{`class="state-banner paused signal-caution"`, `>0.0</b>`, `>-1.50</b>`},
+			wantSubstrings: []string{`Signal below minimum`, `>0.0</b>`, `>-1.50</b>`},
 		},
 		{
-			name:           "nil past-year signal shows Not yet calculated caution",
+			name:           "nil past-year signal makes the warning conditional",
 			reqMinSignal:   2.0,
 			userPastYear:   nil,
 			wantCaution:    true,
-			wantSubstrings: []string{`class="state-banner paused signal-caution"`, `Not yet calculated`, `>2.0</b>`},
+			wantSubstrings: []string{`Past-year Signal not yet calculated`, `>2.0</b>`, `Below the minimum, a submission uses one trial report.`},
 		},
 		{
 			name:           "meeting threshold shows met banner in Before you test and hides Caution",
@@ -700,7 +701,14 @@ func TestProgramSignalRequirementCaution(t *testing.T) {
 			userPastYear:   ptr(-2.67),
 			lang:           "zh",
 			wantCaution:    true,
-			wantSubstrings: []string{"注意：存在 Signal 门槛限制", "要求 Signal", "你过去一年的 Signal", "-2.67"},
+			wantSubstrings: []string{"Signal 未达标", "最低要求", "近一年", "-2.67", "提交报告会占用 1 次试提交额度。"},
+		},
+		{
+			name:           "closed programs cannot take submissions",
+			state:          platform.StateClosed,
+			reqMinSignal:   0.0,
+			userPastYear:   ptr(-2.67),
+			wantSubstrings: []string{"Closed"},
 		},
 		{
 			name:         "readOnly copy never exposes personal Signal comparison",
@@ -717,7 +725,11 @@ func TestProgramSignalRequirementCaution(t *testing.T) {
 				opts = append(opts, func(d *Deps) { d.ReadOnly = true })
 			}
 			e := newTestEnv(t, opts...)
-			seedH1Program(t, e, "khealth-example", ptr(tc.reqMinSignal))
+			state := tc.state
+			if state == "" {
+				state = platform.StateOpen
+			}
+			seedH1Program(t, e, "khealth-example", state, ptr(tc.reqMinSignal))
 			if err := e.store.SaveResearcherStats(ctx, "hackerone", platform.ResearcherStats{
 				Username: "alice_example",
 				PastYear: platform.ResearcherWindowStats{Signal: tc.userPastYear},
@@ -734,6 +746,19 @@ func TestProgramSignalRequirementCaution(t *testing.T) {
 				t.Fatalf("status %d", res.StatusCode)
 			}
 			hasCaution := strings.Contains(body, "signal-caution")
+			if tc.wantCaution {
+				title := strings.Index(body, "<h1>")
+				warning := strings.Index(body, `class="signal-caution"`)
+				if title < 0 || warning < title || warning >= strings.Index(body, `class="ph-actions"`) {
+					t.Error("show the project identity, then Signal, then the tools")
+				}
+				if strings.Count(body, `class="signal-caution"`) != 1 || strings.Contains(body, "signal-warn") {
+					t.Error("the Signal warning must appear only once")
+				}
+				if tc.userPastYear == nil && (strings.Contains(body, "Signal below minimum") || strings.Contains(body, "Submitting now uses")) {
+					t.Error("an unknown Signal must not imply a failed comparison")
+				}
+			}
 			if hasCaution != tc.wantCaution {
 				t.Errorf("hasCaution = %v, want %v", hasCaution, tc.wantCaution)
 			}

@@ -1,14 +1,41 @@
-{{/* Keep recorded constraints visible before copy/export, on every tab. */}}
-{{define "program-readiness"}}
+{{/* Keep the recorded limits and their source visible on every tab. */}}
+{{define "program-readiness"}}{{$p := .P}}{{$own := eq $p.Platform "independent"}}
 <div class="program-readiness" role="note">
-  <div class="readiness-heading"><strong>{{T "Before you test"}}</strong><a class="link" href="{{if and (eq .P.Platform "independent") (not .Before)}}?tab=policy{{with .BackURL}}&amp;from={{.}}{{end}}{{else if or (eq .Tab "overview") (eq .Tab "scope")}}#before-test{{else}}?tab=overview{{with .BackURL}}&amp;from={{.}}{{end}}#before-test{{end}}">{{T "Review full requirements"}} →</a></div>
-  <div class="readiness-items">
-    {{range .ReadinessItems}}<span class="readiness-item{{if .Alert}} alert{{end}}"><span>{{T .Key}}</span>{{with .Value}}<code>{{.}}</code>{{end}}</span>{{end}}
-    {{if not .P.Requirements.Known}}<span class="muted small">{{T "Entry requirements not confirmed"}}</span>{{else if not .Before}}<span class="muted small">{{T "No additional rules recorded; check the current policy."}}</span>{{end}}
-    {{if .P.Requirements.Terms}}
-      {{if and .P.Requirements.TermsAccepted (boolv .P.Requirements.TermsAccepted)}}<span class="chip ok">{{T "Rules accepted"}}</span>
-      {{else if .AcceptsTerms}}<form class="accept-form" method="post" action="/programs/{{.P.Platform}}/{{.P.Handle}}/accept-terms" data-busy="{{T "Accepting…"}}" data-stay-busy><input type="hidden" name="back" value="{{.TermsReturn}}"><button type="submit" class="small">{{T "Accept rules of engagement"}}</button></form>{{end}}
-    {{end}}
+{{if and $p.RemovedAt $own}}<div class="state-banner removed" role="status"><b>{{T "Removed"}}</b><span>{{TF "You removed this program %s. What's here is how it last looked." (agoPtr $p.RemovedAt)}}</span></div>
+{{else if $p.RemovedAt}}<div class="state-banner removed" role="status"><b>{{T "No longer listed"}}</b><span>{{TF "%s stopped listing this program %s. What's here is how it last looked." (platformLabel $p.Platform) (agoPtr $p.RemovedAt)}}</span></div>
+{{else if or (eq $p.State "paused") (eq $p.State "closed")}}
+  <div class="state-banner {{$p.State}}" role="status">
+    <b>{{if eq $p.State "paused"}}{{T "Paused"}}{{else}}{{T "Closed"}}{{end}}{{if not .StateSince.IsZero}} · <span title="{{datetime .StateSince}}">{{TF "Since %s" (date .StateSince)}}</span>{{end}}</b>
+    <span>{{if eq $p.State "paused"}}{{T "Stop testing until the program reopens."}}{{else}}{{T "This program is no longer accepting reports."}}{{end}}</span>
+  </div>
+{{else}}
+  {{with .SignalCheck}}{{if not .Meets}}
+  <div class="signal-caution" role="status"{{if not .HasPastYear}} data-unknown{{end}}>
+    <strong class="signal-heading"><svg class="i" aria-hidden="true"><use href="#i-{{if .HasPastYear}}alert{{else}}info{{end}}"/></svg>{{if .HasPastYear}}{{T "Signal below minimum"}}{{else}}{{T "Past-year Signal not yet calculated"}}{{end}}</strong>
+    <div class="signal-details">
+      <span class="signal-values">
+        {{if .HasPastYear}}<span>{{T "Past year"}} <b>{{.YoursStr}}</b></span>{{end}}
+        <span>{{T "Minimum required"}} <b>{{.RequiredStr}}</b></span>
+      </span>
+      <span class="signal-impact">{{if .HasPastYear}}{{T "Submitting now uses one trial report."}}{{else}}{{T "Below the minimum, a submission uses one trial report."}}{{end}}</span>
+    </div>
+  </div>
+  {{end}}{{end}}
+{{end}}
+  <div class="readiness-line">
+    <strong class="readiness-heading"><svg class="i" aria-hidden="true"><use href="#i-shield"/></svg>{{T "Test requirements"}}</strong>
+    <div class="readiness-items">
+      {{$items := .ReadinessItems}}
+      {{range $items}}
+      <span class="readiness-item{{if .Alert}} alert{{end}}"><span>{{template "test-rule-text" .Key}}</span>{{with .Value}}<code>{{.}}</code>{{end}}</span>
+      {{end}}
+      {{if not .P.Requirements.Known}}<span class="muted">{{T "Entry requirements not confirmed"}}</span>{{else if and (not $items) (not .P.Requirements.Terms)}}<span class="muted">{{T "No additional rules recorded; check the current policy."}}</span>{{end}}
+      {{if .P.Requirements.Terms}}
+        {{if and .P.Requirements.TermsAccepted (boolv .P.Requirements.TermsAccepted)}}<span class="chip ok">{{T "Rules accepted"}}</span>
+        {{else if .AcceptsTerms}}<form class="accept-form" method="post" action="/programs/{{.P.Platform}}/{{.P.Handle}}/accept-terms" data-busy="{{T "Accepting…"}}" data-stay-busy><input type="hidden" name="back" value="{{.TermsReturn}}"><button type="submit" class="small">{{T "Accept rules of engagement"}}</button></form>{{end}}
+      {{end}}
+    </div>
+    <a class="link" href="{{if and (eq .P.Platform "independent") (not .Before)}}?tab=policy{{with .BackURL}}&amp;from={{.}}{{end}}{{else if or (eq .Tab "overview") (eq .Tab "scope")}}#before-test{{else}}?tab=overview{{with .BackURL}}&amp;from={{.}}{{end}}#before-test{{end}}">{{if and (eq .P.Platform "independent") (not .Before)}}{{T "View policy"}}{{else}}<span class="rules-long">{{T "Review full requirements"}}</span><span class="rules-short">{{T "All rules"}}</span>{{end}}<svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></a>
   </div>
 </div>
 {{end}}

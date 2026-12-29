@@ -21,6 +21,7 @@ var ruleMessageShapes = []struct {
 	{regexp.MustCompile(`^Test credentials for (\d+) assets?$`), "Assets with test credentials: %s"},
 	{regexp.MustCompile(`^At most ([\d.]+) requests? a second$`), "Requests allowed per second: %s"},
 	{regexp.MustCompile(`^At most ([\d.]+) requests? a minute$`), "Requests allowed per minute: %s"},
+	{regexp.MustCompile(`^Policy forbids: (.+)$`), "Policy forbids: %s"},
 	{regexp.MustCompile(`^Opts out of (\d+) platform standards?$`), "Opted-out platform standards: %s"},
 	{regexp.MustCompile(`^On request on (.+), up to (\d+) accounts? each\.$`), "On %s, request up to %s test accounts"},
 	{regexp.MustCompile(`^On request on (.+), up to (\d+) accounts? each; none left right now\.$`), "On %s, up to %s test accounts each; none available now"},

@@ -53,8 +53,11 @@ methodology. Navigate with the arrow keys and Enter, or close with Escape.
 A management label opens its page. The arrow next to it opens a shortcut
 menu beside the sidebar. On phones, **Menu** opens the same destinations
 in a drawer with inline groups. The bottom dock keeps the board, queue,
-programs and reports in reach. On a program page, **More actions** reveals
-the additional controls. The selected program and page URL stay unchanged.
+programs and reports in reach. On program pages, **Watch** and the link to the
+platform stay visible. **More actions** groups disclosures, scope tools,
+handoff history and the option to ignore the program on desktop and mobile.
+Opening the menu leaves the selection and page URL unchanged. Escape closes
+the expanded group first, then returns focus to **More actions**.
 
 On lists, **Filters** shows the full choices and exclusions. **Show results**
 or Escape closes the panel without clearing the filters. You can change
@@ -313,7 +316,11 @@ record has the same information. The page scrolls as a single document.
 Click a target to open its exact current scope entry, retaining a return link to
 the filtered queue. **Prepare handoff** opens a project/target-scoped preview;
 opening it creates no tasks, and submission cannot silently become a global batch.
-Program pages put a compact **Before you test** summary before copy/export, with
+The program header shows a single Signal notice when a submission may use a
+trial report. It distinguishes a missing past-year score from one below the
+minimum, including a minimum of zero. Closed, paused and removed programs
+show their status in its place. **Test requirements** precedes the scope
+tools and links to **Before you test** or the applicable policy. It includes
 recorded restrictions, deterministic testability findings (`auth_testing_banned`, AI-agent bans, temporary bounty pauses, phone/OTP, manual coupon/credential requests, self-signup and sandbox/API availability) and explicit unknowns. On `/queue`, HuntQueue (v8) renders compact status pills for each blocker and positive signal (`AI banned`, `Paused cap`, `Phone / OTP`, `Coupon / req`, `Paid plan`, `CAPTCHA / bot`, `Static / blog`, `Staging / testnet` / Staging only, `WS only`, `Paid in 90d`, `Private net`, `3rd-party listing`, `2+ creds held`, `Self-signup + API`, `Self-signup`, `New root`, `Regional shard`, `Under wildcard`, `Mature giant`, `High dup rate`, `Fits your profile`, and `You: 0/N` for 0 valid history), and disables automated handoff when policy forbids automation or AI agents. On Scope, typing updates copy/download
 immediately; Enter searches the complete list. Text exports include all matches,
 independently of the HTML row limit, and copying restores its label/icons on success,

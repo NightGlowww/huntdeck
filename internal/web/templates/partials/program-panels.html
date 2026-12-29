@@ -43,16 +43,15 @@
    program added by hand shows it only when its notes say something. */}}
 {{define "program-before"}}{{$p := .P}}{{if or .Before .SignalCheck (ne $p.Platform "independent")}}
 <section class="panel before" id="before-test">
-  <div class="panel-head"><h2>{{T "Before you test"}}{{if .Before}}{{template "info-tip" (T "Policy rules are quoted verbatim; other facts come from the platform.")}}{{end}}</h2>{{if and (not .Before) (not .SignalCheck)}}<span class="aside">{{if $p.Requirements.Known}}{{T "No additional rules recorded; check the current policy."}}{{else}}{{T "not checked yet"}}{{end}}</span>{{end}}</div>
-  {{with .SignalCheck}}
-  <div class="{{if .Meets}}before-signal-ok{{else}}before-signal-warn{{end}}">
-    <svg class="i" aria-hidden="true"><use href="#{{if .Meets}}i-check{{else}}i-alert{{end}}"/></svg>
-    <div>
-      <b>{{if .Meets}}{{T "Signal requirement met"}}{{else}}{{T "Caution: Signal Requirement"}}{{end}}</b>
-      <span>{{T "Signal Required"}}: {{.RequiredStr}} · {{T "Your past-year Signal"}}: {{if .HasPastYear}}{{.YoursStr}}{{else}}{{T "Not yet calculated"}}{{end}}</span>
+  <div class="panel-head"><h2>{{T "Before you test"}}{{if .Before}}{{template "info-tip" (T "Policy rules are quoted verbatim; other facts come from the platform.")}}{{end}}</h2>{{if and (not .Before) (not (and .SignalCheck .SignalCheck.Meets))}}<span class="aside">{{if $p.Requirements.Known}}{{T "No additional rules recorded; check the current policy."}}{{else}}{{T "not checked yet"}}{{end}}</span>{{end}}</div>
+  {{with .SignalCheck}}{{if .Meets}}
+  <div class="before-signal-ok">
+    <svg class="i" aria-hidden="true"><use href="#i-check"/></svg>
+    <div><b>{{T "Signal requirement met"}}</b>
+      <span>{{T "Signal Required"}} {{.RequiredStr}} · {{T "Your past-year Signal"}} {{.YoursStr}}</span>
     </div>
   </div>
-  {{end}}
+  {{end}}{{end}}
   {{if .Before}}
   <ul>
   {{range .Before}}

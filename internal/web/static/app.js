@@ -640,22 +640,39 @@ document.addEventListener("keydown", (e) => {
   });
 })();
 
-// Phone-only program disclosure. On larger screens and without scripts
-// all actions stay visible in the same order and keep their original forms.
-mount((root, signal) => {
-  const button = root.querySelector("[data-program-actions]");
-  if (!button) return;
-  const actions = button.closest(".ph-actions");
-  const set = open => button.setAttribute("aria-expanded", String(open));
-  button.hidden = false;
-  button.addEventListener("click", () => set(button.getAttribute("aria-expanded") !== "true"));
-  actions.addEventListener("keydown", event => {
-    if (event.key !== "Escape" || event.defaultPrevented || !button.offsetWidth ||
-        button.getAttribute("aria-expanded") !== "true" || actions.querySelector("details[open]")) return;
+// Program tools work as native disclosures. Escape unwinds the inner
+// group before dismissing the outer menu. Tab can leave in either direction.
+mount(root => {
+  const menu = root.querySelector("[data-program-menu]");
+  if (!menu) return;
+  for (const popup of root.querySelectorAll(".ph details[data-menu]")) {
+    popup.addEventListener("focusout", event => {
+      if (event.relatedTarget && !popup.contains(event.relatedTarget)) popup.open = false;
+    });
+  }
+  const panel = menu.querySelector(".menu");
+  // Honor the shell’s scroll padding above the mobile dock, including
+  // when an inner group makes an already open menu taller.
+  menu.addEventListener("toggle", event => {
+    if (!menu.open) {
+      if (event.target === menu) {
+        for (const item of menu.querySelectorAll("details[open]")) item.open = false;
+      }
+      return;
+    }
+    if (!event.target.open) return;
+    if (event.target === menu) panel.scrollTop = 0;
+    panel.scrollIntoView({block: "nearest", inline: "nearest"});
+  }, true);
+  menu.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || event.defaultPrevented || !menu.open) return;
+    const sub = menu.querySelector("details[open]");
+    if (!sub) return; // shared menu listener closes and restores focus
     event.preventDefault();
-    set(false);
-    button.focus();
-  }, { signal });
+    event.stopPropagation();
+    sub.open = false;
+    sub.querySelector("summary").focus({preventScroll: true});
+  });
 });
 
 // Keep the chosen facet in reach through PJAX updates of the same

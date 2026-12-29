@@ -1,31 +1,68 @@
-/* Decision context belongs ahead of target actions, including on narrow pages. */
+/* Keep the cost of submission separate from the rules for testing.
+   These two rows share a left edge without stretching any one label. */
 .program-readiness {
-  flex: 1 0 100%; min-width: 0; padding: 11px 15px; border: 1px solid var(--border);
-  border-radius: var(--radius); background: var(--surface);
+  grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 20px; min-width: 0;
+  border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--surface); font-size: calc(13px * var(--fs, 1)); color: var(--text-2); line-height: 1.55;
 }
-.program-readiness:has(.alert) { border-left: 3px solid var(--bad); }
-@media (min-width: 960px) {
-  .program-readiness { display: grid; align-items: center; grid-template-columns: auto minmax(0,1fr) auto; gap: 16px; }
-  .program-readiness .readiness-heading { display: contents; }
-  .program-readiness .readiness-heading a { grid-column: 3; grid-row: 1; }
-  .program-readiness .readiness-items { grid-column: 2; grid-row: 1; margin: 0; }
+.program-readiness > * { grid-column: 1 / -1; padding: 10px 15px; }
+.program-readiness > :first-child { border-radius: var(--radius) var(--radius) 0 0; }
+.program-readiness > * + * { border-top: 1px solid var(--border); }
+.state-banner { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 14px; background: var(--bad-weak); }
+.state-banner b { color: var(--bad); }
+.state-banner.paused { background: var(--warn-weak); }
+.state-banner.paused b { color: var(--warn); }
+.signal-caution, .readiness-line { display: grid; grid-template-columns: subgrid; align-items: center; }
+.signal-caution {
+  background: color-mix(in srgb, var(--warn-weak) 50%, var(--surface));
 }
-.readiness-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 16px; }
-.readiness-heading strong { color: var(--text); font-size: calc(13px * var(--fs, 1)); }
-.readiness-heading a { margin-left: auto; font-size: calc(12px * var(--fs, 1)); font-weight: 600; }
-.readiness-items { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin-top: 8px; }
-.readiness-item { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; min-width: 0; padding: 3px 9px;
-  border: 1px solid var(--border); border-radius: var(--radius-badge); background: var(--surface);
-  color: var(--text-2); font-size: calc(12px * var(--fs, 1)); }
-.readiness-item.alert { border-color: color-mix(in srgb, var(--bad) 38%, var(--border)); background: var(--bad-weak); color: var(--bad); font-weight: 600; }
+.signal-heading, .readiness-heading, .readiness-line > a { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+.signal-heading { color: var(--warn); }
+.signal-caution[data-unknown] { background: var(--surface-2); }
+.signal-caution[data-unknown] :is(.signal-heading, .signal-values b) { color: var(--text-2); }
+.signal-details { display: flex; grid-column: 2 / -1; align-items: center; flex-wrap: wrap; gap: 4px 16px; }
+.signal-values { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; }
+.signal-values > span { white-space: nowrap; }
+.signal-values b { margin-left: 3px; color: var(--text); font: 600 1em var(--mono); }
+.signal-values > span:first-child b { color: var(--warn); }
+.signal-impact { border-left: 1px solid var(--border-2); padding-left: 16px; }
+.readiness-line { padding-block: 7px; }
+.readiness-heading { color: var(--text); }
+.readiness-heading .i { color: var(--muted); }
+.readiness-line > a { gap: 4px; min-height: 28px; }
+.readiness-line .rules-short { display: none; }
+.readiness-line > a .i { width: 14px; height: 14px; }
+.readiness-items { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 18px; min-width: 0; }
+.readiness-item { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 3px 6px; min-width: 0; overflow-wrap: anywhere; }
+.readiness-item.alert { position: relative; padding-inline-start: 11px; font-weight: 550; color: var(--text); }
+.readiness-item.alert::before { content: ""; position: absolute; left: 0; top: calc(.775em - 2.5px); width: 5px; height: 5px; border-radius: 50%; background: var(--warn); }
 .readiness-item code { max-width: 100%; overflow-wrap: anywhere; }
 #before-test { scroll-margin-top: 84px; }
-@media (max-width: 700px) {
-  .readiness-heading a { min-height: 38px; display: inline-flex; align-items: center; }
-  .readiness-items .accept-form button { min-height: 38px; padding: 0 12px; }
+@container project (max-width: 60em) {
+  .signal-impact { border: none; padding: 0; }
+}
+@media (pointer: coarse), (max-width: 700px) {
+  .decision-back, .readiness-line > a, .readiness-items .accept-form button { min-height: 44px; }
+}
+@container project (max-width: 55em) {
+  .program-readiness { display: block; }
+  .program-readiness > * { padding-inline: 12px; }
+  .readiness-line { grid-template-columns: minmax(0, 1fr) auto; padding-block: 0 11px; gap: 0 8px; }
+  .readiness-line > a { grid-area: 1 / 2; }
+  .readiness-items { grid-column: 1 / -1; gap: 5px 14px; }
+  .signal-caution { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+  .signal-details { display: contents; }
+  .signal-impact { flex: 0 1 auto; }
+  .signal-values { gap: 3px 10px; }
+  .signal-values b { margin-left: 0; }
+  .readiness-items .accept-form button { height: auto; white-space: normal; padding: 6px 12px; }
+}
+@container project (max-width: 26em) {
+  .readiness-line:lang(en) .rules-long { display: none; }
+  .readiness-line:lang(en) .rules-short { display: inline; }
 }
 
-.decision-back { display: inline-block; margin-bottom: 6px; font-size: calc(12px * var(--fs, 1)); }
+.decision-back { display: inline-flex; align-items: center; gap: 4px; margin-bottom: 6px; font-size: calc(12px * var(--fs, 1)); }
 .decision-selection { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 16px; }
 .decision-selection code { overflow-wrap: anywhere; }
 .ranking-evidence > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 12px; min-height: 34px; cursor: pointer; list-style: none; }

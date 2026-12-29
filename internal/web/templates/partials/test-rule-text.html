@@ -1,1 +1,13 @@
-{{define "test-rule-text"}}{{if eq Lang "zh"}}{{with ruleMessage .}}{{if eq .Args 2}}{{TF .Key .A .B}}{{else if eq .Args 1}}{{TF .Key .A}}{{else}}{{T .Key}}{{end}}{{end}}{{else}}{{.}}{{end}}{{end}}
+{{/* Prefer an exact translation over a rule containing a variable excerpt. */}}
+{{define "test-rule-text" -}}
+  {{- if eq Lang "zh" -}}
+    {{- $translated := T . -}}
+    {{- if ne $translated . -}}
+      {{- $translated -}}
+    {{- else -}}
+      {{- with ruleMessage . -}}
+        {{- if eq .Args 2 -}}{{TF .Key .A .B}}{{- else if eq .Args 1 -}}{{TF .Key .A}}{{- else -}}{{.Key}}{{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- else -}}{{.}}{{- end -}}
+{{- end}}

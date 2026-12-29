@@ -63,7 +63,7 @@ func TestProgramReadinessPrecedesTargetActions(t *testing.T) {
 		if readiness < 0 || actions <= readiness {
 			t.Fatalf("%s: recorded rules are not before target actions", tab)
 		}
-		if !strings.Contains(body[readiness:actions], "Entry requirements") || !strings.Contains(body[readiness:actions], "Review full requirements") {
+		if !strings.Contains(body[readiness:actions], "ID check") || !strings.Contains(body[readiness:actions], "Signal 3.0") || !strings.Contains(body[readiness:actions], "Review full requirements") {
 			t.Errorf("%s: readiness lacks recorded requirements or their source", tab)
 		}
 	}
@@ -77,5 +77,35 @@ func TestReadinessKeepsRestrictionsWithoutClaimingEligibility(t *testing.T) {
 	}
 	if got[2].Value != "X-Test: <researcher>" {
 		t.Fatalf("header instruction lost: %+v", got)
+	}
+}
+
+// A restriction and a notice can both have the same generic kind. Preserve
+// their meanings and never promise credentials for a self-registration rule.
+func TestReadinessShowsTheActualRestriction(t *testing.T) {
+	d := programData{Before: []testRule{
+		{Kind: "creds", Title: "Self-service signup available", FromPolicy: true},
+		{Kind: "warn", Title: "Phone number or OTP required", Alert: true},
+		{Kind: "warn", Title: "Phone number or OTP required", Alert: true},
+		{Kind: "auto", Title: "AI agents prohibited", Alert: true},
+	}}
+	got := d.ReadinessItems()
+	if len(got) != 3 || got[2].Key != "Self-service signup available" {
+		t.Fatalf("wrong or repeated conditions: %+v", got)
+	}
+	if !got[0].Alert || !got[1].Alert || got[0].Key != "Phone number or OTP required" || got[1].Key != "AI agents prohibited" {
+		t.Fatalf("specific restrictions not visible first: %+v", got)
+	}
+}
+
+// A policy excerpt about test accounts does not promise platform credentials.
+func TestReadinessKeepsPolicyQuotesInTheDetails(t *testing.T) {
+	d := programData{Before: []testRule{
+		{Kind: "creds", FromPolicy: true, Title: "Create separate test accounts"},
+		{Kind: "warn", FromPolicy: true, Alert: true, Title: "Policy forbids: spam"},
+	}}
+	got := d.ReadinessItems()
+	if len(got) != 2 || got[0].Key != "Policy forbids: spam" || got[1].Key != "Test account instructions" {
+		t.Fatalf("policy context lost or excerpt duplicated: %+v", got)
 	}
 }

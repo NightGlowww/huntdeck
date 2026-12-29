@@ -1,22 +1,16 @@
-{{/* The program page, on every tab: the name, its labels and actions, the
-   headline numbers and the tabs. */}}
+{{/* Identity and the external link remain visible on every program tab.
+     Keep constraints before the tool disclosure in document order. */}}
 {{define "program-head"}}{{with .Data}}{{$p := .P}}{{$own := eq $p.Platform "independent"}}
-{{if and $p.RemovedAt $own}}<div class="state-banner removed" role="status"><b>{{T "Removed"}}</b><span>{{TF "You removed this program %s. What's here is how it last looked." (agoPtr $p.RemovedAt)}}</span></div>
-{{else if $p.RemovedAt}}<div class="state-banner removed" role="status"><b>{{T "No longer listed"}}</b><span>{{TF "%s stopped listing this program %s. What's here is how it last looked." (platformLabel $p.Platform) (agoPtr $p.RemovedAt)}}</span></div>
-{{else if eq $p.State "paused"}}<div class="state-banner paused" role="status"><b>{{T "Paused"}}</b><span>{{if $own}}{{T "Marked"}}{{else}}{{TF "%s shows this program" (platformLabel $p.Platform)}}{{end}} {{T "as paused"}}{{if not .StateSince.IsZero}} {{T "since"}} <span title="{{datetime .StateSince}}">{{date .StateSince}}</span>{{end}}{{T ": stop testing until it reopens."}}</span></div>
-{{else if eq $p.State "closed"}}<div class="state-banner closed" role="status"><b>{{T "Closed"}}</b><span>{{if $own}}{{T "Marked"}}{{else}}{{TF "%s shows this program" (platformLabel $p.Platform)}}{{end}} {{T "as closed"}}{{if not .StateSince.IsZero}} {{T "since"}} <span title="{{datetime .StateSince}}">{{date .StateSince}}</span>{{end}}{{T ": it isn't taking reports."}}</span></div>{{end}}
-{{with .SignalCheck}}{{if not .Meets}}<div class="state-banner paused signal-caution" role="status"><b>{{T "Caution: Signal Requirement"}}</b><div class="signal-caution-body"><span>{{TF "%s enforces a Signal Requirement that you do not currently meet. Submitting now consumes a trial report." $p.Name}}</span><div class="signal-caution-meta"><span>{{T "Signal Required"}}: <b>{{.RequiredStr}}</b></span><span class="sep">·</span><span>{{T "Your past-year Signal"}}: <b>{{if .HasPastYear}}{{.YoursStr}}{{else}}{{T "Not yet calculated"}}{{end}}</b></span></div></div></div>{{end}}{{end}}
+{{with .BackURL}}<a class="link decision-back" href="{{.}}"><svg class="i" aria-hidden="true"><use href="#i-arrow-left"/></svg>{{T "Back to selection"}}</a>{{end}}
 <header class="ph">
   <div class="ph-main">
-    <span class="ph-mark pf-{{$p.Platform}}" aria-hidden="true">{{platformShort $p.Platform}}</span>
-    {{with .BackURL}}<a class="link decision-back" href="{{.}}"><svg class="i" aria-hidden="true"><use href="#i-arrow-left"/></svg>{{T "Back to selection"}}</a>{{end}}
     <div class="title-row">
       <h1>{{$p.Name}}</h1>
-      <span class="chips">{{template "kind" $p}}{{with .SignalCheck}}{{if not .Meets}}<span class="chip signal-warn" title="{{T "Your past-year Signal is below this program's requirement"}}">{{T "Signal Requirement"}}</span>{{end}}{{end}}{{if $p.Ignored}}<span class="chip ignored" title="{{T "Left out of lists, exports, picks and alerts"}}">{{T "ignored"}}</span>{{end}}{{range $p.Tags}}<a class="chip tag" href="/programs?tag={{.}}">{{.}}</a>{{end}}</span>
+      <span class="chips">{{template "program-type" $p}}{{if $p.Ignored}}<span class="chip ignored" title="{{T "Left out of lists, exports, picks and alerts"}}">{{T "ignored"}}</span>{{end}}{{range $p.Tags}}<a class="chip tag" href="/programs?tag={{.}}">{{.}}</a>{{end}}</span>
     </div>
     <div class="sub metaline">
       {{template "pf" $p.Platform}}
-      {{with shortHandle $p.Handle}}<span class="mono">{{.}}</span>{{end}}
+      {{with .HeaderHandle}}<span class="mono">{{.}}</span>{{end}}
       {{with $p.StartedAt}}<span>{{T "launched"}} <b title="{{datetime .}}">{{date .}}</b></span>{{end}}
       {{if $own}}<span title="{{T "Added by hand: HuntDeck only knows what you enter"}}">{{T "added by hand"}} · {{T "saved"}} {{agoPtr $p.ScopeCheckedAt}}</span>
       {{else if eq .ScopeSnapshot "sync_failed"}}<span class="warn">{{T "Scope sync failed"}}</span>
@@ -26,63 +20,20 @@
       {{else if eq .ScopeSnapshot "stale"}}<span class="warn">{{T "Scope check overdue"}} · {{agoPtr $p.ScopeCheckedAt}}</span>
       {{else if eq .ScopeSnapshot "empty"}}<span>{{T "Empty scope snapshot"}} · {{agoPtr $p.ScopeCheckedAt}}</span>
       {{else}}<span{{with $p.ScopeSyncedAt}} title="{{TF "last downloaded %s" (datetime .)}}"{{end}}>{{T "scope checked"}} {{agoPtr $p.ScopeCheckedAt}}</span>{{end}}
-      <details class="tb-menu addtag" data-menu>
-        <summary><svg class="i" aria-hidden="true"><use href="#i-tag"/></svg>{{if $p.Tags}}{{T "Edit tags"}}{{else}}{{T "Add tag"}}{{end}}</summary>
-        <form class="menu tags-form" method="post" action="/programs/{{$p.Platform}}/{{$p.Handle}}/tags" data-busy="{{T "Saving…"}}">
-          <label class="small muted" for="tags">{{T "Tags, separated by commas"}}</label>
-          <input id="tags" type="text" name="tags" value="{{join $p.Tags ", "}}" placeholder="{{T "focus, api"}}" maxlength="700" autocomplete="off" spellcheck="false">
-          <button type="submit" class="small">{{T "Save tags"}}</button>
-        </form>
-      </details>
     </div>
+    <details class="tb-menu addtag" data-menu>
+      <summary><svg class="i" aria-hidden="true"><use href="#i-tag"/></svg>{{if $p.Tags}}{{T "Edit tags"}}{{else}}{{T "Add tag"}}{{end}}</summary>
+      <form class="menu tags-form" method="post" action="/programs/{{$p.Platform}}/{{$p.Handle}}/tags" data-busy="{{T "Saving…"}}">
+        <label class="small muted" for="tags">{{T "Tags, separated by commas"}}</label>
+        <input id="tags" type="text" name="tags" value="{{join $p.Tags ", "}}" placeholder="{{T "focus, api"}}" maxlength="700" autocomplete="off" spellcheck="false">
+        <button type="submit" class="small">{{T "Save tags"}}</button>
+      </form>
+    </details>
   </div>
   {{template "program-readiness" .}}
   <div class="ph-actions">
     <button type="button" class="button secondary" data-watch="{{$p.Platform}}/{{$p.Handle}}" aria-pressed="false" title="{{T "Keep it on your watchlist, saved in this browser: Programs and Changes can then show only the programs you watch"}}" hidden><svg class="i" aria-hidden="true"><use href="#i-star"/></svg><span class="label">{{T "Watch"}}</span></button>
-    <button type="button" class="button secondary ph-toggle" data-program-actions aria-controls="program-actions" aria-expanded="false" hidden>{{T "More actions"}}<svg class="i" aria-hidden="true"><use href="#i-chev-down"/></svg></button>
-    <div class="ph-more" id="program-actions">
-    <a class="button secondary" href="/disclosed?q={{$p.Handle}}" title="{{T "Reports others have had paid here: the disclosed list, filtered to this program"}}">{{T "Disclosed"}}{{with .DisclosedSum}} <em>{{num .Total}}</em>{{end}}</a>
-    {{if or .Identifiers .OutTargets}}
-    <details class="tb-menu" data-menu>
-      <summary class="button secondary"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg>{{T "Copy targets"}}<svg class="i chev-d" aria-hidden="true"><use href="#i-chev"/></svg></summary>
-      <div class="menu">
-        {{if .Wildcards}}<button type="button" data-copy="#copy-wildcards"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span class="label">{{num (len .Wildcards)}} {{plural (len .Wildcards) "wildcard" "wildcards"}}</span></button>{{end}}
-        {{if .Domains}}<button type="button" data-copy="#copy-domains"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span class="label">{{num (len .Domains)}} {{plural (len .Domains) "domain" "domains"}}</span></button>{{end}}
-        {{if .Identifiers}}<button type="button" data-copy="#copy-all" title="{{T "Every in-scope host, URL, IP and range: apps and other assets left out"}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span class="label">{{TF "All %s %s" (num (len .Identifiers)) (plural (len .Identifiers) "target" "targets")}}</span></button>{{end}}
-        {{if .Roots}}<button type="button" data-copy="#copy-roots" title="{{T "Root domains of the in-scope wildcards, domains and URLs, for recon: a root often isn't in scope itself"}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span class="label">{{num (len .Roots)}} {{T "root"}} {{plural (len .Roots) "domain" "domains"}}</span></button>{{end}}
-        {{if .OutTargets}}<button type="button" data-copy="#copy-out" title="{{T "Every out-of-scope host, URL, IP and range: to keep your tools away from"}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span class="label">{{num (len .OutTargets)}} {{T "out of scope"}}</span></button>{{end}}
-      </div>
-    </details>
-    {{template "program-copylists" .}}
-    {{end}}
-    <details class="tb-menu" data-menu>
-      <summary class="button secondary"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>{{T "Export scope"}} <span class="muted">Burp / ZAP / Caido</span><svg class="i chev-d" aria-hidden="true"><use href="#i-chev"/></svg></summary>
-      <div class="menu">
-        <a href="/api/v1/programs/{{$p.Platform}}/{{$p.Handle}}/scope.burp.json" title="{{T "Settings › Project › Scope, or Project options › Load"}}"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>{{T "Burp scope"}}</a>
-        <a href="/api/v1/programs/{{$p.Platform}}/{{$p.Handle}}/scope.zap.context" title="{{T "File › Import Context"}}"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>{{T "ZAP context"}}</a>
-        <a href="/api/v1/programs/{{$p.Platform}}/{{$p.Handle}}/scope.caido.json" title="{{T "A Caido configuration file with the scope as a preset: in scope allowed, out of scope denied. Start Caido with caido-cli --config on it (Caido's Scope page can't import files yet)"}}"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>{{T "Caido scope"}}</a>
-        {{with .CaidoSkipped}}<div class="menu-note" role="note"><b>{{T "Left out of Caido’s file"}}</b>{{range .Shown}}<span title="{{.Why}}">{{if not .InScope}}{{T "out of scope"}}: {{end}}{{.Value}} <i>{{.Why}}</i></span>{{end}}{{with .More}}<span>{{TF "and %d more" .}}</span>{{end}}</div>{{end}}
-      </div>
-    </details>
-    <form method="post" action="/programs/{{$p.Platform}}/{{$p.Handle}}/ignore" data-busy="{{T "Saving…"}}">
-      {{if $p.Ignored}}<button type="submit" name="ignored" value="0" class="secondary">{{T "Stop ignoring"}}</button>
-      {{else}}<button type="submit" name="ignored" value="1" class="ghost" title="{{T "Leave it out of lists, target exports, HuntScore picks and alerts"}}">{{T "Ignore"}}</button>{{end}}
-    </form>
-    {{if and $own (not $p.RemovedAt)}}<a class="button secondary" href="/programs/independent/{{$p.Handle}}/edit"><svg class="i" aria-hidden="true"><use href="#i-edit"/></svg>{{T "Edit"}}</a>{{end}}
-    {{with .Scan}}{{if .Show}}{{if .ManualOnly}}<button type="button" class="button secondary scan-cta" disabled title="{{T "This program's rules forbid automated testing, so HuntDeck will not hand it to a scanner"}}"><svg class="i" aria-hidden="true"><use href="#i-radar"/></svg>{{T "Scan in ScopeSentry"}}</button>
-    {{else if .Ready}}<form class="scan-now-form" method="post" action="/programs/{{$p.Platform}}/{{$p.Handle}}/scan" data-busy="{{T "Handing over…"}}" data-stay-busy>
-      <input type="hidden" name="return_context" value="{{.ReturnContext}}">
-      <input type="hidden" name="selected" value="1">
-      <input type="hidden" name="exact" value="1">
-      <input type="hidden" name="program" value="{{.Program}}">
-      {{range .Targets}}<input type="hidden" name="target" value="{{.}}">{{end}}
-      <input type="hidden" name="from" value="{{.BackURL}}">
-      <button type="submit" class="button scan-cta" title="{{T "Hand this program's waiting in-scope targets to ScopeSentry as scan tasks, once"}}" data-confirm="{{TF "Create scan tasks for these %d targets now?" .Waiting}}"><svg class="i" aria-hidden="true"><use href="#i-radar"/></svg>{{T "Scan in ScopeSentry"}} <em>{{num .Waiting}}</em></button>
-    </form>
-    {{else if and .ConfigReady (gt .HandedOff 0)}}<a class="button secondary scan-done" href="{{.PreviewURL}}" title="{{T "This program's targets already handed to ScopeSentry: open the handoff history"}}"><svg class="i" aria-hidden="true"><use href="#i-radar"/></svg>{{T "Scanned"}} <em>{{num .HandedOff}}</em></a>
-    {{else}}<a class="button secondary scan-setup" href="{{.PreviewURL}}" title="{{if .ConfigReady}}{{T "Nothing of this program is waiting for a scan"}}{{else}}{{T "Connect ScopeSentry and choose a template and node to scan from here"}}{{end}}"><svg class="i" aria-hidden="true"><use href="#i-radar"/></svg>{{if .ConfigReady}}{{T "Scan in ScopeSentry"}}{{else}}{{T "Set up scanning"}}{{end}}</a>
-    {{end}}{{end}}{{end}}
-    </div>
+    {{template "program-actions" .}}
     <a class="button" href="{{$p.URL}}" target="_blank" rel="noopener noreferrer nofollow">{{if $own}}{{T "Open program page"}}{{else}}{{TF "Open on %s" (platformLabel $p.Platform)}}{{end}}<svg class="i" aria-hidden="true"><use href="#i-external"/></svg></a>
   </div>
 </header>
@@ -94,20 +45,6 @@
 {{with $p.ScopeUnavailableAt}}<p class="flash err" role="status">{{TF "%s didn't show this program's scope when last checked (%s)." (platformLabel $p.Platform) (ago .)}}{{if $.Data.InScope}} {{T "This is the last scope HuntDeck saw."}}{{end}}
   {{T "This usually means its terms or a compliance step need accepting on the platform. Full polls keep checking."}}</p>{{end}}
 {{end}}{{end}}
-
-{{/* The in-scope targets, for the copy buttons. */}}
-{{define "program-copylists"}}
-<textarea id="copy-wildcards" hidden readonly aria-hidden="true">{{range .Wildcards}}{{.}}
-{{end}}</textarea>
-<textarea id="copy-domains" hidden readonly aria-hidden="true">{{range .Domains}}{{.}}
-{{end}}</textarea>
-<textarea id="copy-all" hidden readonly aria-hidden="true">{{range .Identifiers}}{{.}}
-{{end}}</textarea>
-<textarea id="copy-roots" hidden readonly aria-hidden="true">{{range .Roots}}{{.}}
-{{end}}</textarea>
-<textarea id="copy-out" hidden readonly aria-hidden="true">{{range .OutTargets}}{{.}}
-{{end}}</textarea>
-{{end}}
 
 {{/* The headline numbers: the Programs list's columns, in its order;
    programs that don't pay leave out the money ones. */}}
