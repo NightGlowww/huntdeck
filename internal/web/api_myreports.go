@@ -38,35 +38,38 @@ type apiMyReportRow struct {
 	apiReportFeedback
 	platform.ReportDecisions
 	store.ReportRetest
-	UpdatedAt            time.Time        `json:"updated_at"`
-	Reopened             bool             `json:"reopened"`
-	ReopenedThenRejected bool             `json:"reopened_then_rejected"`
-	NeedsRetest          bool             `json:"needs_retest"`
-	ReviewHint           string           `json:"review_hint"`
-	ID                   int64            `json:"id"`
-	Platform             string           `json:"platform"`
-	Key                  string           `json:"key"` // the platform's own ID
-	Program              apiReportProgram `json:"program"`
-	Title                string           `json:"title"`
-	URL                  string           `json:"url"`
-	State                string           `json:"state"`
-	RawState             string           `json:"platform_state"`
-	Severity             string           `json:"severity"`
-	SeverityLabel        string           `json:"severity_label"`
-	SubmittedSeverity    string           `json:"submitted_severity"`
-	Agreement            string           `json:"severity_agreement"` // match, upgraded, downgraded, changed or ""
-	CVSS                 *float64         `json:"cvss"`
-	SubmittedAt          time.Time        `json:"submitted_at"`
-	FirstResponseAt      *time.Time       `json:"first_response_at"`
-	TriagedAt            *time.Time       `json:"triaged_at"`
-	FirstBountyAt        *time.Time       `json:"first_bounty_at"`
-	ClosedAt             *time.Time       `json:"closed_at"`
-	LastActivityAt       *time.Time       `json:"last_activity_at"`
-	WaitingOn            string           `json:"waiting_on"` // you, program or ""
-	NeedsYou             bool             `json:"needs_you"`
-	Stale                bool             `json:"gone_quiet"`
-	Comments             int              `json:"comments"`
-	DuplicateOf          string           `json:"duplicate_of"` // the original's ID on the platform, when it says
+	HasRetest             bool             `json:"has_retest"`
+	PostClosureActivity   bool             `json:"post_closure_activity"`
+	PostClosureConfidence string           `json:"post_closure_confidence"`
+	UpdatedAt             time.Time        `json:"updated_at"`
+	Reopened              bool             `json:"reopened"`
+	ReopenedThenRejected  bool             `json:"reopened_then_rejected"`
+	NeedsRetest           bool             `json:"needs_retest"`
+	ReviewHint            string           `json:"review_hint"`
+	ID                    int64            `json:"id"`
+	Platform              string           `json:"platform"`
+	Key                   string           `json:"key"` // the platform's own ID
+	Program               apiReportProgram `json:"program"`
+	Title                 string           `json:"title"`
+	URL                   string           `json:"url"`
+	State                 string           `json:"state"`
+	RawState              string           `json:"platform_state"`
+	Severity              string           `json:"severity"`
+	SeverityLabel         string           `json:"severity_label"`
+	SubmittedSeverity     string           `json:"submitted_severity"`
+	Agreement             string           `json:"severity_agreement"` // match, upgraded, downgraded, changed or ""
+	CVSS                  *float64         `json:"cvss"`
+	SubmittedAt           time.Time        `json:"submitted_at"`
+	FirstResponseAt       *time.Time       `json:"first_response_at"`
+	TriagedAt             *time.Time       `json:"triaged_at"`
+	FirstBountyAt         *time.Time       `json:"first_bounty_at"`
+	ClosedAt              *time.Time       `json:"closed_at"`
+	LastActivityAt        *time.Time       `json:"last_activity_at"`
+	WaitingOn             string           `json:"waiting_on"` // you, program or ""
+	NeedsYou              bool             `json:"needs_you"`
+	Stale                 bool             `json:"gone_quiet"`
+	Comments              int              `json:"comments"`
+	DuplicateOf           string           `json:"duplicate_of"` // the original's ID on the platform, when it says
 	apiReportOriginal
 	Source       string             `json:"source"` // platform or manual
 	GoneAt       *time.Time         `json:"gone_at"`
@@ -104,6 +107,7 @@ func amountsJSON(as []reports.Amount) []apiAmount {
 
 func myReportJSON(r store.MyReport, now time.Time, quiet time.Duration) apiMyReportRow {
 	row := apiMyReportRow{apiReportFeedback: feedbackJSON(r), ReportDecisions: r.ReportDecisions, ReportRetest: r.ReportRetest,
+		HasRetest: r.HasRetest, PostClosureActivity: r.PostClosureAt != nil, PostClosureConfidence: r.PostClosureConfidence(),
 		UpdatedAt: r.UpdatedAt, Reopened: r.Reopened(), ReopenedThenRejected: r.ReopenedThenRejected(), NeedsRetest: r.NeedsRetest(), ReviewHint: r.ReviewHint(), ID: r.ID, Platform: r.Platform, Key: r.Key, Title: r.Title, URL: r.URL, State: r.State, RawState: r.RawState,
 		Program:  apiReportProgram{Platform: r.Platform, Handle: r.ProgramHandle, Name: r.ProgramName, Private: r.ProgramPrivate, Known: r.ProgramID != nil},
 		Severity: r.Severity, SeverityLabel: r.SeverityLabel, SubmittedSeverity: r.SubmittedSeverity, Agreement: reports.AgreementOf(r),

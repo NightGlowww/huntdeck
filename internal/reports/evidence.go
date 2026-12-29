@@ -39,10 +39,11 @@ type EvidenceDecision struct {
 }
 
 type EvidenceRetest struct {
-	At      *time.Time `json:"recorded_at"`
-	Status  string     `json:"retest_status"`
-	Outcome string     `json:"retest_outcome"`
-	Hours   *float64   `json:"hours_spent"`
+	At             *time.Time `json:"recorded_at"`
+	LastRetestedAt *time.Time `json:"last_retested_at"`
+	Status         string     `json:"retest_status"`
+	Outcome        string     `json:"retest_outcome"`
+	Hours          *float64   `json:"hours_spent"`
 }
 
 type EvidenceEvent struct {
@@ -114,7 +115,7 @@ func RedactedEvidence(data store.ReportEvidenceData) Evidence {
 	}
 	out.Retests = []EvidenceRetest{}
 	for _, item := range data.Retests {
-		out.Retests = append(out.Retests, EvidenceRetest{At: item.RecordedAt, Status: item.RetestStatus, Outcome: item.RetestOutcome, Hours: item.HoursSpent})
+		out.Retests = append(out.Retests, EvidenceRetest{At: item.RecordedAt, LastRetestedAt: item.LastRetestedAt, Status: item.RetestStatus, Outcome: item.RetestOutcome, Hours: item.HoursSpent})
 	}
 	if SeverityRank(strings.ToLower(r.ClaimedSeverity)) != 0 {
 		out.ClaimedSeverity = r.ClaimedSeverity
@@ -133,7 +134,7 @@ func RedactedEvidence(data store.ReportEvidenceData) Evidence {
 			v.Type = platform.EventActivity
 		}
 		switch e.Origin {
-		case "status_history", "activity", "platform_page", "comments", "rejected_at", "listing_activity":
+		case "status_history", "activity", "platform_page", "comments", "rejected_at", "listing_activity", "program_request", "platform":
 			v.Origin = e.Origin
 		}
 		out.Events = append(out.Events, v)
@@ -175,6 +176,7 @@ func (e Evidence) Markdown() string {
 		{"Platform state", e.PlatformState}, {"Normalized state", e.State}, {"Rejection category", e.RejectionCategory}, {"Reason · redacted", e.RejectionReason},
 		{"Claimed severity", e.ClaimedSeverity}, {"Decided severity", e.DecidedSeverity}, {"First rejection", date(e.FirstRejectedAt)},
 		{"Reopened", date(e.ReopenedAt)}, {"Reopening source", e.ReopenedSource}, {"Reopening reason", e.ReopenedReason},
+		{"Post-closure activity", date(e.PostClosureAt)}, {"Activity reason", e.PostClosureReason},
 		{"Decision", date(e.LastDecisionAt)}, {"Decision source", e.DecisionSource}, {"Rejected again", date(e.RejectedAgainAt)},
 		{"Retest", e.RetestStatus}, {"Outcome", e.RetestOutcome}, {"Last retested", date(e.LastRetestedAt)}, {"Attachments", fmt.Sprint(e.ReportAttachments)},
 	} {
@@ -187,13 +189,13 @@ func (e Evidence) Markdown() string {
 		}
 	}
 	if len(e.Retests) > 0 {
-		b.WriteString("\n## Review history\n\n| UTC | Status | Result | Hours |\n|---|---|---|---:|\n")
+		b.WriteString("\n## Review history\n\n| Recorded (UTC) | Last retested (UTC) | Status | Result | Hours |\n|---|---|---|---|---:|\n")
 		for _, v := range e.Retests {
 			hours := "—"
 			if v.Hours != nil {
 				hours = fmt.Sprint(*v.Hours)
 			}
-			fmt.Fprintf(&b, "| %s | %s | %s | %s |\n", date(v.At), text(v.Status), text(v.Outcome), hours)
+			fmt.Fprintf(&b, "| %s | %s | %s | %s | %s |\n", date(v.At), date(v.LastRetestedAt), text(v.Status), text(v.Outcome), hours)
 		}
 	}
 	b.WriteString("\n## Events\n\n| UTC | Event | Source | From | To | Attachments |\n|---|---|---|---|---|---:|\n")

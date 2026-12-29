@@ -37,6 +37,7 @@ func TestMCPPageListsEveryTool(t *testing.T) {
 	// against Catalog() itself: a guard that reads its expectation from the code
 	// under test passes when that code stops populating the field.
 	known := map[string][]string{
+		"huntdeck_report_retest":  {"id", "retest_revision", "retest_status"},
 		"huntdeck_program":        {"handle", "platform"},
 		"huntdeck_match":          {"host"},
 		"huntdeck_scope_validate": {"program", "hosts"},
@@ -92,8 +93,8 @@ func TestMCPPageListsEveryTool(t *testing.T) {
 			t.Errorf("the page does not carry %s description", tool.Name)
 		}
 	}
-	if len(catalog) != 28 || len(byName) != len(catalog) {
-		t.Errorf("catalog has %d entries and %d names, want 28 distinct tools", len(catalog), len(byName))
+	if !byName["huntdeck_report_retest"].Write || len(catalog) != 29 || len(byName) != len(catalog) {
+		t.Errorf("catalog has %d entries and %d names, want 29 distinct tools", len(catalog), len(byName))
 	}
 	for _, key := range []string{"huntdeck_accounts", "huntdeck_onepassword_verify", "huntdeck_reports_analytics"} {
 		tool, found := byName[key]

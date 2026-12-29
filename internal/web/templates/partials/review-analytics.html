@@ -6,13 +6,13 @@
   </div>
   {{$v := .}}{{with .Reviews}}
   <div class="review-metrics">
-    <div><span>{{T "Report reopenings"}}</span><strong>{{num .Reopened}}</strong><small>{{T "Inferred"}} · {{num .Inferred}}</small></div>
+    <div><span>{{T "Report reopenings"}}</span><strong>{{num .Reopened}}</strong><small>{{T "Information requests"}} · {{num .ProgramRequests}}</small></div>
     <div><span>{{T "Rejected again"}}</span><strong>{{num .RejectedAgain}}</strong><small>{{T "Pending retests"}} · {{num .Pending}}</small></div>
     <div><span>{{T "Rejection overturned"}}</span><strong>{{$v.Pct .OverturnRate}}</strong><small>{{num .Overturned}} {{T "reports"}}</small></div>
     <div><span>{{T "Rejection upheld"}}</span><strong>{{$v.Pct .UpholdRate}}</strong><small>{{num .Upheld}} {{T "reports"}}</small></div>
   </div>
   <div class="review-insights">
-    <div><h3>{{T "Median time"}}{{template "info-tip" (T "Only dated decisions count. Reopenings may include inferred activity after closure.")}}</h3>
+    <div><h3>{{T "Median time"}}{{template "info-tip" (T "Only dated decisions count. Routine replies and assignments do not reopen a report.")}}</h3>
      <dl>
       <div><dt>{{T "First rejection"}} → {{T "Report reopenings"}}</dt><dd>{{$v.Median .ToReopen}} <small>· {{num .ToReopen.N}}</small></dd></div>
       <div><dt>{{T "Report reopenings"}} → {{T "Rejected again"}}</dt><dd>{{$v.Median .ToRepeat}} <small>· {{num .ToRepeat.N}}</small></dd></div>
@@ -28,6 +28,7 @@
      <dl>{{range .Ratings}}<div><dt>{{T .Claimed}} → {{T .Decided}}</dt><dd>{{num .Count}}</dd></div>{{else}}<div><dt>{{T "No comparable ratings"}}</dt><dd>—</dd></div>{{end}}</dl>
     </div>
   </div>
+  <div class="review-footnote"><a href="/reports?status=post_closure_activity">{{T "Activity after closure"}} <b>{{num .PostClosureActivity}}</b></a><a href="/reports?status=retested">{{T "Retested"}} <b>{{num .Retested}}</b></a></div>
   {{if .Categories}}
   <details class="review-projects">
     <summary>{{T "Rejection reasons by program"}}</summary>

@@ -361,9 +361,8 @@ var tools = []tool{
 	},
 	{
 		Name: "huntdeck_queue",
-		Description: "HuntQueue (v8): relative target priorities with testability-first readiness and ARTEX execution-ready candidate pool filtering (artex=true: verified 90d payouts, production non-staging HTTP/API excluding downloads/binaries/testnet, no CAPTCHA/OTP; still inspect scanned status, competition density, and 2-account business workflow, then verify concrete host/path scope against huntdeck_program testability.authorized_hosts_and_paths), eligibility, payout evidence and practical constraints, " +
-			"with explanations, filtered pagination, ready filtering and evaluation status. Not an hourly earnings estimate or proof that requirements are met. " +
-			"Built every half hour; current eligibility is checked on reads.",
+		Description: "HuntQueue (v8) uses stored platform data and history. ready is an alias for metadata_ready. " +
+			"Neither that field nor artex_ready confirms access or login. egress_verified is null when unknown.",
 		Schema: object(map[string]any{
 			"limit":    prop("integer", "How many rows (default 20, at most 100)"),
 			"offset":   prop("integer", "Rows to skip after filtering and optional per-program selection"),
@@ -375,8 +374,8 @@ var tools = []tool{
 			"paying":   prop("boolean", "Only targets on programs that pay bounties"),
 			"bounty":   prop("boolean", "Only currently bounty-eligible targets on paying programs"),
 			"one":      prop("boolean", "One row per program, its best target only"),
-			"ready":    prop("boolean", "Only Go-ready targets without account, phone/OTP, coupon or automation blockers"),
-			"artex":    prop("boolean", "Filter the ARTEX execution-ready candidate pool (2-account HTTP/API production scope excluding downloads/binaries/staging/testnet, verified 90d payouts, no OTP/CAPTCHA/0-valid friction); follow with huntdeck_program testability.authorized_hosts_and_paths preflight and check scanned status, competition density, and 2-account business workflow"),
+			"ready":    prop("boolean", "Filter on metadata_ready only. Network access is unverified."),
+			"artex":    prop("boolean", "Apply the existing ARTEX metadata criteria. Access and accounts are unverified."),
 			"explain":  prop("boolean", "With true, each row carries its factor breakdown: what each input did to its score"),
 		}),
 		Call: func(ctx context.Context, s *Server, args map[string]any) (string, error) {
@@ -484,14 +483,14 @@ var tools = []tool{
 			"q":                   prop("string", "words to match in the title or program"),
 			"platform":            prop("string", "One platform or a comma-separated list of platforms."),
 			"program":             prop("integer", "Positive HuntDeck program ID."),
-			"status":              prop("string", "open, you, stale, unpaid, valid, duplicate, closed, paid, reopened, reopened_then_rejected, needs_retest, retested or all"),
+			"status":              prop("string", "open, you, stale, unpaid, valid, duplicate, closed, paid, reopened, reopened_then_rejected, post_closure_activity, needs_retest, retested or all"),
 			"state":               prop("string", "comma-separated report states"),
 			"severity":            prop("string", "comma-separated severities"),
 			"year":                prop("string", "comma-separated submission years"),
 			"since":               prop("string", "submitted in the last duration (24h, 7d, 30d) or RFC 3339 date"),
 			"updated_since":       prop("string", "Local report change at or after an RFC 3339 time or duration such as 7d"),
 			"last_activity_since": prop("string", "Platform activity at or after an RFC 3339 time or duration such as 7d"),
-			"reopened":            prop("boolean", "Include or exclude platform reopenings and post-closure activity"),
+			"reopened":            prop("boolean", "Include or exclude formal reopenings. Routine post-closure activity is separate."),
 			"needs_retest":        prop("boolean", "Include or exclude reports awaiting review"),
 			"rejection_reason":    prop("string", "Substring of the rejection category or official explanation"),
 			"sort":                prop("string", "report ordering"),
@@ -537,6 +536,7 @@ var tools = []tool{
 			}
 		},
 	},
+	reportRetestTool(),
 	{
 		Name:        "huntdeck_reports_analytics",
 		Description: "Review your own reports by month. Includes decision counts, duplicate rates, earnings, acceptance, triage and award times.",

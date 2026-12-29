@@ -479,12 +479,14 @@ type apiQueueRow struct {
 	Value    string `json:"value"`
 	Apex     string `json:"apex,omitempty"`
 	// Factors is the score breakdown, returned when the request asks for it.
-	Factors    []apiQueueFactor `json:"factors,omitempty"`
-	Score      float64          `json:"score"`
-	Ready      bool             `json:"ready"`
-	ArtexReady bool             `json:"artex_ready"`
-	Reasons    []string         `json:"reasons"`
-	Gate       string           `json:"gate,omitempty"`
+	Factors        []apiQueueFactor `json:"factors,omitempty"`
+	Score          float64          `json:"score"`
+	Ready          bool             `json:"ready" doc:"Compatibility alias for metadata_ready."`
+	MetadataReady  bool             `json:"metadata_ready" doc:"Assessment from stored metadata only."`
+	EgressVerified *bool            `json:"egress_verified" doc:"Network access. Null when unverified."`
+	ArtexReady     bool             `json:"artex_ready"`
+	Reasons        []string         `json:"reasons"`
+	Gate           string           `json:"gate,omitempty"`
 }
 
 // apiTestabilityJSON is a program's deterministic pre-flight testability

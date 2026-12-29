@@ -161,7 +161,7 @@
     },
     "queue": {
       "summary": "优先队列",
-      "description": "按目标是否可以今天开工以及相对价值排序的优先队列（huntqueue-v8 / huntscore-v8）。先按 artex=1 选出可执行候选目标池，再用项目详情的 testability.authorized_hosts_and_paths 核对具体主机与路径（不要用 authorized_roots 相等校验单域名目标），并人工复核 scanned 状态、竞争度与双账号业务路径。"
+      "description": "根据已存平台资料和历史记录排序。ready 与 metadata_ready 含义相同。artex_ready 也只反映资料条件。未验证网络访问和登录，egress_verified 为 null。"
     },
     "health": {
       "summary": "健康检查",
@@ -173,7 +173,7 @@
     },
     "listMyReports": {
       "summary": "列出我的报告",
-      "description": "你的报告（来自平台同步或手工添加），支持「我的报告」页面的筛选条件，按最近活动时间倒序。状态已归一化（new、triaged、accepted、resolved、accepted_risk、duplicate、informative、not_applicable、out_of_scope、spam）；platform_state 为平台原始状态。收入按各币种分别统计，不做汇率换算。 可按拒绝原因、更新时间、最近活动、恢复和待复测状态筛选。"
+      "description": "你的报告（来自平台同步或手工添加），支持「我的报告」页面的筛选条件，按最近活动时间倒序。状态已归一化（new、triaged、accepted、resolved、accepted_risk、duplicate、informative、not_applicable、out_of_scope、spam）；platform_state 为平台原始状态。收入按各币种分别统计，不做汇率换算。 可按拒绝原因、更新时间、最近活动、恢复和待复测状态筛选。关闭后的普通活动在 post_closure_activity 中单列，当前为重复或垃圾的报告不自动进入复核。"
     },
     "reportsAnalytics": {
       "summary": "我的数字",
@@ -252,8 +252,8 @@
     "program": "仅该项目的变更，格式 platform/handle，与其变更标签页一致。",
     "q": "名称或 handle 包含该词；以 - 开头的词表示排除含它的项目（acme -staging）。",
     "range": "时间范围。",
-    "ready": "1/true/yes：仅保留通过可测性预检、可直接开工的目标。",
-    "artex": "1/true/yes：筛选 huntqueue-v8 / huntscore-v8 的 ARTEX 可直跑候选目标池（可自动化双账号并无条件排除 CAPTCHA/机器人校验与手机号/短信验证码、生产级 HTTP/Web/API 资产且排除预发/测试网与静态下载页/仅 WS 端点、近 90 天已验证实付赏金、竞争度健康且无 0 有效个人历史）。选出候选目标后，再用项目接口 testability.authorized_hosts_and_paths 核对具体主机与路径（不要用 authorized_roots 相等校验单域名目标），并人工复核 scanned、竞争度和双账号业务路径。",
+    "ready": "按 metadata_ready 筛选，仅依据已存资料。",
+    "artex": "按 ARTEX 资料条件筛选。网络访问和登录均未核验。",
     "refresh": "即使本地缓存仍有效，也立即从平台重新读取。",
     "resumed": "暂停后在……之内重新开放。",
     "rev": "1：反转排序。",
@@ -283,7 +283,7 @@
     "listMyReports.status": "按报告分组或复测队列过滤，默认返回全部。",
     "listMyReports.updated_since": "本地记录更新时间下限，接受 RFC 3339 或 7d 等时长。",
     "listMyReports.last_activity_since": "平台活动时间下限，缺少时间时不命中。",
-    "listMyReports.reopened": "是否发生明确恢复或终态后活动。",
+    "listMyReports.reopened": "是否有平台明确恢复、状态迁出终态或项目方明确要求补充材料。普通关闭后活动单独统计。",
     "listMyReports.rejection_reason": "匹配官方拒绝类别或原因，忽略大小写。",
     "listMyReports.needs_retest": "是否需要复测或复核。",
     "getReportEvidence.format": "下载 JSON（默认）或 Markdown。"
@@ -291,6 +291,6 @@
   "bodies": {
     "checkHosts": "每行一个主机、IP 或 URL。",
     "validateScope": "提交项目标识和主机清单，可指定允许的最长数据时效（秒）。最多 5,000 项、4 MiB。",
-    "saveReportRetest": "提交报告当前的 retest_revision 和 retest_status，可选填外部记录编号和版本。"
+    "saveReportRetest": "提交报告当前的 retest_revision 和 retest_status，可选填外部记录编号和版本。完成时间未知时显式传 last_retested_at 为 null，省略则使用当前时间。"
   }
 }

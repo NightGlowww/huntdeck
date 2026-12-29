@@ -73,9 +73,10 @@ copy adds yours.
   new scope, bounty raises, as they happen or as a daily digest.
 - **Your reports.** See the platform decision, severity changes, replies and
   activity. GObugfree rejection categories and explanations are searchable.
-  [Retest desk](docs/web-ui.md#report-reviews) separates explicit reopenings
-  from inferred activity after closure. Record progress and outcomes locally
-  or download a redacted history. Analytics includes decision times and
+  [Retest desk](docs/web-ui.md#report-reviews) separates reopenings and requests
+  for information from routine activity after closure. Record local progress
+  and outcomes in the app or via [MCP](docs/mcp.md#recording-a-retest).
+  Download a redacted history when needed. Analytics includes decision times and
   reversal rates. Replies sync by default. Write-ups and their version
   history require opt-in. Internal notes are excluded.
 - **Email for signups.** With [HuntMail](https://github.com/mdpsec/huntmail)

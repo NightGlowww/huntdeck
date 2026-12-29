@@ -1,6 +1,7 @@
 package web
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
@@ -41,7 +42,7 @@ func feedbackJSON(r store.MyReport) apiReportFeedback {
 type apiRetestRequest struct {
 	Revision       *int       `json:"retest_revision"`
 	Status         string     `json:"retest_status"`
-	LastRetestedAt *time.Time `json:"last_retested_at,omitempty"`
+	LastRetestedAt *time.Time `json:"last_retested_at,omitempty" nullable:"true" doc:"Completion time. A missing property defaults to now. Explicit null records an unknown time."`
 	Outcome        string     `json:"retest_outcome,omitempty"`
 	FindingID      string     `json:"artex_finding_id,omitempty"`
 	TaskID         string     `json:"artex_task_id,omitempty"`
@@ -59,14 +60,17 @@ func (s *server) apiSaveRetest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in apiRetestRequest
-	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 32<<10))
+	raw, readErr := io.ReadAll(http.MaxBytesReader(w, r.Body, 32<<10))
+	var fields map[string]json.RawMessage
+	d := json.NewDecoder(bytes.NewReader(raw))
 	d.DisallowUnknownFields()
-	if d.Decode(&in) != nil || d.Decode(&struct{}{}) != io.EOF || in.Revision == nil {
+	if readErr != nil || d.Decode(&in) != nil || json.Unmarshal(raw, &fields) != nil || in.Revision == nil {
 		writeJSONError(w, http.StatusBadRequest, "send one review with retest_revision and retest_status")
 		return
 	}
 	saved, err := s.Store.SaveReportRetest(r.Context(), id, store.ReportRetest{
-		Revision: *in.Revision, RetestStatus: in.Status, LastRetestedAt: in.LastRetestedAt, RetestOutcome: in.Outcome,
+		Revision: *in.Revision, RetestStatus: in.Status, LastRetestedAt: in.LastRetestedAt,
+		TimeUnknown: in.Status == "completed" && string(fields["last_retested_at"]) == "null", RetestOutcome: in.Outcome,
 		ARTEXFindingID: in.FindingID, ARTEXTaskID: in.TaskID, TargetVersion: in.TargetVersion, EvidenceRef: in.EvidenceRef,
 		BlockedReason: in.BlockedReason, HoursSpent: in.HoursSpent, ResultSummary: in.ResultSummary})
 	switch {
@@ -103,6 +107,7 @@ func (s *server) saveRetest(w http.ResponseWriter, r *http.Request) {
 	v := store.ReportRetest{Revision: rev, RetestStatus: f.Get("status"), RetestOutcome: f.Get("outcome"),
 		ARTEXFindingID: f.Get("finding"), ARTEXTaskID: f.Get("task"), TargetVersion: f.Get("target_version"),
 		EvidenceRef: f.Get("evidence_ref"), BlockedReason: f.Get("blocked_reason"), ResultSummary: f.Get("result_summary")}
+	v.TimeUnknown = v.RetestStatus == "completed" && f.Get("unknown_time") == "1"
 	if v.RetestStatus != "completed" {
 		v.RetestOutcome = ""
 	}

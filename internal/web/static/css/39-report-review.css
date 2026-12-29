@@ -84,7 +84,7 @@
   .review-fields { grid-template-columns: minmax(0,1fr); }
   .review-fields input, .review-fields select { min-height: 44px; font-size: 16px; }
   .review-record, .review-decision { padding: 15px; }
-  .review-record summary { line-height: 32px; }
+  .review-record summary, .review-decision .review-history summary { line-height: 44px; }
   .review-excerpt { white-space: normal; }
 }
 
@@ -111,7 +111,7 @@
 .review-exports { display: flex; gap: 8px; padding: 12px 16px 16px; flex-wrap: wrap; }
 .review-exports a { flex: 1; min-height: 36px; }
 
-.review-index { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px; }
+.review-index { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 10px; }
 .review-index a {
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
   display: flex; gap: 8px; align-items: center; justify-content: space-between;
@@ -125,7 +125,9 @@
 .rlist td.c-report:has(.review-brief) { padding-block: 12px; }
 @media (max-width: 920px) {
   .review-index { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
-  .review-index a { font-size: 13px; padding: 9px 12px; }
+  .review-index a { font-size: 13px; padding: 9px 12px; min-height: 44px; }
+  .review-index a:last-child { grid-column: 1 / -1; }
+  .review-tabs a:last-child { grid-column: 1 / -1; }
   .review-index strong { font-size: 18px; }
 }
 
@@ -149,3 +151,12 @@
 @container (width >= 1512px) {
   .payment-history .kv { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
+
+.review-fields .review-no-time { display: flex; flex-direction: row; align-items: center; cursor: pointer; min-height: 32px; }
+.review-fields .review-no-time input[type="checkbox"] { width: 17px; min-height: 17px; height: 17px; padding: 0; }
+.review-fields input:disabled { background-color: var(--surface-2); color: var(--muted); }
+.review-tag.quiet-activity { background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); }
+.review-footnote { border-top: 1px solid var(--border); display: flex; gap: 16px; flex-wrap: wrap; padding: 9px 20px; font-size: 13px; color: var(--text-2); }
+.review-footnote a { display: inline-flex; align-items: center; min-height: 44px; }
+.review-footnote b { padding-inline-start: 6px; font-variant-numeric: tabular-nums; }
+@media (max-width: 780px) { .review-fields .review-no-time { min-height: 44px; } }

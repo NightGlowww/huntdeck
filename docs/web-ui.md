@@ -56,14 +56,17 @@ counts, then select a platform for the corresponding list.
 ## Report reviews
 
 Open **Reports → Retest desk** to switch among pending reviews, reopened
-reports, reports rejected again and completed retests. The counts follow
+reports, reports rejected again, completed retests and activity after closure. The counts follow
 the current filters. Searching by rejection category or reason in the
 default view also searches closed reports. An explicit status filter is
 preserved.
 
-A report shows the platform decision above the write-up. A dated reopening
-is separate from an inference based on later activity. Only a new dated
-rejection puts a report in the repeat-rejection view. Previous explanations
+A report shows the platform decision above the write-up. A formal reopening
+requires a platform transition or an explicit request for more information.
+Ordinary replies and assignments appear under **After closure** with a
+low-confidence label. They do not create work. Current duplicates and spam
+are excluded from automatic review. A later dated rejection puts a reopened
+report in the repeat-rejection view. Previous explanations
 remain labelled as historical if the report returns to review. Unknown
 public state captions are preserved verbatim. A mirrored initial submission
 appears once in the timeline.
@@ -71,7 +74,9 @@ appears once in the timeline.
 Choose **Record progress or result** to enter a version, reference IDs,
 time spent, a blocker or a result. **Confirm retest** adds a local work
 record. Recording a review creates no external task. The history retains
-each revision. An outdated form is refused with HTTP 409.
+each revision. Select **Retest time unknown** when backfilling an outcome
+without a test date. The record date is always shown separately. An outdated
+form is refused with HTTP 409.
 
 The **Redacted evidence** downloads contain metadata and version changes.
 **Clear stored write-ups** permanently removes current and past local text.
@@ -275,8 +280,8 @@ record has the same information. The page scrolls as a single document.
 | Platform / selected program | one platform or an exact `platform/handle` |
 | Paying programs | preserve the program-level bounty filter |
 | Bounty-eligible targets | require current target-level reward eligibility |
-| Ready to test | keep only Go-ready targets without unmet account, phone/OTP, coupon, paid-plan, regional-shard or automation/AI blockers |
-| ARTEX ready | keep only execution-ready automated targets (`artex=1`: 2-account HTTP/API production scope excluding static/installer downloads and staging/testnet hosts, verified 90-day payouts, no CAPTCHA/OTP gates even with held credentials, and no 0-valid personal history) |
+| Metadata match | matches the criteria in stored platform information. Network access is unverified |
+| ARTEX criteria | matches the ARTEX metadata rules. Account availability and access remain unverified |
 | Added in 7 days | recent recorded target access/addition |
 | One per program | each program's best matching target, before pagination |
 | Already / not handed over | current scanner handoff state |

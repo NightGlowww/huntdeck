@@ -9,11 +9,14 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/mdpsec/huntdeck/internal/platform"
 )
 
 // Retests are append-only local work records. External IDs are references
 // only. Recording a result cannot modify a platform decision or run a task.
 type ReportRetest struct {
+	TimeUnknown    bool       `json:"-"` // input only: backfilled completion with no known test time
 	Revision       int        `json:"retest_revision"`
 	RecordedAt     *time.Time `json:"retest_recorded_at"`
 	RetestStatus   string     `json:"retest_status"`
@@ -38,7 +41,7 @@ func (r MyReport) NeedsRetest() bool {
 	case "pending", "in_progress", "blocked":
 		return true
 	}
-	if r.GoneAt != nil {
+	if r.GoneAt != nil || platform.ExcludedFromReview(r.State) || platform.ExcludedFromReview(r.RawState) {
 		return false
 	}
 	reviewed := r.RecordedAt
@@ -67,6 +70,9 @@ func (r MyReport) ReviewHint() string {
 }
 
 func (v *ReportRetest) validate() error {
+	if v.TimeUnknown && (v.RetestStatus != "completed" || v.LastRetestedAt != nil) {
+		return ErrInvalidRetest
+	}
 	for _, p := range []*string{&v.ARTEXFindingID, &v.ARTEXTaskID, &v.TargetVersion, &v.EvidenceRef, &v.BlockedReason, &v.ResultSummary} {
 		*p = strings.TrimSpace(*p)
 		if !utf8.ValidString(*p) || strings.ContainsRune(*p, 0) || utf8.RuneCountInString(*p) > 1000 {
@@ -126,16 +132,22 @@ func (s *Store) SaveReportRetest(ctx context.Context, id int64, v ReportRetest) 
 		now := parseTS(tx.now)
 		v.Revision++
 		v.RecordedAt = &now
-		if v.RetestStatus == "completed" {
+		if v.RetestStatus == "completed" && !v.TimeUnknown {
 			if v.LastRetestedAt == nil {
 				v.LastRetestedAt = &now
+			} else if revision > 0 && !last.Valid {
+				// An undated completion leaves its own date blank. It does not
+				// erase the chronological boundary set by earlier dated work.
+				if err := tx.tx.QueryRowContext(ctx, `SELECT MAX(last_retested_at) FROM my_report_retests WHERE report_id=? AND retest_status='completed'`, id).Scan(&last); err != nil {
+					return err
+				}
 			}
 			at := v.LastRetestedAt.UTC().Truncate(time.Millisecond)
 			if at.Before(parseTS(submitted)) || at.After(now) || last.Valid && at.Before(parseTS(last.String)) {
 				return ErrInvalidRetest
 			}
 			v.LastRetestedAt = &at
-		} else {
+		} else if !v.TimeUnknown {
 			v.LastRetestedAt = parseTSPtr(last)
 		}
 		if _, err = tx.tx.ExecContext(ctx, `INSERT INTO my_report_retests (report_id,revision,recorded_at,retest_status,last_retested_at,retest_outcome,

@@ -436,8 +436,8 @@ func queueChips(q url.Values, f store.QueueFilter, platforms []string, scanYes, 
 		chips = append(chips, queueChip{Label: "All platforms", Href: with("platform", ""), On: f.Platform == ""})
 	}
 	chips = append(chips, []queueChip{
-		{Label: "Ready to test", Href: toggle("ready", boolParam(f.Ready), "1", ""), On: f.Ready},
-		{Label: "ARTEX ready", Href: toggle("artex", boolParam(f.Artex), "1", ""), On: f.Artex},
+		{Label: "Metadata match", Href: toggle("ready", boolParam(f.Ready), "1", ""), On: f.Ready},
+		{Label: "ARTEX criteria", Href: toggle("artex", boolParam(f.Artex), "1", ""), On: f.Artex},
 		{Label: "Paying programs", Href: toggle("paying", boolParam(f.Paying), "1", ""), On: f.Paying},
 		{Label: "Bounty-eligible targets", Href: toggle("bounty", boolParam(f.BountyOnly), "1", ""), On: f.BountyOnly},
 		{Label: "Added in 7 days", Href: toggle("added", f.Added, "7d", ""), On: f.Added == "7d"},
@@ -494,8 +494,8 @@ func biggestLoss(factors []huntqueue.Factor) queueLoss {
 // which is what happened to the two scanned chips.
 var queueChipLabels = map[string]bool{
 	"All platforms":           true,
-	"Ready to test":           true,
-	"ARTEX ready":             true,
+	"Metadata match":          true,
+	"ARTEX criteria":          true,
 	"Paying programs":         true,
 	"Bounty-eligible targets": true,
 	"Added in 7 days":         true,

@@ -321,6 +321,15 @@ from an explicit allow-list. See `TestReportFeedbackSurvivesListing`,
 `TestReportRetestFlow`, `TestReportEvidenceRedaction`
 and `TestEncryptedSessionRenewal`. Only the service manages OAuth renewal.
 
+An ordinary comment, assignment or changed activity timestamp after closure
+is a low-confidence signal. Use the same decision projection for stored
+history and new activity. Keep report reviews local and revision-checked.
+An explicit null completion time stays unknown, independently of the write
+date. See `TestReopenSignalThreshold`, `TestRefreshReportDecisions`,
+`TestPostClosureActivityIsSeparate` and `TestMCPReportRetestUnknownTime`.
+Queue metadata does not verify network access. Keep `metadata_ready` and its
+legacy `ready` alias consistent and leave unknown `egress_verified` null.
+
 The local changes through [mdpsec/huntdeck v1.8.1](https://github.com/mdpsec/huntdeck/releases/tag/v1.8.1)
 were ported by commit, independently of this fork's own version tags.
 Keep raw platform labels separate from the normalized report groups used by

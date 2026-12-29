@@ -2,6 +2,7 @@ package mcpserver
 
 import (
 	"sort"
+	"strings"
 )
 
 // ToolInfo is one tool as a page can show it: the name, what it does, and the
@@ -82,6 +83,8 @@ func describeArg(v any) (what, typ string) {
 	}
 	if s, ok := m["type"].(string); ok {
 		typ = s
+	} else if types, ok := m["type"].([]string); ok {
+		typ = strings.Join(types, " | ")
 	}
 	return what, typ
 }

@@ -25,19 +25,22 @@ type RatingPair struct {
 	Count   int    `json:"reports"`
 }
 type ReviewStats struct {
-	Reopened         int                 `json:"reopened"`
-	Inferred         int                 `json:"inferred_reopenings"`
-	RejectedAgain    int                 `json:"reopened_then_rejected"`
-	Pending          int                 `json:"needs_retest"`
-	Overturned       int                 `json:"overturned"`
-	Upheld           int                 `json:"upheld"`
-	Inconclusive     int                 `json:"inconclusive"`
-	Verified         int                 `json:"verified"`
-	NotReproduced    int                 `json:"not_reproduced"`
-	Categories       []RejectionCount    `json:"rejection_categories"`
-	RepeatCategories []RejectionCount    `json:"repeat_rejection_categories"`
-	Programs         []ProgramRejections `json:"programs"`
-	Ratings          []RatingPair        `json:"rating_comparisons"`
+	PostClosureActivity int                 `json:"post_closure_activity"`
+	ProgramRequests     int                 `json:"program_requests"`
+	Retested            int                 `json:"retested"`
+	Reopened            int                 `json:"reopened"`
+	Inferred            int                 `json:"inferred_reopenings"`
+	RejectedAgain       int                 `json:"reopened_then_rejected"`
+	Pending             int                 `json:"needs_retest"`
+	Overturned          int                 `json:"overturned"`
+	Upheld              int                 `json:"upheld"`
+	Inconclusive        int                 `json:"inconclusive"`
+	Verified            int                 `json:"verified"`
+	NotReproduced       int                 `json:"not_reproduced"`
+	Categories          []RejectionCount    `json:"rejection_categories"`
+	RepeatCategories    []RejectionCount    `json:"repeat_rejection_categories"`
+	Programs            []ProgramRejections `json:"programs"`
+	Ratings             []RatingPair        `json:"rating_comparisons"`
 }
 type ReviewAnalysis struct {
 	ReviewStats
@@ -71,8 +74,14 @@ func analyseReviews(rs []store.MyReport) ReviewAnalysis {
 		if r.Reopened() {
 			out.Reopened++
 		}
-		if r.ReopenedSource == "inferred" {
-			out.Inferred++
+		if r.PostClosureAt != nil {
+			out.PostClosureActivity++
+		}
+		if r.ReopenedSource == "program_request" {
+			out.ProgramRequests++
+		}
+		if r.HasRetest {
+			out.Retested++
 		}
 		if r.NeedsRetest() {
 			out.Pending++

@@ -138,10 +138,18 @@ func (t *Tx) replaceReportEvents(ctx context.Context, id int64, source string, e
 			return err
 		}
 	}
-	d := platform.DecisionHistory(events)
+	return t.storeDecisionHistory(ctx, id, events)
+}
+
+func (t *Tx) storeDecisionHistory(ctx context.Context, id int64, events []platform.ReportEvent) error {
+	var state, raw string
+	if err := t.tx.QueryRowContext(ctx, `SELECT state,raw_state FROM my_reports WHERE id=?`, id).Scan(&state, &raw); err != nil {
+		return err
+	}
+	d := platform.DecisionHistory(events).ForReview(state, raw)
 	_, err := t.tx.ExecContext(ctx, `UPDATE my_reports SET first_rejected_at=?,reopened_at=?,reopened_reason=?,reopened_source=?,
- last_decision_at=?,decision_source=?,rejected_again_at=?,first_reopened_at=?,first_rejected_again_at=?,decision_version=1 WHERE id=?`,
-		tsPtr(d.FirstRejectedAt), tsPtr(d.ReopenedAt), d.ReopenedReason, d.ReopenedSource, tsPtr(d.LastDecisionAt), d.DecisionSource, tsPtr(d.RejectedAgainAt), tsPtr(d.FirstReopenedAt), tsPtr(d.FirstRejectedAgainAt), id)
+ last_decision_at=?,decision_source=?,rejected_again_at=?,first_reopened_at=?,first_rejected_again_at=?,post_closure_at=?,post_closure_reason=?,decision_version=2 WHERE id=?`,
+		tsPtr(d.FirstRejectedAt), tsPtr(d.ReopenedAt), d.ReopenedReason, d.ReopenedSource, tsPtr(d.LastDecisionAt), d.DecisionSource, tsPtr(d.RejectedAgainAt), tsPtr(d.FirstReopenedAt), tsPtr(d.FirstRejectedAgainAt), tsPtr(d.PostClosureAt), d.PostClosureReason, id)
 	return err
 }
 
@@ -310,4 +318,64 @@ func (r MyReport) Timeline(events []MyReportEvent) []MyReportEvent {
 		slices.SortStableFunc(out, func(a, b MyReportEvent) int { return a.At.Compare(b.At) })
 	}
 	return out
+}
+
+// RefreshReportDecisions upgrades stored projections without changing a
+// raw event, sending a notice, refreshing a platform or dating a new action.
+func (s *Store) RefreshReportDecisions(ctx context.Context) error {
+	const pending = `SELECT id FROM my_reports WHERE decision_version<2 AND detail_at IS NOT NULL`
+	var present bool
+	if err := s.db.R.QueryRowContext(ctx, "SELECT EXISTS("+pending+")").Scan(&present); err != nil || !present {
+		return err
+	}
+	return s.Write(ctx, func(t *Tx) error {
+		rows, err := t.tx.QueryContext(ctx, pending)
+		if err != nil {
+			return err
+		}
+		var ids []int64
+		for rows.Next() {
+			var id int64
+			if err = rows.Scan(&id); err != nil {
+				_ = rows.Close()
+				return err
+			}
+			ids = append(ids, id)
+		}
+		if err = rows.Err(); err != nil {
+			_ = rows.Close()
+			return err
+		}
+		if err = rows.Close(); err != nil {
+			return err
+		}
+		for _, id := range ids {
+			events, err := readReportEvents(ctx, t.tx, id)
+			if err != nil {
+				return err
+			}
+			// Pre-v2.19 GObugfree HTML copied the final status into old rows.
+			// Such entries remain visible but cannot establish a decision.
+			var source string
+			if err = t.tx.QueryRowContext(ctx, `SELECT platform FROM my_reports WHERE id=?`, id).Scan(&source); err != nil {
+				return err
+			}
+			if source == "gobugfree" {
+				events = slices.DeleteFunc(events, func(e platform.ReportEvent) bool {
+					return e.Kind == platform.EventState && e.Origin == "" && !strings.HasPrefix(e.ExternalID, "status:")
+				})
+			}
+			if err = t.storeDecisionHistory(ctx, id, events); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func (r MyReport) PostClosureConfidence() string {
+	if r.PostClosureAt != nil {
+		return "low"
+	}
+	return ""
 }

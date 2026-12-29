@@ -138,6 +138,13 @@ func openApp(ctx context.Context, stderr io.Writer, quiet bool) (*app, bool) {
 	a.log, a.logs = logging.NewWithBuffer(stderr, level, cfg.LogFormat, 2000)
 	log = a.log
 	slog.SetDefault(log)
+	if !cfg.ReadOnly {
+		if err := a.store.RefreshReportDecisions(ctx); err != nil {
+			log.Error("cannot refresh report decisions", "err", err)
+			a.close()
+			return nil, false
+		}
+	}
 	if err := a.store.MigrateChannelSecrets(ctx, cfg.DataDir); err != nil {
 		log.Error("cannot protect notification settings", "err", err)
 		a.close()

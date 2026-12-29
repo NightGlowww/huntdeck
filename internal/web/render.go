@@ -198,6 +198,14 @@ func timeFuncs(zone func() *time.Location) template.FuncMap {
 	return template.FuncMap{
 		"date":     func(t time.Time) string { return fmtTime(t, zone(), "2006-01-02") },
 		"datetime": func(t time.Time) string { return fmtTime(t, zone(), "2006-01-02 15:04 MST") },
+		// The order of a decision and a reply can hinge on seconds. Keep
+		// minute-only platform times at the precision we received.
+		"eventTime": func(t time.Time) string {
+			if t.Second() != 0 || t.Nanosecond() != 0 {
+				return fmtTime(t, zone(), "2006-01-02 15:04:05 MST")
+			}
+			return fmtTime(t, zone(), "2006-01-02 15:04 MST")
+		},
 		// iso is a time for scripts (data-at): UTC, RFC 3339.
 		"iso": func(t time.Time) string { return t.UTC().Format(time.RFC3339) },
 		// isoPtr is the same for an optional time: a span that shows "3d ago" needs

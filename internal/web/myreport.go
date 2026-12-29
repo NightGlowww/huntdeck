@@ -345,8 +345,8 @@ func eventView(e store.MyReportEvent) reportEventView {
 	switch e.Kind {
 	case platform.EventReopened:
 		ev.Class, ev.LabelKey = "state", "Report reopened"
-		if e.Origin == "inferred" || e.Origin == "listing_activity" {
-			ev.LabelKey = "Activity after closure · inferred reopening"
+		if e.Origin == "program_request" {
+			ev.LabelKey = "Additional information requested"
 		}
 	case platform.EventRejection:
 		ev.Class, ev.LabelKey = "state", "Report rejected"
@@ -354,6 +354,9 @@ func eventView(e store.MyReportEvent) reportEventView {
 		ev.Class, ev.LabelKey = "state", "Triage assignment"
 	case platform.EventActivity:
 		ev.Class, ev.LabelKey = "state", "Platform activity"
+		if e.Origin == "listing_activity" {
+			ev.LabelKey = "Listing timestamp changed"
+		}
 	case platform.EventState:
 		ev.Class = "state"
 		if e.To == "" {

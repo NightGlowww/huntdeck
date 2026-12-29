@@ -13,6 +13,7 @@ func TestEvidenceOnlyTransport(t *testing.T) {
 {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"huntdeck_report","arguments":{"id":2}}}
 {"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"huntdeck_report","arguments":{"view":"full"}}}
 {"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"huntdeck_reports"}}
+{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"huntdeck_report_retest","arguments":{"id":1,"retest_revision":0,"retest_status":"skipped"}}}
 {"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"huntdeck_poll"}}
 `
 	var b bytes.Buffer
@@ -23,7 +24,7 @@ func TestEvidenceOnlyTransport(t *testing.T) {
 		t.Fatal(err)
 	}
 	lines := strings.Split(strings.TrimSpace(b.String()), "\n")
-	if len(lines) != 6 || strings.Count(b.String(), "sample-status") != 1 {
+	if len(lines) != 7 || strings.Count(b.String(), "sample-status") != 1 {
 		t.Fatal("incomplete snapshot isolation")
 	}
 	for i, line := range lines {

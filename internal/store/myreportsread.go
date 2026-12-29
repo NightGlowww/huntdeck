@@ -16,6 +16,7 @@ import (
 
 // MyReport is one of the user's reports as stored, with its payments.
 type MyReport struct {
+	HasRetest          bool
 	FeedbackHistorical bool
 	ReportFeedback
 	ReportRetest
@@ -124,11 +125,13 @@ const myReportCols = `r.id, r.platform, r.report_key, r.program_id, COALESCE(p.h
     (COALESCE(json_extract(r.raw,'$.rejectionCategory'),'')='' AND COALESCE(json_extract(r.raw,'$.rejectionReason'),'')=''))
    THEN COALESCE((SELECT json_object('rejectionCategory',category,'rejectionReason',reason)
      FROM my_report_rejections WHERE report_id=r.id ORDER BY revision DESC LIMIT 1),'') ELSE '' END,
- r.first_rejected_at,r.reopened_at,r.reopened_reason,r.reopened_source,r.last_decision_at,r.decision_source,r.rejected_again_at,r.first_reopened_at,r.first_rejected_again_at,
+ r.first_rejected_at,r.reopened_at,r.reopened_reason,r.reopened_source,r.last_decision_at,r.decision_source,r.rejected_again_at,r.first_reopened_at,r.first_rejected_again_at, r.post_closure_at,r.post_closure_reason,
+ EXISTS(SELECT 1 FROM my_report_retests prior WHERE prior.report_id=r.id AND prior.retest_status='completed'),
  COALESCE(rv.revision,0),rv.recorded_at,COALESCE(rv.retest_status,'not_requested'),rv.last_retested_at,COALESCE(rv.retest_outcome,''),
  COALESCE(rv.artex_finding_id,''),COALESCE(rv.artex_task_id,''),COALESCE(rv.target_version,''),COALESCE(rv.evidence_ref,''),COALESCE(rv.blocked_reason,''),rv.hours_spent,COALESCE(rv.result_summary,''),
- CASE WHEN r.decision_version=0 AND r.platform<>'gobugfree' AND r.detail_at IS NOT NULL THEN
-    (SELECT json_group_array(json_object('At',at,'Kind',kind,'From',from_value,'To',to_value)) FROM my_report_events WHERE report_id=r.id)
+ CASE WHEN r.decision_version<2 AND r.detail_at IS NOT NULL THEN
+    (SELECT json_group_array(json_object('At',at,'Kind',kind,'From',from_value,'To',to_value,'Origin',origin,'AuthorRole',author_role,'Body',CASE WHEN kind='comment_program' THEN body ELSE '' END)) FROM my_report_events WHERE report_id=r.id
+     AND NOT (r.platform='gobugfree' AND kind='state' AND origin='' AND external_id NOT LIKE 'status:%'))
  ELSE '' END,
 	r.original_severity, r.original_severity_from, r.original_cvss, r.original_submitted_at, r.original_state,
 	r.original_title, r.original_vrt, r.original_target, r.submitted_vrt, r.submitted_vrt_severity, r.vrt, r.vrt_severity,
@@ -138,7 +141,7 @@ const myReportCols = `r.id, r.platform, r.report_key, r.program_id, COALESCE(p.h
 func scanMyReport(sc interface{ Scan(...any) error }) (MyReport, error) {
 	var r MyReport
 	var feedback, legacy, priorFeedback string
-	var firstRejected, reopened, decision, again, firstReopened, firstAgain, reviewed, lastRetest sql.NullString
+	var firstRejected, reopened, decision, again, firstReopened, firstAgain, postClosure, reviewed, lastRetest sql.NullString
 	var programID sql.NullInt64
 	var cvss sql.NullFloat64
 	var submitted, seen, updated, edits string
@@ -153,7 +156,7 @@ func scanMyReport(sc interface{ Scan(...any) error }) (MyReport, error) {
 		&firstResp, &triaged, &firstBounty, &closed, &lastAct, &lastProg, &lastHunter, &r.WaitingOn, &r.Comments, &r.Unread,
 		&r.DuplicateOf, &r.Source, &gone, &snoozed, &r.Muted, &edits, &seen, &updated, &detailAt,
 		&r.Body, &r.PoC, &r.Impact, &bodySyncedAt,
-		&feedback, &priorFeedback, &firstRejected, &reopened, &r.ReopenedReason, &r.ReopenedSource, &decision, &r.DecisionSource, &again, &firstReopened, &firstAgain,
+		&feedback, &priorFeedback, &firstRejected, &reopened, &r.ReopenedReason, &r.ReopenedSource, &decision, &r.DecisionSource, &again, &firstReopened, &firstAgain, &postClosure, &r.PostClosureReason, &r.HasRetest,
 		&r.Revision, &reviewed, &r.RetestStatus, &lastRetest, &r.RetestOutcome, &r.ARTEXFindingID, &r.ARTEXTaskID, &r.TargetVersion, &r.EvidenceRef, &r.BlockedReason, &r.HoursSpent, &r.ResultSummary, &legacy,
 		&orig.Severity, &orig.SeverityFrom, &origCVSS, &origAt, &orig.State,
 		&orig.Title, &orig.VRT, &orig.Target, &vrt.Submitted, &vrt.SubmittedSeverity, &vrt.Now, &vrt.NowSeverity, &ownOrig)
@@ -174,6 +177,7 @@ func scanMyReport(sc interface{ Scan(...any) error }) (MyReport, error) {
 	}
 	r.FirstRejectedAt, r.ReopenedAt, r.LastDecisionAt, r.RejectedAgainAt = parseTSPtr(firstRejected), parseTSPtr(reopened), parseTSPtr(decision), parseTSPtr(again)
 	r.FirstReopenedAt, r.FirstRejectedAgainAt = parseTSPtr(firstReopened), parseTSPtr(firstAgain)
+	r.PostClosureAt = parseTSPtr(postClosure)
 	r.RecordedAt, r.LastRetestedAt = parseTSPtr(reviewed), parseTSPtr(lastRetest)
 	if legacy != "" {
 		var history []platform.ReportEvent
@@ -182,6 +186,7 @@ func scanMyReport(sc interface{ Scan(...any) error }) (MyReport, error) {
 		}
 		r.ReportDecisions = platform.DecisionHistory(history)
 	}
+	r.ReportDecisions = r.ForReview(r.State, r.RawState)
 	if origCVSS.Valid {
 		orig.CVSS = &origCVSS.Float64
 	}

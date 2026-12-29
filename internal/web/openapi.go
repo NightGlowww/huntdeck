@@ -268,7 +268,7 @@ func (g *schemaGen) object(t reflect.Type, name string) map[string]any {
 			}
 			omit := strings.Contains(opts, "omitempty")
 			ft := f.Type
-			if omit && ft.Kind() == reflect.Pointer {
+			if omit && ft.Kind() == reflect.Pointer && f.Tag.Get("nullable") != "true" {
 				ft = ft.Elem() // left out rather than null
 			}
 			ps := g.schema(ft)

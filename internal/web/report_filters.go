@@ -21,9 +21,10 @@ var reportGroups = []struct {
 	View              bool
 }{
 	{"needs_retest", "Pending retests", "Reports awaiting review or a retest result", true},
-	{"reopened", "Report reopenings", "Platform reopenings and activity after closure", true},
+	{"reopened", "Report reopenings", "Confirmed state changes and requests for more information", true},
 	{"reopened_then_rejected", "Rejected again", "Reopened reports with a later rejection", true},
 	{"retested", "Retest history", "Reports with a recorded retest", true},
+	{"post_closure_activity", "After closure", "Activity without a confirmed reopening", true},
 	{"open", "Open", "Not decided yet, or valid and waiting for a fix", false},
 	{"you", "Needs you", "The program is waiting on you", true},
 	{"stale", "Gone quiet", "Not decided yet, and no word from the program for a while (Settings › Reports sets how long)", true},
@@ -56,7 +57,9 @@ func inReportGroup(r store.MyReport, group string, now time.Time, quiet time.Dur
 	case "reopened_then_rejected":
 		return r.ReopenedThenRejected()
 	case "retested":
-		return r.LastRetestedAt != nil
+		return r.HasRetest
+	case "post_closure_activity":
+		return r.PostClosureAt != nil
 	case "open":
 		return reports.Open(r.State) && r.GoneAt == nil
 	case "you":
@@ -233,4 +236,12 @@ func (v reportsView) ClearReason() string { return v.Query.with("rejection_reaso
 func (r reportRow) ShowLatestDecision() bool {
 	at := r.LastDecisionAt
 	return at != nil && (r.FirstRejectedAt == nil || !at.Equal(*r.FirstRejectedAt)) && (r.RejectedAgainAt == nil || !at.Equal(*r.RejectedAgainAt))
+}
+
+func isReviewGroup(key string) bool {
+	switch key {
+	case "needs_retest", "reopened", "reopened_then_rejected", "retested", "post_closure_activity":
+		return true
+	}
+	return false
 }

@@ -327,14 +327,18 @@ curl -s "http://127.0.0.1:8080/api/v1/queue?limit=50&offset=50"
 | `platform`, `kind`, `added` | one platform, one asset kind, or a window such as `7d`; invalid windows return 400 |
 | `paying` | only targets on programs that pay bounties (the existing program-level filter) |
 | `bounty` | only currently bounty-eligible targets on paying programs |
-| `ready` | only Go-ready targets without account, phone/OTP, coupon or automation blockers |
-| `artex` | only ARTEX execution-ready targets (2-account HTTP/API production scope excluding static/installer downloads and staging/testnet hosts, verified 90d payouts, no OTP/CAPTCHA/0-valid friction); verify the picked target's concrete host/path against `testability.authorized_hosts_and_paths` |
+| `ready` | stored metadata meets the current criteria |
+| `artex` | stored metadata meets the ARTEX criteria |
 | `one` | each program's best matching target, selected before pagination |
 | `scanned` | `yes` for already handed over, `no` for not handed over; other values return 400 |
 | `explain=1` | factor `value`, `weight`, `effect`, `known` and optional `samples`; public-factor samples count comparison programs, personal samples count reports |
 
 `paying`, `bounty`, `ready`, `artex` and `one` accept `1`, `true` or `yes`. Rows include `name`, `platform`,
-`handle`, `kind`, `value`, `ready`, `artex_ready`, bounded `score` and explanations. `computed_at` dates the
+`handle`, `kind`, `value`, `metadata_ready`, `egress_verified`, `ready`, `artex_ready`,
+bounded `score` and explanations. `ready` is a compatibility alias for
+`metadata_ready`. Both this and `artex_ready` are based on stored metadata.
+Network access and login remain unverified. `egress_verified` is null when
+unknown, including in `gated`. `computed_at` dates the
 saved score; `total`, `limit`, `offset` and `has_more` describe the filtered list.
 All factor effects multiply back to `score / 100` (within rounding); personal
 history is a separate multiplier, not an extra percentage of the six weights.
@@ -408,9 +412,9 @@ filters. The API defaults to all reports. Filters apply before pagination.
 | `updated_since` | Local report update, including a review |
 | `last_activity_since` | Platform activity, excluding unknown timestamps |
 | `rejection_reason` | Case-insensitive substring of category or official reason |
-| `reopened` | Boolean, including inferred post-closure activity |
+| `reopened` | Boolean for qualifying reopenings, excluding routine post-closure activity |
 | `needs_retest` | Boolean, a pending review, a new reopening or one of the supported review categories |
-| `status` | Additional views `needs_retest`, `reopened`, `reopened_then_rejected` and `retested` |
+| `status` | Additional views `needs_retest`, `reopened`, `reopened_then_rejected`, `retested` and `post_closure_activity` |
 
 Use RFC 3339 or a relative duration such as `7d` for time filters. The last
 two booleans take `true` or `false`. CSV includes feedback and review fields
@@ -421,8 +425,18 @@ by default or with `cols=state` or `cols=feedback`.
 `feedback_historical` is true the displayed rejection is a previous decision.
 The original `platform_state` is independent of `state`, `reopened_at`,
 `reopened_source`, `reopened_reason`, `last_decision_at`, `decision_source`
-and `rejected_again_at`. Unknown timestamps are null. A later public action
-can imply reopening. Repeated terminal labels alone never establish a cycle.
+and `rejected_again_at`. Unknown timestamps are null. The source is `platform` for an explicit reopening or a dated transition out
+of a terminal state, or `program_request` for a direct public request for
+additional material on that report. A repeat rejection requires a later
+dated rejection. Current duplicates and spam are excluded from automatic
+reopening and review. An explicit local work record remains visible.
+
+Routine replies, assignments and updates to the listing clock are available
+via `status=post_closure_activity`. Rows include `post_closure_activity`,
+`post_closure_at`, `post_closure_reason` and `post_closure_confidence`
+(`low` when present). This signal alone never sets `needs_retest`. A report
+can have both an earlier formal reopening and activity after a later closure.
+
 Each event retains `kind` and exposes `event_type`, source and available
 attachment metadata. GObugfree page transitions can carry the original
 `platform_label` even if the destination is unknown. A same-minute
@@ -433,7 +447,11 @@ submission mirror is shown once, preserving the precise submission time. Interna
 `in_progress`, `skipped`, `blocked` with `blocked_reason`, or `completed`
 with `retest_outcome`. Outcomes are `overturned`, `upheld`, `verified`,
 `not_reproduced` and `inconclusive`. A completed record defaults to server
-time unless `last_retested_at` is supplied. Optional fields are
+time if `last_retested_at` is omitted. Use an RFC 3339 timestamp for a
+known time, or explicitly send `"last_retested_at": null` for an undated
+completion. `retest_recorded_at` is the local write time. `has_retest`
+and the `retested` filter include all reports with a completed record,
+including ones with an unknown completion time. Optional fields are
 `artex_finding_id`, `artex_task_id`, `target_version`, `evidence_ref`,
 `hours_spent` and `result_summary`. Each revision is a full work record.
 A stale revision returns 409. This route never contacts a platform or task
@@ -449,7 +467,9 @@ copy available. Clearing stored write-ups also removes the version history.
 The `reviews` object on `GET /api/v1/reports/analytics` uses the same
 submission cohort as the rest of the page. It counts distinct reports,
 shows the top five categories per program, compares explicit severity pairs
-and reports time samples, means and medians for dated decisions. The two
+and reports time samples, means and medians for dated decisions. `reopened`
+includes `program_requests`. `post_closure_activity` and `retested` are
+separate counts. The legacy `inferred_reopenings` count is zero. The two
 rates use reports whose latest record explicitly says `overturned` or
 `upheld`. Without such records both rates are null.
 

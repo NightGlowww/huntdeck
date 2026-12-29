@@ -251,7 +251,7 @@ func (t *Tx) saveReport(ctx context.Context, platformName string, r platform.Rep
 	}
 	var comments newComments
 	if newPostDecisionActivity(platformName, r, old) {
-		r.Events = append(slices.Clone(r.Events), platform.ReportEvent{At: *r.LastActivityAt, Kind: platform.EventReopened, From: old.rawState, Origin: "listing_activity"})
+		r.Events = append(slices.Clone(r.Events), platform.ReportEvent{At: *r.LastActivityAt, Kind: platform.EventActivity, From: old.rawState, Origin: "listing_activity"})
 	}
 	if r.Detailed {
 		// The first read of a report's details is its past, not news.

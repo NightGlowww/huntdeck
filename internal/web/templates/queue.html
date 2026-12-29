@@ -86,7 +86,7 @@
 {{with .Filter.Program}}<div class="note-bar decision-selection queue-selection"><span>{{T "Selected program"}}: <code>{{.}}</code></span><a class="link" href="{{$.Data.ProgramClearURL}}">{{T "Clear program selection"}}</a></div>{{end}}
 <section class="panel queue-panel q-results">
   <div class="panel-head q-toolbar">
-    <div class="q-total"><h2>{{T "Recommended targets"}}</h2><span>{{TF "%d of %d targets" (len .Rows) .Total}}</span></div>
+    <div class="q-total"><h2>{{T "Recommended targets"}}</h2><span>{{TF "%d of %d targets" (len .Rows) .Total}}</span><span>{{T "Network access unverified"}}</span></div>
     {{if .Chips}}{{template "queue-filters" .}}{{end}}
   </div>
   {{if and (not .Rows) .Pager.Beyond}}

@@ -3855,7 +3855,7 @@
         ],
         "operationId": "queue",
         "summary": "Hunt queue",
-        "description": "Relative target priority (huntqueue-v8 / huntscore-v8) from recorded program quality, target payout evidence, platform comparisons, freshness, readiness and personal history. Not an hourly earnings estimate or a probability of success. artex=1 selects the execution-ready candidate pool to validate against testability.authorized_hosts_and_paths (not authorized_roots apex equality), while still checking scanned status, competition density, and 2-account business workflows. All eligible candidates are evaluated before bounded program-diverse retention. Current scope/program eligibility is rechecked on reads. Filters apply before per-program selection and pagination; gated uses the same filters. Rows, counts, blockers and coverage share one database snapshot. Coverage describes the last build and its exact HuntScore source generation when available; evaluation reports evidence availability without asserting validation.",
+        "description": "Relative priorities from stored metadata and history. ready is a compatibility alias for metadata_ready. Network access and account availability are unverified. egress_verified is null when unknown. artex_ready describes the existing ARTEX metadata filter. Filters precede representative selection and pagination. Ranked rows, gated rows and counts share a snapshot. Evaluation describes the available evidence.",
         "parameters": [
           {
             "name": "limit",
@@ -3961,7 +3961,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "1/true/yes: only targets whose program passed testability pre-flight readiness checks."
+            "description": "Filter by metadata_ready. This does not verify access or login."
           },
           {
             "name": "artex",
@@ -3969,7 +3969,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "1/true/yes: select the ARTEX execution-ready candidate pool under huntqueue-v8 / huntscore-v8 (automatable two-account access with unconditional CAPTCHA/bot and phone/OTP exclusion, clean production HTTP/Web/API surface excluding downloads/binaries/WS-only and staging/testnet, verified 90-day payouts, healthy competition, and no 0-valid personal history); validate concrete host/path scope against testability.authorized_hosts_and_paths (not authorized_roots apex equality) and still check scanned status, competition density, and 2-account business workflows."
+            "description": "Apply the ARTEX metadata criteria. No network or account verification."
           }
         ],
         "responses": {
@@ -4009,6 +4009,14 @@
                           "ready": {
                             "type": "boolean"
                           },
+                          "metadata_ready": {
+                            "type": "boolean",
+                            "description": "Assessment from stored metadata only."
+                          },
+                          "egress_verified": {
+                            "type": ["boolean", "null"],
+                            "description": "Network access. Null when unverified."
+                          },
                           "artex_ready": {
                             "type": "boolean"
                           },
@@ -4043,6 +4051,14 @@
                           },
                           "ready": {
                             "type": "boolean"
+                          },
+                          "metadata_ready": {
+                            "type": "boolean",
+                            "description": "Assessment from stored metadata only."
+                          },
+                          "egress_verified": {
+                            "type": ["boolean", "null"],
+                            "description": "Network access. Null when unverified."
                           },
                           "artex_ready": {
                             "type": "boolean"
@@ -4288,7 +4304,7 @@
         ],
         "operationId": "listMyReports",
         "summary": "List your reports",
-        "description": "Your reports, as HuntDeck read them from the platforms or you added them by hand, with the Reports page's filters, latest activity first. States are normalised (new, triaged, accepted, resolved, accepted_risk, duplicate, informative, not_applicable, out_of_scope, spam); platform_state is the platform's own. Earnings are per currency, never converted. Includes platform feedback, decision provenance and local review records. Reopening may be inferred from post-decision activity. A second rejection requires separate later evidence.",
+        "description": "Your reports, as HuntDeck read them from the platforms or you added them by hand, with the Reports page's filters, latest activity first. States are normalised (new, triaged, accepted, resolved, accepted_risk, duplicate, informative, not_applicable, out_of_scope, spam); platform_state is the platform's own. Earnings are per currency, never converted. Includes platform feedback, decision provenance and local review records. Routine activity after closure is recorded separately. A formal reopening requires platform evidence or a direct program request for additional information. Current duplicates and spam are excluded from automatic review. A second rejection requires separate later evidence.",
         "parameters": [
           {
             "name": "status",
@@ -4308,6 +4324,7 @@
                 "all",
                 "reopened",
                 "reopened_then_rejected",
+                "post_closure_activity",
                 "needs_retest",
                 "retested"
               ]
@@ -4488,7 +4505,7 @@
           },
           {
             "name": "reopened",
-            "description": "Include or exclude explicit and inferred reopening events.",
+            "description": "Include or exclude formal reopenings. Ordinary activity is available under status=post_closure_activity.",
             "schema": {
               "type": "boolean"
             },
@@ -4703,7 +4720,7 @@
         ],
         "requestBody": {
           "required": true,
-          "description": "Use the report’s current retest_revision and a retest_status of pending, in_progress, blocked, completed or skipped.",
+          "description": "Pass the current retest_revision and a retest_status of pending, in_progress, blocked, completed or skipped. For completed reviews, send last_retested_at as null when the time is unknown. Omitting it defaults to now.",
           "content": {
             "application/json": {
               "schema": {

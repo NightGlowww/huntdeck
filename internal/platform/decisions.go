@@ -9,6 +9,8 @@ import (
 // ReportDecisions is a projection of dated, public platform activity. Neither
 // last sync nor the list's current state supplies a missing historical event.
 type ReportDecisions struct {
+	PostClosureAt        *time.Time `json:"post_closure_at"`
+	PostClosureReason    string     `json:"post_closure_reason"`
 	FirstRejectedAt      *time.Time `json:"first_rejected_at"`
 	FirstReopenedAt      *time.Time `json:"first_reopened_at"`
 	FirstRejectedAgainAt *time.Time `json:"first_rejected_again_at"`
@@ -37,7 +39,7 @@ func terminalState(s string) bool {
 	case "closed", "resolved", "fixed", "out_of_scope", "duplicate", "informative", "spam", "accepted_risk", "wont_fix", "not_applicable", "outofscope":
 		return true
 	}
-	return rejectionState(s)
+	return rejectionState(s) || ExcludedFromReview(s)
 }
 
 func openState(s string) bool {
@@ -75,7 +77,7 @@ func DecisionHistory(events []ReportEvent) ReportDecisions {
 	var d ReportDecisions
 	var terminal *time.Time
 	var afterRejection bool
-	var renewed bool
+	var renewed, excluded bool
 	for _, e := range events {
 		if e.At.IsZero() {
 			continue
@@ -84,6 +86,8 @@ func DecisionHistory(events []ReportEvent) ReportDecisions {
 		typ := EventType(e.Kind, e.From, e.To)
 		isState := e.Kind == EventState || e.Kind == EventRejection || e.Kind == EventReopened
 		if isState && (typ == EventRejection || terminalState(e.To)) {
+			excluded = ExcludedFromReview(e.To)
+			d.PostClosureAt, d.PostClosureReason = nil, ""
 			if typ == EventRejection {
 				if d.FirstRejectedAt == nil && !afterRejection {
 					d.FirstRejectedAt = &at
@@ -112,44 +116,57 @@ func DecisionHistory(events []ReportEvent) ReportDecisions {
 				d.DecisionSource = "platform_event"
 			}
 			terminal = nil
+			d.PostClosureAt, d.PostClosureReason = nil, ""
 			renewed = false
 			afterRejection = false
 			continue
 		}
-		if typ == "submitted" || e.Kind == EventBounty || e.Origin == "listing_activity" && renewed {
+		if typ == "submitted" || e.Kind == EventBounty || terminal != nil && !at.After(*terminal) {
 			continue
 		}
-		// A dated transition from a terminal state is sufficient even if an
-		// earlier decision is missing. Its date remains unknown in that case.
-		explicit := typ == EventReopened || isState && openState(e.To) && terminal != nil
-		if terminal != nil && !at.After(*terminal) {
+		// Older snapshots stored a synthetic reopening for a moved list clock.
+		// That timestamp alone says nothing about a platform decision.
+		listing := e.Origin == "listing_activity"
+		explicit := !listing && (typ == EventReopened || isState && openState(e.To) && terminal != nil)
+		request := terminal != nil && !excluded && requestsSupplement(e)
+		if !explicit && !request {
+			if renewed || (terminal == nil && !listing) {
+				continue
+			}
+			switch {
+			case listing:
+				d.PostClosureReason = "listing_after_terminal"
+			case typ == "comment":
+				d.PostClosureReason = "comment_after_terminal"
+			case typ == EventAssignment:
+				d.PostClosureReason = "assignment_after_terminal"
+			case typ == EventActivity || typ == EventSeverity:
+				d.PostClosureReason = "activity_after_terminal"
+			default:
+				continue
+			}
+			d.PostClosureAt = &at
 			continue
 		}
-		if !explicit && (terminal == nil || renewed) {
-			continue
-		}
-		if renewed && d.ReopenedSource == "platform" {
+		if renewed {
+			if explicit && d.ReopenedSource == "program_request" {
+				d.ReopenedSource, d.ReopenedReason = "platform", "state_transition"
+				d.ReopenedAt = &at
+				if d.FirstRejectedAgainAt == nil && d.FirstReopenedAt != nil {
+					d.FirstReopenedAt = &at
+				}
+			}
 			continue
 		}
 		if terminal == nil && rejectionState(e.From) {
 			afterRejection = true
 		}
-		if !explicit && typ != "comment" && typ != EventAssignment && typ != EventActivity && typ != EventSeverity {
-			continue
-		}
-		d.ReopenedSource, d.ReopenedReason = "inferred", "activity_after_terminal"
-		if explicit && e.Origin != "listing_activity" {
-			d.ReopenedSource, d.ReopenedReason = "platform", "state_transition"
-		}
-		if !explicit && typ == EventAssignment {
-			d.ReopenedReason = "assignment_after_terminal"
-		}
-		if !explicit && typ == "comment" {
-			d.ReopenedReason = "comment_after_terminal"
+		d.PostClosureAt, d.PostClosureReason = nil, ""
+		d.ReopenedSource, d.ReopenedReason = "platform", "state_transition"
+		if !explicit {
+			d.ReopenedSource, d.ReopenedReason = "program_request", "additional_information_requested"
 		}
 		d.ReopenedAt = &at
-		// A new activity may start the next cycle. Keep the previous
-		// completed cycle until a later dated rejection replaces it.
 		if afterRejection && d.FirstRejectedAt != nil && d.FirstReopenedAt == nil && at.After(*d.FirstRejectedAt) {
 			d.FirstReopenedAt = &at
 		}

@@ -10,10 +10,14 @@
           group.hidden = !show;
           for (const field of group.querySelectorAll('input,select')) {
             field.disabled = !show;
-            field.required = show && field.name !== 'retested_at';
+            field.required = show && ['outcome', 'blocked_reason'].includes(field.name);
           }
         }
+        const date = form.elements.namedItem('retested_at');
+        const unknown = form.elements.namedItem('unknown_time');
+        date.disabled = status.value !== 'completed' || unknown.checked;
       };
+      form.elements.namedItem('unknown_time').addEventListener('change', update, { signal });
       status.addEventListener('change', update, { signal });
       window.addEventListener('pageshow', update, { signal });
       update();

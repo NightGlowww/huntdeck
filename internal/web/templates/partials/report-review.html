@@ -16,13 +16,19 @@
   </form>
 {{end}}
 
-{{define "review-badge"}}{{if .ReopenedThenRejected}}<span class="review-tag rejected">{{T "Rejected again"}}</span>{{else if eq .ReopenedSource "platform"}}<span class="review-tag">{{T "Report reopened"}}</span>{{else if .Reopened}}<span class="review-tag">{{T "Activity after closure"}}</span>{{end}}{{end}}
+{{define "review-badge"}}
+ {{- if .ReopenedThenRejected}}<span class="review-tag rejected">{{T "Rejected again"}}</span>
+ {{- else if eq .ReopenedSource "platform"}}<span class="review-tag">{{T "Report reopened"}}</span>
+ {{- else if eq .ReopenedSource "program_request"}}<span class="review-tag">{{T "Additional information requested"}}</span>
+ {{- end}}
+ {{- if .PostClosureAt}}<span class="review-tag quiet-activity">{{T "After closure"}} · {{T "Low confidence"}}</span>{{end}}
+{{end}}
 
 {{define "review-state"}}{{if eq . "completed"}}{{T "Retested"}}{{else if eq . "skipped"}}{{T "Skipped"}}{{else if eq . "blocked"}}{{T "Blocked"}}{{else if eq . "pending"}}{{T "Pending retest"}}{{else if eq . "in_progress"}}{{T "In progress"}}{{else}}{{T "Awaiting review"}}{{end}}{{end}}
 {{define "review-outcome"}}{{if eq . "overturned"}}{{T "Rejection overturned"}}{{else if eq . "upheld"}}{{T "Rejection upheld"}}{{else if eq . "inconclusive"}}{{T "Inconclusive"}}{{else if eq . "verified"}}{{T "Verified"}}{{else if eq . "not_reproduced"}}{{T "Not reproduced"}}{{end}}{{end}}
 
 {{define "review-brief"}}
-{{if or .HasFeedback .Reopened .Revision}}
+{{if or .HasFeedback .Reopened .Revision .PostClosureAt}}
   <div class="review-brief">
     {{template "review-badge" .}}
     {{if .FeedbackHistorical}}<span>{{T "Previous rejection"}}</span>{{end}}
@@ -49,13 +55,13 @@
       {{template "decision-dates" .}}
     </div>
     <div class="review-next">
-      {{if and .NeedsRetest .LastRetestedAt .RetestOutcome}}<span class="review-tag">{{T "New review needed"}}</span>{{end}}
-      <b>{{template "review-state" .RetestStatus}}{{with .RetestOutcome}} · {{template "review-outcome" .}}{{end}}</b>
+      {{if and .NeedsRetest .HasRetest .RetestOutcome}}<span class="review-tag">{{T "New review needed"}}</span>{{end}}
+      {{if or .Revision .NeedsRetest}}<b>{{template "review-state" .RetestStatus}}{{with .RetestOutcome}} · {{template "review-outcome" .}}{{end}}</b>{{end}}
       {{with .TargetVersion}}<span>{{T "Version"}} {{.}}</span>{{end}}
       {{with .BlockedReason}}<span>{{T "Blocked by"}} · {{.}}</span>{{end}}
-      {{with .LastRetestedAt}}<span>{{T "Last retested"}} · {{date .}}</span>{{end}}
+      {{with .LastRetestedAt}}<span>{{T "Last retested"}} · {{date .}}</span>{{else}}{{if .HasRetest}}<span>{{T "Retest time unknown"}}</span>{{end}}{{end}}
       {{if and .NeedsRetest .ReviewHint}}<span>{{template "review-hint-text" .ReviewHint}}</span>{{end}}
-      <a class="button small secondary" href="/reports/{{.ID}}#retest">{{if .NeedsRetest}}{{T "Review report"}}{{else}}{{T "View record"}}{{end}} <svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
+      <a class="button small secondary" href="/reports/{{.ID}}{{if or .NeedsRetest .Revision}}#retest{{end}}">{{if .NeedsRetest}}{{T "Review report"}}{{else if .Revision}}{{T "View record"}}{{else}}{{T "View activity"}}{{end}} <svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
     </div>
   </li>
 {{end}}
@@ -63,28 +69,27 @@
 {{end}}
 
 {{define "decision-dates"}}
-{{if or .FirstRejectedAt .ReopenedAt .LastDecisionAt}}
+{{if or .FirstRejectedAt .ReopenedAt .LastDecisionAt .PostClosureAt}}
  <dl class="decision-dates">
-  {{with .FirstRejectedAt}}<div><dt>{{T "First rejection"}}</dt><dd><time datetime="{{iso .}}">{{datetime .}}</time></dd></div>{{end}}
-  {{if .LaterReopening}}{{with .FirstReopenedAt}}<div><dt>{{T "Report reopenings"}}</dt><dd><time datetime="{{iso .}}">{{datetime .}}</time></dd></div>{{end}}{{else}}{{with .ReopenedAt}}<div><dt>{{template "review-reopening" $}}</dt><dd><time datetime="{{iso .}}">{{datetime .}}</time></dd></div>{{end}}{{end}}
-  {{if .RejectedAgainAt}}<div><dt>{{T "Rejected again"}}</dt><dd><time datetime="{{iso .RejectedAgainAt}}">{{datetime .RejectedAgainAt}}</time></dd></div>
-  {{end}}{{if .ShowLatestDecision}}<div><dt>{{T "Last decision"}}</dt><dd><time datetime="{{iso .LastDecisionAt}}">{{datetime .LastDecisionAt}}</time></dd></div>{{end}}
- {{if .LaterReopening}}<div><dt>{{template "review-reopening" .}}</dt><dd><time datetime="{{iso .ReopenedAt}}">{{datetime .ReopenedAt}}</time></dd></div>{{end}}
+  {{with .FirstRejectedAt}}<div><dt>{{T "First rejection"}}</dt><dd><time datetime="{{iso .}}">{{eventTime .}}</time></dd></div>{{end}}
+  {{if .LaterReopening}}{{with .FirstReopenedAt}}<div><dt>{{T "Report reopenings"}}</dt><dd><time datetime="{{iso .}}">{{eventTime .}}</time></dd></div>{{end}}{{else}}{{with .ReopenedAt}}<div><dt>{{template "review-reopening" $}}</dt><dd><time datetime="{{iso .}}">{{eventTime .}}</time></dd></div>{{end}}{{end}}
+  {{if .RejectedAgainAt}}<div><dt>{{T "Rejected again"}}</dt><dd><time datetime="{{iso .RejectedAgainAt}}">{{eventTime .RejectedAgainAt}}</time></dd></div>
+  {{end}}{{if .ShowLatestDecision}}<div><dt>{{T "Last decision"}}</dt><dd><time datetime="{{iso .LastDecisionAt}}">{{eventTime .LastDecisionAt}}</time></dd></div>{{end}}
+ {{if .LaterReopening}}<div><dt>{{template "review-reopening" .}}</dt><dd><time datetime="{{iso .ReopenedAt}}">{{eventTime .ReopenedAt}}</time></dd></div>{{end}}
+ {{with .PostClosureAt}}<div><dt>{{if eq $.PostClosureReason "comment_after_terminal"}}{{T "Reply after closure"}}{{else if eq $.PostClosureReason "assignment_after_terminal"}}{{T "Assignment after closure"}}{{else}}{{T "Activity after closure"}}{{end}}</dt><dd><time datetime="{{iso .}}">{{eventTime .}}</time></dd></div>{{end}}
  </dl>
 {{end}}
 {{end}}
 
 {{define "review-reopening"}}
- {{- if eq .ReopenedSource "platform"}}{{T "Reopened by platform"}}
- {{- else if eq .ReopenedReason "comment_after_terminal"}}{{T "Reply after closure"}} · {{T "Inferred"}}
- {{- else if eq .ReopenedReason "assignment_after_terminal"}}{{T "Assignment after closure"}} · {{T "Inferred"}}
- {{- else}}{{T "Activity after closure"}} · {{T "Inferred"}}{{end}}
+ {{- if eq .ReopenedSource "program_request"}}{{T "Additional information requested"}}
+ {{- else}}{{T "Reopened by platform"}}{{end}}
 {{end}}
 
 {{define "review-attachments"}}{{if .}}<ul class="review-files">{{range .}}<li><span>{{.Name}}</span>{{with .ContentType}} · {{.}}{{end}}{{with .Bytes}} · {{.}} {{T "bytes"}}{{end}}</li>{{end}}</ul>{{end}}{{end}}
 
 {{define "report-feedback"}}
-{{if or .HasFeedback .Reopened .FirstRejectedAt}}
+{{if or .HasFeedback .Reopened .FirstRejectedAt .PostClosureAt}}
 <section class="panel review-decision">
   <header><h2>{{if .FeedbackHistorical}}{{T "Previous rejection"}}{{else}}{{T "Platform decision"}}{{end}}</h2>{{template "review-badge" .}}{{with .TriageMode}}<span class="muted">{{T "Triage mode"}} · {{.}}</span>{{end}}</header>
   {{with .RejectionCategory}}<h3>{{.}}</h3>{{end}}
@@ -102,7 +107,7 @@
   {{with .Feedback}}<p dir="auto">{{.}}</p>{{end}}
   {{with .RatingJustification}}<p dir="auto">{{.}}</p>{{end}}
   {{template "review-attachments" .Attachments}}
-  {{if gt (len .Rejections) 1}}<details class="review-history"><summary>{{T "Rejection history"}} · {{num (len .Rejections)}}</summary><ol>{{range .Rejections}}<li><b>{{.Category}}</b> {{with .DecisionAt}}<time datetime="{{iso .}}">{{datetime .}}</time>{{else}}{{T "Recorded"}} · {{datetime .ObservedAt}}{{end}}<p dir="auto">{{.Reason}}</p></li>{{end}}</ol></details>{{end}}
+  {{if gt (len .Rejections) 1}}<details class="review-history"><summary>{{T "Rejection history"}} · {{num (len .Rejections)}}</summary><ol>{{range .Rejections}}<li><b>{{.Category}}</b> {{with .DecisionAt}}<time datetime="{{iso .}}">{{eventTime .}}</time>{{else}}{{T "Recorded"}} · {{eventTime .ObservedAt}}{{end}}<p dir="auto">{{.Reason}}</p></li>{{end}}</ol></details>{{end}}
 </section>
 {{end}}
 {{end}}

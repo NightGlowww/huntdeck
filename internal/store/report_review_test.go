@@ -57,15 +57,15 @@ func TestReportRetestAndVersions(t *testing.T) {
 		return rs[0]
 	}
 	first := save()
-	if !first.NeedsRetest() || first.ReopenedSource != "inferred" || first.ReopenedThenRejected() || first.Points == nil || *first.Points != 0 {
+	if !first.NeedsRetest() || first.Reopened() || first.PostClosureReason != "assignment_after_terminal" || first.ReopenedThenRejected() || first.Points == nil || *first.Points != 0 {
 		t.Fatalf("first projection: %+v", first)
 	}
 	save()
 	r.Body = "second"
 	r.Events = []platform.ReportEvent{{At: reportAt(4), Kind: platform.EventState, From: "triaging", To: "rejected", Origin: "platform_page"}}
 	current := save()
-	if !current.ReopenedThenRejected() {
-		t.Errorf("forgot earlier events: %+v", current.ReportDecisions)
+	if current.ReopenedThenRejected() || current.FirstRejectedAt == nil || !current.FirstRejectedAt.Equal(reportAt(2)) || current.PostClosureAt != nil {
+		t.Errorf("assignment created a false cycle or earlier events were lost: %+v", current.ReportDecisions)
 	}
 	if v, err := st.ReportVersions(ctx, current.ID); err != nil || len(v) != 2 || v[1].Body != "second" {
 		t.Fatalf("versions=%v, err=%v", v, err)
@@ -134,12 +134,12 @@ func TestReportActivityWithoutChangedPlatformState(t *testing.T) {
 	r.Events = nil
 	r.Detailed = false
 	got := save()
-	if got.RawState != "rejected" || got.ReopenedSource != "inferred" || got.ReopenedThenRejected() || !got.ReopenedAt.Equal(at) || !got.LastDecisionAt.Equal(reportAt(2)) {
+	if got.RawState != "rejected" || got.Reopened() || got.NeedsRetest() || got.ReopenedThenRejected() || got.PostClosureAt == nil || !got.PostClosureAt.Equal(at) || !got.LastDecisionAt.Equal(reportAt(2)) {
 		t.Fatalf("invalid activity inference: %+v", got.ReportDecisions)
 	}
 	r.Detailed = true
 	r.Events = []platform.ReportEvent{{At: at, Kind: platform.EventState, To: "rejected", Origin: "status_history"}}
-	if got = save(); got.Reopened() {
+	if got = save(); got.Reopened() || got.PostClosureAt != nil {
 		t.Fatal("authoritative, same-time rejection did not replace inferred signal")
 	}
 }
@@ -191,5 +191,77 @@ func TestMirroredSubmissionAndUnknownCaption(t *testing.T) {
 	got := r.Timeline(events)
 	if len(got) != 3 || !got[0].At.Equal(at) || got[1].PlatformLabel != "Awaiting documentation" || got[1].To != "" || events[0].ExternalID != "transition:0" {
 		t.Fatalf("wrong presentation: %+v", got)
+	}
+}
+
+func TestRetestHistoryKeepsKnownTimeBound(t *testing.T) {
+	st := newTestStore(t, func() time.Time { return reportAt(10) })
+	ctx := t.Context()
+	row := platform.Report{Key: "ordering", State: platform.ReportNotApplicable, RawState: "rejected", SubmittedAt: reportAt(1), Detailed: true}
+	if _, err := st.SaveReports(ctx, "fake", []platform.Report{row}); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := st.MyReports(ctx, ReportFilter{})
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("fixture: %v", err)
+	}
+	appendResult := func(rev int, at *time.Time, unknown bool) error {
+		_, err := st.SaveReportRetest(ctx, rows[0].ID, ReportRetest{Revision: rev, RetestStatus: "completed", RetestOutcome: "not_reproduced", LastRetestedAt: at, TimeUnknown: unknown})
+		return err
+	}
+	known, earlier := reportAt(5), reportAt(4)
+	if err := appendResult(0, &known, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := appendResult(1, nil, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := appendResult(2, &earlier, false); !errors.Is(err, ErrInvalidRetest) {
+		t.Fatalf("an unknown time bypassed the last known completion date: %v", err)
+	}
+	if err := appendResult(2, nil, false); err != nil {
+		t.Fatal(err)
+	}
+	r, err := st.ReportRetests(ctx, rows[0].ID)
+	if err != nil || len(r) != 3 || r[0].LastRetestedAt == nil || !r[0].LastRetestedAt.Equal(reportAt(10)) || r[1].LastRetestedAt != nil || r[1].RecordedAt == nil || r[2].LastRetestedAt == nil || !r[2].LastRetestedAt.Equal(known) {
+		t.Fatalf("review history: %+v %v", r, err)
+	}
+}
+
+func TestRefreshReportDecisions(t *testing.T) {
+	st := newTestStore(t, nil)
+	ctx := t.Context()
+	row := platform.Report{Key: "sample", State: "duplicate", RawState: "unresolved (duplicate)", SubmittedAt: reportAt(1), Detailed: true, Marker: "data",
+		Events: []platform.ReportEvent{{At: reportAt(2), Kind: "state", To: "duplicate"}, {At: reportAt(2).Add(6 * time.Second), Kind: "comment_program", AuthorRole: "triage", Body: "message"}}}
+	if _, err := st.SaveReports(ctx, "fake", []platform.Report{row}); err != nil {
+		t.Fatal(err)
+	}
+	exec(t, st, `UPDATE my_reports SET decision_version=1,reopened_source='inferred',reopened_reason='comment_after_terminal',reopened_at=last_decision_at,post_closure_at=NULL, post_closure_reason=''`)
+	for range 2 {
+		if err := st.RefreshReportDecisions(ctx); err != nil {
+			t.Fatal(err)
+		}
+		rs, err := st.MyReports(ctx, ReportFilter{})
+		if err != nil || len(rs) != 1 {
+			t.Fatal(err)
+		}
+		r := rs[0]
+		if r.Reopened() || r.NeedsRetest() || r.ReopenedSource != "" || r.ReopenedReason != "" || r.PostClosureAt == nil || r.PostClosureReason != "comment_after_terminal" {
+			t.Fatalf("stale reopen projection %+v", r.ReportDecisions)
+		}
+		var v, ev int
+		if err := st.db.R.QueryRowContext(ctx, `SELECT decision_version,(SELECT count(*) FROM my_report_events) FROM my_reports`).Scan(&v, &ev); err != nil || v != 2 || ev != 2 {
+			t.Fatal("backfill did not retain event evidence")
+		}
+		if _, err := st.SaveReportRetest(ctx, r.ID, ReportRetest{RetestStatus: "completed", TimeUnknown: true, RetestOutcome: "not_reproduced", Revision: r.Revision}); err != nil {
+			t.Fatal(err)
+		}
+		v2, err := st.MyReportByID(ctx, r.ID)
+		if err != nil || !v2.HasRetest || v2.LastRetestedAt != nil || v2.RecordedAt == nil {
+			t.Fatal("unknown date lost or substituted")
+		}
+	}
+	if !(MyReport{State: "duplicate", ReportRetest: ReportRetest{RetestStatus: "pending"}}).NeedsRetest() {
+		t.Fatal("explicit task lost")
 	}
 }

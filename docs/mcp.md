@@ -76,12 +76,13 @@ A stdio-capable client can instead launch `huntdeck-mcp` with the arguments abov
 | `huntdeck_changes_text` | The same changes as text: date, program, what happened, asset |
 | `huntdeck_disclosed` | Disclosed reports (`q`, `platform`, `severity`, `cve`, `sort`, `limit`) |
 | `huntdeck_paid` | Paid reports feed across platforms (`q`, `platform`, `visibility`, `min`, `disclosed`, `since`, `sort`, `limit`, `offset`) |
-| `huntdeck_reports` | Personal reports with `platform`, numeric `program`, `q`, `status` (including `reopened`, `reopened_then_rejected`, `needs_retest`, `retested`), `state`, `severity`, `year`, `since`, `updated_since`, `last_activity_since`, `reopened`, `rejection_reason`, `needs_retest`, `sort`, `limit` and `offset`. See [report filters](api.md#report-reviews). |
+| `huntdeck_reports` | Personal reports with `platform`, numeric `program`, `q`, `status` (including `reopened`, `reopened_then_rejected`, `post_closure_activity`, `needs_retest`, `retested`), `state`, `severity`, `year`, `since`, `updated_since`, `last_activity_since`, `reopened`, `rejection_reason`, `needs_retest`, `sort`, `limit` and `offset`. See [report filters](api.md#report-reviews). |
 | `huntdeck_report` | One local `id`. The default `view` of `full` includes official feedback, decision sources, timeline, synced replies, opted-in write-up and review history. Set `view` to `evidence` for redacted JSON. Both views read the local snapshot without using platform credentials. |
+| `huntdeck_report_retest` | Append one local retest record with `id`, `retest_revision` and `retest_status`. See [recording retests](#recording-a-retest). Hidden in read-only and single-snapshot sessions. |
 | `huntdeck_reports_analytics` | Personal report analytics including decisions, duplicate rates, rejection categories, review times and outcomes, for one `platform` or all platforms, with `range`, `from` and `to` |
 | `huntdeck_scope_text` | A program's scope entries as plain text, one per line |
 | `huntdeck_export` | The scope as a Burp, ZAP or Caido import file (the body to save) |
-| `huntdeck_queue` | Relative target priority (v8 testability-first and strict ARTEX execution readiness) with filtered pagination (`program=platform/handle`, `platform`, `kind`, `added`, `paying`, `bounty`, `ready`, `artex`, `one`, `scanned`, `limit`, `offset`) and optional `explain`; each row includes `artex_ready` (hard-gated on verified 90d payouts, production non-staging HTTP/API surface excluding static/installer downloads and binaries, no CAPTCHA/OTP gates even with held credentials, healthy competition density, and no 0-valid personal history). Treat `artex: true` as the execution-ready candidate pool, then verify concrete host/path scope against `huntdeck_program` `testability.authorized_hosts_and_paths`; evidence/coverage status, not an earnings forecast |
+| `huntdeck_queue` | Relative priorities from stored metadata, including `metadata_ready`, nullable `egress_verified`, `ready` and `artex_ready`. Supports `program`, `platform`, `kind`, `added`, `paying`, `bounty`, `ready`, `artex`, `one`, `scanned`, `explain`, `limit` and `offset`. |
 | `huntdeck_board` | The Hunt board in one answer: totals, this week's churn, reopened and paused programs, top hunts |
 | `huntdeck_stats` | Program public stats and currency totals (`q`, `platform`, `bounty`, `sort`, `limit`, `offset`) |
 | `huntdeck_platform_stats` | Platform-level totals and 12-month time series (`platform`, `visibility`, `q`, `bounty`, `sort`, `rev`, `limit`, `offset`) |
@@ -92,34 +93,42 @@ A stdio-capable client can instead launch `huntdeck-mcp` with the arguments abov
 Each returns the API's JSON as text; a failure (wrong password, unknown
 program) comes back as a tool error the agent can read, not as a crash.
 
-### A session, in the order an agent makes it
+### Interpreting metadata
 
-Follow this two-step v8 ARTEX preflight sequence to go from candidate selection
-to verified, execution-ready scope without opening a browser:
+The queue's `ready` flag is a compatibility alias for `metadata_ready`.
+Both that field and `artex_ready` describe stored information. They cannot
+confirm a working session, network access or a successful login.
+`egress_verified` is null when access has not been verified. The queue's
+`computed_at` is the score timestamp.
 
-| Step | Call | What comes back |
-|---|---|---|
-| 1. candidate filter first | `huntdeck_queue {artex: true, one: true, limit: 5, explain: true}` (optionally `scanned: "no"`) | up to five execution-ready candidates with score, reasons and `factors` (`quality x0.78, personal x0.90` on the first). `artex: true` filters out static/installer URLs, staging/testnet hosts, unverified-90d-payout programs, CAPTCHA/OTP gates, fortresses, and 0-valid personal history — still inspect already-scanned reasons, hunter/asset competition density, and real two-account business workflows before picking a target |
-| 2. exact scope preflight | `huntdeck_program {platform, handle, parts: "facts,brief,rules"}` | `rules` as structured items (exact `header` string, `email` alias, `warn` items; plus `ai_rules`/`ai_model` when extracted), `facts` (triage, safe harbour, industry), `brief`, and `testability`: validate the chosen `artex=true` target's host and path against `testability.authorized_hosts_and_paths` — exact single domains (`api.sub.acme.example`), path-scoped URLs (`app.acme.example/v2`), and wildcards (`*.suite.acme.example`). Use `testability.authorized_roots` ONLY to check wildcard-suffix coverage (`suite.acme.example`) — never require a single-domain target's apex to appear in `authorized_roots` |
-| full scope details (if needed) | the same answer's `scope` (summary) or `parts: "scope"` with `scope_limit` | in-scope assets, with the program's own notes |
+### Reviewing activity after closure
 
-Always filter targets with `artex: true` **before** checking
-`authorized_hosts_and_paths`, because `authorized_hosts_and_paths` lists all
-authorized web/API scope entries including static download paths (such as
-`downloads.acme.example/ext/latest.xpi`) that ARTEX must not select directly.
+Use `huntdeck_reports` with `status: "post_closure_activity"` to inspect
+ordinary replies and assignments separately from formal reopenings.
+`reopened: true` requires platform evidence or a direct request for
+additional information. Current duplicates and spam do not automatically
+enter the review queue. Use `huntdeck_report` to see the underlying events.
 
-That is enough to go from "which target" to "ready to test" without opening a
-browser. The payloads are 0.7 KB for the queue and about 64 KB for one program's
-facts, brief and rules (the full program is 155 KB).
+## Recording a retest
+
+Read `huntdeck_report` for the local report's current `retest_revision`.
+Pass the same ID and revision to `huntdeck_report_retest` with a complete
+[review record](api.md#report-reviews). The result returns the next revision.
+If the server responds with 409, read the current record and reconcile the
+difference before saving. A repeated request with the old revision cannot
+append twice.
+
+For example, a completed entry with an unknown test time can use
+`{"id":42,"retest_revision":0,"retest_status":"completed","retest_outcome":"not_reproduced","last_retested_at":null}`.
+Omitting the timestamp records the current time. A local result does not
+change the official decision or create an external task.
 
 ## What it does not do
 
 A session may make 120 calls a minute; a loop is told to wait rather than
 left to hammer the instance's database.
 
-It does not change settings, credentials, channels or scope — the only
-write is `huntdeck_poll`, which asks for a poll the scheduler could have run
-anyway, at most once a minute per platform. Use local status tools for
+The two write tools are `huntdeck_report_retest` for local review records and `huntdeck_poll` for scheduled operations, rate-limited to one poll request per platform per minute. Neither changes settings, credentials, channels or scope. Use local status tools for
 monitoring. Live binding verification contacts 1Password and consumes quota.
 
 ### From inside the container

@@ -142,7 +142,7 @@ func (s *server) myReports(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v.Reason = q.Get("rejection_reason")
-	v.Workbench = f.group == "needs_retest" || f.group == "reopened" || f.group == "reopened_then_rejected" || f.group == "retested"
+	v.Workbench = isReviewGroup(f.group)
 	match := f.match
 	count := func(skip string, pick func(store.MyReport) bool) int {
 		n := 0
@@ -174,7 +174,10 @@ func (s *server) myReports(w http.ResponseWriter, r *http.Request) {
 	if status == "" && f.review.applied() {
 		status = "all"
 	}
-	for _, g := range reportGroups[:4] {
+	for _, g := range reportGroups {
+		if !isReviewGroup(g.Key) {
+			continue
+		}
 		n := count("status", func(rep store.MyReport) bool { return inReportGroup(rep, g.Key, now, quiet) })
 		v.ReviewTabs = append(v.ReviewTabs, reportStatusTab{Key: g.Key, Label: g.Label, Title: g.Title, URL: lq.with("status", g.Key), Count: n, On: status == g.Key})
 	}

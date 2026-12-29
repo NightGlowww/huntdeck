@@ -20,13 +20,13 @@ func TestDecisionEvidence(t *testing.T) {
 		again  bool
 	}{
 		{"duplicates", []ReportEvent{rejection, later}, "", false},
-		{"post-decision comment", []ReportEvent{rejection, comment}, "inferred", false},
-		{"assignment", []ReportEvent{rejection, {At: t2, Kind: EventAssignment}}, "inferred", false},
+		{"post-decision comment", []ReportEvent{rejection, comment}, "", false},
+		{"assignment", []ReportEvent{rejection, {At: t2, Kind: EventAssignment}}, "", false},
 		{"unknown transition", []ReportEvent{rejection, {At: t2, Kind: EventState}, later}, "", false},
-		{"no preceding rejection", []ReportEvent{{At: t1, Kind: EventState, To: "resolved"}, comment, later}, "inferred", false},
+		{"no preceding rejection", []ReportEvent{{At: t1, Kind: EventState, To: "resolved"}, comment, later}, "", false},
 		{"same time", []ReportEvent{rejection, {At: t1, Kind: EventCommentProgram}, later}, "", false},
 		{"ordered by time", []ReportEvent{later, reopen, rejection}, "platform", true},
-		{"activity then decision", []ReportEvent{rejection, comment, later}, "inferred", true},
+		{"activity then decision", []ReportEvent{rejection, comment, later}, "", false},
 		{"payment", []ReportEvent{rejection, {At: t2, Kind: EventBounty}}, "", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -49,7 +49,7 @@ func TestCompletedRejectionCycleSurvivesLaterActivity(t *testing.T) {
 		{Kind: EventState, To: "rejected", At: now.Add(2 * time.Hour)},
 		{Kind: EventCommentProgram, At: now.Add(3 * time.Hour)},
 	})
-	if d.RejectedAgainAt == nil || !d.RejectedAgainAt.Equal(now.Add(2*time.Hour)) || d.ReopenedSource != "inferred" || !d.ReopenedAt.Equal(now.Add(3*time.Hour)) {
+	if d.RejectedAgainAt == nil || !d.RejectedAgainAt.Equal(now.Add(2*time.Hour)) || d.ReopenedSource != "platform" || !d.ReopenedAt.Equal(now.Add(time.Hour)) || d.PostClosureAt == nil || !d.PostClosureAt.Equal(now.Add(3*time.Hour)) {
 		t.Fatal("later activity hid a completed cycle")
 	}
 }
