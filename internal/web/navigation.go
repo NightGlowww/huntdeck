@@ -76,7 +76,7 @@ func (s *server) navigation(current, settingsKey string) navigation {
 			}},
 		},
 		Dock:        []destination{board, queue, programs, reports},
-		MoreCurrent: !(board.Current || queue.Current || programs.Current || reports.Current),
+		MoreCurrent: !board.Current && !queue.Current && !programs.Current && !reports.Current,
 	}
 
 	n.Management = s.management(current)
