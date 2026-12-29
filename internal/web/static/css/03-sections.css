@@ -1,0 +1,49 @@
+/* Sections change the destination. A segment only changes the view.
+   Keep this distinction in the workspace, settings and program tabs. */
+.workspace-head:has(.rsubnav) {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: 10px;
+  align-items: center;
+}
+.workspace-head .tb-title:has(.rsubnav) { display: contents; }
+.workspace-head .tb-title > h1.m-heading {
+  position: static; width: auto; height: auto; clip: auto; white-space: normal;
+}
+.workspace-head:has(.rsubnav) .tb-right { grid-area: 1 / 2; }
+.workspace-head nav.seg.rsubnav {
+  grid-row: 2; grid-column: 1 / -1; width: 100%; min-width: 0;
+  display: flex; align-items: stretch; gap: 24px; padding: 0; margin: 0;
+  background: transparent; border: 0; border-bottom: 1px solid var(--border);
+  border-radius: 0; overflow-x: auto; scrollbar-width: thin;
+}
+.workspace-head nav.seg.rsubnav a {
+  display: inline-flex; align-items: center; flex: none; position: relative;
+  min-height: 40px; font-size: calc(14px * var(--fs, 1)); font-weight: 530; padding: 4px 2px 8px;
+  color: var(--muted); border-radius: 0; background: transparent; box-shadow: none;
+}
+.workspace-head nav.seg.rsubnav a.on { color: var(--accent); font-weight: 630; }
+.workspace-head nav.seg.rsubnav a.on::after {
+  content: ""; position: absolute; inset: auto 0 0; height: 3px; background: currentColor;
+  border-radius: 3px 3px 0 0;
+}
+.workspace-head nav.seg.rsubnav a:hover { color: var(--accent); }
+.workspace-head nav.seg.rsubnav a:focus-visible { outline-offset: -2px; }
+@media (max-width: 700px) {
+  .workspace-head:has(.rsubnav) { row-gap: 4px; }
+  .workspace-head nav.seg.rsubnav { gap: 18px; }
+  .workspace-head nav.seg.rsubnav a { min-height: 44px; font-size: calc(13.5px * var(--fs, 1)); }
+}
+@media (max-width: 460px) {
+  :root:is([lang="en"], [data-fs="xl"], [data-fs="lg"]) .workspace-head:has(.rsubnav) .tb-right:has(.tb-primary) { grid-row: 2; grid-column: 1 / -1; width: 100%; }
+  :root:is([lang="en"], [data-fs="xl"], [data-fs="lg"]) .workspace-head:has(.tb-primary) .tb-title .rsubnav { grid-row: 3; }
+}
+@media (max-width: 379px) {
+  .workspace-head:has(.rsubnav) .tb-right:has(.tb-primary) { grid-row: 2; grid-column: 1 / -1; width: 100%; }
+  .workspace-head:has(.tb-primary) .tb-title .rsubnav { grid-row: 3; }
+}
+
+/* Detail forms already have a breadcrumb. Keep their actual heading
+   visible on every screen, not just on phones. */
+.page > h1.m-heading {
+  position: static; clip: auto; width: auto; height: auto; white-space: normal; overflow-wrap: anywhere;
+  margin: 0 0 16px; font-size: calc(clamp(21px, 2.1vw, 27px) * var(--fs, 1)); line-height: 1.35;
+}

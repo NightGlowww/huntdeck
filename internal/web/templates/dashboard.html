@@ -3,14 +3,14 @@
 {{define "content"}}{{with .Data}}
 
 {{if not .Summaries}}
-<section class="board-welcome">
+<section class="panel board-welcome">
   <div class="empty-state">
     <svg class="i big-i" aria-hidden="true"><use href="#i-logo"/></svg>
     <h2>{{T "No programs yet"}}</h2>
     {{if .Platforms}}
-    <p>{{T "First poll starts shortly."}} <a class="link" href="/settings">{{T "Settings"}}</a></p>
+    <p>{{T "First poll starts shortly."}}</p><a class="button secondary" href="/settings">{{T "Polling schedule"}}</a>
     {{else}}
-    <a class="button" href="/settings?tab=accounts">{{T "Connect platform"}}</a>
+    <a class="button" href="/settings?tab=accounts"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>{{T "Connect platform"}}</a>
     {{end}}
   </div>
 </section>
@@ -23,12 +23,11 @@
   <section class="bx" data-box="totals" data-place="0 12" data-place-wide="0 12" data-title="{{T "Totals"}}">
     <div class="board-overview">
       <div class="program-overview">
-        <a class="stat" href="/programs" title="{{TF "%s listed, counting paused and closed ones" (num .Totals.Programs)}}"><span class="l">{{T "Open programs"}}</span><span class="v">{{num .Totals.Open}}</span><span class="h" title="{{T "In the last 7 days"}}">{{TF "%s new in 7 days" (num .Week.Programs)}}{{with .Status.Reopened}} · {{TF "%s reopened" (num (len .))}}{{end}}</span></a>
-        <a class="stat" href="/programs?bounty=1" title="{{T "Programs that offer bounties"}}"><span class="l">{{T "Paying programs"}}</span><span class="v">{{num .Totals.Bounty}}</span><span class="h" title="{{T "In the last 7 days"}}">{{TF (plural .Week.Bounty "%s bounty change in 7 days" "%s bounty changes in 7 days") (num .Week.Bounty)}}</span></a>
+        <a class="stat" href="/programs" title="{{TF "%s listed, counting paused and closed ones" (num .Totals.Programs)}}"><span class="l"><svg class="i" aria-hidden="true"><use href="#i-list"/></svg>{{T "Open programs"}}</span><span class="v">{{num .Totals.Open}}</span><span class="h" title="{{T "In the last 7 days"}}">{{TF "%s new in 7 days" (num .Week.Programs)}}{{with .Status.Reopened}} · {{TF "%s reopened" (num (len .))}}{{end}}</span></a>
+        <a class="stat" href="/programs?bounty=1" title="{{T "Programs that offer bounties"}}"><span class="l"><svg class="i" aria-hidden="true"><use href="#i-coin"/></svg>{{T "Paying programs"}}</span><span class="v">{{num .Totals.Bounty}}</span><span class="h" title="{{T "In the last 7 days"}}">{{TF (plural .Week.Bounty "%s bounty change in 7 days" "%s bounty changes in 7 days") (num .Week.Bounty)}}</span></a>
         {{with .Totals.PayingShare}}
         <div class="paying-share" role="img" aria-label="{{TF "%s of open programs pay bounties" .}}">
           <svg viewBox="0 0 100 100" aria-hidden="true">
-            <circle class="ticks" cx="50" cy="50" r="38" pathLength="60" stroke-dasharray=".22 .78"/>
             <circle class="track" cx="50" cy="50" r="46"/>
             <circle cx="50" cy="50" r="46" pathLength="{{$.Data.Totals.Open}}" stroke-dasharray="{{$.Data.Totals.Bounty}} {{$.Data.Totals.Open}}"/>
           </svg>

@@ -5,7 +5,7 @@
   display: flex; align-items: center; justify-content: space-between; gap: 12px 20px;
   margin: 1px 0 20px; flex-wrap: wrap;
 }
-.settings-head h1 { font-size: calc(26px * var(--fs, 1)); font-weight: 680; line-height: 1.32; }
+.settings-head h1 { font-size: calc(27px * var(--fs, 1)); font-weight: 680; line-height: 1.32; }
 .settings-tabs a { display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   padding: 7px 14px; min-height: 36px; color: var(--muted); font-size: calc(13px * var(--fs, 1)); font-weight: 540;
   transition: background-color .15s ease, color .15s ease; border-radius: var(--radius-ctrl); }
@@ -20,12 +20,16 @@
 .schedule-other .panel-body > .panel { margin: 0; border: 0; border-radius: 0; box-shadow: none; }
 .schedule-other .panel-body > .panel > :is(.panel-head,.panel-body) { padding-inline: 0; }
 @media (min-width: 960px) {
+  .settings-head { flex-direction: column; align-items: stretch; gap: 10px; }
   .settings-main, .settings-preferences.selected {
-    display: flex; flex-wrap: wrap; gap: 3px; padding: 4px; border-radius: var(--radius);
-    background: var(--surface-3);
+    display: flex; flex-wrap: wrap; gap: 24px; border-bottom: 1px solid var(--border);
   }
-  .settings-main :is(.settings-parent, [data-application]), .settings-preferences,
-  .settings-head:not([data-area="sync"]) .settings-main { display: none; }
+  .settings-tabs a {
+    padding: 4px 2px 8px; min-height: 40px; border-radius: 0; font-size: calc(14px * var(--fs, 1));
+    border-bottom: 3px solid transparent;
+  }
+  .settings-tabs a.on { color: var(--accent); border-color: currentColor; box-shadow: none; background: none; }
+  .settings-head[data-area="application"] .settings-tabs { display: none; }
 }
 
 /* A picker replaces the two independent sideways scrolling strips. */
@@ -42,10 +46,8 @@
   .settings-picker[aria-expanded="true"] .i { transform: rotate(180deg); }
   .settings-picker:not([hidden])[aria-expanded="false"] + #settings-pages { display: none; }
   #settings-pages { display: grid; padding: 8px; }
-  .settings-tabs .settings-parent { display: none; }
   .settings-main, .settings-preferences, .settings-preferences.selected { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
-  .settings-main { padding-bottom: 8px; border-bottom: 1px solid var(--border); }
-  .settings-preferences { margin-top: 8px; }
+  .settings-tabs a { line-height: 1.4; }
   .settings-tabs a { justify-content: start; min-height: 44px; padding: 8px 10px; border: 0; border-radius: var(--radius-ctrl);
     min-width: 0; font-size: calc(13px * var(--fs, 1)); overflow-wrap: anywhere; }
   .settings-tabs a.on { background: var(--accent-weak); }
@@ -58,9 +60,17 @@
 .report-clear-row p { flex: 1 1 220px; margin: 0; max-width: 60ch; line-height: 1.6; }
 .settings-display { display: grid; gap: 16px; }
 .settings-display .panel + .panel { margin-top: 0; }
-.settings-display #textsize { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 10px; }
-.settings-display #textsize .panel-head { border: 0; }
-.settings-display #textsize .panel-body { padding-block: 12px; }
+.settings-display #textsize .panel-body { padding-block: 14px; }
+.settings-display #textsize .seg { border-color: var(--border); }
+.settings-display #textsize .seg button { min-height: 36px; }
+@media (max-width: 700px), (pointer: coarse) { .settings-display #textsize .seg button { min-height: 44px; } }
+@media (min-width: 1101px) {
+  .settings-display { grid-template-columns: minmax(295px, 2fr) minmax(0, 3fr); align-items: stretch; }
+  .settings-display #theme { grid-column: 1 / -1; }
+  .settings-display #textsize .panel-body { display: grid; align-content: start; }
+  .settings-display #textsize .seg { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); }
+  .settings-display #textsize .seg button { height: auto; white-space: normal; padding: 6px 4px; }
+}
 .settings-display #timezone .zone-form { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 12px; }
 .settings-display #timezone .zone-field { min-width: 0; flex: 1 1 340px; }
 .settings-display #timezone .combo { max-width: 100%; }

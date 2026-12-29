@@ -10,9 +10,7 @@
   <div class="jump-pages" id="jump-pages" role="listbox" aria-label="{{T "Quick navigation"}}"></div>
   <p class="jump-empty" role="status" hidden>{{T "No matching pages"}}</p>
   <template>
-    {{range .SettingsNav}}<span data-path="{{.URL}}" data-group="{{if .Preference}}{{T "Preferences"}}{{else if eq .Key "application"}}{{T "System"}}{{else}}{{T "Sync & accounts"}}{{end}}"><svg class="i" aria-hidden="true"><use href="#i-{{.Icon}}"/></svg>{{T .Label}}</span>{{end}}
-    {{if not readOnly}}<span data-path="/reports/analytics" data-group="{{T "Reports"}}"><svg class="i" aria-hidden="true"><use href="#i-chart"/></svg>{{T "Analytics"}}</span>{{end}}
-    <span data-path="/match" data-group="{{T "Program tracking"}}"><svg class="i" aria-hidden="true"><use href="#i-target"/></svg>{{T "Scope check"}}</span>
+    {{range .Navigation.Extra}}<span data-path="{{.URL}}" data-owner="/{{.ID}}" data-name="{{.Label}}" data-group="{{if eq .ID "email"}}{{T "Project inbox"}}{{else if eq .ID "reports"}}{{T "Reports"}}{{else}}{{T "Hunt queue"}}{{end}}"><svg class="i" aria-hidden="true"><use href="#i-{{.Icon}}"/></svg>{{T .Label}}</span>{{end}}
   </template>
 </dialog>
 {{end}}

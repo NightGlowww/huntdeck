@@ -12,7 +12,7 @@ import (
 	"github.com/mdpsec/huntdeck/internal/huntmail/setup"
 )
 
-// Email › HuntMail › Setup: HuntMail's address and key (its Accounts
+// Project inbox › Setup: HuntMail's address and key (its Accounts
 // box), and HuntDeck setting HuntMail up on the user's Cloudflare
 // account, or updating it, from the bundle built in
 // (internal/huntmail/setup). A run takes longer than a page may, so it

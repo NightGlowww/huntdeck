@@ -32,7 +32,7 @@
     const btn = box.querySelector("[data-colpick-toggle]");
     const top = menu.querySelector("[data-corder]");
     const lists = [...menu.querySelectorAll("[data-corder]")];
-    const picks = [...menu.querySelectorAll("input[type=checkbox]")];
+    const picks = [...menu.querySelectorAll("[data-corder] input[type=checkbox]")];
     const load = (k) => {
       try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; }
     };

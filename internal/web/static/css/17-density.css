@@ -1,0 +1,32 @@
+/* Density is separate from column visibility and type scale. No values
+   are hidden. Row heights are minima and still grow around wrapped data. */
+.density-toggle {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  min-height: 44px; padding: 6px 8px; cursor: pointer; color: var(--text-2);
+  font-size: calc(13px * var(--fs, 1)); font-weight: 560;
+}
+#textsize .fs-label { font-size: calc(13px * var(--fs, 1)); color: var(--text-2); font-weight: 550; margin-bottom: 7px; }
+#textsize .density-toggle { padding-inline: 0; margin-top: 10px; border-top: 1px solid var(--line-soft); }
+.colpick .density-toggle { margin-bottom: 8px; border-bottom: 1px solid var(--line-soft); }
+.density-toggle input[type="checkbox"] {
+  appearance: none; display: grid; align-items: center; flex: none; padding: 3px; margin: 0;
+  width: 34px; height: 20px; border: 0; border-radius: 12px; background: var(--border-input);
+  transition: background-color .15s ease; cursor: pointer;
+}
+.density-toggle input[type="checkbox"]:checked { background: var(--accent); }
+.density-toggle input::before {
+  content: ""; width: 14px; height: 14px; border-radius: 50%; background: white;
+  box-shadow: 0 1px 2px rgb(0 0 0 / .2); transition: transform .15s ease;
+}
+.density-toggle input:checked::before { transform: translateX(14px); background: var(--on-accent); }
+@media (forced-colors: active) { .density-toggle input[type="checkbox"] { appearance: auto; } }
+@media (min-width: 901px) and (pointer: fine) {
+  :root[data-compact] .ptable table.cards tbody td { height: 36px; padding-block: 3px; }
+  :root[data-compact] table.fixed.surface tbody td { padding-block: 4px; }
+  :root[data-compact] .qlist tr[data-href] > td { height: 52px; padding-block: 5px; }
+  :root[data-compact] .qstrip li { padding-block: 6px; }
+  :root[data-compact] .sched-main { min-height: 46px; padding-block: 5px; }
+}
+@media (max-width: 900px) {
+  :root[data-compact] table.cards tbody tr { row-gap: 5px; padding-block: 11px; }
+}

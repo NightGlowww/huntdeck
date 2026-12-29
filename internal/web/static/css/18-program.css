@@ -18,10 +18,12 @@
 .ph .chip.tag { max-width: 100%; overflow-wrap: anywhere; }
 .ph .metaline { margin-top: 7px; min-width: 0; }
 .ph .metaline .mono { min-width: 0; overflow-wrap: anywhere; }
+.ph-more { display: contents; }
+.ph-actions .ph-toggle { display: none; }
 .ph-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; width: 100%; }
-.ph-actions .button, .ph-actions button { font-size: calc(13px * var(--fs, 1)); font-weight: 550; }
+.ph-actions .button, .ph-actions button { min-height: 36px; font-size: calc(13px * var(--fs, 1)); font-weight: 550; }
 .ph-actions > a.button:last-child { margin-left: auto; }
-.ph-actions > .tb-menu > summary { min-height: 34px; }
+.ph-actions .tb-menu > summary { min-height: 36px; }
 .ph-actions form { margin: 0; }
 .ph-actions .scan-now-form { display: inline-flex; margin: 0; }
 /* ScopeSentry scan: an accent-tinted pill, apart from the solid "Open on platform" button. */
@@ -99,9 +101,9 @@
   96%  { --ptab-r: 1; }
   100% { --ptab-l: 1; --ptab-r: 0; }
 }
-.ptabs { display: flex; gap: 8px; margin: 16px 0 14px; overflow-x: auto; scroll-padding-inline: 18px; border-bottom: 1px solid var(--border); scrollbar-width: none; }
+.ptabs { display: flex; gap: 20px; margin: 16px 0 14px; overflow-x: auto; scroll-padding-inline: 18px; border-bottom: 1px solid var(--border); scrollbar-width: none; }
 .ptabs::-webkit-scrollbar { display: none; }
-.ptabs a { display: inline-flex; flex: none; align-items: center; gap: 7px; margin-bottom: -1px; padding: 9px 14px 10px; border-bottom: 2px solid transparent; border-radius: var(--radius-ctrl) var(--radius-ctrl) 0 0;
+.ptabs a { display: inline-flex; flex: none; align-items: center; gap: 7px; margin-bottom: -1px; padding: 9px 4px 10px; border-bottom: 3px solid transparent; border-radius: var(--radius-ctrl) var(--radius-ctrl) 0 0;
   color: var(--text-2); font-size: calc(13.5px * var(--fs, 1)); font-weight: 600; white-space: nowrap;
   transition: background-color .16s ease, border-color .18s ease, color .16s ease; }
 .ptabs a:hover { color: var(--text); background: color-mix(in srgb, var(--surface-2) 70%, transparent); }
@@ -112,7 +114,7 @@
 /* Phones: horizontally swipeable tab strip with comfortable touch targets and sticky edge fades. */
 @media (max-width: 700px) {
   .ptabs { gap: 4px; flex-wrap: nowrap; overflow-x: auto; scroll-padding-inline: 24px; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
-  .ptabs a { min-height: 44px; padding: 10px 12px; }
+  .ptabs a { min-height: 44px; padding: 10px 9px; }
   .ptabs::before, .ptabs::after { content: ""; flex: none; align-self: stretch; position: sticky; pointer-events: none; z-index: 1; }
   .ptabs::before { order: -1; left: 0; width: 20px; margin-right: -20px; background: linear-gradient(to right, var(--bg), transparent); opacity: var(--ptab-l, 0); }
   .ptabs::after { order: 99; right: 0; width: 24px; margin-left: -24px; background: linear-gradient(to left, var(--bg), transparent); opacity: var(--ptab-r, 0); }
@@ -167,13 +169,18 @@
 /* ---------- the Overview's panels ---------- */
 
 /* HuntScore: its four parts, two a row. */
-.huntscore .huntparts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; padding: 14px 18px 16px; }
-.huntscore .hp { min-width: 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
+.huntscore .huntparts { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px 16px; padding: 14px 18px 16px; }
+.huntscore .hp { container: factor / inline-size; min-width: 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
 /* Each part's reasons on one line under it, the comparisons in bold. */
 .hp-why { margin: 6px 0 0; color: var(--text-2); font-size: calc(12.5px * var(--fs, 1)); line-height: 1.5; }
 .hp-why b { color: var(--text); font-weight: 600; }
 .huntscore .hp-bar { flex: 0 1 140px; width: auto; min-width: 48px; }
 .huntscore .hp-weight { white-space: nowrap; }
+.huntscore .hp-name { min-width: 0; overflow-wrap: anywhere; }
+@container factor (max-width: 245px) {
+  .huntscore .hp-head { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 6px; }
+  .huntscore .hp-bar { grid-column: 1 / -1; grid-row: 2; width: 100%; }
+}
 .huntscore .panel-head h2 .score { color: var(--accent); font: 700 calc(14px * var(--fs, 1)) var(--mono); letter-spacing: 0; }
 @media (max-width: 900px) { .huntscore .huntparts { grid-template-columns: minmax(0, 1fr); padding: 12px 14px 14px; } }
 
@@ -431,7 +438,23 @@ nav.seg em, .fchip em { color: var(--muted); font: calc(11px * var(--fs, 1)) var
   .addtag > summary { min-height: 36px; padding-block: 4px; }
   .addtag .menu input { min-height: 40px; font-size: max(16px, calc(13px * var(--fs, 1))); }
   .addtag .menu button { min-height: 38px; }
-  .ph-actions { width: 100%; gap: 8px; }
+  .ph-actions { width: 100%; gap: 6px; }
+  .ph-actions .ph-toggle { display: inline-flex; }
+  .ph-toggle[aria-expanded="false"]:not([hidden]) + .ph-more { display: none; }
+  .ph-actions .ph-toggle[aria-expanded="true"] { color: var(--accent); border-color: var(--accent-edge); background: var(--accent-weak); }
+  .ph-actions .ph-toggle[aria-expanded="true"] .i { transform: rotate(180deg); }
+  .ph-actions .ph-more {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0;
+    order: 1; width: 100%; padding-top: 6px;
+  }
+  .ph-actions .ph-more > :is(a,form,details,button) { min-width: 0; max-width: 100%; }
+  .ph-actions .ph-more :is(.button, button:not(.icon-btn)) {
+    min-height: 44px; height: auto; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: center;
+  }
+  .ph-actions [data-watch] { width: 44px; }
+  .ph-actions [data-watch] .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .ph-actions > a.button:last-child { flex: 1 1 118px; min-width: 0; }
+  .ph-actions .ph-toggle .i { width: 14px; }
   .ph-actions .tb-menu > summary .muted { display: none; } /* "Burp / ZAP / Caido" stays in the menu */
   .ph-actions .tb-menu .menu :is(a, button) { min-height: 42px; display: flex; align-items: center; padding: 8px 12px; }
   .ph-actions > :is(a.button, button), .ph-actions > form button, .ph-actions > details > summary.button { min-height: 44px; height: auto; padding: 6px 12px; white-space: normal; text-align: center; }

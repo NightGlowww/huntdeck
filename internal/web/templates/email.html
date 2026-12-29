@@ -1,26 +1,38 @@
 {{/* The Email page: the user's HuntMail inbox (mail.go). */}}
-{{define "topbar-title"}}<h1>{{T "Project inbox"}}</h1>{{if .Data.CanNL}}{{template "nl-toggle" .Data}}{{end}}{{end}}
+{{define "topbar-title"}}<h1>{{T "Project inbox"}}</h1>{{if .Data.Configured}}{{template "huntmail-tabs" "inbox"}}{{end}}{{end}}
+{{define "topbar-actions"}}{{with .Data}}{{if .Configured}}
+<a class="tb-btn mrefresh" data-mail-refresh data-no-pjax href="{{.Here}}" title="{{T "Ask HuntMail for new mail: the page doesn't check by itself, so it costs nothing until you do"}}"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg><span class="label">{{T "Refresh"}}</span></a>
+{{else}}<a class="tb-btn" href="https://github.com/mdpsec/huntmail" target="_blank" rel="noopener noreferrer"><span>{{T "HuntMail docs"}}</span><svg class="i" aria-hidden="true"><use href="#i-external"/></svg></a>{{end}}{{end}}{{end}}
 
-{{/* Mail, Newsletters or All, when HuntMail tells newsletters apart: in
-     the title bar, or at the top of the page where that has no room. */}}
-{{define "nl-toggle"}}<nav class="seg vis-toggle" aria-label="{{T "Newsletters"}}">{{range .NLSegments}}<a{{if .On}} class="on" aria-current="true"{{end}} href="{{.URL}}" title="{{T .Title}}">{{T .Label}}{{if .Counted}} <em>{{num .Count}}</em>{{end}}</a>{{end}}</nav>{{end}}
+{{define "nl-toggle"}}<nav class="seg" aria-label="{{T "Newsletters"}}">{{range .NLSegments}}<a{{if .On}} class="on" aria-current="true"{{end}} href="{{.URL}}" title="{{T .Title}}">{{T .Label}}{{if .Counted}} <em>{{num .Count}}</em>{{end}}</a>{{end}}</nav>{{end}}
 
 {{define "content"}}{{with .Data}}
-<nav class="seg rsubnav" aria-label="{{T "Email sections"}}"><a class="on" aria-current="page" href="/email">{{T "Inbox"}}</a><a href="/email/stats">{{T "HuntMail"}}</a></nav>
-{{if .CanNL}}<div class="vis-toggle-m">{{template "nl-toggle" .}}</div>{{end}}
 {{if not .Configured}}
-<section class="panel mail-onboard">
-  <span class="mail-emblem" aria-hidden="true"><svg class="i"><use href="#i-mail"/></svg></span>
-  <h2>{{T "Set up HuntMail"}}</h2>
-  <div class="panel-body mail-intro">
-    <p>{{T "Connect"}} <a class="link" href="https://github.com/mdpsec/huntmail" target="_blank" rel="noopener noreferrer">HuntMail</a> {{T "to read catch-all mail inside HuntDeck."}}</p>
-    {{if .CanSetUp}}<p class="mail-intro-acts"><a class="button small" href="/email/setup#msetup-form">{{T "Set up HuntMail"}}</a> <a class="link" href="/email/setup">{{T "Enter existing credentials"}}</a></p>
-    {{else}}<p class="mail-intro-acts"><a class="button small" href="/email/setup">{{T "Enter existing credentials"}}</a></p>{{end}}
+<section class="mail-onboard" aria-labelledby="mail-welcome">
+  <div class="mail-art"><img src="{{static "inbox.webp"}}" width="720" height="480" alt=""></div>
+  <div class="mail-intro">
+    <h2 id="mail-welcome">{{T "Set up HuntMail"}}</h2>
+    <p>{{T "Create an address for each program and read messages, codes and verification links in one inbox."}}</p>
+    {{if .CanSetUp}}
+    <a class="mail-route" href="/email/setup#msetup-form">
+      <svg class="i" aria-hidden="true"><use href="#i-globe"/></svg>
+      <span><strong>{{T "Deploy on Cloudflare"}}</strong><small>{{T "Use a domain on Cloudflare and an API token."}}</small></span>
+      <svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+    </a>
+    {{end}}
+    {{if .CanConnect}}
+    <a class="mail-route" href="/email/setup#acct-huntmail">
+      <svg class="i" aria-hidden="true"><use href="#i-key"/></svg>
+      <span><strong>{{T "Connect an existing HuntMail"}}</strong><small>{{T "Enter the service URL and API key."}}</small></span>
+      <svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+    </a>
+    {{else}}<p>{{T "Connection settings are unavailable in this instance."}}</p>{{end}}
   </div>
 </section>
 {{else}}
 <div class="mpanes">
 <section class="panel ptable">
+  {{if .CanNL}}<div class="mail-kind">{{template "nl-toggle" .}}{{template "mail-display-info"}}</div>{{end}}
   <form class="activef mfilter" method="get" action="/email">
     <label class="search-field"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><input type="search" name="q" value="{{.Q}}" placeholder="{{T "Subject, sender or address"}}" aria-label="{{T "Search mail"}}" maxlength="200"></label>
     {{if .Programs}}<select name="program" aria-label="{{T "Program"}}">
@@ -37,12 +49,11 @@
     <button type="submit" class="small">{{T "Filter mail"}}</button>
     {{with .To}}<a class="pill" href="{{$.Data.FilterOn "to" ""}}" title="{{T "Show every address"}}">{{TF "to %s" .}} <span aria-hidden="true">×</span></a>{{end}}
     {{with .Total}}<span class="what">{{num .}} {{if eq $.Data.NL "only"}}{{if eq . 1}}{{T "newsletter"}}{{else}}{{T "newsletters"}}{{end}}{{else}}{{if eq . 1}}{{T "message"}}{{else}}{{T "messages"}}{{end}}{{end}}</span>{{end}}
-    {{template "info-tip" (T "Mail is rendered as plain text. Open a message to view links or the original HuntMail view.")}}
-    <a class="button secondary small mrefresh" href="{{.Here}}" title="{{T "Ask HuntMail for new mail: the page doesn't check by itself, so it costs nothing until you do"}}"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg> {{T "Refresh"}}</a>
+    {{if not .CanNL}}{{template "mail-display-info"}}{{end}}
   </form>
-  {{with .Problem}}<div class="empty-state small err" role="alert"><svg class="i big-i" aria-hidden="true"><use href="#i-alert"/></svg><p>{{.}}</p></div>{{end}}
+  {{with .Problem}}<div class="empty-state small err" role="alert"><svg class="i big-i" aria-hidden="true"><use href="#i-alert"/></svg><p>{{T .}}</p><a class="button secondary small" href="{{$.Data.Here}}" data-no-pjax>{{T "Retry"}}</a></div>{{end}}
   {{if .Rows}}{{template "mail-table" .Table}}
-  {{else if not .Problem}}<div class="empty-state small"><svg class="i big-i" aria-hidden="true"><use href="#i-{{if or .Q .To .Program .Domain}}search{{else}}mail{{end}}"/></svg><p>{{if eq .NL "only"}}{{T "No newsletters"}}{{if or .Q .To .Program .Domain}} {{T "match"}}{{end}}. <a class="link" href="{{.FilterOn "nl" ""}}">{{T "Show the rest of the mail"}}</a>{{else if or .Q .To .Program .Domain}}{{T "No mail matches."}} <a class="link" href="/email">{{T "Show all mail"}}</a>{{else}}{{T "No mail yet. Make an address on a program's Email tab, or use any address on your HuntMail domain."}}{{end}}</p></div>{{end}}
+  {{else if not .Problem}}<div class="empty-state small"><svg class="i big-i" aria-hidden="true"><use href="#i-{{if or .Q .To .Program .Domain}}search{{else}}mail{{end}}"/></svg><p>{{if eq .NL "only"}}{{T "No newsletters"}}{{if or .Q .To .Program .Domain}} {{T "match"}}{{end}}. <a class="link" href="{{.FilterOn "nl" ""}}">{{T "Show the rest of the mail"}}</a>{{else if or .Q .To .Program .Domain}}{{T "No mail matches."}} <a class="link" href="/email">{{T "Show all mail"}}</a>{{else}}{{T "No mail yet. Create an address in a program’s Email tab or use any address on your HuntMail domain."}}</p><p><a class="button secondary" href="/programs">{{T "Choose a program"}}</a>{{end}}</p></div>{{end}}
   {{if and .Rows (or .NextURL .PrevURL (ne .Size 30))}}<nav class="pager mpager" aria-label="{{T "Pages"}}">
     <span>{{num .From}}–{{num .Last}}{{with .Total}} {{TF "of %s" (num .)}}{{end}} · {{TF "page %d" .Page}}
       <span class="mp-size">· {{T "show"}} {{range $i, $n := .Sizes}}{{if $i}} / {{end}}{{if eq $n $.Data.Size}}<b>{{$n}}</b>{{else}}<a class="link" href="{{$.Data.SizeURL $n}}">{{$n}}</a>{{end}}{{end}}</span></span>
@@ -53,8 +64,15 @@
     </span>
   </nav>{{end}}
 </section>
-<aside class="mpane" data-mail-pane aria-label="{{T "The message"}}" aria-live="polite">{{template "mail-pane" .Open}}</aside>
+<aside class="mpane" data-mail-pane aria-label="{{T "The message"}}"{{if not .Open}} hidden{{end}}>
+  <div class="mpane-bar"><span>{{T "The message"}}</span>
+    <button type="button" class="icon-btn" data-mail-close aria-label="{{T "Close message"}}" title="{{T "Close message"}} (Esc)"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg></button>
+  </div>
+  <div class="mpane-body" aria-live="polite" aria-atomic="true">{{with .Open}}{{template "mail-pane" .}}{{end}}</div>
+</aside>
 </div>
 <script src="{{static "mailpane.js"}}" defer></script>
 {{end}}
 {{end}}{{end}}
+
+{{define "mail-display-info"}}{{template "info-tip" (T "Mail is rendered as plain text. Open a message to view links or the original HuntMail view.")}}{{end}}

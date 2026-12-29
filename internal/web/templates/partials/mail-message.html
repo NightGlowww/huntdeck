@@ -91,7 +91,7 @@
 {{define "mail-link"}}<tr{{with .Kind}} data-kind="{{.}}"{{end}}><th title="{{T "The text a reader sees, written by the sender"}}">{{or .Text (T "(no text)")}}</th><td class="mono small" title="{{.URL}}">{{.URL}}</td>
   <td class="acts nowrap"><button type="button" class="icon-btn" data-copy-text="{{.URL}}" title="{{T "Copy the link"}}" aria-label="{{T "Copy the link"}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg></button>{{with httpURL .URL}}<a class="icon-btn" href="{{.}}" target="_blank" rel="noopener noreferrer nofollow" title="{{T "Open the link"}}" aria-label="{{T "Open the link"}}"><svg class="i" aria-hidden="true"><use href="#i-external"/></svg></a>{{end}}</td></tr>{{end}}
 
-{{/* The Email page's pane: a message, or what to do. */}}
-{{define "mail-pane"}}{{if .}}{{if .Problem}}<section class="panel"><div class="empty-state small err" role="alert"><svg class="i big-i" aria-hidden="true"><use href="#i-alert"/></svg><p>{{.Problem}}</p></div></section>{{else}}{{template "mail-message" .}}{{end}}{{else}}<section class="panel"><div class="empty-state small mpane-empty"><svg class="i big-i" aria-hidden="true"><use href="#i-mail"/></svg><p>{{T "Choose a message to read it here."}}</p><p class="muted small">{{T "j and k move down and up the list, o opens one."}}</p></div></section>{{end}}{{end}}
+{{/* The reader contains either one message or its localized error. */}}
+{{define "mail-pane"}}{{if .Problem}}<section class="panel"><div class="empty-state small err" role="alert"><svg class="i big-i" aria-hidden="true"><use href="#i-alert"/></svg><p>{{T .Problem}}</p></div></section>{{else}}{{template "mail-message" .}}{{end}}{{end}}
 
 {{define "mail-verdict"}}{{if eq . "pass"}}<span class="chip ok">{{T "pass"}}</span>{{else if or (eq . "fail") (eq . "softfail") (eq . "permerror")}}<span class="chip failed">{{.}}</span>{{else}}<span class="zero">{{or . (T "none")}}</span>{{end}}{{end}}

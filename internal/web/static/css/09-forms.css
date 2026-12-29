@@ -27,7 +27,7 @@ textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--border-2); bo
   font: calc(12.5px * var(--fs, 1))/1.6 var(--mono); resize: vertical; white-space: pre; overflow-wrap: normal; overflow-x: auto;
   box-shadow: var(--shadow-xs); transition: border-color .14s ease, box-shadow .14s ease; }
 input[type="search"]:focus-visible, input[type="text"]:focus-visible, input[type="url"]:focus-visible, input[type="password"]:focus-visible, input[type="number"]:focus-visible, input[type="time"]:focus-visible, input[type="date"]:focus-visible, select:focus-visible, textarea:focus-visible {
-  outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-weak);
+  outline: none; border-color: var(--accent); box-shadow: var(--focus-ring);
 }
 input[aria-invalid="true"]:focus-visible, textarea[aria-invalid="true"]:focus-visible, select[aria-invalid="true"]:focus-visible {
   border-color: var(--bad); box-shadow: 0 0 0 3px var(--bad-weak);
@@ -39,7 +39,7 @@ button, .button {
   border-radius: var(--radius-ctrl); background: var(--accent); color: var(--on-accent); font-weight: 600; white-space: nowrap; cursor: pointer;
   box-shadow: var(--shadow-xs);
 }
-button:hover:not(:disabled), .button:hover { color: var(--on-accent); background: color-mix(in srgb, var(--accent) 88%, var(--surface)); }
+button:hover:not(:disabled), .button:hover { color: var(--on-accent); background: var(--accent-hover); }
 button.secondary, .button.secondary { border-color: var(--border-2); background: var(--surface); color: var(--text); }
 button.secondary:hover:not(:disabled), .button.secondary:hover { border-color: var(--muted); color: var(--text); background: var(--surface); filter: none; }
 button.ghost, .button.ghost { background: transparent; color: var(--text-2); box-shadow: none; }
@@ -87,7 +87,7 @@ label.toggle input[type="checkbox"]::after {
 }
 label.toggle input[type="checkbox"]:checked { background: var(--accent); border-color: var(--accent); }
 label.toggle input[type="checkbox"]:checked::after { transform: translateX(15px); background: var(--on-accent); }
-label.toggle input[type="checkbox"]:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-weak); }
+label.toggle input[type="checkbox"]:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 label.toggle.toggle-sm input[type="checkbox"] { width: 28px; height: 16px; }
 label.toggle.toggle-sm input[type="checkbox"]::after { width: 10px; height: 10px; top: 2px; left: 2px; }
 label.toggle.toggle-sm input[type="checkbox"]:checked::after { transform: translateX(12px); }
@@ -131,12 +131,16 @@ label.toggle.toggle-sm input[type="checkbox"]:checked::after { transform: transl
   color: var(--muted); font: calc(12px * var(--fs, 1)) var(--mono); }
 .pager .buttons { display: flex; gap: 6px; }
 
-.empty-state { padding: 36px 24px; text-align: center; color: var(--muted); }
+.empty-state { padding: clamp(32px, 6vh, 64px) 24px; text-align: center; color: var(--muted); }
 .empty-state h2 { margin-bottom: 8px; color: var(--text); font-size: calc(16px * var(--fs, 1)); }
 .empty-state p { max-width: 62ch; margin: 0 auto 10px; }
 .empty-state .empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
 .empty-state.small { padding: 22px 16px; font-size: calc(12.5px * var(--fs, 1)); }
-.empty-state .big-i { display: inline-block; width: 32px; height: 32px; margin-bottom: 10px; color: var(--faint); }
+.empty-state .big-i { display: inline-block; width: 46px; height: 46px; padding: 11px; margin-bottom: 10px; color: var(--accent); border-radius: 14px; background: var(--accent-weak); }
+.empty-state:is(.err, [role="alert"]) .big-i { color: var(--bad); background: var(--bad-weak); }
+.empty-state p:last-child { margin-bottom: 0; }
+.empty-state .button { min-height: 36px; }
+@media (max-width: 700px) { .empty-state .button { min-height: 44px; } }
 
 
 pre.code { margin: 0; padding: 12px 14px; overflow-x: auto; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2);

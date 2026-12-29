@@ -1,4 +1,4 @@
-{{define "topbar-title"}}<h1>{{T "Reports"}}</h1><nav class="seg rsubnav" aria-label="{{T "Reports sections"}}"><a{{if not .Data.Workbench}} class="on" aria-current="page"{{end}} href="/reports">{{T "Report list"}}</a><a{{if .Data.Workbench}} class="on" aria-current="page"{{end}} href="/reports?status=needs_retest">{{T "Retest desk"}}</a><a href="/reports/analytics">{{T "Analytics"}}</a></nav>{{end}}
+{{define "topbar-title"}}<h1>{{T "Reports"}}</h1>{{if .Data.Workbench}}{{template "report-tabs" "reviews"}}{{else}}{{template "report-tabs" "reports"}}{{end}}{{end}}
 {{define "topbar-actions"}}{{with .Data}}{{- if .CanUpdate}}<form class="report-sync" method="post" action="/reports/update" data-busy="{{T "Updating…"}}">{{range .UpdateParams}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}<button class="tb-btn mrefresh" type="submit" title="{{T "Check the platforms for changes to the reports in this view now, rather than at the next poll: each platform's list is read, and only the reports that changed are read again"}}"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg><span class="label">{{T "Sync reports"}}</span></button></form>{{end}}{{end}}<a class="tb-btn tb-primary" href="/reports/new" title="{{T "Add a report HuntDeck can't read from a platform"}}"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg><span class="label">{{T "Add a report"}}</span></a><a class="tb-btn" href="{{.Data.CSVURL}}" data-csv-cols="reports" title="{{T "These reports as a spreadsheet (CSV): every page, the columns shown"}}"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg><span class="label">CSV</span></a>{{if not .Data.Workbench}}{{template "colpick" .Data.Columns}}{{end}}{{end}}
 {{define "content"}}{{with .Data}}
 <div class="rtop">
@@ -18,8 +18,13 @@
 {{template "rail" .RailView}}
 <section class="panel ptable">
 {{if gt .Total 0}}
-  {{if not .Workbench}}{{template "review-filters" .}}{{end}}
-  {{if not .Workbench}}<details class="report-breakdown">
+  {{if not .Workbench}}
+  <div class="report-insights">
+  <details class="report-breakdown"{{if .Reason}} open{{end}}>
+    <summary><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg>{{T "Review filters"}}<svg class="i" aria-hidden="true"><use href="#i-chev-down"/></svg></summary>
+    {{template "review-filters" .}}
+  </details>
+  <details class="report-breakdown">
     <summary><svg class="i" aria-hidden="true"><use href="#i-chart"/></svg>{{T "Report distribution"}}<svg class="i" aria-hidden="true"><use href="#i-chev-down"/></svg></summary>
   <div class="rdist">
     <svg class="rdist-bar" viewBox="0 0 100 6" preserveAspectRatio="none" role="img" aria-label="{{T "Report distribution"}}">
@@ -34,7 +39,8 @@
       </div>{{end}}
     </div>
   </div>
-  </details>{{end}}
+  </details>
+  </div>{{end}}
 {{end}}
   <div class="activef">
     <span class="total" role="status" aria-live="polite">{{num .Pager.Total}} {{if and .OpenOnly (not .Pills)}}{{T (plural .Pager.Total "open report" "open reports")}}{{else}}{{T (plural .Pager.Total "report" "reports")}}{{end}}</span>

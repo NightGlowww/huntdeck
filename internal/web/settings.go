@@ -18,6 +18,7 @@ import (
 )
 
 type settingsData struct {
+	CredentialWarning  bool
 	Tab                string // the open tab's key
 	BackURL            string
 	Tabs               []settingsTab
@@ -122,6 +123,7 @@ func (s *server) renderSettings(w http.ResponseWriter, r *http.Request, status i
 	r = r.WithContext(context.WithValue(r.Context(), accountReturnKey{}, accountReturn(r)))
 	d := settingsData{Tab: openTab(r), BackURL: accountReturn(r)}
 	d.CanSave = s.Accounts != nil
+	d.CredentialWarning = d.CanSave && !s.ReadOnly && len(s.OnePasswordErrors) > 0
 	d.Tabs = s.visibleSettingsTabs()
 	if !slices.ContainsFunc(d.Tabs, func(tab settingsTab) bool { return tab.Key == d.Tab }) {
 		d.Tab = d.Tabs[0].Key

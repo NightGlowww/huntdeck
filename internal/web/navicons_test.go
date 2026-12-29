@@ -7,16 +7,25 @@ import (
 	"testing"
 )
 
-// Five integration links shared one icon - every one drew the same </> glyph, so
-// the rail said "these are all the same kind of thing", which is the opposite of
-// what a rail is for. This reads the layout and requires each link's icon to
-// differ from its neighbours'.
-func TestIntegrationLinksHaveDistinctIcons(t *testing.T) {
-	b, err := os.ReadFile("templates/layout.html")
-	if err != nil {
-		t.Fatal(err)
+// Dynamic template symbols must be checked after rendering. Include
+// authenticated-only destinations and the optional login browser.
+func renderedNavigation(t *testing.T) string {
+	t.Helper()
+	_, saved, _ := newAccountsEnv(t)
+	e := newTestEnv(t, func(d *Deps) {
+		d.Accounts = saved
+		d.Browser = &fakeClipboardBrowser{tabs: []string{"fake"}}
+	})
+	res, body := e.do(e.client(), "GET", "/", nil, nil)
+	if res.StatusCode != 200 {
+		t.Fatalf("GET /: %d", res.StatusCode)
 	}
-	body := string(b)
+	return body
+}
+
+// Each integration needs a distinct, existing symbol on the icon rail.
+func TestIntegrationLinksHaveDistinctIcons(t *testing.T) {
+	body := renderedNavigation(t)
 	// Each <a href="/x"...><svg ...><use href="#i-y"/></svg>
 	link := regexp.MustCompile(`<a href="(/(?:api|mcp|pojia|scan|llm))"[^>]*>\s*<svg[^>]*>\s*<use href="(#[a-z0-9-]+)"`)
 	seen := map[string]string{}
@@ -77,13 +86,20 @@ func TestAllTemplateSpriteIconsExistAndSidebarDistinct(t *testing.T) {
 	}
 
 	// Main sidebar nav links between <nav ... id="main-nav"> and </nav> use distinct icons.
+	layout = renderedNavigation(t)
 	navStart := strings.Index(layout, `id="main-nav"`)
+	if navStart < 0 {
+		t.Fatal("missing main navigation")
+	}
 	navEnd := strings.Index(layout[navStart:], `</nav>`)
 	navHTML := layout[navStart : navStart+navEnd]
 	navLinkRe := regexp.MustCompile(`<a\b[^>]*href="([^"]+)"[^>]*>\s*<svg[^>]*>\s*<use href="#([a-z0-9-]+)"`)
 	navSeen := map[string]string{}
 	for _, m := range navLinkRe.FindAllStringSubmatch(navHTML, -1) {
 		href, icon := m[1], m[2]
+		if !symbols[icon] {
+			t.Errorf("%s references missing icon %s", href, icon)
+		}
 		if prev, ok := navSeen[icon]; ok {
 			t.Errorf("sidebar links %s and %s share icon #%s", prev, href, icon)
 		}

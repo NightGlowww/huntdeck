@@ -9,11 +9,51 @@
     const pane = document.querySelector("[data-mail-pane]");
     if (!pane) return;
     const list = pane.parentElement.querySelector(".mlist");
+    const body = pane.querySelector(".mpane-body");
+    const closeButton = pane.querySelector("[data-mail-close]");
     let asked = 0;
-
-    const show = async (row) => {
+    let current = list?.querySelector('tr[data-mail].on');
+    const display = (id) => {
+      const u = new URL(location.href);
+      if (id) u.searchParams.set("open", id);
+      else u.searchParams.delete("open");
+      history.replaceState(history.state, "", u);
+      const refresh = _root.querySelector("[data-mail-refresh]");
+      if (refresh) refresh.href = u.href;
+      const lang = document.querySelector('.lang-switch input[name="next"]');
+      if (lang) lang.value = u.pathname + u.search;
+    };
+    const unmark = () => {
+      current?.classList.remove("on");
+      current?.removeAttribute("aria-current");
+    };
+    const close = () => {
+      ++asked; // a late response must not reopen a dismissed message
+      pane.hidden = true;
+      pane.removeAttribute("aria-busy");
+      body.replaceChildren();
+      unmark();
+      display("");
+      const back = current?.querySelector(".c-subj a") || _root.querySelector(".mfilter input[type=search]");
+      back?.focus({ preventScroll: true });
+      back?.scrollIntoView({ block: "nearest" });
+      current = null;
+    };
+    closeButton.addEventListener("click", close, { signal });
+    document.addEventListener("keydown", event => {
+      if (event.key !== "Escape" || event.defaultPrevented || pane.hidden || !wide.matches ||
+          event.target.closest("input, textarea, select, dialog, [contenteditable]") ||
+          document.querySelector("dialog[open], [data-menu][open], [data-theme-toggle][aria-expanded=true]")) return;
+      event.preventDefault();
+      close();
+    }, { signal });
+    const show = async (row, keyboard = false) => {
       const id = row.dataset.mail;
-      for (const r of list.querySelectorAll("tr.on")) { r.classList.remove("on"); r.removeAttribute("aria-current"); }
+      unmark();
+      current = row;
+      pane.hidden = false;
+      body.replaceChildren();
+      if (keyboard) closeButton.focus({ preventScroll: true });
       row.classList.add("on");
       row.setAttribute("aria-current", "true");
       const mine = ++asked;
@@ -21,7 +61,7 @@
       let html;
       try {
         const res = await fetch("/email/" + encodeURIComponent(id) + "/pane", { headers: { Accept: "text/html" }, signal });
-        html = res.ok ? await res.text() : null;
+        html = res.ok && !res.redirected ? await res.text() : null;
       } catch {
         html = null;
       }
@@ -33,15 +73,17 @@
         const err = document.createElement("div");
         err.className = "empty-state err";
         err.textContent = t("Couldn't open that message. Try again, or open it on its own page.");
+        err.setAttribute("role", "alert");
+        const direct = row.querySelector(".c-subj a").cloneNode(true);
+        direct.className = "link";
+        err.append(" ", direct);
         box.append(err);
-        pane.replaceChildren(box);
+        body.replaceChildren(box);
       } else {
-        pane.innerHTML = html;
+        body.innerHTML = html;
       }
       pane.scrollTop = 0;
-      const u = new URL(location.href);
-      u.searchParams.set("open", id);
-      history.replaceState(null, "", u);
+      display(id);
     };
 
     // Before app.js's row links (capture): only a plain click, not on the
@@ -55,8 +97,8 @@
       if (own && !own.closest(".c-subj")) return;
       e.preventDefault();
       e.stopPropagation();
-      show(row);
-    }, true);
+      show(row, e.detail === 0);
+    }, { capture: true, signal });
 
     // o or Enter on the row j and k marked (keys.js) opens it here too.
     document.addEventListener("keydown", (e) => {
@@ -66,7 +108,7 @@
       const row = list?.querySelector("tr.kb-row[data-mail]");
       if (!row) return;
       e.preventDefault();
-      show(row);
+      show(row, true);
     }, { capture: true, signal });
   };
   if (window.HuntDeck) window.HuntDeck.onMount(init);

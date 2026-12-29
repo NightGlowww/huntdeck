@@ -145,30 +145,6 @@
       else a.removeAttribute("aria-current");
     }
 
-    // Sync collapsible System / Integrations drawers: expand if active, else follow stored preference.
-    for (const btn of curSidebar.querySelectorAll("[data-nav-toggle-section]")) {
-      const name = btn.dataset.navToggleSection;
-      const sec = curSidebar.querySelector(`[data-nav-section="${name}"]`);
-      if (!sec) continue;
-      const head = btn.closest(".nav-group-head");
-      const hasActive = Boolean(
-        sec.querySelector('[aria-current="page"]') ||
-        head?.querySelector('[aria-current="page"]')
-      );
-      let open = false;
-      if (hasActive) {
-        open = true;
-      } else {
-        try {
-          open = localStorage.getItem("huntdeck-nav-section:" + name) === "open";
-        } catch {
-          open = false;
-        }
-      }
-      sec.hidden = !open;
-      btn.setAttribute("aria-expanded", String(open));
-    }
-
     const langNext = curSidebar.querySelector('.lang-switch input[name="next"]');
     if (langNext) {
       const next = nextDoc.querySelector('.lang-switch input[name="next"]');

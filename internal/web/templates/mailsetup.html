@@ -1,10 +1,8 @@
-{{/* Email › HuntMail › Setup (mailsetup.go): HuntMail's address and key,
+{{/* Project inbox › Setup (mailsetup.go): HuntMail's address and key,
    and setting it up on Cloudflare or updating it. */}}
-{{define "topbar-title"}}<nav class="trail" aria-label="{{T "Back to"}}"><a href="/email">{{T "Project inbox"}}</a><span class="sep">/</span><span class="here">{{T "HuntMail"}}</span></nav>{{end}}
+{{define "topbar-title"}}<h1 class="m-heading">HuntMail</h1>{{template "huntmail-tabs" "setup"}}{{end}}
+
 {{define "content"}}{{with .Data}}
-<h1 class="m-heading">{{T "HuntMail"}}</h1>
-<nav class="seg rsubnav" aria-label="{{T "Email sections"}}"><a href="/email">{{T "Inbox"}}</a><a class="on" aria-current="page" href="/email/stats">{{T "HuntMail"}}</a></nav>
-{{template "huntmail-tabs" "setup"}}
 {{if .Run}}
 <section class="panel msetup-run{{if .Busy}} is-busy{{else if .Err}} is-err{{else}} is-done{{end}}"{{if .Busy}} data-setup-running{{end}} aria-live="polite">
   <div class="panel-head"><h2>{{if .Busy}}<svg class="i msetup-spin" aria-hidden="true"><use href="#i-refresh"/></svg>{{T "Setting up HuntMail…"}}{{else if .Err}}{{T "Stopped"}}{{else}}{{T "Done"}}{{end}}</h2>
@@ -24,12 +22,19 @@
 </section>
 {{end}}
 {{if not .Busy}}
-<div class="pair2 msetup-top">
+<div class="mail-options">
+{{if .CanSetUp}}
+<nav class="msetup-choice" data-mail-method aria-label="{{T "Connection method"}}" hidden>
+  <a href="#acct-huntmail"><svg class="i" aria-hidden="true"><use href="#i-key"/></svg>{{T "Existing service"}}</a>
+  <a href="#msetup-form"{{if or .Problem .Err}} aria-current="true"{{end}}><svg class="i" aria-hidden="true"><use href="#i-globe"/></svg>{{if .Configured}}{{T "Update or add a domain"}}{{else}}{{T "Deploy on Cloudflare"}}{{end}}</a>
+</nav>
+{{end}}
+<div class="msetup-top">
 <div class="msetup-conn">{{template "accounts" .Accounts}}</div>
-{{if .CanSetUp}}<section class="panel" id="msetup-form">
+{{if .CanSetUp}}<section class="panel" id="msetup-form" tabindex="-1">
   <div class="panel-head"><h2 class="nocaps"><svg class="i acct-svc-icon" aria-hidden="true"><use href="#i-sliders"/></svg><span>{{if .Configured}}{{T "Update or add a domain"}}{{else}}{{T "Set up"}}{{end}}</span></h2><span class="aside">HuntMail {{.Version}}</span></div>
   <form method="post" action="/email/setup" class="panel-body profile-form column" autocomplete="off" data-busy="{{if .Configured}}{{T "Saving…"}}{{else}}{{T "Setting up HuntMail…"}}{{end}}" data-stay-busy>
-    {{with .Problem}}<p class="flash err" role="alert">{{.}}</p>{{end}}
+    {{with .Problem}}<p class="flash err" role="alert">{{T .}}</p>{{end}}
     <label class="wide"><span>{{T "Cloudflare API token"}}</span><input type="password" name="token" required autocomplete="new-password" spellcheck="false" maxlength="400"></label>
     <label class="wide"><span>{{if .Configured}}{{T "Domains to add"}}{{else}}{{T "Domain"}}{{end}}</span><input type="text" name="domains" value="{{.Domains}}" spellcheck="false" maxlength="400" {{if not .Configured}}required {{end}}placeholder="{{T "e.g. example.com"}}">
       <span class="muted small">{{if .Configured}}{{T "Optional: leave empty to update HuntMail only."}} {{end}}{{T "Several: separate them with commas. Each must be on the token's account."}}</span></label>
@@ -60,6 +65,7 @@
   </div>
 </section>
 {{end}}
+</div>
 {{end}}
 {{end}}
 <script src="{{static "mailsetup.js"}}" defer></script>

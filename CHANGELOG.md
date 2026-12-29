@@ -8,6 +8,18 @@ start) stay compatible within a major version.
 
 ## [Unreleased]
 
+## [2.19.2] - 2026-12-29
+
+### Changed
+
+- **Navigation (SEC-728)** groups program invites, assets, scope checks, changes and the project inbox together. Personal reports and standing have their own section. The board, queue and management links stay within reach on shorter screens.
+- **Appearance** defaults to Blue White for new browsers. All six palettes retain saved choices. Compact tables and text size can be adjusted independently.
+- **Project inbox** separates Cloudflare deployment from connecting an existing HuntMail. On wide screens a message opens beside the list, and closing it returns focus to its subject.
+
+### Fixed
+
+- The public Standing preview now shows a separate example of personal platform statistics. Mobile menus and report filters leave more room for results.
+
 ## [2.19.1] - 2026-12-29
 
 ### Fixed
@@ -1358,7 +1370,10 @@ The first public release.
   it begins with months of history for the public programs
   (`HUNTDECK_SEED_URL=off` to start empty).
 
-[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.18.0...HEAD
+[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.19.2...HEAD
+[2.19.2]: https://github.com/NightGlowww/huntdeck/compare/v2.19.1...v2.19.2
+[2.19.1]: https://github.com/NightGlowww/huntdeck/compare/v2.19.0...v2.19.1
+[2.19.0]: https://github.com/NightGlowww/huntdeck/compare/v2.18.0...v2.19.0
 [2.18.0]: https://github.com/NightGlowww/huntdeck/compare/v2.17.0...v2.18.0
 [2.17.0]: https://github.com/NightGlowww/huntdeck/compare/v2.16.1...v2.17.0
 [2.16.1]: https://github.com/NightGlowww/huntdeck/compare/v2.16.0...v2.16.1

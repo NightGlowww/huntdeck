@@ -2,49 +2,84 @@
 .shell { display: grid; grid-template-columns: var(--sidebar) minmax(0, 1fr); min-height: 100vh; min-height: 100dvh; }
 .sidebar {
   position: sticky; top: var(--db-h); height: calc(100vh - var(--db-h)); height: calc(100dvh - var(--db-h)); display: flex; flex-direction: column; gap: 2px;
-  padding: 0 12px 12px; border-right: 1px solid var(--border); background: var(--side);
+  padding: 0 12px 12px; color: var(--text);
+  background: var(--side); border-right: 1px solid var(--border);
   /* No `overscroll-behavior: contain`: with the pointer over the sidebar, the
      wheel scrolled the sidebar and stopped there, so the page looked stuck (and
      the sidebar's scrollbar is an overlay, invisible until it moves). Scrolling
      chains to the page again at either end. */
   overflow-y: auto; scrollbar-width: thin; /* a short screen (a phone on its side) scrolls it */
 }
-.brand { display: flex; align-items: center; gap: 11px; height: 66px; padding: 0 11px; flex-shrink: 0;
-  font-size: calc(19px * var(--fs, 1)); font-weight: 730; letter-spacing: -.055em; }
-.brand .logo { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px;
+.side-head { display: flex; align-items: center; justify-content: space-between; flex: none; min-width: 0; padding-right: 3px; }
+.sidebar .logo { box-shadow: var(--primary-shadow); }
+.brand { display: flex; align-items: center; gap: 11px; height: 72px; padding: 0 9px; flex-shrink: 0;
+  font-size: calc(19px * var(--fs, 1)); font-weight: 690; letter-spacing: -.035em; }
+.brand .logo { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px;
   background: var(--accent); color: var(--on-accent); }
 .brand .logo .i { width: 21px; height: 21px; margin-left: 1px; }
 .brand b { color: inherit; font-weight: inherit; }
 .brand:hover { color: var(--text); }
-.nav { display: grid; grid-auto-rows: max-content; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 2px; }
-@media (min-width: 701px) {
-  /* A long section scrolls while language, sign-out and the brand stay reachable. */
-  .nav { min-height: 0; overflow-y: auto; scrollbar-width: thin; scroll-padding-block: 10px; }
+.nav, .nav-collections {
+  display: flex; flex-direction: column; gap: 2px; min-width: 0;
 }
-.nav a { position: relative; line-height: 1.35; display: flex; align-items: center; gap: 12px; min-height: 36px; padding: 6px 12px;
-  border-radius: var(--radius-ctrl); color: var(--text-2); font-size: calc(14px * var(--fs, 1)); font-weight: 510;
+.nav > *, .nav-collections > * { flex: none; }
+@media (min-width: 701px) {
+  /* The two daily destinations and all three settings entries remain
+     in reach. Only the project, report and public data groups scroll. */
+  .sidebar { z-index: 32; }
+  .nav, .nav .nav-collections { flex: 1; min-height: 0; }
+  .nav .nav-collections {
+    overflow: auto; scrollbar-width: thin; scrollbar-color: var(--border-2) transparent;
+    scroll-padding-block: 8px;
+  }
+  .nav .nav-admin { margin: 8px 4px 3px; border-top: 1px solid var(--border); height: 5px; }
+  .nav .nav-admin span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  /* In landscape at high zoom the entire rail must still scroll. */
+  @media (max-height: 540px) {
+    .nav, .nav .nav-collections { flex: none; overflow: visible; }
+  }
+}
+.nav a { position: relative; line-height: 1.35; display: flex; align-items: center; gap: 11px; min-height: 37px; padding: 6px 11px;
+  border-radius: var(--radius-ctrl); color: var(--text-2); font-size: calc(14px * var(--fs, 1)); font-weight: 480;
   transition: background-color .14s ease, color .14s ease; }
 .nav a .label, .nav a .group-label { min-width: 0; overflow-wrap: anywhere; }
 .nav a .i { width: 18px; height: 18px; stroke-width: 1.8; color: var(--muted); flex: none; transition: color .14s ease; }
 .nav a:hover, .nav-group-head:hover { background: var(--surface-3); color: var(--text); }
-.nav a:hover .i, .nav-group-head:hover .i { color: var(--text); }
-.nav .group { margin: 19px 12px 4px; color: var(--muted); font-size: calc(11.5px * var(--fs, 1));
-  font-weight: 600; line-height: 1.4; letter-spacing: .08em; text-transform: uppercase; }
+.nav a:not([aria-current]):hover .i, .nav-group-head:hover a:not([aria-current]) .i { color: var(--text); }
+.nav .group { margin: 17px 11px 4px; color: var(--faint); font-size: calc(11.5px * var(--fs, 1));
+  font-weight: 570; line-height: 1.4; letter-spacing: .08em; text-transform: uppercase; }
 .nav > a:first-child { margin-top: 5px; }
-.nav .group { display: flex; align-items: center; gap: 12px; }
-.nav .group::after { content: ""; height: 1px; flex: 1; background: var(--border-2); opacity: .55; }
+@media (min-width: 1101px) {
+  :root:not([data-side="min"]) .nav-collections > a.nav-hidden { display: none; }
+}
+.nav .group button {
+  padding: 0; height: auto; min-height: 22px; width: 100%; justify-content: space-between;
+  color: inherit; text-transform: none; font: inherit; letter-spacing: normal; text-align: left; white-space: normal; background: none; border: 0; box-shadow: none;
+}
+.nav .group button:hover:not(:disabled) { background: none; color: var(--text); }
+.nav .group button .i { height: 14px; width: 14px; transition: transform .15s ease; }
+.nav .group button[aria-expanded="true"] .i { transform: rotate(90deg); opacity: .7; }
+.nav .group button[aria-expanded="false"] { color: var(--text-2); }
 /* When a section is closed, keep a location cue on its parent. The
    unique aria-current stays on the actual destination. */
 .nav-group-head:has(+ .nav-section[hidden] [aria-current="page"]) { background: var(--accent-weak); }
+.nav-group-head:has(+ .nav-section[hidden] [aria-current]) .nav-group-link { color: var(--accent); font-weight: 620; }
+.nav .group button.has-location { color: var(--accent); }
+.nav .group button.has-location .i { stroke-width: 2.4; }
 .nav-group-head:has(+ .nav-section [aria-current="page"]) .nav-group-link .i { color: var(--accent); }
 .nav-group-head { position: relative; display: flex; align-items: stretch; min-height: 36px;
   border-radius: var(--radius-ctrl); transition: background-color .14s ease; }
 .nav a.nav-group-link { flex: 1; min-width: 0; padding-right: 4px; font-size: calc(14px * var(--fs, 1)); }
 .nav a.nav-group-link:hover { background: transparent; }
-.nav > a[aria-current="page"], .nav-section a[aria-current="page"],
-.nav-group-head:has(> a[aria-current="page"]) { background: color-mix(in srgb, var(--accent) 13%, var(--surface));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 11%, transparent); }
-.nav a[aria-current="page"], .nav a[aria-current="page"] .i { color: var(--accent); font-weight: 650; stroke-width: 2; }
+.nav a:not(.nav-group-link)[aria-current="page"],
+.nav-group-head:has(> a[aria-current="page"]) { background: var(--rail-current); box-shadow: var(--shadow-xs); }
+.nav a[aria-current="page"] { color: var(--rail-label); font-weight: 640; }
+.nav a[aria-current="page"] .i { color: light-dark(var(--rail-label), var(--accent)); stroke-width: 2.1; }
+.nav a[aria-current="page"]::before {
+  content: ""; position: absolute; inset: 23% auto 23% 0; width: 3px;
+  background: light-dark(transparent, var(--accent)); border-radius: 0 3px 3px 0;
+}
+.sidebar .nav a[aria-current="page"]:focus-visible, .nav-group-head:has(> a[aria-current="page"]) button.nav-group-toggle { color: var(--rail-label); outline-color: currentColor; }
 .nav-group-toggle { display: none; flex: none; place-items: center; width: 34px; height: auto; padding: 0; border: 0; border-radius: 0 7px 7px 0; background: transparent; color: var(--muted); box-shadow: none; cursor: pointer; transition: color .14s ease; }
 :where(.js) .nav-group-toggle { display: inline-grid; }
 .nav-group-head:hover .nav-group-toggle,
@@ -57,44 +92,72 @@ button.nav-group-toggle:focus-visible { background: transparent; color: var(--te
 .nav-group-toggle .i { width: 14px; height: 14px; transition: transform .16s ease; }
 .nav-group-toggle[aria-expanded="true"] .i { transform: rotate(90deg); }
 .nav-section { display: grid; gap: 1px; margin: 2px 0 4px 20px; padding-left: 10px; border-left: 1px solid var(--border); }
+.nav-subhead { color: var(--muted); padding: 8px 10px 3px; font-size: calc(11.5px * var(--fs, 1)); font-weight: 600; }
+.nav-subhead:not(:first-child) { border-top: 1px solid var(--line-soft); margin-top: 4px; }
 .nav-section[hidden] { display: none; }
 .nav-section a { min-height: 32px; padding: 0 9px; font-size: calc(13px * var(--fs, 1)); }
 .nav-section a .i { width: 15px; height: 15px; }
-.sidebar .spacer { flex: 1 0 8px; }
+.nav .group button:focus-visible { outline-offset: 1px; }
+
 @media (min-width: 701px) and (max-height: 970px) {
-  .nav { gap: 1px; }
+  .nav, .nav-collections { gap: 1px; }
   .nav a, .nav-group-head { min-height: 33px; }
   .nav a { padding-block: 4px; }
-  .nav .group { margin-block: 11px 3px; }
+  .nav .group:not(.nav-admin) { margin-block: 10px 2px; }
   .nav-section a { min-height: 30px; }
 }
 @media (min-width: 701px) and (max-height: 820px) {
-  .nav .group { margin-block: 9px 2px; }
   .nav a, .nav-group-head { min-height: 32px; }
 }
-@media (min-width: 1101px) and (max-height: 990px) and (pointer: fine) {
-  .sidebar:has(.nav-section:not([hidden])) .brand { height: 56px; }
-  .nav:has(.nav-section:not([hidden])) .group { margin-block: 8px 1px; }
-  .nav:has(.nav-section:not([hidden])) :is(a, .nav-group-head) { min-height: 31px; }
-  .nav:has(.nav-section:not([hidden])) .nav-section a { min-height: 28px; }
+@media (min-width: 701px) and (max-height: 840px) {
+  .sidebar .brand { height: 54px; }
+  .nav .group:not(.nav-admin) { margin-block: 7px 0; }
+  .nav .group button { min-height: 20px; }
+  .sidebar .foot { padding-top: 5px; gap: 2px; }
+  .sidebar .version { display: none; }
+  .nav-group-head { min-height: 32px; }
+}
+@media (min-width: 701px) and (max-height: 759px) and (pointer: fine) {
+  .nav a, .nav-group-head { min-height: 30px; padding-block: 3px; }
+  .nav-group-head { padding-block: 0; }
+  .nav .group:not(.nav-admin) { margin-block: 5px 0; }
+  .sidebar .brand { height: 50px; }
+  .sidebar { padding-bottom: 7px; }
+  .sidebar .foot { margin-top: 4px; }
+}
+@media (min-width: 1101px) {
+  .sidebar .nav-section {
+    position: fixed; left: calc(var(--sidebar) + 6px); bottom: var(--menu-bottom, 70px);
+    width: max-content; min-width: 220px; max-width: 320px; max-height: calc(100dvh - var(--db-h) - 28px);
+    padding: 6px; margin: 0; gap: 2px; border: 1px solid var(--border-2); border-radius: var(--radius-lg);
+    background: var(--surface); box-shadow: var(--shadow-pop); overflow-y: auto;
+  }
+  .nav-section:not(:has(.nav-subhead))::before {
+    content: attr(aria-label); font-size: calc(12px * var(--fs, 1)); color: var(--muted);
+    font-weight: 580; padding: 6px 10px 9px; border-bottom: 1px solid var(--line-soft); margin-bottom: 3px;
+  }
+  .sidebar .nav-section a { min-height: 38px; padding-inline: 11px; font-size: calc(13.5px * var(--fs, 1)); }
+  .nav .nav-group-toggle[aria-expanded="true"] .i { transform: rotate(180deg); }
+  .nav-group-head:has([aria-expanded=true]):not(:has([aria-current])) { background: var(--surface-3); }
+  .nav-group-head:has([aria-expanded=true]):not(:has([aria-current])) .nav-group-toggle { color: var(--accent); }
 }
 .sidebar-panel { display: contents; }
 .nav-backdrop, .nav-close-icon { display: none; }
-.sidebar .foot { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; min-width: 0; padding: 10px 4px 0; border-top: 1px solid var(--border); }
+.sidebar .foot { display: grid; margin-top: 8px; grid-template-columns: minmax(0, 1fr); gap: 7px; min-width: 0; padding: 10px 4px 0; border-top: 1px solid var(--border); }
 .foot-row { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-width: 0; }
 .foot-actions { display: flex; align-items: center; gap: 2px; flex: none; margin-left: auto; }
 /* Folds the sidebar to its icons, and opens it again. */
-.side-toggle { display: none; flex: none; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: var(--radius-badge);
+.side-toggle { display: none; flex: none; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--radius-badge);
   background: transparent; color: var(--muted); box-shadow: none; cursor: pointer; }
 .js .side-toggle { display: grid; }
-.side-toggle:hover { background: var(--surface-3); color: var(--text); }
+.sidebar .side-toggle:hover:not(:disabled) { background: var(--surface-3); color: var(--text); }
 .side-toggle .i { width: 16px; height: 16px; transform: rotate(180deg); }
 .theme-toggle, .tb-btn { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 11px; border: 1px solid var(--border);
   border-radius: var(--radius-ctrl); background: var(--surface); color: var(--text-2); cursor: pointer; font: inherit; font-weight: 500; font-size: calc(13px * var(--fs, 1)); white-space: nowrap; box-shadow: var(--shadow-xs); }
 .theme-toggle { border-color: transparent; background: transparent; box-shadow: none; }
 .tb-right :is(.tb-btn, .theme-toggle):hover, .tb-btn:hover { background: var(--surface-3); border-color: var(--border-2); color: var(--text); }
-.tb-right .tb-primary { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; }
-.tb-right .tb-primary:hover { background: color-mix(in srgb, var(--accent) 90%, var(--text)); color: var(--on-accent); border-color: transparent; }
+.tb-right .tb-primary { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; box-shadow: var(--primary-shadow); }
+.tb-right .tb-primary:hover { background: var(--accent-hover); color: var(--on-accent); border-color: transparent; }
 .version { min-width: 0; padding: 0 6px; color: var(--faint); font: calc(10.5px * var(--fs, 1))/1.35 var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A read-only copy (HUNTDECK_READ_ONLY) says so above the version, and in a
    banner across the top that stays put (the sidebar, top bar and anything
@@ -133,13 +196,13 @@ button.nav-group-toggle:focus-visible { background: transparent; color: var(--te
 }
 .topbar {
   position: sticky; top: var(--db-h); z-index: 25; container: topbar / inline-size;
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(160px, min(520px, 38%)) minmax(max-content, 1fr); align-items: center; gap: 16px; height: 56px; padding: 0 var(--gutter);
-  border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: blur(14px) saturate(1.3); -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(160px, min(560px, 41%)) minmax(max-content, 1fr); align-items: center; gap: 16px; height: 56px; padding: 0 var(--gutter);
+  border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--surface) 96%, transparent); backdrop-filter: blur(14px) saturate(1.3); -webkit-backdrop-filter: blur(14px) saturate(1.3);
 }
 .omni { position: relative; display: flex; align-items: center; }
 .omni .i { position: absolute; left: 12px; color: var(--muted); pointer-events: none; transition: color .14s ease; }
 .omni:focus-within .i { color: var(--accent); }
-.omni input[type="search"] { width: 100%; height: 36px; padding: 0 44px 0 38px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface);
+.omni input[type="search"] { width: 100%; height: 37px; padding: 0 44px 0 38px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2);
   color: var(--text); font: inherit; font-size: calc(13.5px * var(--fs, 1)); box-shadow: none; transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease; }
 .omni input[type="search"]:hover:not(:focus) { border-color: var(--border-2); }
 .omni input[type="search"]::placeholder { color: var(--muted); }
@@ -189,7 +252,7 @@ button.nav-group-toggle:focus-visible { background: transparent; color: var(--te
 .tb-menu > summary { list-style: none; }
 .tb-menu > summary::-webkit-details-marker { display: none; }
 .tb-menu .menu { position: absolute; right: 0; top: 40px; z-index: 30; display: grid; gap: 2px; min-width: 200px; max-width: calc(100vw - 16px); padding: 6px;
-  border: 1px solid var(--border-input); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-pop); }
+  border: 1px solid var(--border-2); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-pop); }
 .tb-menu .menu a { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: var(--radius-badge); color: var(--text-2); font-size: calc(13px * var(--fs, 1)); }
 .tb-menu .menu a:hover { background: var(--row-hover); color: var(--text); }
 .tb-menu .menu-note { max-width: 320px; margin: 4px 0 0; padding: 6px 8px 2px; border-top: 1px solid var(--border); color: var(--muted); font-size: calc(12px * var(--fs, 1)); line-height: 1.4; }
@@ -213,14 +276,14 @@ button.nav-group-toggle:focus-visible { background: transparent; color: var(--te
 .lang-switch { display: flex; align-items: center; gap: 1px; padding: 0 2px; min-width: 0; }
 .lang-switch .i { width: 13px; height: 13px; margin-right: 2px; color: var(--faint); flex: none; }
 .lang-switch button {
-  height: 24px; padding: 0 5px; border: 0; border-radius: var(--radius-badge); background: transparent;
+  height: 28px; padding: 0 6px; border: 0; border-radius: var(--radius-badge); background: transparent;
   color: var(--muted); font: inherit; font-size: calc(11.5px * var(--fs, 1)); line-height: 1; white-space: nowrap; box-shadow: none; cursor: pointer;
 }
 .lang-switch button:hover:not(:disabled) { background: var(--surface-3); color: var(--text); }
-.lang-switch button[aria-current="true"] { opacity: 1; color: var(--accent); font-weight: 600; cursor: default; }
+.lang-switch button[aria-current="true"] { opacity: 1; background: var(--surface-3); color: var(--text); font-weight: 600; cursor: default; }
 .sign-out { flex: none; }
 .sign-out button {
-  display: inline-grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: var(--radius-badge);
+  display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--radius-badge);
   background: transparent; color: var(--muted); font: inherit; font-size: calc(12px * var(--fs, 1)); box-shadow: none; cursor: pointer;
 }
 .sign-out button:hover { background: var(--surface-3); color: var(--text); }
