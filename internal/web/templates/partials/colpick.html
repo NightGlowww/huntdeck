@@ -2,6 +2,7 @@
 {{define "colpick"}}<div class="colpick" data-colpick="{{.Name}}" hidden>
   <button type="button" class="tb-btn" aria-expanded="false" aria-controls="colpick-{{.Name}}" data-colpick-toggle><svg class="i" aria-hidden="true"><use href="#i-{{.Icon}}"/></svg><span class="label">{{T .Label}}</span></button>
   <div class="menu" id="colpick-{{.Name}}" hidden>
+    {{template "density-toggle"}}
     <div class="menu-title">{{T "Columns"}} <span>{{T "drag to reorder"}}</span></div>
     <div class="crow fixed"><span class="grip" aria-hidden="true"></span><span class="cl">{{T .Fixed}}</span><span class="pin">{{T "always first"}}</span></div>
     <ol class="corder" data-corder>
@@ -9,8 +10,15 @@
       <ol class="corder" data-corder>{{range .Group}}<li data-key="{{.Key}}"><div class="crow">{{template "grip" .Label}}<label class="check"><input type="checkbox" value="{{.Key}}"> {{T .Label}}</label></div></li>{{end}}</ol></li>
     {{else}}<li data-key="{{.Key}}"><div class="crow">{{template "grip" .Label}}<label class="check"><input type="checkbox" value="{{.Key}}"> {{T .Label}}</label></div></li>
     {{end}}{{end}}</ol>
-    <button type="button" class="menu-reset" data-colpick-reset>{{T "Reset to the defaults"}}</button>
+    <button type="button" class="menu-reset" data-colpick-reset>{{T "Reset columns"}}</button>
   </div>
 </div>{{end}}
 
 {{define "grip"}}<button type="button" class="grip" title="{{T "Drag to move, or use the arrow keys"}}" aria-label="{{T "Move"}} {{T .}}"><svg class="i" aria-hidden="true"><use href="#i-grip"/></svg></button>{{end}}
+
+{{/* One display preference for all desktop tables, independent of the
+     current table's chosen columns. */}}
+{{define "density-toggle"}}<label class="density-toggle" hidden>
+  <span>{{T "Compact tables"}}</span>
+  <input type="checkbox" role="switch" data-compact>
+</label>{{end}}

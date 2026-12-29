@@ -214,7 +214,7 @@ func TestReportActions(t *testing.T) {
 func TestReportsHiddenReadOnly(t *testing.T) {
 	e := newTestEnv(t, func(d *Deps) { d.ReadOnly = true })
 	c := e.client()
-	for p, shot := range map[string]string{"/reports": "tour/reports.webp", "/reports/analytics": "tour/analytics.webp", "/standing": "tour/analytics.webp", "/reports/standing": "tour/analytics.webp"} {
+	for p, shot := range map[string]string{"/reports": "tour/reports.webp", "/reports/analytics": "tour/analytics.webp", "/standing": "tour/standing.webp", "/reports/standing": "tour/standing.webp"} {
 		res, body := e.do(c, "GET", p, nil, nil)
 		if res.StatusCode != http.StatusOK || !strings.Contains(body, shot) || !strings.Contains(body, "made-up") || strings.Contains(body, "<table") {
 			t.Errorf("%s in a read-only copy: %d, not the tour", p, res.StatusCode)

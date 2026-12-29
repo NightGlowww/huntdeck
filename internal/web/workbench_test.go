@@ -16,15 +16,27 @@ func TestSystemAndIntegrationsWorkbenches(t *testing.T) {
 		path string
 		want []string
 	}{
-		{"/system", []string{"System workbench", "Polling schedule", "Account connections", "Login sessions", "Notifications", "Preferences &amp; security", "Appearance &amp; time zone", "Report preferences", "Program scoring", "Application &amp; security", "Logs"}},
-		{"/integrations", []string{"Integrations workbench", "API", "MCP", "POJIA", "Scan handoff", "AI policy extraction"}},
+		{"/system", []string{"Notifications", "Preferences", "Access &amp; operations", "Appearance &amp; time zone", "Report preferences", "Program scoring", "Application &amp; security", "Logs"}},
+		{"/integrations", []string{"Development interfaces", "Connected tools", "API", "MCP", "POJIA", "Scan handoff", "AI policy extraction"}},
 	} {
 		res, body := e.do(e.client(), http.MethodGet, tc.path, nil, nil)
 		if res.StatusCode != http.StatusOK {
 			t.Fatalf("%s: status %d", tc.path, res.StatusCode)
 		}
+		// The sidebar is present on both pages. Inspect the directory
+		// itself, so a menu shortcut cannot mask a missing or misplaced card.
+		_, rest, found := strings.Cut(body, `<section class="workbench-grid"`)
+		grid, _, end := strings.Cut(rest, "</section>")
+		if !found || !end {
+			t.Fatal("missing directory")
+		}
+		for _, moved := range []string{"/settings?tab=accounts", "/settings?tab=browser", "/1password", `href="/settings"`} {
+			if strings.Contains(grid, moved) {
+				t.Errorf("%s also owns %s", tc.path, moved)
+			}
+		}
 		for _, want := range tc.want {
-			if !strings.Contains(body, want) {
+			if !strings.Contains(grid, want) {
 				t.Errorf("%s: missing %q", tc.path, want)
 			}
 		}

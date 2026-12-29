@@ -16,7 +16,7 @@ restarts and upgrades.
 | Configure policy extraction | Integrations › AI policy extraction |
 | Connect the scanner, decision service or report library | Their integration settings |
 | Configure notifications | System › Notifications |
-| Set up the catch-all inbox | Email › HuntMail › Setup |
+| Set up the catch-all inbox | Project inbox › Setup |
 | Change sync frequency or pause a platform | Sync & accounts › Polling schedule |
 
 A blank saved-secret input keeps the existing value. Replacing it changes the
@@ -183,10 +183,10 @@ on unless passed).
 | `CB_TOKEN` | — | Alternative to a browser login: `accessToken` (raw or `Bearer <tok>`) or `Cookie` header copied from your browser |
 | `CB_FULL_INTERVAL`, `CB_QUICK_INTERVAL` | `6h`, `30m` | CyberBay polling (`0` disables) |
 | `CB_RATE`, `CB_CONCURRENCY` | `1.5`, `2` | CyberBay request rate (`0.1`–`5`) and parallel scope fetches (`1`–`4`) |
-| `HUNTMAIL_URL`, `HUNTMAIL_API_KEY` | — | Your [HuntMail](https://github.com/mdpsec/huntmail) inbox, for the Email page and each program's Email tab: the address with its base path and the API key, as HuntMail's setup printed them (`https://<worker>.<subdomain>.workers.dev/<base path>`), or as HuntDeck saved them when it set HuntMail up (Email › HuntMail › Setup). Both or neither; the address is kept secret like the key, since its path is one. HuntDeck reads it from the server only, straight to Cloudflare (not through `HUNTDECK_PROXY`), when you open a page that shows mail |
+| `HUNTMAIL_URL`, `HUNTMAIL_API_KEY` | — | Your [HuntMail](https://github.com/mdpsec/huntmail) inbox, for the Email page and each program's Email tab: the address with its base path and the API key, as HuntMail's setup printed them (`https://<worker>.<subdomain>.workers.dev/<base path>`), or as HuntDeck saved them when it set HuntMail up (Project inbox › Setup). Both or neither; the address is kept secret like the key, since its path is one. HuntDeck reads it from the server only, straight to Cloudflare (not through `HUNTDECK_PROXY`), when you open a page that shows mail |
 | `HUNTMAIL_DOMAINS` | HuntMail's | Domains to make new addresses on, comma-separated (`example.com, example.net`); empty: the ones HuntMail was set up for, the busiest first |
 
-**Setting HuntMail up from HuntDeck** (Email › HuntMail › Setup)
+**Setting HuntMail up from HuntDeck** (Project inbox › Setup)
 needs a domain on Cloudflare and an API token with: Account › Workers
 Scripts: Edit, Account › D1: Edit, Account › Account Settings: Read,
 Zone › Zone: Read, Zone › Zone Settings: Edit and Zone › Email Routing

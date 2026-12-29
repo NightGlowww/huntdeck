@@ -13,7 +13,7 @@
   column-gap: clamp(10px, 1.3vw, 24px); padding-inline: var(--line-pad);
 }
 .sched-head {
-  background: var(--surface-2); color: var(--muted); font-size: var(--plan-small);
+  background: var(--table-head); color: var(--muted); font-size: var(--plan-small);
   min-height: 40px; border-top: 1px solid var(--border);
   font-weight: 550; border-bottom: 1px solid var(--border);
 }
@@ -21,14 +21,14 @@
 .schedule-history { display: inline-flex; align-items: center; gap: 7px; justify-self: end; color: var(--accent); min-height: 40px; font-weight: 550; }
 .schedule-history .i { width: 16px; height: 16px; }
 .sched-list, .sched-row { min-width: 0; }
-.sched-row + .sched-row { border-top: 1px solid var(--border); }
+.sched-row + .sched-row { border-top: 1px solid var(--line-soft); }
 .sched-main {
   color: var(--text-2); font-size: var(--plan-text); line-height: 1.45;
   min-height: 59px; padding-block: 8px; transition: background-color .14s ease;
 }
 .sched-row:has(.schedule-details:not([hidden])) .sched-main { cursor: pointer; }
 .sched-main:hover { background: var(--row-hover); }
-.sched-row.expanded .sched-main { background: var(--surface-2); }
+.sched-row.expanded .sched-main { background: var(--row-hover); box-shadow: inset 3px 0 var(--accent); }
 .sched-row.edited { box-shadow: inset 3px 0 var(--accent); }
 .sched-pf { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .sched-pf h3 { margin: 0; color: var(--text); font-size: calc(14.5px * var(--fs, 1)); font-weight: 620; letter-spacing: -.018em; overflow-wrap: anywhere; }

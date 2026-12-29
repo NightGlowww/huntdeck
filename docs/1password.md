@@ -62,9 +62,8 @@ network, switch **Connection mode** to `connect` and supply:
 
 ## The `/1password` hub page
 
-Open **1Password** in the sidebar under **Integrations** (path `/1password`,
-also linked from the Integrations workbench card and **Sync & accounts › Account connections ›
-1Password**) to manage everything in one place:
+Open **Sync & accounts › 1Password** (`/1password`). The 1Password
+connection form in **Account connections** also links to the hub.
 
 - **Status strip** — Connection provider and state, total bindings, healthy vs.
   failing reference counts, configured Environment name, and Passkey extension

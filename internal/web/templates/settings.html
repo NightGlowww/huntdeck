@@ -9,19 +9,27 @@
     <span>{{if .InPreferences}}{{T "Preferences"}}{{else if eq .Tab "application"}}{{T "System"}}{{else}}{{T "Sync & accounts"}}{{end}}</span><strong>{{T .ActiveLabel}}</strong><svg class="i" aria-hidden="true"><use href="#i-chev-down"/></svg>
   </button>
   <div id="settings-pages">
+    {{if .InPreferences}}
+    <div class="settings-preferences selected" role="group" aria-label="{{T "Preferences"}}">
+      {{range .Tabs}}{{if .Preference}}{{template "settings-link" .}}{{end}}{{end}}
+    </div>
+    {{else if eq .Tab "application"}}
     <div class="settings-main">
-      {{range .Tabs}}{{if not .Preference}}
-      <a href="{{.URL}}"{{if eq .Key "application"}} data-application{{end}}{{if .On}} class="on" aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-{{.Icon}}"/></svg>{{T .Label}}</a>
-      {{else if eq .Key "display"}}
-      <a href="{{.URL}}" class="settings-parent{{if $.Data.InPreferences}} on{{end}}"{{if $.Data.InPreferences}} aria-current="location"{{end}}><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg>{{T "Preferences"}}</a>
-      {{end}}{{end}}
+      <a href="/system"><svg class="i" aria-hidden="true"><use href="#i-cog"/></svg>{{T "System"}}</a>
+      {{range .Tabs}}{{if eq .Key "application"}}{{template "settings-link" .}}{{end}}{{end}}
     </div>
-    <div class="settings-preferences{{if .InPreferences}} selected{{end}}" role="group" aria-label="{{T "Preferences"}}">
-      {{range .Tabs}}{{if .Preference}}<a href="{{.URL}}"{{if .On}} class="on" aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-{{.Icon}}"/></svg>{{T .Label}}</a>{{end}}{{end}}
+    {{else}}
+    <div class="settings-main">
+      {{range .Tabs}}{{if and (not .Preference) (ne .Key "application")}}{{template "settings-link" .}}{{end}}{{end}}
+      {{if not readOnly}}<a href="/1password"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>{{T "1Password"}}</a>{{end}}
     </div>
+    {{end}}
   </div>
 </nav>
 </header>
+{{if and .CredentialWarning (eq .Tab "polling" "accounts" "browser")}}
+<aside class="workbench-notice warn" role="status"><div><strong>{{T "1Password references need review"}}</strong><p>{{T "Some op:// bindings failed to resolve at startup."}}</p></div><a class="button small secondary" href="/1password">{{T "Open 1Password"}}</a></aside>
+{{end}}
 {{if .BackURL}}<p><a class="link" href="{{.BackURL}}">{{T "Back to the selected workflow"}}</a></p>{{end}}
 
 {{if eq .Tab "polling"}}
@@ -338,14 +346,18 @@
 
 {{define "settings-textsize"}}
 <section class="panel" id="textsize">
-  <div class="panel-head"><h2>{{T "Text size"}}{{template "info-tip" (T "Applies to this browser only.")}}</h2></div>
+  <div class="panel-head"><h2>{{T "Text and tables"}}{{template "info-tip" (T "Applies to this browser only.")}}</h2></div>
   <div class="panel-body">
+    <div class="fs-label">{{T "Text size"}}</div>
     <div class="seg" role="radiogroup" aria-label="{{T "Text size"}}" data-fs-group>
       <button type="button" role="radio" aria-checked="false" data-fs="sm">{{T "Small"}}</button>
       <button type="button" role="radio" aria-checked="true" data-fs="md">{{T "Standard"}}</button>
       <button type="button" role="radio" aria-checked="false" data-fs="lg">{{T "Large"}}</button>
       <button type="button" role="radio" aria-checked="false" data-fs="xl">{{T "Largest"}}</button>
     </div>
+    {{template "density-toggle"}}
   </div>
 </section>
 {{end}}
+
+{{define "settings-link"}}<a href="{{.URL}}"{{if .On}} class="on" aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-{{.Icon}}"/></svg>{{T .Label}}</a>{{end}}

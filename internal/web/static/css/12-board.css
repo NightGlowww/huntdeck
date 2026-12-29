@@ -236,9 +236,9 @@ td.acts .open-ext { width: 28px; height: 28px; }
 .queue-error { margin-bottom: 16px; }
 .queue-error .empty-state { margin: 0; padding: 18px; color: var(--warn); }
 .qstrip { display: grid; margin: 0; padding: 0; list-style: none; }
-.qstrip li { display: grid; grid-template-columns: 46px minmax(130px, 17%) minmax(0, 1fr) minmax(0, 1.55fr);
+.qstrip li { display: grid; grid-template-columns: 44px minmax(138px, 18%) minmax(0, 1fr) minmax(0, 1.2fr);
   align-items: center; gap: 6px 16px; padding: 10px 20px; transition: background-color .14s ease; }
-.qstrip li + li { border-top: 1px solid color-mix(in srgb, var(--border) 75%, transparent); }
+.qstrip li + li { border-top: 1px solid var(--line-soft); }
 .qstrip li:last-child { border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
 .qstrip li:hover, .qstrip li:focus-within { background: var(--row-hover); }
 .qs-score { color: var(--accent); font-size: calc(16px * var(--fs, 1)); font-weight: 650; letter-spacing: -.025em;
@@ -251,7 +251,7 @@ td.acts .open-ext { width: 28px; height: 28px; }
 .qstrip .qtarget { justify-self: start; }
 .qstrip .qtarget code { padding: 0; background: transparent; font-size: calc(12.5px * var(--fs, 1)); }
 .qstrip .qtarget-link:hover code { color: var(--accent); }
-.qstrip .qtags { gap: 4px 12px; line-height: 1.45; }
+.qstrip .qtags { align-items: center; gap: 4px 12px; line-height: 1.45; }
 /* Supporting evidence reads as text. Preserve explicit warnings, amounts
    and the dashed treatment for estimates. */
 .qstrip .qtags .qtag:not(.tag-money, .tag-money-est, .tag-warn) {

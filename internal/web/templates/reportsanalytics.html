@@ -1,4 +1,4 @@
-{{define "topbar-title"}}<h1>{{T "Reports"}}</h1><nav class="seg rsubnav" aria-label="{{T "Reports sections"}}"><a href="/reports">{{T "Report list"}}</a><a href="/reports?status=needs_retest">{{T "Retest desk"}}</a><a class="on" aria-current="page" href="/reports/analytics">{{T "Analytics"}}</a></nav>{{end}}
+{{define "topbar-title"}}<h1>{{T "Reports"}}</h1>{{template "report-tabs" "analytics"}}{{end}}
 {{define "topbar-actions"}}{{if .Data.Total}}<button type="button" class="tb-btn" data-board-edit hidden><svg class="i" aria-hidden="true"><use href="#i-layout"/></svg><span class="label">{{T "Customize"}}</span></button>{{end}}{{end}}
 {{define "content"}}{{with .Data}}
 <div class="ahead">
@@ -31,7 +31,6 @@
   <div class="stat" {{with .Main}}title="{{TF "Earned per month on average over the range, in %s" .}}"{{else}}title="{{T "Earned per month on average over the range"}}"{{end}}><span class="l">{{T "Per month"}}</span><span class="v{{if not .EarnedPerMonth}} zero{{end}}">{{if .Main}}{{money .EarnedPerMonth .Main}}{{else}}0{{end}}</span><span class="h">{{T "earned, on average"}}</span></div>
 </div>
 </section>
-{{template "review-analytics" .}}
 <section class="panel bx" data-box="outcomes" data-place="0 6" data-place-wide="0 4" data-title="{{T "Reports per month"}}">
   <div class="panel-head"><h2>{{T "Reports per month"}}</h2>
     <span class="aside alegend"><span><span class="sw valid"></span>{{T "Valid"}} <b>{{num .Sum.Valid}}</b></span> <span><span class="sw dup"></span>{{T "Duplicate"}} <b>{{num .Sum.Duplicates}}</b></span> <span><span class="sw rejected"></span>{{T "Rejected"}} <b>{{num .Sum.Rejected}}</b></span> <span><span class="sw open"></span>{{T "Open"}} <b>{{num .Sum.Open}}</b></span></span></div>
@@ -45,6 +44,7 @@
   <div class="panel-head"><h2>{{T "Earned in all"}}{{with .Main}} · {{.}}{{end}}</h2></div>
   <div class="panel-body">{{if .HasMoney}}{{template "line-chart" .Cumulative}}{{else}}<div class="empty-state small">{{T "Nothing awarded in this range."}}</div>{{end}}</div>
 </section>
+{{template "review-analytics" .}}
 <section class="panel bx" data-box="severity" data-place="0 6" data-place-wide="0 6" data-title="{{T "By severity"}}">
   <div class="panel-head"><h2>{{T "By severity"}}</h2><span class="aside">{{TF "bounties in %s" (or .Main "—")}}</span></div>
   <div class="table-wrap"><table class="atable">

@@ -4,54 +4,75 @@
 |---|---|---|
 | Hunt board | `/` | program totals, paying share, the queue, recent changes and invites |
 | Hunt queue | `/queue` | targets ranked by "can I start today, what is it worth"; the full section is below |
-| Programs | `/programs` | every program, filterable by platform, status and bounty |
+| Program library | `/programs` | every program, filterable by platform, status and bounty |
 | Targets | `/targets` | every in-scope asset, one row per wildcard, domain, URL or CIDR |
+| Scope check | `/match` | Look up the recorded scope for one host, IP or URL |
 | Program changes | `/changes` | project, scope, policy and bounty updates |
 | Disclosed reports | `/disclosed` | reports made public by a platform |
 | Bounty payouts | `/paid` | platform payout records, including reports that remain undisclosed |
 | Reports | `/reports` | your submissions, [Retest desk](#report-reviews) and **Analytics** at `/reports/analytics` |
 | Standing | `/standing` | reputation, rank, submission limits and account verification across platforms |
 | Project inbox | `/email` | program email addresses and incoming mail |
-| System | `/system` | settings, notifications, scoring methodology and logs |
-| Integrations | `/integrations` | API, MCP, connected services and 1Password |
+| System | `/system` | preferences, application security, notifications and logs |
+| Integrations | `/integrations` | API, MCP and external tools |
 | Stats | `/stats` | which platforms pay, how fast, and how crowded they are |
 | Invites | `/invites` | private programs you have been invited to |
 | Methodology | `/methodology` | how HuntScore and HuntQueue are computed, and what they are not |
 | 1Password | `/1password` | [Connect platform logins](1password.md#connect-platform-logins) from one vault, review bindings, manage Environments, sync test credentials and check the Passkey extension |
-| Sync & accounts | `/settings` | polling schedule, account connections and login sessions |
+| Sync & accounts | `/settings` | polling schedule, account connections, login sessions and 1Password |
 | Notifications | `/settings/notifications` | where changes are sent, and what was sent |
 | API | `/api` | every endpoint, with a filter box and a send button |
 | Metrics | `/metrics` | Prometheus counters for this process, behind the login |
 
 ## Navigation
 
-The sidebar starts with **Hunt board** and **Hunt queue**. The remaining
-destinations follow four groups.
+The board and queue stay at the top. On desktop, the three business
+groups scroll between these shortcuts and the management links.
+Each group can be folded. Visiting a page reveals its group. Leaving it
+restores the saved choice.
 
-| Group | Pages |
+| Area | Destinations |
 |---|---|
-| Program tracking | Programs, Targets, Program changes, Invites |
-| My work | Reports and its Analytics tab, Project inbox, Standing |
-| Platform data | Disclosed reports, Bounty payouts, Stats |
-| Administration | Sync & accounts, System, Integrations |
+| Projects & scope | Program library, Invites, Targets, Scope check, Program changes, Project inbox |
+| Reports & performance | Reports (Report list, Retest desk, Analytics) and Standing |
+| Platform data | Disclosed reports, Bounty payouts and Stats |
+| Sync & accounts | Polling schedule, Account connections, Login sessions when available and 1Password |
+| Integrations | Development interfaces (API, MCP) and Connected tools |
+| System | Preferences (Appearance & time zone, Report preferences, Program scoring) and Access & operations (Application & security, Notifications, Logs) |
 
-A program change may involve a private program. Disclosed reports and
-payouts have separate feeds because an award may be public while the
-report remains private. The board counts **Private programs** across
-all states. Its invitation panel lists pending invitations and recent joins.
+Program changes can involve private programs. A disclosed report and a
+bounty payout have separate feeds because the award may be public while
+the report remains private. Standing shows the current researcher's
+reputation and account limits. Stats describes the platforms.
 
-Press **⌘ K** or **Ctrl K** to find a page by name, section or path.
-Use the arrow keys and Enter to navigate, or Escape to close the picker.
-Press **/** to search programs and scope. The page heading holds its own
-actions, including export and column selection. The folded filter bar
-offers common choices, such as platform and view. **Filters** reveals
-the full list and exclusions.
+Use **⌘ K** or **Ctrl K** to find a page by name, group or path. The picker
+also links to retests, analytics, mail activity, inbox setup and scoring
+methodology. Navigate with the arrow keys and Enter, or close with Escape.
+**/** searches programs and scope. **?** lists the available shortcuts.
 
-Choose System or Integrations for its directory, or expand the arrow
-beside it. On a phone, **Menu** opens the same navigation. The bottom
-dock keeps the board, queue, programs and reports within reach.
-The open-program chart folds on narrow screens. Expand it to compare
-counts, then select a platform for the corresponding list.
+A management label opens its page. The arrow next to it opens a shortcut
+menu beside the sidebar. On phones, **Menu** opens the same destinations
+in a drawer with inline groups. The bottom dock keeps the board, queue,
+programs and reports in reach. On a program page, **More actions** reveals
+the additional controls. The selected program and page URL stay unchanged.
+
+On lists, **Filters** shows the full choices and exclusions. **Show results**
+or Escape closes the panel without clearing the filters. You can change
+**Compact tables** in the column menu or appearance settings. This preference
+applies to the browser, independently of text size and the columns you chose.
+
+### Project inbox
+
+Open **Projects & scope → Project inbox**. Choose **Deploy on Cloudflare**
+for a new service or **Connect an existing HuntMail** for an existing URL
+and API key. You can switch between the two forms before submitting.
+**Mail activity** contains usage, domains and blocks. **Setup** contains
+the connection and deployment forms.
+
+At 1280 pixels and wider, the list starts at full width. Open a message
+to read it beside the list. Close it with the close button or Escape to
+return to the selected subject without losing filters. On a narrower
+screen a message opens on its own page. Refresh is explicit.
 
 ## Report reviews
 
@@ -84,17 +105,17 @@ The authenticated report and CSV can contain private information.
 
 ## Settings
 
-**Sync & accounts** opens the schedule directly. **System** includes
-connections, preferences, application security, notifications and logs.
-On a phone, tap the current section to see all available settings. The
-same destinations are available from Quick navigation.
+**Sync & accounts** opens the schedule. Choose **System** for preferences,
+application security, notifications and logs. On a phone, tap the section
+name for its related pages. Use **Menu** or **Quick navigation** to change
+sections.
 
 | Destination | URL | What you can change |
 |---|---|---|
 | Polling schedule | `/settings` | Review connection status, quick and full intervals, and the last sync. Choose **Edit** for details or **Sync now** for a one-time quick or full sync. |
 | Account connections | `/settings?tab=accounts` | Search platforms and services and edit one connection at a time. Switching entries on this page preserves unsaved fields. |
 | Login sessions | `/settings?tab=browser` | Open or check the login browser when available. **Browser settings** opens its configuration. |
-| Preferences | `/settings?tab=display` | Theme, text size and time zone. **Report preferences** (`?tab=reports`) controls follow-up timing, replies and local write-ups. **Program scoring** (`?tab=you`) selects the weighting preset. |
+| Preferences | `/settings?tab=display` | Theme, text size, table density and time zone. **Report preferences** (`?tab=reports`) controls follow-up timing, replies and local write-ups. **Program scoring** (`?tab=you`) selects the weighting preset. |
 | Application & security | `/settings?tab=application` | Access protection, application language, login browser configuration, custom sources and diagnostics. |
 
 **Needs attention** lists enabled platforms with a failed verification,
@@ -199,8 +220,8 @@ cookie; `next` only ever redirects to a path on this site (`safeNext`).
 | Invites | The private programs you're invited to, laid out like Programs with the same filters (no Visibility, every one is private) plus Invitation: not accepted yet, or accepted. Waiting invitations come first, then the latest invited or joined; one waiting is marked "pending" here and on Programs. Intigriti, HackerOne (with its website login) and Bugcrowd (logged in) say which you haven't accepted; on YesWeHack an invite shows once you can see the program. Their invitations have an **Accept** button (far right, here, on Programs and on the hunt board): HuntDeck accepts it on the platform with its signed-in session (signing in first if it has to), then refreshes just that program, its listing entry, scope and stats, in the background, and asks for its test credentials. Sync & accounts › Account connections can accept a platform's invitations as they come instead (**Accept invitations as they come**). The hunt board's Invites box lists the waiting ones and those joined in the last 30 days |
 | Reports | Your own reports, read from connected platforms with the polls, at most once an hour (**Update all** checks the platforms of the reports in view now: each one's list is read, and only the reports that changed are read again), plus any you add by hand (**Add a report**: any platform, HackenProof included, or a program run by a company itself, with its payments). A synced report's **Edit** also takes payments the platform doesn't show, such as a make-it-right payment; syncs keep them, and the report shows them as added by you. A payment in another currency shows in US dollars, with what was paid beside it. Only what a list needs: title, program, state, severity (as submitted and as rated now), dates, who spoke last, the number of comments and the bounties; report replies and comments are synced by default for the report thread and `GET /api/v1/reports/{id}`, and submitted write-ups (`Description`, `Proof of concept`, `Impact`) are synced when enabled in System › Preferences › Report preferences (off by default, stored locally in SQLite only, never in seeds); internal notes are never stored. States are the same on every platform (new, triaged, accepted, resolved, won't fix, duplicate, informative, not applicable, out of scope, spam; the platform's own on hover). Tiles count the open ones, the ones **needing you** (the program asked you something) and the ones **gone quiet** (not decided yet and no word from the program for 14 days; System › Preferences › Report preferences changes how many), and this year's earnings per currency (never converted). Latest activity first by default. Laid out like Programs: a filter rail headed by a search and views (Needs you, Gone quiet, Awaiting bounty, Newest submitted, Biggest bounties), then filters with counts (status: open by default as on Programs, valid, duplicate, closed, paid; platform, state, severity and year submitted, several at once); **Save view** and **My views**; **Customize** to show, hide and reorder the columns (Triaged and Closed dates are there to add; the program's column stays first, as on every list); **CSV** downloads the list as filtered and sorted, with the columns shown. A report's page (`/reports/{id}`) has its timeline and synced replies (submitted, first response, triaged, bounties, retests and bonuses paid, closed, and platform/hunter replies), **Sync replies** to refresh a platform report on demand, its payments, for a duplicate what the platform shows of the original (its ID, severity, state and when it was submitted, so how many days behind yours came), and **Edit** to correct what the platform got wrong (a field you change stays yours until **Use the platform's values**), **Snooze** or **Mute** to put it out of mind, and a link to it on the platform. A report the platform no longer lists is marked gone, never deleted |
 | Analytics | Under Reports: your numbers over all time, a month, 3 or 12 months, this year, last year or months you pick. Reports, acceptance (valid of decided) and duplicate rates, earnings, what a report earns (per report submitted, and per one that isn't a duplicate: what the range's reports have earned, whenever paid) and the pace; reports per month by outcome, earnings per month and in all (in US dollars: a payment in another currency counts at its award day's exchange rate, from the European Central Bank; with `HUNTDECK_EXCHANGE_RATES=false`, or before the rates are in, in the currency you earn most in, the others in the tiles), by severity (submitted as, rated now, valid, earned, average), duplicates against their originals (the original's severity lower, the same or higher than the one you submitted, None and N/A each apart, and how many days behind you were; in all, by platform and by the severity you submitted: HackerOne shows the original's severity, Bugcrowd's is the default priority of the original's bug type (or, where that varies, the priority triage set on yours as it marked it a duplicate), and a duplicate of your own report compares with that report; on Bugcrowd, what you submitted is the default priority of the VRT entry you chose where that's known, else your submitted severity), how triage treated the severities you submitted (kept, raised, lowered; a report closed as informative counts as lowered to None, whatever severity it still shows; one closed as not applicable, out of scope or spam is "not comparable (NA/OOS)", as those aren't ratings; the shares are of every decided report, so they add up to 100%; on Bugcrowd, what you submitted at is the default priority of the VRT entry you submitted, read from the report's revisions when triage changed it; it isn't known for an entry whose priority varies, unless you set **Submitted as** on its edit page), each platform's rates and your times to triage and to bounty, your times from submission (first response, triage, bounty, resolution) against the averages each program publishes, and your top programs. Reports count by when you submitted them, money by when it was awarded. **Customize** arranges its boxes as on the Hunt board (move, resize, hide; kept in this browser) |
-| Email | Your [HuntMail](https://github.com/mdpsec/huntmail) inbox (set up in HuntMail › Setup), newest first, 30, 50 or 100 to a page (Newer and Older, the page and the position in all the mail); it asks HuntMail only when you open it or press **Refresh**, never by itself: the program each address was made for (first, as on every list), or else a guess (lighter, its reason in the tooltip; "+2" when more than one): an address starting with a program's name or handle (`acme-…`, made by hand), else the sender's domain in a program's scope, else the sender's domain named as a program is (`acme.example` for a program called Acme); for mail a platform passes on from its own domain (HackerOne's `@wearehackerone.com` forwarder, Bugcrowd's `bugcrowdninja.com`, Intigriti's `intigriti.me`, YesWeHack's `yeswehack.ninja`), the sender's name as the start of one of that platform's programs' names ("Acme" for Acme Corp), or the real sender's domain when the relay names it in the subject, as Bugcrowd's does (`[Relayed on behalf of …@acme.example to …]`), in the scope of one of that platform's programs or named as one is; never by a common word such as test or news, nor for the platforms' own mail or free mail, the address, the sender (✓ when DKIM or DMARC passed), the subject, the likeliest one-time code with a copy button (without one, the link the mail is about: verify, password reset, magic sign-in link or invitation, picked by the text beside it or its address, to open or copy), and when it came. On a wide screen (1280px and up) a message opens beside the list, which stays where it was (under 1920px the address goes under the sender to leave the subject room) (the address keeps it, `?open=`; j and k move through the list and o opens one); narrower, it opens on its own page. Search by subject, sender or address (the address mail arrived at as well as its To header, with HuntMail 1.5 or later: mail forwarded in keeps its old To), or keep to one program, one of HuntMail's domains or one address. With a HuntMail that tells newsletters apart (one that counts them in its stats), newsletters are left out: **Mail**, **Newsletters** and **All** beside the title switch between the rest, just them and everything, with how many of each HuntMail holds (in All a newsletter is marked as one). HuntMail decides what's a newsletter: list headers, no code or link to act on, and a subject that isn't account mail. A message shows who it's from and to (with its program or the guess, and the sender checks) first, then the link it's about, its codes, its plain text, its links (folded away; opened, the content and action links, with the sender's own (social, legal, unsubscribe, app stores, logos, as HuntMail tells them) folded under one line; each with the text the sender wrote beside the real address, one line each, to copy or open: opening one is a click and can use up a one-time link) and its attachments (downloads only); **Block** beside the view buttons blocks its sender or address (see HuntMail). Mail is shown as text, never as HTML: **Open full view** opens HuntMail's own locked-down rendering in a new tab, through a link that expires (**With images** loads remote images, which tells the sender it was opened). Without HuntMail set up, the page says how |
-| HuntMail | Under Email, everything about your HuntMail in two tabs. **Overview**: its own numbers and your blocks. How much mail it holds and how long it keeps it (and how much of it is newsletters, opening them in the inbox), today's, how full it is against its cap, how much it hasn't looked through for codes yet (big mail waits until it's opened, or for HuntMail's minute run when `CRON_PARSE_DEFERRED` is on), mail it couldn't store (anything but 0 means mail was lost), how much its blocks turned away, and its version with an update when HuntDeck has a newer one; emails per day over the last 30 days; and mail by domain over 30 days, each opening the inbox for that domain. **Top senders** (HuntMail 1.6 or later): the sites that sent the most mail in the last 7 days (a From domain's last two labels, or three under a country's second level), with how much of it was newsletters and its size, each opening the inbox searched for it; **Block newsletters** on a row (asking first) blocks that site's newsletters and comes back to the table; a row a block already covers says so (newsletters or all mail) with **Unblock** beside it, and one that sent no newsletters says that. HuntMail reads every message in the window for it, so the page asks once as it opens. **Blocks**, below them: HuntMail's blocks, which it keeps and applies: mail they match is turned away as it arrives (the sender gets a bounce, nothing is stored), and mail it already has stays. Block mail from a domain (and its subdomains, by the From header: only its newsletters, letting account mail with codes and links through, or all of it), to one address, or to addresses starting with something (a program's `<prefix>-`); HuntMail checks each and says why when it won't keep one. Each lists how much it turned away and when it last did, switches between newsletters and all mail, and can be unblocked. A message's **Block** menu (beside its view buttons) offers the same for its sender's domain (and its root domain), its address and, for a program's address, all of that program's addresses, each asking first. Needs HuntMail 1.3 or later (sorting a message's links needs 1.4: older ones show every link as content). **Setup**: HuntMail's address, key and domains (with whether HuntMail answers, its version and how much mail it holds), saved encrypted over `.env`'s and never shown again; and setting it up: HuntDeck puts HuntMail on your Cloudflare account with an API token you give it for that run, making its database, Worker, key and the domain's catch-all, and follows each step on the page; run it again to add a domain or update HuntMail, keeping its settings and key |
+| Project inbox | Your [HuntMail](https://github.com/mdpsec/huntmail) inbox (set up in Project inbox › Setup), newest first, 30, 50 or 100 to a page (Newer and Older, the page and the position in all the mail); it asks HuntMail only when you open it or press **Refresh**, never by itself: the program each address was made for (first, as on every list), or else a guess (lighter, its reason in the tooltip; "+2" when more than one): an address starting with a program's name or handle (`acme-…`, made by hand), else the sender's domain in a program's scope, else the sender's domain named as a program is (`acme.example` for a program called Acme); for mail a platform passes on from its own domain (HackerOne's `@wearehackerone.com` forwarder, Bugcrowd's `bugcrowdninja.com`, Intigriti's `intigriti.me`, YesWeHack's `yeswehack.ninja`), the sender's name as the start of one of that platform's programs' names ("Acme" for Acme Corp), or the real sender's domain when the relay names it in the subject, as Bugcrowd's does (`[Relayed on behalf of …@acme.example to …]`), in the scope of one of that platform's programs or named as one is; never by a common word such as test or news, nor for the platforms' own mail or free mail, the address, the sender (✓ when DKIM or DMARC passed), the subject, the likeliest one-time code with a copy button (without one, the link the mail is about: verify, password reset, magic sign-in link or invitation, picked by the text beside it or its address, to open or copy), and when it came. On a wide screen (1280px and up) a message opens beside the list, which stays where it was (the address moves under the sender when the list has less room) (the address keeps it, `?open=`; j and k move through the list and o opens one); narrower, it opens on its own page. Search by subject, sender or address (the address mail arrived at as well as its To header, with HuntMail 1.5 or later: mail forwarded in keeps its old To), or keep to one program, one of HuntMail's domains or one address. With a HuntMail that tells newsletters apart (one that counts them in its stats), newsletters are left out: **Mail**, **Newsletters** and **All** above the search field switch between the rest, just them and everything, with how many of each HuntMail holds (in All a newsletter is marked as one). HuntMail decides what's a newsletter: list headers, no code or link to act on, and a subject that isn't account mail. A message shows who it's from and to (with its program or the guess, and the sender checks) first, then the link it's about, its codes, its plain text, its links (folded away; opened, the content and action links, with the sender's own (social, legal, unsubscribe, app stores, logos, as HuntMail tells them) folded under one line; each with the text the sender wrote beside the real address, one line each, to copy or open: opening one is a click and can use up a one-time link) and its attachments (downloads only); **Block** beside the view buttons blocks its sender or address (see HuntMail). Mail is shown as text, never as HTML: **Open full view** opens HuntMail's own locked-down rendering in a new tab, through a link that expires (**With images** loads remote images, which tells the sender it was opened). Without HuntMail set up, the page says how |
+| HuntMail | In Project inbox, **Mail activity** shows delivery counts and blocks. How much mail it holds and how long it keeps it (and how much of it is newsletters, opening them in the inbox), today's, how full it is against its cap, how much it hasn't looked through for codes yet (big mail waits until it's opened, or for HuntMail's minute run when `CRON_PARSE_DEFERRED` is on), mail it couldn't store (anything but 0 means mail was lost), how much its blocks turned away, and its version with an update when HuntDeck has a newer one; emails per day over the last 30 days; and mail by domain over 30 days, each opening the inbox for that domain. **Top senders** (HuntMail 1.6 or later): the sites that sent the most mail in the last 7 days (a From domain's last two labels, or three under a country's second level), with how much of it was newsletters and its size, each opening the inbox searched for it; **Block newsletters** on a row (asking first) blocks that site's newsletters and comes back to the table; a row a block already covers says so (newsletters or all mail) with **Unblock** beside it, and one that sent no newsletters says that. HuntMail reads every message in the window for it, so the page asks once as it opens. **Blocks**, below them: HuntMail's blocks, which it keeps and applies: mail they match is turned away as it arrives (the sender gets a bounce, nothing is stored), and mail it already has stays. Block mail from a domain (and its subdomains, by the From header: only its newsletters, letting account mail with codes and links through, or all of it), to one address, or to addresses starting with something (a program's `<prefix>-`); HuntMail checks each and says why when it won't keep one. Each lists how much it turned away and when it last did, switches between newsletters and all mail, and can be unblocked. A message's **Block** menu (beside its view buttons) offers the same for its sender's domain (and its root domain), its address and, for a program's address, all of that program's addresses, each asking first. Needs HuntMail 1.3 or later (sorting a message's links needs 1.4: older ones show every link as content). **Setup**: HuntMail's address, key and domains (with whether HuntMail answers, its version and how much mail it holds), saved encrypted in application settings; and setting it up: HuntDeck puts HuntMail on your Cloudflare account with an API token you give it for that run, making its database, Worker, key and the domain's catch-all, and follows each step on the page; run it again to add a domain or update HuntMail, keeping its settings and key |
 | Programs | Built for HackerOne's numbers, with the other platforms filling in what they share. Opens best to hunt first, by HuntScore. A filter rail headed by a name search (a word starting with `-` leaves out names containing it, as does the Exclude field below it) and views (Best to hunt, Fresh scope, Big bounties, Quiet programs, Fast response, New launches), then filters with counts (platform, bounty or VDP, top bounty (or an amount of your own; views keep it, as Quiet programs paying 5k or more), wildcards, apps, APIs, test credentials, new scope in 7/30 days, launched in 90 days, back open, no requirements, status, visibility, ignored, tags); columns for HuntScore (a bar and the number, as on the hunt board; its parts on hover), bounty range, total paid (HackerOne and Intigriti, and a marked estimate for Bugcrowd), average bounty, paid in 90 days (also estimated for Bugcrowd, from CrowdStream, and worked out from Intigriti's saved totals), paid, reports received (HackerOne; worked out for YesWeHack and Intigriti from their saved report totals) and valid reports in 90 days, response time, in-scope assets (the breakdown on hover), new scope in 30 days and notes: requirements and test credentials (**Customize**, top right, shows, hides and reorders them by dragging; the program's column stays first). Paid, reports received and valid reports show their last 90 days, under one "Last 90 days" heading (a dash where a platform has no like-for-like number), as a stock-site style chart instead of the number (the number is in its tooltip), green when it went up and red when it went down. **CSV** downloads the list as filtered and sorted, every page, with the columns the table shows |
 | Programs added by hand | **Add program** on Programs: programs that aren't on a supported platform, such as ones companies run themselves, added by hand: **Add program** on Programs opens a form for the name, the program's page, paying or VDP and its bounty range, invite-only, status, scope (one asset per line, in and out: domains, wildcards, URLs, IPs, CIDR ranges) and rules or notes in Markdown. They show under the platform "Independent" everywhere a platform's programs do: Programs, the program page (**Edit** there), Targets and its exports, the scope check, Changes and the API. Saving records what you added, removed or edited on the program's Changes tab; there's no feed, so HuntDeck only knows what you enter: it never fetches the program's page, polls nothing for them, sends no notifications for your edits and gives them no HuntScore (they sort last by it). Removing one keeps its history under Status › Removed. They stay out of seeds unless you tick "Include in seeds" (and never when invite-only) |
 | Methodology | Where each Programs column comes from on each platform, what is estimated (marked ≈), the limits, and how HuntScore is scored |
@@ -231,10 +252,10 @@ six palettes, including the sign-in page.
 
 | Palette | Colors |
 |---|---|
-| Midnight (default) | Graphite and sea glass |
+| Blue White (default) | Cobalt and porcelain white |
+| Midnight | Graphite and sea glass |
 | Nord | Slate and frost blue |
 | Graphite | Neutral greys with semantic status colors |
-| Blue White | Porcelain and ocean blue |
 | Tech Blue | Dark indigo and cyan |
 | Amber | Warm paper, umber and copper |
 
@@ -242,7 +263,9 @@ Hover over a palette with a mouse for a temporary preview. Moving away
 restores your saved choice. Click, tap or use the radio controls to apply
 a palette. The browser retains the selection across pages and reloads.
 
-The sidebar folds to its icons with the arrow at its bottom (each icon's name shows on hover), and stays folded in that browser; under 1100px wide it's icons only anyway.
+Use the arrow by the HuntDeck logo to fold the sidebar to icons. The browser
+remembers the choice. At 701–1100 pixels the rail fits icons only. On phones,
+the menu opens the full directory.
 
 
 ## After an action: the flash
@@ -348,9 +371,8 @@ domain new to the program), whether other programs list the same target, and
 their program's competition, payout and response.
 ## 1Password hub (`/1password`) & workflows in Settings, Notifications & Programs
 
-HuntDeck provides a dedicated **1Password** hub page at `/1password` (linked
-from the sidebar under **Integrations**, from the Integrations workbench card,
-and from **Sync & accounts › Account connections › 1Password**). See [docs/1password.md](1password.md)
+Open **Sync & accounts › 1Password** for the hub at `/1password`. The account
+connection form still links to the same hub. See [docs/1password.md](1password.md)
 for architecture, the 4-step Service Account wizard, and security guarantees.
 
 On `/1password`:

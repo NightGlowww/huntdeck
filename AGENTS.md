@@ -105,7 +105,7 @@ once no poll is running.
 | Intigriti's website login keeps failing | Its login page scores visitors with reCAPTCHA: configure an HTTP proxy and matching login-browser time zone in Sync & accounts › Account connections, and open Sync & accounts › Login sessions to watch and solve any challenge live (on demand, no `HUNTDECK_VNC` restart required) |
 | Every platform fails at once with `proxyconnect tcp: ... connection refused` | `HUNTDECK_PROXY` is set and the proxy behind it is down; it applies to every platform request, so one dead proxy stops all polling. Check it (`curl -x $HUNTDECK_PROXY https://api.hackerone.com`), fix it, or unset the variable to go direct |
 | A poll is "partial" | One platform request failed; nothing is removed on a partial poll, and the next one retries. The poll history in Settings says why |
-| A mail you triggered (a signup, a reset) never shows up on the Email page | A HuntMail block may have turned it away: blocked mail is bounced, never stored. Look at Email › HuntMail › Blocks (or `GET /api/blocks` on HuntMail) for one covering the sender's domain or the address, unblock it, trigger the mail again, and tell the user which block it was |
+| A mail you triggered (a signup, a reset) never shows up on the Email page | A HuntMail block may have turned it away: blocked mail is bounced, never stored. Look at Project inbox › Mail activity › Blocks (or `GET /api/blocks` on HuntMail) for one covering the sender's domain or the address, unblock it, trigger the mail again, and tell the user which block it was |
 | Set up HuntMail stops at a step | The token lacks a permission (the step names it; the list is on the setup page and in `docs/configuration.md`), or the domain isn't on that Cloudflare account. Fix it and run setup again: it carries on from what it already made |
 
 ## Changing the code
@@ -276,18 +276,25 @@ itself was green for a day of changes.
 
 ### Navigation
 
-Keep the board and queue pinned. Program changes can include private
-records and belong with Programs, Targets and Invites. Disclosed reports
-and bounty payouts are peers under Platform data. Keep Analytics in
-Reports. Sync & accounts is a direct destination. System owns preferences,
-application security, notifications and logs. Use the resolved settings
-tab for current location, including form errors. Keep the mobile dock,
-keyboard help, jump dialog and sidebar consistent. Reuse
-`visibleSettingsTabs` for the settings picker, jump dialog and system
-overview. Keep URLs, account-return parameters and field anchors intact.
+Keep the board and queue pinned. The primary groups in
+`internal/web/navigation.go` own the sidebar, keyboard shortcuts, mobile
+dock, quick navigation and management directories. Projects & scope
+includes the library, invites, targets, scope check, changes and project
+inbox. Reports & performance owns reports, their retest and analytics tabs,
+and standing. Platform data separates disclosed reports, bounty payouts
+and stats. Never mix private program changes into the public feeds.
+
+Sync & accounts opens the schedule directly and owns account connections,
+login sessions and 1Password. Integrations owns development interfaces and
+external tools. System owns preferences, application security, notifications
+and logs. Keep methodology reachable with the queue and scoring settings.
+Use `visibleSettingsTabs` and the resolved settings tab, including form
+errors. Preserve URLs, account-return parameters and field anchors.
 See [Navigation](docs/web-ui.md#navigation) and `TestNavigationBoundaries`.
 
-Keep palette IDs stable in `display.go`, `theme.js` and `00-theme.css`.
+Blue White is the default when no palette has been chosen. Preserve saved
+choices, including an explicit Midnight. Keep palette IDs stable in
+`display.go`, `theme.js` and `00-theme.css`.
 A hover preview must be reversible. Commit only an explicit selection
 to browser storage. Check both the theme menu and Appearance settings
 with the native Chrome mobile audit. Test text on tinted chips as well

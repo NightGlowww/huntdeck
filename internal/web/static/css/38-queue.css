@@ -11,7 +11,7 @@
   padding: 3px; gap: 3px; background: var(--surface-3); border: 1px solid var(--border);
   border-radius: 10px; font-size: calc(13px * var(--fs, 1)); line-height: 1.35;
 }
-.q-view > * { display: flex; align-items: center; justify-content: center; min-height: 30px; padding: 5px 14px; border-radius: 7px; color: var(--muted); font-weight: 530; text-align: center; }
+.q-view > * { display: flex; align-items: center; justify-content: center; min-height: 32px; padding: 5px 14px; border-radius: 7px; color: var(--muted); font-weight: 530; text-align: center; }
 .q-view a:hover { color: var(--text); }
 .q-view [aria-current] { background: var(--surface); color: var(--accent); font-weight: 630; box-shadow: var(--shadow-xs); }
 .ranking-evidence {
@@ -70,18 +70,20 @@
 .qlist th.c-prog { width: 17%; }
 .qlist th:nth-child(2) { width: 30%; }
 .qlist thead th {
-  position: sticky; top: calc(56px + var(--db-h)); z-index: 2; background: var(--surface-2);
+  position: sticky; top: calc(56px + var(--db-h)); z-index: 2; background: var(--table-head);
   height: 40px; font-size: calc(12px * var(--fs, 1)); box-shadow: inset 0 -1px 0 var(--border);
 }
 .qlist tr[data-href] > td { vertical-align: middle; height: 70px; padding-block: 11px; }
 .qlist td.c-prog .link { font-weight: 610; overflow-wrap: anywhere; color: var(--text); }
 .qlist td.c-prog .link:hover { color: var(--accent); }
 .qlist td.c-prog .prog-platform { margin-top: 4px; }
+.qlist tbody tr[data-href]:has(+ tr details[open]) { background: var(--row-hover); }
+.qlist tbody tr[data-href]:has(+ tr details[open]) > td:first-child { box-shadow: inset 3px 0 var(--accent); }
 .qlist .qtarget { max-width: 100%; vertical-align: middle; }
 .qlist .qtarget .mono { background: transparent; padding-inline: 0; font-size: calc(13px * var(--fs, 1)); color: var(--text); }
 .qlist .qtarget .qkind { font-weight: 510; color: var(--muted); }
-.qlist .qscore { color: var(--text); font-weight: 640; font-size: calc(15px * var(--fs, 1)); }
-.qlist .qmeter { height: 4px; }
+.qlist .qscore { color: var(--accent); font-weight: 640; font-size: calc(15px * var(--fs, 1)); }
+.qlist .qmeter { height: 5px; }
 .qlist .q-notes { display: flex; align-items: center; gap: 12px; justify-content: space-between; min-width: 0; }
 .qlist .qtags { gap: 5px 6px; }
 .qlist .qtag {

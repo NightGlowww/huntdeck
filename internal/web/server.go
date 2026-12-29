@@ -169,7 +169,7 @@ type Deps struct {
 	// (HUNTMAIL_DOMAINS); HuntMail's own when empty.
 	MailDomains []string
 	// MailBundle is the HuntMail HuntDeck can set up on the user's
-	// Cloudflare (Email › HuntMail › Setup); nil when it has none.
+	// Cloudflare (Project inbox › Setup); nil when it has none.
 	MailBundle *setup.Bundle
 	// MailSetupTest changes a setup run's options: tests point it at a
 	// fake Cloudflare. Nil everywhere else.
@@ -672,10 +672,10 @@ func (s *server) healthz(w http.ResponseWriter, r *http.Request) {
 type pageData struct {
 	Title string
 	Nav   string
-	// Section is set on collection pages with a title and local actions.
-	Section     string
-	SettingsKey string
-	SettingsNav []settingsTab
+	// WorkspaceHeader separates page actions from the global controls.
+	WorkspaceHeader bool
+	SettingsKey     string
+	Navigation      navigation
 	// The methodology page offers an audit of one program's figures: whether the
 	// data stored supports what the page says about it.
 	ScoreCheckOn      bool
@@ -732,8 +732,8 @@ func (s *server) render(w http.ResponseWriter, r *http.Request, status int, page
 	}
 	pd.Lang = lang
 	if page != "login" {
-		pd.Section = workspaceSection(page)
-		pd.SettingsNav = s.visibleSettingsTabs()
+		pd.WorkspaceHeader = workspaceHeader(page)
+		pd.Navigation = s.navigation(pd.Nav, pd.SettingsKey)
 	}
 	// Page titles are messages too ("Hunt board", "Settings"), but only the
 	// fixed ones: a page named after a program keeps the program's name.

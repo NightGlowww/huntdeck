@@ -18,10 +18,10 @@ import (
 type palette struct{ Key, Name, Desc, Short string }
 
 var palettes = []palette{
-	{"midnight", "Midnight", "Graphite and sea glass. The default.", "Graphite and sea glass"},
+	{"bluewhite", "Blue White", "Cobalt blue and porcelain white. The default.", "Cobalt and white"},
+	{"midnight", "Midnight", "Graphite and sea glass", "Graphite and sea glass"},
 	{"nord", "Nord", "Cool slate grey and frost blue; soft, low glare.", "Slate and frost blue"},
 	{"graphite", "Graphite", "Neutral greys; colour only where it means something.", "Neutral greys"},
-	{"bluewhite", "Blue White", "White surfaces and calm ocean blue for focused work.", "Ocean blue and white"},
 	{"techblue", "Tech Blue", "Electric blue controls, cyan signals and white work surfaces.", "Electric blue and white"},
 	{"amber", "Amber", "Warm paper, umber and copper.", "Paper and copper"},
 }

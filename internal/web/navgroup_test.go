@@ -181,12 +181,12 @@ func TestNavGroupStylesAndMarkup(t *testing.T) {
 		}
 	})
 
-	appJS, err := fs.ReadFile(staticFS, "static/app.js")
+	navJS, err := fs.ReadFile(staticFS, "static/navigation.js")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(appJS), "syncTitles") || !strings.Contains(string(appJS), "autoTitle") {
-		t.Error("app.js must only set auto titles on .nav a when sidebar is folded")
+	if !strings.Contains(string(navJS), "syncTitles") || !strings.Contains(string(navJS), "autoTitle") {
+		t.Error("navigation.js must only set auto titles on .nav a when sidebar is folded")
 	}
 }
 
@@ -214,7 +214,12 @@ func TestNoInlineStylesInTemplates(t *testing.T) {
 // A payout can be undisclosed. It must remain a peer of the disclosure
 // feed, and the researcher's reports and standing belong in a separate group.
 func TestNavigationBoundaries(t *testing.T) {
-	e := newTestEnv(t)
+	e, _, _ := newAccountsEnv(t)
+	owner := map[string]string{
+		"/1password": "sync", "/settings?tab=accounts": "sync", "/settings?tab=reports": "system",
+		"/settings?tab=application": "system", "/settings/notifications": "system", "/logs": "system",
+		"/api": "integrations", "/mcp": "integrations",
+	}
 	for _, tc := range []struct{ route, current string }{
 		{"/paid", "/paid"},
 		{"/disclosed", "/disclosed"},
@@ -222,7 +227,15 @@ func TestNavigationBoundaries(t *testing.T) {
 		{"/standing", "/standing"},
 		{"/settings", "/settings"},
 		{"/settings?tab=display", "/settings?tab=display"},
-		{"/settings?tab=reports", "/settings?tab=display"},
+		{"/settings?tab=reports", "/settings?tab=reports"},
+		{"/settings?tab=accounts", "/settings?tab=accounts"},
+		{"/settings?tab=application", "/settings?tab=application"},
+		{"/email/stats", "/email"},
+		{"/email/setup", "/email"},
+		{"/match", "/match"},
+		{"/methodology", "/queue"},
+		{"/reports?status=needs_retest", "/reports"},
+		{"/1password", "/1password"},
 		{"/changes", "/changes"},
 		{"/queue", "/queue"},
 	} {
@@ -253,24 +266,30 @@ func TestNavigationBoundaries(t *testing.T) {
 					return
 				}
 				path := attrVal(n, "href")
+				if _, exists := groups[path]; exists {
+					t.Errorf("duplicate navigation destination %s", path)
+				}
 				groups[path] = section
 				if attrVal(n, "aria-current") == "page" {
 					current = append(current, path)
 				}
-				if path == "/settings" && n.Parent != nav[0] {
-					t.Error("sync requires opening another menu")
+				if path == "/settings" && (n.Parent.Parent != nav[0] || !hasClass(n.Parent, "nav-group-head") || hasAttribute(n.Parent, "hidden")) {
+					t.Error("sync must be a direct link independent of its disclosure")
 				}
-				if path == "/paid" && (hasClass(n, "sub") || n.Parent != nav[0]) {
+				if path == "/paid" && (hasClass(n, "sub") || !hasClass(n.Parent, "nav-collections")) {
 					t.Error("the payout feed is nested")
+				}
+				if want := owner[path]; want != "" && attrVal(n.Parent, "data-nav-section") != want {
+					t.Errorf("wrong parent for %s, want %s", path, want)
 				}
 			})
 			if len(current) != 1 || current[0] != tc.current {
 				t.Errorf("current links %v, want only %s", current, tc.current)
 			}
 			for _, paths := range [][]string{
-				{"/programs", "/targets", "/invites", "/changes"},
+				{"/programs", "/targets", "/invites", "/changes", "/match", "/email"},
 				{"/paid", "/disclosed", "/stats"},
-				{"/reports", "/standing", "/email"},
+				{"/reports", "/standing"},
 				{"/settings", "/system", "/integrations"},
 			} {
 				for _, path := range paths {
@@ -280,7 +299,7 @@ func TestNavigationBoundaries(t *testing.T) {
 				}
 			}
 			if groups["/"] != "" || groups["/queue"] != "" || groups["/changes"] == groups["/paid"] ||
-				groups["/reports"] == groups["/paid"] || groups["/reports"] == groups["/system"] {
+				groups["/reports"] == groups["/paid"] || groups["/reports"] == groups["/system"] || groups["/email"] == groups["/reports"] {
 				t.Errorf("expected pinned overview and queue, separate project, platform, personal and administration sections: %v", groups)
 			}
 		})

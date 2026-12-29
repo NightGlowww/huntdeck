@@ -95,33 +95,24 @@ func demoTour(nav, visibility string) string {
 	switch nav {
 	case "stats":
 		if visibility == "private" {
-			return "In your own copy, Private shows the stats of the private programs you're invited to, beside the public ones. " +
-				"HuntDeck Public holds public programs only, so there's nothing here."
+			return "Private platform statistics are available only on your own installation."
 		}
 	case "settings":
-		return "This is how Settings looks in your own copy, empty and switched off: nothing here can be saved, and HuntDeck Public holds no credentials. " +
-			"In yours, it's where you add your platform accounts, set how often each platform is polled, weight HuntScore and watch the login browser."
+		return "Settings are read-only in the public demo. No account credentials are loaded."
 	case "invites":
-		return "In your own copy, your private invites from all four platforms show up here, waiting or joined, with their scope and bounties. " +
-			"HuntDeck Public holds public programs only, so this is a picture with made-up invites."
+		return "These are made-up invites. Private invitations are only visible in your own installation."
 	case "reports":
-		return "In your own copy, your reports from HackerOne, Bugcrowd and Intigriti show up here: what needs your reply, what has gone quiet, what you earned. " +
-			"HuntDeck Public holds no one's reports, so this is a picture with made-up ones."
+		return "These made-up reports show replies, status and earnings. HuntDeck Public holds no personal reports."
 	case "analytics":
-		return "In your own copy, Analytics works out your acceptance and duplicate rates, reports and earnings per month and how triage treats your severities. " +
-			"HuntDeck Public holds no one's reports, so this is a picture with made-up ones."
+		return "These charts use made-up reports to show monthly results and earnings."
 	case "standing":
-		return "In your own copy, Standing brings together your reputation, rank, acceptance rate, submission allowance and verification status across all configured bug bounty platforms. " +
-			"HuntDeck Public holds no personal accounts, so this is a picture with made-up standing."
+		return "These made-up profiles show your standing on each platform."
 	case "email":
-		return "In your own copy, Email shows your HuntMail inbox: a catch-all on your own Cloudflare, an address per signup, each message with its program, code or verify link. " +
-			"HuntDeck Public reads no one's mail, so this is a picture with made-up mail."
+		return "These are made-up messages. HuntDeck Public reads no personal mail."
 	case "emailstats":
-		return "In your own copy, this is your HuntMail: how much mail it holds, mail per day and per domain, and the blocks that turn senders away. " +
-			"HuntDeck Public reads no one's mail, so this is a picture with made-up mail."
+		return "HuntMail activity and storage are shown with made-up data."
 	case "notifications":
-		return "In your own copy, this is where you send scope changes, new programs and invites to Discord, Telegram or a webhook. " +
-			"HuntDeck Public sends nothing and keeps no channels."
+		return "Notifications are disabled in the public demo."
 	}
 	return ""
 }
@@ -134,11 +125,11 @@ type ownTour struct {
 
 // ownTours are the user's own pages a read-only copy shows as a tour.
 var ownTours = map[string]ownTour{
-	"/invites":           {"Invites", "invites", "tour/invites.webp", "Invites: made-up private programs on the four platforms, three waiting to be accepted, with HuntScore, bounties, 90-day trends and requirements"},
-	"/reports":           {"Reports", "reports", "tour/reports.webp", "Reports: made-up reports across the four platforms, with what needs a reply, what has gone quiet and what was earned"},
-	"/reports/analytics": {"Analytics", "analytics", "tour/analytics.webp", "Analytics: made-up acceptance and duplicate rates, reports and earnings per month"},
-	"/standing":          {"Standing", "standing", "tour/analytics.webp", "Standing: researcher standing, acceptance rates, submission caps and verification across bug bounty platforms"},
-	"/reports/standing":  {"Standing", "standing", "tour/analytics.webp", "Standing: researcher standing, acceptance rates, submission caps and verification across bug bounty platforms"},
-	"/email":             {"Email", "email", "tour/email.webp", "Email: a made-up HuntMail inbox, each message with its program and code or verify link, one open beside the list"},
-	"/email/stats":       {"HuntMail", "emailstats", "tour/huntmail.webp", "HuntMail: made-up mail per day and per domain, storage, and blocks"},
+	"/invites":           {"Invites", "invites", "tour/invites.webp", "Invitations with program status, platform, rewards and recent changes."},
+	"/reports":           {"Reports", "reports", "tour/reports.webp", "Report list with replies due, status, severity and earnings."},
+	"/reports/analytics": {"Analytics", "analytics", "tour/analytics.webp", "Report outcomes and earnings over time."},
+	"/standing":          {"Standing", "standing", "tour/standing.webp", "Personal reputation, rank and report counts by platform."},
+	"/reports/standing":  {"Standing", "standing", "tour/standing.webp", "Personal reputation, rank and report counts by platform."},
+	"/email":             {"Project inbox", "email", "tour/email.webp", "Project inbox with the selected message open next to the list."},
+	"/email/stats":       {"HuntMail", "emailstats", "tour/huntmail.webp", "HuntMail volume by day and domain, storage and block settings."},
 }

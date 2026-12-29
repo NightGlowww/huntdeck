@@ -38,10 +38,6 @@ code.mcode { padding: 2px 7px; border: 1px solid color-mix(in srgb, var(--accent
 #mail-list .panel-head, #mail-list .panel-head .aside { flex-wrap: wrap; }
 .mguess .name { color: var(--text-2); font-weight: 500; }
 .mail-foot { margin: 10px 2px 0; }
-.mail-intro p { max-width: 760px; margin: 0 0 10px; line-height: 1.55; }
-.mail-intro p:last-child { margin-bottom: 0; }
-.mail-intro .mail-intro-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; }
-
 /* A message. */
 .mcodes { display: flex; flex-wrap: wrap; gap: 10px 18px; }
 .mcode-big { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 10px; max-width: 100%; }
@@ -120,49 +116,58 @@ svg.mbar { display: block; width: 100%; height: 4px; margin-top: 6px; overflow: 
 .mrefresh { display: inline-flex; align-items: center; gap: 5px; }
 .mrefresh .i { width: 13px; height: 13px; }
 
-/* The Email page: the list, and on wide screens the open message beside
-   it (mailpane.js), staying in view while the list scrolls. */
-.mpane { display: none; }
-@media (min-width: 1280px) {
-  .mpanes { display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 9fr); gap: 16px; align-items: start; }
-  .mpanes > .panel { margin: 0; }
-  .mpane { display: block; position: sticky; top: calc(72px + var(--db-h, 0px)); align-self: start; min-width: 0; max-height: calc(100dvh - 88px - var(--db-h, 0px)); overflow-y: auto; overscroll-behavior: contain; padding: 0 2px 4px; }
-  .mpane > .panel + .panel, .mpane .stack > .panel + .panel { margin-top: 12px; }
-  .mpane[aria-busy] { opacity: .55; transition: opacity .15s .1s; }
+/* The inbox takes the whole row until a message is opened. On a narrow
+   screen the subject remains a normal link to the message's own page. */
+.mpane, .mto-sub { display: none; }
+.mpanes .mlist .c-subj a { color: var(--text); font-weight: 550; }
+.mpanes .mlist tr:is(.on, :hover) .c-subj a { color: var(--accent); }
+.mpanes .mlist td.c-when { font-variant-numeric: tabular-nums; }
+.mail-kind { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px 0; }
+.mail-kind nav.seg { min-width: 0; overflow-x: auto; }
+.mail-kind nav.seg a { flex: none; }
+@media (min-width: 901px) {
+  .mpanes .mlist :is(th, td).c-from { width: 19%; }
+  .mpanes .mlist :is(th, td).c-to { width: 18%; }
   .mpanes .mlist th.c-prog { width: 17%; }
-  .mpanes .mlist th.c-to { width: 22%; }
-  .mpanes .mlist th.c-from { width: 16%; }
-  .mpanes .mlist th.c-code { width: 128px; }
-  .mpanes .mlist th.c-when { width: 86px; }
-  .mpanes .mlist :is(th, td) { padding-left: 10px; padding-right: 10px; }
+  .mpanes .mlist td { height: 54px; }
+  .mpanes .mfilter select { width: clamp(120px, 15cqi, 210px); min-width: 0; }
+}
+@media (min-width: 1280px) {
+  .mpanes:has(.mpane:not([hidden])) {
+    display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; align-items: start;
+  }
+  .mpane {
+    display: block; position: sticky; top: calc(72px + var(--db-h, 0px)); min-width: 0;
+    max-height: calc(100dvh - 88px - var(--db-h, 0px)); overflow-y: auto; overscroll-behavior: contain;
+    border-radius: var(--radius-lg); border: 1px solid var(--border); background: var(--surface); box-shadow: var(--shadow-card);
+  }
+  .mpane-bar {
+    position: sticky; top: 0; z-index: 3; background: var(--surface); display: flex;
+    justify-content: space-between; align-items: center; padding: 8px 12px 8px 18px; border-bottom: 1px solid var(--line-soft);
+    font-size: calc(13px * var(--fs, 1)); font-weight: 600; color: var(--muted);
+  }
+  .mpane-bar .icon-btn { width: 34px; height: 34px; }
+  .mpane-body { padding: 16px 18px; overflow-wrap: anywhere; }
+  .mpane-body .stack > .panel + .panel { margin-top: 12px; }
+  .mpane[aria-busy] .mpane-body { min-height: 150px; background: linear-gradient(var(--accent-weak) 0 0) 18px 24px / 60% 16px no-repeat; }
   .mpanes .mlist :is(th, td):first-child { padding-left: 16px; }
-  .mpanes .mlist td.c-code .mlinkbtn + .icon-btn { display: none; } /* the pane has it */
-  .mpanes .mfilter { flex-wrap: nowrap; }
-  .mpanes .mfilter .search-field { flex: 1 1 160px; min-width: 120px; }
-  .mpanes .mfilter select { min-width: 0; flex: 0 1 150px; }
-  .mpanes .mfilter .what { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 }
-/* 1280–1599px with the pane: the list takes more of the width, programs
-   lose their platform tag (it's in the name's tooltip), and the filters
-   wrap rather than squeeze. */
-@media (min-width: 1280px) and (max-width: 1599px) {
-  .mpanes { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
-  .mpanes .mlist th.c-prog { width: 130px; }
-  .mpanes .mlist td.c-prog .ptag { display: none; }
-  .mpanes .mlist th.c-code { width: 112px; }
-  .mpanes .mlist th.c-when { width: 78px; }
-  .mpanes .mfilter { flex-wrap: wrap; }
-  .mpanes .mfilter .search-field { flex: 1 1 100%; max-width: none; }
-  .mpanes .mfilter select { flex: 1 1 140px; }
-}
-/* Beside the pane under 1920px, the address goes under the sender rather
-   than taking a column of its own. */
-.mto-sub { display: none; }
-@media (min-width: 1280px) and (max-width: 1919px) {
+/* The table's actual width handles both the preview and an icon rail. */
+@media (min-width: 901px) {
+@container plist (max-width: 955px) {
   .mpanes .mlist .c-to { display: none; }
-  .mpanes .mlist th.c-from { width: 24%; }
+  .mpanes .mlist th.c-prog { width: 18%; }
+  .mpanes .mlist td.c-prog .ptag { display: none; }
+  .mpanes .mlist :is(th, td).c-from { width: 24%; }
+  .mpanes .mlist th.c-code { width: 116px; }
+  .mpanes .mlist th.c-when { width: 84px; }
+  .mpanes .mlist :is(th, td) { padding-inline: 9px; }
+  .mpanes .mlist td.c-code .mlinkbtn + .icon-btn { display: none; }
   .mpanes .mlist .mto-sub { display: inline; }
-  .mpanes .mlist td .mto-sub { display: block; margin-top: 1px; overflow: hidden; color: var(--muted); font-size: calc(11.5px * var(--fs, 1)); text-overflow: ellipsis; white-space: nowrap; }
+  .mpanes .mlist td .mto-sub { display: block; margin-top: 2px; overflow: hidden; color: var(--muted); font-size: calc(11.5px * var(--fs, 1)); text-overflow: ellipsis; white-space: nowrap; }
+  .mpanes .mfilter .search-field { flex: 1 1 200px; min-width: 140px; }
+  .mpanes .mfilter .what { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
 }
 .mlist td.c-from .msender { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A program on one line: its tag, its name cut short, "+2". */
@@ -183,7 +188,7 @@ svg.mbar { display: block; width: 100%; height: 4px; margin-top: 6px; overflow: 
 .mpane .mhead .actions { flex-wrap: wrap; }
 h2.mpane-title { margin: 0 0 6px; font-size: calc(18px * var(--fs, 1)); line-height: 1.3; overflow-wrap: anywhere; word-break: break-word; }
 .mpane .split { grid-template-columns: minmax(0, 1fr); }
-.mpane-empty { padding: 48px 16px; text-align: center; }
+
 .mlinkbtn { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border-radius: 5px; background: var(--accent-weak); color: var(--accent); font-size: calc(12px * var(--fs, 1)); font-weight: 600; text-decoration: none; }
 .mlinkbtn .i { width: 11px; height: 11px; }
 .mlinkbtn:hover { background: var(--accent); color: var(--on-accent, #fff); }
@@ -260,10 +265,24 @@ h2.mpane-title { margin: 0 0 6px; font-size: calc(18px * var(--fs, 1)); line-hei
    does below. */
 .rsubnav:has(+ .ptabs) { margin-bottom: 4px; }
 .rsubnav + .ptabs { margin-top: 0; margin-bottom: 16px; }
-.msetup-top { align-items: stretch; }
+.mail-options { max-width: 800px; margin-inline: auto; }
+.msetup-top { display: grid; gap: 16px; min-width: 0; }
+.msetup-choice {
+  padding: 4px; display: flex; gap: 4px; width: fit-content; max-width: 100%; align-items: stretch;
+  border-radius: 11px; background: var(--surface-3); margin-bottom: 14px;
+}
+.msetup-choice a {
+  display: flex; align-items: center; justify-content: center; text-align: center; gap: 6px; border-radius: 8px;
+  padding: 8px 12px; color: var(--text-2); font-size: calc(13px * var(--fs, 1)); font-weight: 570;
+}
+.msetup-choice a[aria-current] { background: var(--surface); color: var(--accent); box-shadow: var(--shadow-xs); }
+.msetup-top :is(#msetup-form, #acct-huntmail) { scroll-margin-top: 260px; }
+@media (min-width: 1000px) { .mail-options:has(#msetup-form:not([hidden])) .msetup-choice { margin-bottom: 0; } }
+@media (max-width: 700px) { .msetup-choice a { min-height: 44px; padding-inline: 9px; } }
+@media (max-width: 399px) { .msetup-choice a .i { display: none; } }
 .msetup-conn { display: flex; flex-direction: column; min-width: 0; }
 .msetup-conn .acct-grid { flex: 1; grid-template-columns: minmax(0, 1fr); align-items: stretch; }
-.msetup-conn .acct { height: 100%; display: flex; flex-direction: column; border-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; box-shadow: inset 0 1px 0 light-dark(rgb(255 255 255 / .8), rgb(255 255 255 / .05)); }
+.msetup-conn .acct { height: 100%; display: flex; flex-direction: column; box-shadow: var(--shadow-card); }
 .msetup-conn .acct-foot { margin: 0; padding: 11px 18px 13px; border: 1px solid var(--border); border-radius: 0 0 var(--radius) var(--radius); background: var(--surface-2); box-shadow: 0 1px 2px light-dark(rgb(15 23 42 / .04), rgb(0 0 0 / .3)), 0 4px 12px -2px light-dark(rgb(15 23 42 / .05), rgb(0 0 0 / .28)); line-height: 1.5; }
 #msetup-form { display: flex; flex-direction: column; }
 #msetup-form .panel-head h2 { font-size: calc(15.5px * var(--fs, 1)); }
@@ -326,7 +345,9 @@ h2.mpane-title { margin: 0 0 6px; font-size: calc(18px * var(--fs, 1)); line-hei
   .msetup-conn .acct-help, .msetup-conn .acct-error { grid-column: 1 / -1; }
 }
 @media (min-width: 1000px) {
-  .msetup-about .msetup-intro { grid-template-columns: minmax(0, 1.25fr) minmax(300px, 1fr); gap: 16px 24px; align-items: start; }
+  .mail-options:has(#msetup-form:not([hidden])) { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr); gap: 16px; align-items: start; max-width: 1220px; }
+  .mail-options .msetup-about { margin: 0; }
+  .msetup-choice { grid-column: 1 / -1; }
 }
 @media (min-width: 701px) {
   #msetup-form label.wide input { font-size: calc(12.5px * var(--fs, 1)); }
@@ -335,7 +356,7 @@ h2.mpane-title { margin: 0 0 6px; font-size: calc(18px * var(--fs, 1)); line-hei
   .msetup-steps li { grid-template-columns: minmax(72px, auto) minmax(0, 1fr); gap: 4px 10px; }
   .msetup-steps li > span:last-child:not(.chip) { grid-column: 1 / -1; }
   .msetup-done-acts .button { min-height: 44px; height: auto; }
-  .mail-intro-acts .button { min-height: 44px; height: auto; }
+
   .mblock-btns button.small { min-height: 40px; }
   .kv.msetup-perms th { white-space: normal; }
   .kv.msetup-perms td code { overflow-wrap: anywhere; word-break: break-word; }
@@ -346,7 +367,11 @@ h2.mpane-title { margin: 0 0 6px; font-size: calc(18px * var(--fs, 1)); line-hei
   .mfilter select { flex: 1 1 160px; max-width: 100%; min-height: 44px; height: auto; font-size: max(16px, calc(13.5px * var(--fs, 1))); }
   .mfilter :is(button.small, .button.small) { min-height: 44px; height: auto; }
   .mfilter .pill { min-height: 36px; max-width: 100%; overflow-wrap: anywhere; }
-  .mfilter .what { margin-left: 0; white-space: normal; }
+  .mfilter .what { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .mfilter select { flex-basis: 122px; min-width: 0; width: 122px; }
+  .mail-kind { padding: 10px 12px 0; }
+  .mail-kind nav.seg a { padding-inline: 9px; }
+  .mail-kind nav.seg em { font-family: var(--sans); }
   .mblockf > label { flex: 1 1 100%; width: 100%; min-width: 0; }
   .mblockf > label :is(input, select) { width: 100%; max-width: 100%; min-height: 44px; height: auto; font-size: max(16px, calc(13.5px * var(--fs, 1))); }
   .mblockf > button[type="submit"] { min-height: 44px; height: auto; }
@@ -390,12 +415,3 @@ h2.mpane-title { margin: 0 0 6px; font-size: calc(18px * var(--fs, 1)); line-hei
   #msetup-form > form.profile-form > button[type="submit"] { white-space: normal; text-align: center; max-width: 100%; }
   .mmeta .kv th { width: 34%; }
 }
-
-.mail-onboard { display: grid; justify-items: center; gap: 12px; padding: clamp(36px, 8vh, 84px) 20px; text-align: center; }
-.mail-emblem { display: grid; place-items: center; background: var(--accent-weak); color: var(--accent); width: 52px; height: 52px; border-radius: 16px; }
-.mail-emblem .i { width: 25px; height: 25px; }
-.mail-onboard .mail-intro { padding: 0; color: var(--muted); max-width: 46ch; }
-.mail-onboard h2 { font-size: calc(19px * var(--fs, 1)); }
-.mail-onboard .mail-intro-acts { justify-content: center; margin: 20px 0 0; }
-.mail-onboard .mail-intro-acts .button { min-height: 38px; padding-inline: 16px; }
-@media (max-width: 700px) { .mail-onboard .mail-intro-acts .button { min-height: 44px; } }

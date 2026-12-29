@@ -20,8 +20,8 @@ var settingsTabs = []settingsTab{
 	{Key: "accounts", Label: "Account connections", Icon: "key"},
 	{Key: "browser", Label: "Login sessions", Icon: "browser"},
 	{Key: "display", Label: "Appearance & time zone", Icon: "palette", Preference: true},
-	{Key: "reports", Label: "Report preferences", Icon: "flag", Preference: true},
-	{Key: "you", Label: "Program scoring", Icon: "gauge", Preference: true},
+	{Key: "reports", Label: "Report preferences", Icon: "file", Preference: true},
+	{Key: "you", Label: "Program scoring", Icon: "trend", Preference: true},
 	{Key: "application", Label: "Application & security", Icon: "shield"},
 }
 
@@ -80,22 +80,16 @@ func openTab(r *http.Request) string {
 	return oneOf(r.URL.Query().Get("tab"), keys...)
 }
 
-// A detail page keeps its way back in the toolbar. A collection uses
-// that spot for the section switcher, with its own title by its actions.
-func workspaceSection(page string) string {
+// Detail pages supply their own breadcrumb and title. Collection pages
+// separate local actions from the global controls.
+func workspaceHeader(page string) bool {
 	switch page {
-	case "dashboard":
-		return "Workspace"
-	case "programs", "targets", "changes", "match":
-		return "Program tracking"
-	case "reports", "reportsanalytics", "reportsstanding", "email":
-		return "My work"
-	case "paid", "disclosed", "stats":
-		return "Platform data"
-	case "workbench", "methodology", "feedback":
-		return "Administration"
+	case "dashboard", "methodology", "owntour", "programs", "targets", "changes", "match",
+		"email", "mailsetup", "mailstats", "reports", "reportsanalytics",
+		"reportsstanding", "paid", "disclosed", "stats", "workbench", "feedback":
+		return true
 	default:
-		return ""
+		return false
 	}
 }
 

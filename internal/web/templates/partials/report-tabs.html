@@ -1,0 +1,7 @@
+{{/* The report list, retests and analytics stay in the same workspace.
+   Public previews never link to a private review editor. */}}
+{{define "report-tabs"}}<nav class="seg rsubnav" aria-label="{{T "Reports sections"}}">
+  <a{{if eq . "reports"}} class="on" aria-current="page"{{end}} href="/reports">{{T "Report list"}}</a>
+  {{if not readOnly}}<a{{if eq . "reviews"}} class="on" aria-current="page"{{end}} href="/reports?status=needs_retest">{{T "Retest desk"}}</a>{{end}}
+  <a{{if eq . "analytics"}} class="on" aria-current="page"{{end}} href="/reports/analytics">{{T "Analytics"}}</a>
+</nav>{{end}}

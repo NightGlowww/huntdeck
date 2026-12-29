@@ -22,7 +22,7 @@ narrower screens the groups fold away behind the Filters button. */}}
     </div>
   </details>
   {{end}}{{end}}
-  <button type="button" class="tb-btn ffold" aria-controls="fgroups" aria-expanded="false" data-filters-toggle><svg class="i" aria-hidden="true"><use href="#i-filter"/></svg><span class="show">{{T "Filters"}}</span><span class="hide">{{T "Hide filters"}}</span>{{with .Active}}<b title="{{if eq . 1}}{{TF "%s filter on" (num .)}}{{else}}{{TF "%s filters on" (num .)}}{{end}}">{{.}}</b>{{end}}<svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
+  <button type="button" class="tb-btn ffold" aria-controls="fgroups" aria-expanded="false" data-filters-toggle><svg class="i" aria-hidden="true"><use href="#i-filter"/></svg><span class="show">{{T "Filters"}}</span><span class="hide">{{T "Show results"}}</span>{{with .Active}}<b title="{{if eq . 1}}{{TF "%s filter on" (num .)}}{{else}}{{TF "%s filters on" (num .)}}{{end}}">{{.}}</b>{{end}}<svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
   </div>
   <div class="fgroups" id="fgroups">
   {{with .Views}}{{template "myviews" .}}{{end}}

@@ -12,10 +12,10 @@ table.surface:is([data-hide~="pay"], [data-show~="pay"]) .kind-under .lbl.pay { 
 
 .colpick { position: relative; }
 .colpick .menu { position: absolute; right: 0; top: 40px; z-index: 30; display: grid; gap: 2px; min-width: 260px; padding: 8px;
-  max-height: calc(100dvh - 72px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
-  border: 1px solid var(--border-input); border-radius: 8px; background: var(--surface); box-shadow: 0 8px 28px rgba(0, 0, 0, .22); }
+  max-height: calc(100dvh - 72px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-pop); }
 .colpick .menu[hidden] { display: none; }
-.colpick .menu::-webkit-scrollbar { display: none; }
+
 .colpick .menu-title { margin: 2px 6px 4px; color: var(--muted); font: 650 calc(10.5px * var(--fs, 1)) var(--sans); letter-spacing: .07em; text-transform: uppercase; }
 .colpick .menu-title span { margin-left: 4px; color: var(--faint); font-weight: 500; letter-spacing: 0; text-transform: none; }
 /* Rows reorder by their handle (columns.js); the 90-day columns are a

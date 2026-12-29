@@ -38,8 +38,10 @@
   </div>
   {{template "program-readiness" .}}
   <div class="ph-actions">
-    <a class="button secondary" href="/disclosed?q={{$p.Handle}}" title="{{T "Reports others have had paid here: the disclosed list, filtered to this program"}}">{{T "Disclosed"}}{{with .DisclosedSum}} <em>{{num .Total}}</em>{{end}}</a>
     <button type="button" class="button secondary" data-watch="{{$p.Platform}}/{{$p.Handle}}" aria-pressed="false" title="{{T "Keep it on your watchlist, saved in this browser: Programs and Changes can then show only the programs you watch"}}" hidden><svg class="i" aria-hidden="true"><use href="#i-star"/></svg><span class="label">{{T "Watch"}}</span></button>
+    <button type="button" class="button secondary ph-toggle" data-program-actions aria-controls="program-actions" aria-expanded="false" hidden>{{T "More actions"}}<svg class="i" aria-hidden="true"><use href="#i-chev-down"/></svg></button>
+    <div class="ph-more" id="program-actions">
+    <a class="button secondary" href="/disclosed?q={{$p.Handle}}" title="{{T "Reports others have had paid here: the disclosed list, filtered to this program"}}">{{T "Disclosed"}}{{with .DisclosedSum}} <em>{{num .Total}}</em>{{end}}</a>
     {{if or .Identifiers .OutTargets}}
     <details class="tb-menu" data-menu>
       <summary class="button secondary"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg>{{T "Copy targets"}}<svg class="i chev-d" aria-hidden="true"><use href="#i-chev"/></svg></summary>
@@ -80,6 +82,7 @@
     {{else if and .ConfigReady (gt .HandedOff 0)}}<a class="button secondary scan-done" href="{{.PreviewURL}}" title="{{T "This program's targets already handed to ScopeSentry: open the handoff history"}}"><svg class="i" aria-hidden="true"><use href="#i-radar"/></svg>{{T "Scanned"}} <em>{{num .HandedOff}}</em></a>
     {{else}}<a class="button secondary scan-setup" href="{{.PreviewURL}}" title="{{if .ConfigReady}}{{T "Nothing of this program is waiting for a scan"}}{{else}}{{T "Connect ScopeSentry and choose a template and node to scan from here"}}{{end}}"><svg class="i" aria-hidden="true"><use href="#i-radar"/></svg>{{if .ConfigReady}}{{T "Scan in ScopeSentry"}}{{else}}{{T "Set up scanning"}}{{end}}</a>
     {{end}}{{end}}{{end}}
+    </div>
     <a class="button" href="{{$p.URL}}" target="_blank" rel="noopener noreferrer nofollow">{{if $own}}{{T "Open program page"}}{{else}}{{TF "Open on %s" (platformLabel $p.Platform)}}{{end}}<svg class="i" aria-hidden="true"><use href="#i-external"/></svg></a>
   </div>
 </header>

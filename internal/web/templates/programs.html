@@ -1,3 +1,4 @@
+{{define "topbar-title"}}<h1>{{if .Data.Invites}}{{T "Invites"}}{{else}}{{T "Program library"}}{{end}}</h1>{{end}}
 {{define "topbar-actions"}}{{if not .Data.Invites}}<a class="tb-btn tb-primary" href="/programs/independent/new" title="{{T "Add a program that isn't on a supported platform, such as one a company runs itself"}}"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg><span class="label">{{T "Add program"}}</span></a>{{end}}<a class="tb-btn" href="{{.Data.CSVURL}}" data-csv-cols="program" data-export title="{{T "These programs as a spreadsheet (CSV): every page, the columns shown"}}"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg><span class="label">CSV</span></a>{{template "colpick" .Data.Columns}}{{end}}
 
 {{define "content"}}{{with .Data}}

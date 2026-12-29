@@ -1,7 +1,6 @@
-{{/* Email › HuntMail's tabs, given which is open: "overview" (its numbers
-   and blocks, mailstats.html) or "setup" (its address and key, and setting
-   it up on Cloudflare, mailsetup.html). */}}
-{{define "huntmail-tabs"}}<nav class="ptabs" aria-label="{{T "HuntMail sections"}}">
-  <a href="/email/stats"{{if eq . "overview"}} class="on" aria-current="page"{{end}}>{{T "Overview"}}</a>
-  <a href="/email/setup"{{if eq . "setup"}} class="on" aria-current="page"{{end}}>{{T "Setup"}}</a>
+{{/* Inbox, service overview and setup are peers. */}}
+{{define "huntmail-tabs"}}<nav class="seg rsubnav" aria-label="{{T "Email sections"}}">
+  <a href="/email"{{if eq . "inbox"}} class="on" aria-current="page"{{end}}>{{T "Inbox"}}</a>
+  <a href="/email/stats"{{if eq . "overview"}} class="on" aria-current="page"{{end}}>{{T "Mail activity"}}</a>
+  {{if not readOnly}}<a href="/email/setup"{{if eq . "setup"}} class="on" aria-current="page"{{end}}>{{T "Setup"}}</a>{{end}}
 </nav>{{end}}

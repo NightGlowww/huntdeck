@@ -62,7 +62,7 @@ func TestPalettesDefined(t *testing.T) {
 		if !strings.Contains(string(css), `[data-palette="`+p.Key+`"]`) {
 			t.Errorf("00-theme.css doesn't define the %s palette", p.Key)
 		}
-		if p.Key != "midnight" && !strings.Contains(string(js), `"`+p.Key+`"`) {
+		if !strings.Contains(string(js), `"`+p.Key+`"`) {
 			t.Errorf("theme.js doesn't apply the %s palette", p.Key)
 		}
 	}

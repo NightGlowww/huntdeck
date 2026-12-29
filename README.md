@@ -23,13 +23,17 @@ copy adds yours.
   share offering bounties and inspect recent changes. Select a platform to
   open its list. On a wide screen, use **Customize** to move, resize or hide
   panels. Your browser remembers the layout.
-- **Quick navigation.** Press **⌘ K** or **Ctrl K** to find a page, or **/**
-  to search program names and scope. The theme menu previews six palettes
-  and offers light, dark and system modes. [Workspace guide](docs/web-ui.md#navigation).
-- **Platform data and personal reports.** Disclosed reports and bounty
-  payouts have separate lists. A payout can be public while the report remains
-  private. Your own reports, analytics, standing and project inbox live under
-  **My work**.
+- **Quick navigation.** The board and queue stay at the top. **Projects &
+  scope** groups the program library, invites, targets, scope checks, changes
+  and project inbox. Press **⌘ K** or **Ctrl K** for any page or **/** to
+  search programs and scope. [Workspace guide](docs/web-ui.md#navigation).
+- **Your results and platform data.** **Reports & performance** holds your
+  reports, retest desk, analytics and standing. Under **Platform data**,
+  disclosed reports and payouts have separate lists. A payout can be public
+  while the report remains private.
+- **Appearance.** Blue White is the default for a browser without a saved
+  palette. Six palettes support light, dark and system modes. The column
+  picker and appearance settings share a compact table option.
 - **See new scope first.** Quick polls every 15 to 30 minutes catch new programs,
   invites and scope; the hunt board ranks the fresh attack surface of the
   last 7, 14 or 30 days by how promising it is.
@@ -83,8 +87,9 @@ copy adds yours.
   (a catch-all inbox on your own Cloudflare account), each program gets an
   Email tab: make a fresh address for it in one click, and read its mail with
   the one-time codes and links ready to copy, newsletters kept out of the
-  way, and senders you're done with blocked. HuntDeck sets HuntMail up for
-  you: a domain on Cloudflare and an API token are all it takes.
+  way, and senders you're done with blocked. Open **Project inbox** to
+  deploy with a Cloudflare domain and API token or connect an existing
+  HuntMail using its URL and API key.
 - **Notifications.** Discord, Telegram or webhooks: new invites, launches,
   new scope, bounty raises, and on your own reports a bounty, a new state or
   a question for you, as they happen or as a daily digest.
@@ -100,9 +105,9 @@ copy adds yours.
   failed poll never makes your programs look gone.
 
 <p>
-  <a href="docs/screenshots/reports.png"><img src="docs/screenshots/reports.png" alt="Reports: your reports across the four platforms, with what needs your reply, what has gone quiet and what you earned" width="49%"></a>
+  <a href="docs/screenshots/reports.png"><img src="docs/screenshots/reports.png" alt="Reports with pending replies, inactive threads and earnings across platforms" width="49%"></a>
   <a href="docs/screenshots/analytics.png"><img src="docs/screenshots/analytics.png" alt="Analytics: acceptance and duplicate rates, reports and earnings per month, earnings over time" width="49%"></a>
-  <a href="docs/screenshots/email.png"><img src="docs/screenshots/email.png" alt="Email: your HuntMail inbox with each message's program, code or verify link, and a message open beside the list" width="49%"></a>
+  <a href="docs/screenshots/email.png"><img src="docs/screenshots/email.png" alt="Project inbox with a selected message and its verification link" width="49%"></a>
   <a href="docs/screenshots/huntmail.png"><img src="docs/screenshots/huntmail.png" alt="The HuntMail page: mail per day and per domain, storage, and the blocks that turn mail away" width="49%"></a>
 </p>
 

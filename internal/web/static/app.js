@@ -373,10 +373,9 @@ mount((_root, signal) => {
   const names = { system: t("System default"), light: t("Light"), dark: t("Dark") };
   const mode = () => root.dataset.theme || "system";
   // A hover is a reversible preview. Only a radio change commits it.
-  let selectedPalette = root.dataset.palette || "midnight";
+  let selectedPalette = root.dataset.palette;
   const paint = value => {
-    if (value === "midnight") delete root.dataset.palette;
-    else root.dataset.palette = value;
+    root.dataset.palette = value;
   };
   const restore = () => paint(selectedPalette);
   const save = (key, v) => { try { localStorage.setItem(key, v); } catch (e) { /* ignore */ } };
@@ -534,86 +533,6 @@ document.querySelector(".lang-switch")?.addEventListener("formdata", event => {
   if (next && location.hash) event.formData.set("next", next + location.hash);
 });
 
-// The mobile navigation is a single modal surface. Every exit uses close(),
-// including PJAX and a wider viewport, so focus, inert and scroll lock agree.
-(() => {
-  const btn = document.querySelector("[data-nav-toggle]");
-  if (!btn) return;
-  const dockBtn = document.querySelector("[data-nav-toggle-dock]");
-  const menuLabel = btn.getAttribute("aria-label");
-  const bar = btn.closest(".sidebar");
-  const panel = bar.querySelector(".sidebar-panel");
-  const backdrop = bar.querySelector("[data-nav-close]");
-  const root = document.documentElement;
-  const mobile = matchMedia("(max-width: 700px)");
-  let savedScroll = 0;
-  let blocked = [];
-  let opener = btn;
-  const syncExpanded = (expanded) => {
-    btn.setAttribute("aria-expanded", String(expanded));
-    if (dockBtn) dockBtn.setAttribute("aria-expanded", String(expanded));
-  };
-  const close = (restoreFocus = false) => {
-    if (!bar.classList.contains("nav-open")) return;
-    bar.classList.remove("nav-open");
-    root.classList.remove("mobile-nav-open");
-    root.style.removeProperty("--nav-scroll-top");
-    bar.removeAttribute("role");
-    bar.removeAttribute("aria-modal");
-    bar.removeAttribute("aria-label");
-    syncExpanded(false);
-    btn.setAttribute("aria-label", menuLabel);
-    if (dockBtn) dockBtn.setAttribute("aria-label", menuLabel);
-    backdrop.hidden = true;
-    blocked.forEach((el) => { el.inert = false; });
-    blocked = [];
-    window.scrollTo({ top: savedScroll, behavior: "instant" });
-    if (restoreFocus && opener?.isConnected) opener.focus({ preventScroll: true });
-    opener = btn;
-  };
-  const open = (trigger = btn) => {
-    if (!mobile.matches) return;
-    opener = trigger || btn;
-    savedScroll = window.scrollY;
-    root.style.setProperty("--nav-scroll-top", `-${savedScroll}px`);
-    root.classList.add("mobile-nav-open");
-    bar.classList.add("nav-open");
-    bar.setAttribute("role", "dialog");
-    bar.setAttribute("aria-modal", "true");
-    bar.setAttribute("aria-label", bar.querySelector("nav").getAttribute("aria-label"));
-    syncExpanded(true);
-    btn.setAttribute("aria-label", backdrop.getAttribute("aria-label"));
-    if (dockBtn) dockBtn.setAttribute("aria-label", backdrop.getAttribute("aria-label"));
-    backdrop.hidden = false;
-    blocked = [...document.querySelectorAll("main, .demo-banner, .skip-link, .to-top, .mob-dock")].filter((el) => !el.inert);
-    blocked.forEach((el) => { el.inert = true; });
-    panel.scrollTop = 0;
-    (panel.querySelector('[aria-current="page"]') || panel.querySelector("a")).focus({ preventScroll: true });
-    document.activeElement.scrollIntoView({ block: "nearest" });
-  };
-  btn.addEventListener("click", () => bar.classList.contains("nav-open") ? close(true) : open(btn));
-  if (dockBtn) dockBtn.addEventListener("click", () => bar.classList.contains("nav-open") ? close(true) : open(dockBtn));
-  backdrop.addEventListener("click", () => close(true));
-  bar.addEventListener("click", (e) => { if (e.target.closest("a[href]")) close(true); });
-  document.addEventListener("huntdeck:close-nav", () => close(true));
-  mobile.addEventListener("change", () => close());
-  window.addEventListener("pagehide", () => close());
-  document.addEventListener("keydown", (e) => {
-    if (!bar.classList.contains("nav-open")) return;
-    e.stopImmediatePropagation(); // page shortcuts must not act behind the panel
-    if (e.key === "Escape") { e.preventDefault(); close(true); }
-    if (e.key === "Tab") {
-      const items = [...bar.querySelectorAll('a[href], button:not(:disabled)')]
-        .filter((el) => el.tabIndex >= 0 && el.getClientRects().length);
-      const index = items.indexOf(document.activeElement);
-      const next = (index + (e.shiftKey ? -1 : 1) + items.length) % items.length;
-      e.preventDefault();
-      items[next].focus();
-    }
-  }, true);
-  btn.hidden = false;
-})();
-
 // A demo's banner hides for good in this browser (theme.js keeps it hidden).
 (() => {
   const x = document.querySelector("[data-demo-banner-hide]");
@@ -721,36 +640,56 @@ document.addEventListener("keydown", (e) => {
   });
 })();
 
-// The filter rail's Filters button (narrower screens) folds its groups
-// away or shows them, and the choice stays for the next page (theme.js
-// applies it before first paint).
+// Phone-only program disclosure. On larger screens and without scripts
+// all actions stay visible in the same order and keep their original forms.
 mount((root, signal) => {
-  for (const btn of root.querySelectorAll("[data-filters-toggle]")) {
-    const docRoot = document.documentElement;
-    const sync = () => btn.setAttribute("aria-expanded", String(docRoot.dataset.filters === "open"));
+  const button = root.querySelector("[data-program-actions]");
+  if (!button) return;
+  const actions = button.closest(".ph-actions");
+  const set = open => button.setAttribute("aria-expanded", String(open));
+  button.hidden = false;
+  button.addEventListener("click", () => set(button.getAttribute("aria-expanded") !== "true"));
+  actions.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || event.defaultPrevented || !button.offsetWidth ||
+        button.getAttribute("aria-expanded") !== "true" || actions.querySelector("details[open]")) return;
+    event.preventDefault();
+    set(false);
+    button.focus();
+  }, { signal });
+});
+
+// Keep the chosen facet in reach through PJAX updates of the same
+// collection. This is only a scroll offset, never a search or filter value.
+let facetPosition;
+mount((root, signal) => {
+  const btn = root.querySelector("[data-filters-toggle]");
+  if (!btn) { facetPosition = undefined; return; }
+  const page = document.documentElement;
+  const scroller = root.querySelector("#fgroups");
+  const path = location.pathname;
+  const sync = () => btn.setAttribute("aria-expanded", String(page.dataset.filters === "open"));
+  const toggle = open => {
+    if (open) page.dataset.filters = "open";
+    else delete page.dataset.filters;
+    try {
+      if (open) localStorage.setItem("huntdeck-filters", "open");
+      else localStorage.removeItem("huntdeck-filters");
+    } catch { /* only keep this tab */ }
     sync();
-    btn.addEventListener("click", () => {
-      const open = docRoot.dataset.filters !== "open";
-      if (open) docRoot.dataset.filters = "open";
-      else delete docRoot.dataset.filters;
-      try {
-        if (open) localStorage.setItem("huntdeck-filters", "open");
-        else localStorage.removeItem("huntdeck-filters");
-      } catch (e) { /* storage blocked: for this page only */ }
-      sync();
-    });
-    // Escape folds the rail away again, focus back on its button: the panel
-    // sits at the top of the page, where a keyboard user starts.
-    document.addEventListener("keydown", (e) => {
-      if (e.key !== "Escape" || e.defaultPrevented) return;
-      if (docRoot.dataset.filters !== "open") return;
-      if (e.target.closest("input, textarea, select, [contenteditable]")) return;
-      delete docRoot.dataset.filters;
-      try { localStorage.removeItem("huntdeck-filters"); } catch (err) { /* storage blocked */ }
-      sync();
-      btn.focus();
-    }, { signal });
-  }
+  };
+  sync();
+  if (facetPosition?.path === path && page.dataset.filters === "open") scroller.scrollTop = facetPosition.top;
+  facetPosition = undefined;
+  signal.addEventListener("abort", () => {
+    if (page.dataset.filters === "open") facetPosition = { path, top: scroller.scrollTop };
+  }, { once: true });
+  btn.addEventListener("click", () => toggle(page.dataset.filters !== "open"));
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Escape" || e.defaultPrevented || !btn.offsetWidth || page.dataset.filters !== "open") return;
+    if (e.target.closest("input, textarea, select, [contenteditable], dialog, [data-menu], [data-theme-menu], [data-colpick]")) return;
+    toggle(false);
+    btn.focus();
+  }, { signal });
 });
 
 // Selects with data-autosubmit apply at once; their form's button is only
@@ -1372,28 +1311,51 @@ mount((root, signal) => {
   };
 })();
 
-// Settings › Display: the text size, kept in this browser and applied to the
-// shell (--fs-zoom), so every page scales without a second set of breakpoints.
-mount((root) => {
-	const group = root.querySelector("[data-fs-group]");
-	if (!group) return;
-	const steps = ["sm", "md", "lg", "xl"];
-	const apply = (v) => {
-		if (v === "md") delete document.documentElement.dataset.fs;
-		else document.documentElement.dataset.fs = v;
-		for (const b of group.querySelectorAll("button")) {
-			b.setAttribute("aria-checked", b.dataset.fs === v ? "true" : "false");
-		}
-	};
-	apply(localStorage.getItem("huntdeck-fs") || "md");
-	group.addEventListener("click", (e) => {
-		const b = e.target.closest("button[data-fs]");
-		if (!b || !steps.includes(b.dataset.fs)) return;
-		localStorage.setItem("huntdeck-fs", b.dataset.fs);
-		apply(b.dataset.fs);
-	});
+// These preferences affect the entire work area. The pre-paint script
+// is the only reader of storage, including when it is blocked.
+mount((root, signal) => {
+  const page = document.documentElement;
+  const save = (key, value) => {
+    try { localStorage.setItem(key, value); } catch { /* use this tab */ }
+  };
+  const switches = root.querySelectorAll("[data-compact]");
+  for (const control of switches) {
+    control.closest("label").hidden = false;
+    control.checked = page.hasAttribute("data-compact");
+    control.addEventListener("change", () => {
+      page.toggleAttribute("data-compact", control.checked);
+      switches.forEach(other => other.checked = control.checked);
+      save("huntdeck-compact", control.checked ? "on" : "off");
+    }, { signal });
+  }
+  const group = root.querySelector("[data-fs-group]");
+  if (!group) return;
+  const options = [...group.querySelectorAll("button[data-fs]")];
+  const apply = (value) => {
+    if (value === "md") delete page.dataset.fs;
+    else page.dataset.fs = value;
+    for (const option of options) {
+      const checked = option.dataset.fs === value;
+      option.setAttribute("aria-checked", String(checked));
+      option.tabIndex = checked ? 0 : -1;
+    }
+  };
+  apply(page.dataset.fs || "md");
+  group.addEventListener("click", event => {
+    const button = event.target.closest("button[data-fs]");
+    if (!button) return;
+    apply(button.dataset.fs);
+    save("huntdeck-fs", button.dataset.fs);
+  });
+  group.addEventListener("keydown", event => {
+    const step = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const next = options[(options.indexOf(event.target) + step + options.length) % options.length];
+    next.focus();
+    next.click();
+  });
 });
-
 
 // A title is readable by a mouse and mostly invisible to a keyboard: focus a
 // button and the hint never appears. This shows the same text under whatever
@@ -1523,113 +1485,6 @@ mount((root) => {
 	});
 	addEventListener("scroll", () => close(false), { passive: true });
 	addEventListener("resize", () => close(false), { passive: true });
-})();
-
-// The sidebar's fold button: icons only, or icons and names; remembered
-// (theme.js applies it before the page shows). Folded, each icon's name
-// shows on hover.
-(() => {
-  const btn = document.querySelector("[data-side-toggle]");
-  const root = document.documentElement;
-  const wide = window.matchMedia("(min-width: 1101px)");
-  const narrow = window.matchMedia("(max-width: 1100px) and (min-width: 701px)");
-  const syncTitles = () => {
-    const folded = (root.dataset.side === "min" && wide.matches) || narrow.matches;
-    for (const a of document.querySelectorAll(".nav a")) {
-      const label = a.querySelector(".label, .group-label");
-      if (!label) continue;
-      if (folded) {
-        if (!a.title) {
-          a.title = label.textContent.trim();
-          a.dataset.autoTitle = "1";
-        }
-      } else if (a.dataset.autoTitle) {
-        a.removeAttribute("title");
-        delete a.dataset.autoTitle;
-      }
-    }
-  };
-  wide.addEventListener("change", syncTitles);
-  narrow.addEventListener("change", syncTitles);
-  if (!btn) {
-    syncTitles();
-    return;
-  }
-  const show = () => {
-    const min = root.dataset.side === "min";
-    btn.setAttribute("aria-pressed", String(min));
-    btn.title = min ? t("Show the sidebar's names") : t("Fold the sidebar to its icons");
-    btn.setAttribute("aria-label", min ? t("Unfold the sidebar") : t("Fold the sidebar"));
-    syncTitles();
-  };
-  show();
-  btn.addEventListener("click", () => {
-    if (root.dataset.side === "min") delete root.dataset.side;
-    else root.dataset.side = "min";
-    try {
-      if (root.dataset.side === "min") localStorage.setItem("huntdeck-side", "min");
-      else localStorage.removeItem("huntdeck-side");
-    } catch { /* storage blocked: folded for this page only */ }
-    show();
-  });
-})();
-
-// A nested destination can sit below the fold when the rail is short.
-// Scroll only the navigation, leaving the content and its anchor untouched.
-function revealNavItem(item) {
-  const nav = document.getElementById("main-nav");
-  if (!nav || !item || !item.offsetHeight || nav.scrollHeight <= nav.clientHeight) return;
-  const bounds = nav.getBoundingClientRect();
-  const row = item.getBoundingClientRect();
-  if (row.bottom > bounds.bottom) nav.scrollTop += row.bottom - bounds.bottom + 8;
-  else if (row.top < bounds.top) nav.scrollTop -= bounds.top - row.top + 8;
-}
-
-// Collapsible sidebar sections (System, Integrations): server renders active
-// section open and others collapsed; manual toggles persist in localStorage.
-(() => {
-  const KEY_PREFIX = "huntdeck-nav-section:";
-  const read = (name) => {
-    try { return localStorage.getItem(KEY_PREFIX + name); } catch { return null; }
-  };
-  const write = (name, val) => {
-    try { localStorage.setItem(KEY_PREFIX + name, val); } catch { /* ignore */ }
-  };
-  for (const btn of document.querySelectorAll("[data-nav-toggle-section]")) {
-    const name = btn.dataset.navToggleSection;
-    const sec = document.querySelector(`[data-nav-section="${name}"]`);
-    if (!sec) continue;
-    const head = btn.closest(".nav-group-head");
-    const hasActive = Boolean(
-      sec.querySelector('[aria-current="page"]') ||
-      head?.querySelector('[aria-current="page"]')
-    );
-    const sync = (open) => {
-      sec.hidden = !open;
-      btn.setAttribute("aria-expanded", String(open));
-    };
-    if (hasActive) {
-      sync(true);
-    } else {
-      const saved = read(name);
-      if (saved === "open") sync(true);
-      else if (saved === "closed") sync(false);
-    }
-    btn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const next = sec.hidden;
-      sync(next);
-      write(name, next ? "open" : "closed");
-      if (next) revealNavItem(sec.lastElementChild);
-    });
-  }
-  const revealCurrent = () => {
-    const current = document.querySelector('#main-nav [aria-current="page"]');
-    const section = current?.closest(".nav-group-head")?.nextElementSibling;
-    revealNavItem(section?.matches(".nav-section:not([hidden])") ? section.lastElementChild : current);
-  };
-  mount(revealCurrent);
-  window.addEventListener("resize", revealCurrent);
 })();
 
 // Both normal polls and explicit sign-ins use the same server-rendered

@@ -125,18 +125,19 @@ func mailRows(emails []huntmail.Email, prefixes []store.MailPrefix) []mailRow {
 func mailProblem(err error) string {
 	switch {
 	case errors.Is(err, huntmail.ErrUnauthorized):
-		return "HuntMail refused the API key. Check it in Email › HuntMail › Setup."
+		return "HuntMail refused the API key. Check it in Project inbox › Setup."
 	case errors.Is(err, huntmail.ErrNotFound):
-		return "HuntMail answered \"not found\". Check its address in Email › HuntMail › Setup, including the base path its setup printed."
+		return "HuntMail answered \"not found\". Check its address in Project inbox › Setup, including the base path its setup printed."
 	case errors.Is(err, context.DeadlineExceeded), errors.Is(err, context.Canceled):
 		return "HuntMail took too long to answer. Try again in a moment."
 	}
-	return "Couldn't read HuntMail: " + err.Error() + "."
+	return "HuntMail is unavailable. Check the connection and try again."
 }
 
 type mailView struct {
 	Configured bool
 	CanSetUp   bool // HuntDeck can set HuntMail up itself
+	CanConnect bool // the connection editor is available
 	Problem    string
 	Rows       []mailRow
 	Q, To      string
@@ -197,7 +198,7 @@ func (v *mailView) Filtered() bool {
 func (s *server) mailInbox(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	q := r.URL.Query()
-	v := mailView{Configured: s.Mail != nil, CanSetUp: s.MailBundle != nil && s.Accounts != nil, Q: strings.TrimSpace(q.Get("q")),
+	v := mailView{Configured: s.Mail != nil, CanConnect: s.Accounts != nil, CanSetUp: s.MailBundle != nil && s.Accounts != nil, Q: strings.TrimSpace(q.Get("q")),
 		To: strings.ToLower(strings.TrimSpace(q.Get("to"))), Domain: strings.ToLower(strings.TrimSpace(q.Get("domain"))),
 		Size: mailPageSize, Sizes: mailPageSizes, cursor: q.Get("cursor")}
 	v.NL = nlParam(q)
@@ -240,7 +241,7 @@ func (s *server) mailInbox(w http.ResponseWriter, r *http.Request) {
 	if v.Domains, err = s.mailDomains(ctx); err != nil || !s.mailByDomain() {
 		v.Domains = nil // the filter just isn't offered
 		if v.Domain != "" {
-			v.Problem = "This HuntMail can't keep to a domain: update it in Email › HuntMail › Setup."
+			v.Problem = "This HuntMail can't keep to a domain: update it in Project inbox › Setup."
 			s.render(w, r, http.StatusOK, "email", page)
 			return
 		}

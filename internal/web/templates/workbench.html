@@ -1,6 +1,5 @@
 {{define "topbar-title"}}<nav class="trail" aria-label="{{T "Main"}}"><h1>{{T .Title}}</h1></nav>{{end}}
 {{define "content"}}{{with .Data}}
-{{with .Notices}}<section class="workbench-notices" aria-label="{{T "Needs attention"}}">{{range .}}<article class="workbench-notice {{.Tone}}"><div><strong>{{T .Title}}</strong><p>{{T .Description}}</p></div><a class="button small secondary" href="{{.URL}}">{{T .Action}}</a></article>{{end}}</section>{{end}}
 <section class="workbench-grid" aria-label="{{T .Title}}">
   {{range $i, $group := .Groups}}
   <div class="workbench-group" role="group" aria-labelledby="group-{{$i}}">
@@ -10,7 +9,7 @@
       <article class="workbench-card">
         <span class="workbench-icon"><svg class="i" aria-hidden="true"><use href="#i-{{.Icon}}"/></svg></span>
         <div class="workbench-name">
-          <h3><a class="workbench-card-link" href="{{.URL}}"{{with .Action}} title="{{T .}}"{{end}}>{{T .Title}}</a></h3>
+          <h3><a class="workbench-card-link" href="{{.URL}}">{{T .Label}}</a></h3>
           {{with .Description}}<p>{{T .}}</p>{{end}}
         </div>
         {{if .ToolCount}}<span class="workbench-tools">{{T "MCP tools"}} <b>{{num .ToolCount}}</b></span>

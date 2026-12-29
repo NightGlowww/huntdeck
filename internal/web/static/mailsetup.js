@@ -1,8 +1,37 @@
-// Email › HuntMail › Setup, while a setup runs: asks every second or so how far
+// Project inbox › Setup, while a setup runs: asks every second or so how far
 // it's got, and reloads the page when a step finishes or the run ends
 // (requests fail for a moment while HuntDeck restarts to use the new key).
 (() => {
   const init = (_root, signal) => {
+    // Both forms remain mounted, including a draft when switching paths.
+    // Without scripts each link still lands at its corresponding form.
+    const picker = _root.querySelector("[data-mail-method]");
+    if (picker) {
+      const connection = _root.querySelector(".msetup-conn");
+      const deploy = _root.querySelector("#msetup-form");
+      const permissions = _root.querySelector(".msetup-about");
+      const methods = [...picker.querySelectorAll("a")];
+      const show = (install) => {
+        connection.hidden = install;
+        deploy.hidden = permissions.hidden = !install;
+        for (const link of methods) {
+          if ((link.hash === "#msetup-form") === install) link.setAttribute("aria-current", "true");
+          else link.removeAttribute("aria-current");
+        }
+      };
+      const fromHash = () => show(location.hash === "#msetup-form");
+      show(location.hash === "#msetup-form" ||
+        (!location.hash && picker.querySelector('[href="#msetup-form"][aria-current]') !== null));
+      picker.hidden = false;
+      picker.addEventListener("click", event => {
+        const link = event.target.closest("a");
+        if (!link || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+        event.preventDefault();
+        history.replaceState(history.state, "", link.hash);
+        fromHash();
+      }, { signal });
+      window.addEventListener("hashchange", fromHash, { signal });
+    }
     const run = document.querySelector("[data-setup-running]");
     if (!run) return;
     const seen = run.querySelectorAll(".msetup-steps li").length;
