@@ -21,7 +21,8 @@ DEPLOY_CHECKS = {
     "internal/store/appsettings_table.sql",
 }
 CI_ONLY = {
-    "scripts/ci.py", "scripts/ci_test.py", "scripts/deploy.sh",
+    "scripts/ci.py", "scripts/ci_test.py", "scripts/release.py", "scripts/release_test.py",
+    "scripts/deploy.sh",
     "scripts/deploy-idle-gate.py", "scripts/gates.sh", "scripts/i18n-lint.py",
     "scripts/auth_helper_test.py", "scripts/auth-helper-container-test.py",
     "scripts/restore-drill.sh", "scripts/i18n-audit-baseline.json",
@@ -111,8 +112,9 @@ def select(files, release=False):
     if files is None:
         # Never guess HEAD^ for a missing multi-commit push base.
         return Checks(all_packages=True, full_web=True, deploy=True, i18n=True, gate=True, ci_test=True)
-    checks = Checks(deploy=release, gate=bool(files & DEPLOY_CHECKS),
-                    ci_test=bool(files & {"scripts/ci.py", "scripts/ci_test.py", ".github/workflows/ci.yml"}))
+    ci_files = {"scripts/ci.py", "scripts/ci_test.py", "scripts/release.py",
+                "scripts/release_test.py", ".github/workflows/ci.yml"}
+    checks = Checks(deploy=release, gate=bool(files & DEPLOY_CHECKS), ci_test=bool(files & ci_files))
     if files & {"go.mod", "go.sum"}:
         checks.all_packages = True
         checks.web.update(TEMPLATE_CHECKS | {"TestPaletteContrast", "TestAPIRoutesAreDeclaredOnce",

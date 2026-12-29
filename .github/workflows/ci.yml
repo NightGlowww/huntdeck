@@ -1,11 +1,10 @@
 name: ci
 
-# Fast self-hosted CI on dev-tx-sh-app-01 (43.143.38.5) and automatic CD to 1.15.46.212.
+# Branch pushes check the code. Only an explicit dispatch on a release tag deploys.
 # Heavy checks (-race, golangci-lint, govulncheck, shell gates) run on PRs and manual dispatch in nightly.yml.
 on:
   push:
     branches: [main]
-    tags: ['v*']
     paths-ignore:
       - 'docs/**'
       - '*.md'
@@ -14,15 +13,15 @@ on:
   workflow_dispatch:
     inputs:
       skip_tests:
-        description: 'Skip unit tests (emergency deploy only)'
+        description: 'Skip regression tests for this release (idle guard, health and smoke still run)'
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: cicd-prod
+  group: ${{ github.ref_type == 'tag' && 'cicd-prod' || 'ci-main' }}
   cancel-in-progress: false
 
 env:
@@ -32,9 +31,7 @@ env:
 
 jobs:
   check:
-    if: ${{ inputs.skip_tests != true }}
-    outputs:
-      deploy: ${{ steps.scope.outputs.deploy }}
+    if: ${{ github.ref_type != 'tag' || inputs.skip_tests != true }}
     runs-on: [self-hosted, linux, x64, huntdeck-ci]
     timeout-minutes: 15
     steps:
@@ -46,11 +43,28 @@ jobs:
         id: scope
         env:
           BEFORE: ${{ github.event.before }}
-        run: python3 scripts/ci.py
+          SKIP_TESTS: ${{ inputs.skip_tests }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            # The atomic release push also updates main. The tag dispatch owns it.
+            tags=$(git tag --points-at HEAD)
+            if grep -Eq '^v[0-9]+[.][0-9]+[.][0-9]+$' <<<"$tags"; then
+              echo "Release commit, awaiting the version tag dispatch."
+              exit 0
+            fi
+          elif [[ "$GITHUB_REF_TYPE" != tag && "$SKIP_TESTS" == true ]]; then
+            echo "::error::Choose a version tag to release, or enable checks to test a branch."
+            exit 1
+          fi
+          python3 scripts/ci.py
 
       - name: Check CI selection rules
         if: steps.scope.outputs.ci_test == 'true'
         run: python3 -B scripts/ci_test.py
+
+      - name: Verify release boundaries locally
+        if: steps.scope.outputs.ci_test == 'true'
+        run: python3 -B scripts/release_test.py
 
       - name: interface copy
         if: steps.scope.outputs.i18n == 'true'
@@ -66,8 +80,8 @@ jobs:
   deploy:
     needs: [check]
     if: >-
-      !cancelled() &&
-      ((needs.check.result == 'success' && needs.check.outputs.deploy == 'true') ||
+      !cancelled() && github.event_name == 'workflow_dispatch' && github.ref_type == 'tag' &&
+      (needs.check.result == 'success' ||
        (needs.check.result == 'skipped' && inputs.skip_tests == true))
     runs-on: [self-hosted, linux, x64, huntdeck-ci]
     timeout-minutes: 15
@@ -76,17 +90,18 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Verify tag, release notes and commit
+        run: python3 -B scripts/release.py --verify-ci "$GITHUB_REF_NAME"
+
       - name: Deploy to 1.15.46.212
+        env:
+          DEPLOY_VERSION: ${{ github.ref_name }}
         run: |
-          if [ "${{ github.ref_type }}" = "tag" ]; then
-            DEPLOY_VERSION="${{ github.ref_name }}"
-          else
-            DEPLOY_VERSION="$(bash scripts/version.sh)"
-          fi
-          echo "DEPLOY_VERSION=$DEPLOY_VERSION" >> "$GITHUB_ENV"
-          SKIP_TESTS=1 APT_MIRROR=mirrors.cloud.tencent.com DEPLOY_VERSION="$DEPLOY_VERSION" bash scripts/deploy.sh --host 1.15.46.212 --mode binary
+          SKIP_TESTS=1 APT_MIRROR=mirrors.cloud.tencent.com bash scripts/deploy.sh --host 1.15.46.212 --mode binary
 
       - name: Verify live release & summary
+        env:
+          DEPLOY_VERSION: ${{ github.ref_name }}
         run: |
           check_out=$(bash scripts/deploy.sh --host 1.15.46.212 --check --expect "$DEPLOY_VERSION")
           echo "$check_out"

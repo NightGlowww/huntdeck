@@ -161,8 +161,10 @@ preferably over HTTPS. Manage allowed hostnames and the optional access
 password in System › Application & security › Access & security. See
 [Security](#security).
 
-The repository's [push checks](docs/deploy.md#what-a-push-checks) select tests
-by changed files and skip deployment for CI-only and test-only pushes.
+The [push checks](docs/deploy.md#what-a-push-checks) select tests by changed
+files. Maintainers use [the release command](docs/deploy.md#release-this-fork)
+to publish a version through GitHub Actions. Ordinary pushes leave production
+unchanged.
 
 Updating this fork: `git pull && docker compose up -d --build`. The database
 upgrades in place after a backup. Existing feature configuration is imported

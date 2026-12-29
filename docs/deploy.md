@@ -76,21 +76,53 @@ encrypted, not as a second plaintext `.env.bak`.
 The source build for this fork is `docker compose up -d --build`. It uses
 `huntdeck:local`; `docker compose pull` does not install this fork's changes.
 
+## Release this fork
+
+For production on NightGlowww/huntdeck, start on clean `main` with Git and
+the GitHub CLI authenticated to the fork. Commit a dated
+`## [X.Y.Z] - YYYY-MM-DD` section in CHANGELOG.md. Replace `vX.Y.Z` below
+with the same version.
+
+```sh
+python3 -B scripts/release.py vX.Y.Z --dry-run
+make release VERSION=vX.Y.Z
+```
+
+1. The command checks the proposed commit, release notes and existing tags.
+   It accepts a matching annotated tag or creates one. `make release-tag`
+   remains available for local preparation.
+2. A single atomic push updates `main` and that tag on `origin`. Other local
+   tags stay private. The command verifies the remote commit and tag object.
+3. The command dispatches `ci.yml` on the version tag with `skip_tests=true`.
+   The runner verifies the release, builds the tagged source and waits
+   for the complete poll census to be idle. Deployment runs health, access,
+   smoke and version checks and writes a performance record.
+4. The command checks the run's tag, commit and successful `deploy` job,
+   then publishes the matching CHANGELOG section as the GitHub Release.
+
+**Recovery.** If the push failed, correct the cause and repeat the release
+command. After a successful push, use
+`python3 -B scripts/release.py vX.Y.Z --resume`. It looks up the tag's run
+and waits for it or uses its successful result. If no run exists it dispatches
+one. Inspect a failed run and retry it in Actions once the cause is fixed.
+A failed or skipped deployment cannot publish notes. If only publication
+failed, resuming reuses the successful deployment. Keep the original tag
+fixed and use a new version for changed application code.
+
 ### What a push checks
 
-On `main`, `scripts/ci.py` compares the whole push with its previous commit.
-Use `python3 scripts/ci.py --base HEAD~1 --dry-run` from the repository root
-to see the commands and deployment decision for the latest commit.
+A push to `main` checks changed files without deploying. For an atomic release
+push, the branch job recognizes the tag on its commit and leaves the release
+to the explicit dispatch. Manually creating a tag does not deploy the versions
+using this workflow. Older tags retain their historical workflow definitions.
 
-- Go tests run vet for the affected packages. A migration includes both
-  `internal/db` and `internal/store`. Missing push history triggers a full check.
-- Web test files containing only test functions select those functions. Shared
-  helpers, deleted test files and Web Go code run all Web shards. Template,
-  stylesheet, script and API changes select their corresponding checks.
-- A push limited to tests, fixtures or CI tooling skips deployment. The runner
-  tests changes to the deploy script against fake hosts. Runtime changes in the
-  same push still deploy after checks pass. Version tags and manual deployments
-  retain their explicit release intent.
+Use `python3 scripts/ci.py --base HEAD~1 --dry-run` to inspect the selected
+checks. Go checks include vet for affected packages. A migration includes
+both `internal/db` and `internal/store`. Missing history triggers a full
+check. Shared Web helpers and Web Go code select all Web shards. CI and
+deployment helpers have focused, isolated checks. To run the selected checks
+on a version before deploying it, manually dispatch that tag with
+`skip_tests=false` and use `--resume` for publication.
 
 The `nightly` workflow runs the full audit on code PRs and manual requests.
 It skips PRs limited to illustrations, design notes and other documentation
@@ -148,10 +180,10 @@ On a main push that changes the guard or deployment script, `--push` runs all
 path (idle, hidden active poll, failed status request). The default command,
 `make gates` and the full PR audit exercise all 56 cases.
 
-## Before calling a build a release
+## Additional checks and manual deployment
 
-The order matters: each step can fail the one after it, and the cheap ones
-are first.
+These commands are available for an explicitly requested audit or manual
+installation. A production release uses the [release command](#release-this-fork).
 
 | Step | What it proves | Time |
 |---|---|---|
@@ -233,7 +265,7 @@ After a schema upgrade, also restore a matching pre-upgrade database backup:
 an older image cannot safely open the newer schema. Keep the pre-migration
 backup and previous image until the upgraded service has been verified.
 
-**Updating**: rebuild the same way — `scripts/deploy.sh` or
+**Updating a manual installation**: rebuild the same way — `scripts/deploy.sh` or
 `docker compose up -d --build` — and the container is replaced; the data volume
 is untouched.
 

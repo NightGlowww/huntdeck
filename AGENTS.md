@@ -132,6 +132,14 @@ For maintenance of this fork in the owner's workspace, use Linear team
   project update. Use a plain `vX.Y.Z` release number and record the commit
   separately. Keep credentials, private programs and sensitive reports out
   of Linear and public commit messages.
+- For a production release of this fork, update the dated CHANGELOG entry,
+  verify the tag and commit, then use `make release VERSION=vX.Y.Z` on clean
+  `main`. This pushes the branch and tag together, deploys that tag through
+  GitHub Actions with `skip_tests=true`, and publishes the GitHub Release
+  after the deployment job succeeds. Keep the idle guard and smoke checks.
+  For an interrupted run follow [the release procedure](docs/deploy.md#release-this-fork).
+  If CI fails, repair or retry the failed step. Direct SSH deployment is
+  reserved for an explicitly requested manual deployment.
 
 ### Layout
 
@@ -179,8 +187,9 @@ make check        # gofmt, vet+lint, race tests, govulncheck and i18n: every cha
 make i18n         # report interface copy the templates still write in English
 make docker       # build the image
 make run          # local server on 127.0.0.1:8080, data in ./data
-scripts/deploy.sh --host <ssh-host> [--mode binary|full] [--dry-run]   # ship a build (docs/deploy.md)
-python3 scripts/ci.py --base HEAD~1 --dry-run   # preview the latest commit's push checks and deployment decision
+make release VERSION=vX.Y.Z                     # publish through GitHub Actions (docs/deploy.md)
+python3 -B scripts/release_test.py              # disposable release fixture, no network
+python3 scripts/ci.py --base HEAD~1 --dry-run   # preview the latest commit's push checks
 python3 -B scripts/ci_test.py                   # verify the push selection rules
 node scripts/ui-audit.mjs --base URL --sizes 390,1280,1400 --out /tmp/ui   # screenshots for a visual check
 node scripts/mobile-audit.mjs --base URL --out /tmp/hd-mobile   # navigation, search width, touch targets and theme persistence
