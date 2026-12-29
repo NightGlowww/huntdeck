@@ -8,6 +8,19 @@ start) stay compatible within a major version.
 
 ## [Unreleased]
 
+## [2.20.1] - 2026-12-30
+
+### Changed
+
+- **Program details (SEC-803)** put the program name, Watch and the platform link first. **More actions** groups secondary controls and keeps them reachable on small screens.
+- **Test requirements** show specific restrictions and distinguish self-service signup from platform-provided credentials.
+
+### Fixed
+
+- The Signal notice shows the submission cost once, distinguishes missing scores from scores below the minimum, and gives priority to closed, paused or removed status.
+- Handoff history counts transferred targets without claiming that scans have finished.
+- Bounty ranges and metric labels wrap on narrow screens and at larger text sizes.
+
 ## [2.20.0] - 2026-12-29
 
 ### Added
@@ -1387,7 +1400,8 @@ The first public release.
   it begins with months of history for the public programs
   (`HUNTDECK_SEED_URL=off` to start empty).
 
-[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.20.0...HEAD
+[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.20.1...HEAD
+[2.20.1]: https://github.com/NightGlowww/huntdeck/compare/v2.20.0...v2.20.1
 [2.20.0]: https://github.com/NightGlowww/huntdeck/compare/v2.19.2...v2.20.0
 [2.19.2]: https://github.com/NightGlowww/huntdeck/compare/v2.19.1...v2.19.2
 [2.19.1]: https://github.com/NightGlowww/huntdeck/compare/v2.19.0...v2.19.1
