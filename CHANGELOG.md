@@ -8,6 +8,8 @@ start) stay compatible within a major version.
 
 ## [Unreleased]
 
+## [2.20.2] - 2026-12-30
+
 ### Changed
 
 - **Policy contents (SEC-879)** use a wider index with clearer heading levels and a marker for the current section. On smaller screens, a compact chapter menu follows the reader.
@@ -1409,7 +1411,8 @@ The first public release.
   it begins with months of history for the public programs
   (`HUNTDECK_SEED_URL=off` to start empty).
 
-[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.20.1...HEAD
+[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.20.2...HEAD
+[2.20.2]: https://github.com/NightGlowww/huntdeck/compare/v2.20.1...v2.20.2
 [2.20.1]: https://github.com/NightGlowww/huntdeck/compare/v2.20.0...v2.20.1
 [2.20.0]: https://github.com/NightGlowww/huntdeck/compare/v2.19.2...v2.20.0
 [2.19.2]: https://github.com/NightGlowww/huntdeck/compare/v2.19.1...v2.19.2
