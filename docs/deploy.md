@@ -106,8 +106,11 @@ command. After a successful push, use
 and waits for it or uses its successful result. If no run exists it dispatches
 one. Inspect a failed run and retry it in Actions once the cause is fixed.
 A failed or skipped deployment cannot publish notes. If only publication
-failed, resuming reuses the successful deployment. Keep the original tag
-fixed and use a new version for changed application code.
+failed, resuming reuses the successful deployment. If a tag's workflow
+failed and only release tooling or docs changed on main, resuming can use
+that repaired workflow. The runner verifies the remote annotated tag and
+checks out its exact commit before building. Keep the original tag fixed
+and use a new version for changed application code.
 
 ### What a push checks
 

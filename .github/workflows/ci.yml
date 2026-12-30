@@ -1,4 +1,5 @@
 name: ci
+run-name: ${{ inputs.release_tag && format('Release {0}', inputs.release_tag) || '' }}
 
 # Branch pushes check the code. Only an explicit dispatch on a release tag deploys.
 # Heavy checks (-race, golangci-lint, govulncheck, shell gates) run on PRs and manual dispatch in nightly.yml.
@@ -12,6 +13,10 @@ on:
       - 'LICENSE'
   workflow_dispatch:
     inputs:
+      release_tag:
+        description: 'Only for a repair on main. Build this existing release tag after verifying the workflow changes.'
+        type: string
+        default: ''
       skip_tests:
         description: 'Skip regression tests for this release (idle guard, health and smoke still run)'
         type: boolean
@@ -21,7 +26,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.ref_type == 'tag' && 'cicd-prod' || 'ci-main' }}
+  group: ${{ (github.ref_type == 'tag' || inputs.release_tag) && 'cicd-prod' || 'ci-main' }}
   cancel-in-progress: false
 
 env:
@@ -31,7 +36,9 @@ env:
 
 jobs:
   check:
-    if: ${{ github.ref_type != 'tag' || inputs.skip_tests != true }}
+    if: >-
+      github.event_name == 'push' || inputs.skip_tests != true ||
+      (github.ref_type != 'tag' && !(github.ref == 'refs/heads/main' && inputs.release_tag))
     runs-on: [self-hosted, linux, x64, huntdeck-ci]
     timeout-minutes: 15
     steps:
@@ -79,8 +86,11 @@ jobs:
 
   deploy:
     needs: [check]
+    env:
+      DEPLOY_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || inputs.release_tag }}
     if: >-
-      !cancelled() && github.event_name == 'workflow_dispatch' && github.ref_type == 'tag' &&
+      !cancelled() && github.event_name == 'workflow_dispatch' &&
+      (github.ref_type == 'tag' || (github.ref == 'refs/heads/main' && inputs.release_tag)) &&
       (needs.check.result == 'success' ||
        (needs.check.result == 'skipped' && inputs.skip_tests == true))
     runs-on: [self-hosted, linux, x64, huntdeck-ci]
@@ -91,17 +101,16 @@ jobs:
           fetch-depth: 0
 
       - name: Verify tag, release notes and commit
-        run: python3 -B scripts/release.py --verify-ci "$GITHUB_REF_NAME"
+        run: |
+          python3 -B scripts/release.py --verify-ci "$DEPLOY_VERSION"
+          git checkout --detach "refs/tags/$DEPLOY_VERSION^{commit}"
+          echo "DEPLOY_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
 
       - name: Deploy to 1.15.46.212
-        env:
-          DEPLOY_VERSION: ${{ github.ref_name }}
         run: |
           SKIP_TESTS=1 APT_MIRROR=mirrors.cloud.tencent.com bash scripts/deploy.sh --host 1.15.46.212 --mode binary
 
       - name: Verify live release & summary
-        env:
-          DEPLOY_VERSION: ${{ github.ref_name }}
         run: |
           check_out=$(bash scripts/deploy.sh --host 1.15.46.212 --check --expect "$DEPLOY_VERSION")
           echo "$check_out"
@@ -109,7 +118,7 @@ jobs:
             echo "### HuntDeck Deploy Summary"
             echo ""
             echo "- **Version**: \`$DEPLOY_VERSION\`"
-            echo "- **Commit**: \`$GITHUB_SHA\`"
+            echo "- **Commit**: \`$DEPLOY_COMMIT\`"
             echo ""
             echo '```'
             echo "$check_out"

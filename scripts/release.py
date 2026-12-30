@@ -62,7 +62,7 @@ def verify_tag(tag, commit):
     require(git("rev-parse", ref + "^{}") == commit, f"{tag} points to a different commit")
 
 
-def check_remote(tag, commit, published=False):
+def check_remote(tag, commit, published=False, *, runner=False):
     refs = remote_refs()
     ref = f"refs/tags/{tag}"
     for name in refs:
@@ -70,28 +70,55 @@ def check_remote(tag, commit, published=False):
         if VERSION.fullmatch(other):
             require(number(other) <= number(tag), f"{other} is newer than {tag}")
     if published or ref in refs:
-        require(refs.get(ref + "^{}") == commit, f"Remote {tag} does not match {commit}")
-        require(refs.get(ref) == git("rev-parse", ref), f"Remote {tag} object differs")
+        # checkout@v4 may write the peeled commit into its local tag ref.
+        # The origin must still publish both the annotation and the same commit.
+        require(ref in refs and ref + "^{}" in refs, f"Remote {tag} must be annotated")
+        require(refs[ref + "^{}"] == commit, f"Remote {tag} does not match {commit}")
+        local = git("rev-parse", ref)
+        require(local == refs[ref] or (runner and local == commit), f"Remote {tag} object differs")
     return refs["refs/heads/main"]
 
 
-def find_run(tag, commit):
+def verify_workflow_update(commit, head):
+    if head == commit:
+        return
+    subprocess.run(["git", "merge-base", "--is-ancestor", commit, head], check=True)
+    workflow_files = {".github/workflows/ci.yml", "scripts/release.py", "scripts/release_test.py",
+                      "scripts/ci.py", "scripts/ci_test.py", "Makefile", "AGENTS.md", "README.md"}
+    changed = git("diff", "--no-renames", "--name-only", commit, head).splitlines()
+    require(all(path in workflow_files or path.startswith("docs/") for path in changed),
+            "Application code changed after the requested tag")
+
+
+def find_run(tag, commit, ref):
     path = f"actions/workflows/ci.yml/runs?event=workflow_dispatch&head_sha={commit}&per_page=100"
     for run in api(path)["workflow_runs"]:
-        if run["head_branch"] == tag and run["head_sha"] == commit:
-            return run
+        if run["head_branch"] != ref or run["head_sha"] != commit:
+            continue
+        if ref == "main" and run["display_title"] != f"Release {tag}":
+            continue
+        return run
     return None
 
 
-def deploy(tag, commit):
+def deploy(tag, commit, head):
     # A disconnected terminal can resume the same run without another restart.
-    run = find_run(tag, commit)
+    ref, workflow_sha = tag, commit
+    run = find_run(tag, commit, ref)
+    # A failed tag workflow cannot be edited in place. Use a verified
+    # workflow-only revision to deploy the original tagged source.
+    if head != commit and run and run.get("conclusion") == "failure":
+        ref, workflow_sha = "main", head
+        run = find_run(tag, workflow_sha, ref)
     if not run:
-        subprocess.run(["gh", "workflow", "run", "ci.yml", "--repo", REPO, "--ref", tag,
-                        "-f", "skip_tests=true"], check=True)
+        args = ["gh", "workflow", "run", "ci.yml", "--repo", REPO, "--ref", ref,
+                "-f", "skip_tests=true"]
+        if ref == "main":
+            args.extend(["-f", f"release_tag={tag}"])
+        subprocess.run(args, check=True)
         for _ in range(20):
             time.sleep(3)
-            run = find_run(tag, commit)
+            run = find_run(tag, workflow_sha, ref)
             if run:
                 break
         require(run, "Dispatch sent. Check Actions before trying another dispatch.")
@@ -101,7 +128,7 @@ def deploy(tag, commit):
         subprocess.run(["gh", "run", "watch", str(run_id), "--repo", REPO, "--compact",
                         "--interval", "5", "--exit-status"], check=True)
     result = api(f"actions/runs/{run_id}")
-    require(result["head_sha"] == commit and result["head_branch"] == tag and
+    require(result["head_sha"] == workflow_sha and result["head_branch"] == ref and
             result["conclusion"] == "success", "Deployment did not succeed on the requested tag")
     jobs = api(f"actions/runs/{run_id}/jobs")["jobs"]
     require(any(j["name"] == "deploy" and j["conclusion"] == "success" for j in jobs),
@@ -123,10 +150,13 @@ def main():
     head = git("rev-parse", "HEAD")
     require(not git("status", "--porcelain"), "Commit or stash local changes first")
     if args.verify_ci:
-        verify_tag(tag, head)
-        require(git("rev-parse", "origin/main") == head, "Release commit differs from origin/main")
-        release_notes(tag, head)
-        print(f"Verified {tag} at {head}")
+        require(git("rev-parse", "origin/main") == head, "Release workflow differs from origin/main")
+        commit = git("rev-parse", ref + "^{commit}")
+        require(check_remote(tag, commit, published=True, runner=True) == head,
+                "Remote main advanced after checkout")
+        verify_workflow_update(commit, head)
+        release_notes(tag, commit)
+        print(f"Verified {tag} at {commit}")
         return
 
     require(git("branch", "--show-current") == "main", "Run from main")
@@ -148,10 +178,7 @@ def main():
     main_sha = check_remote(tag, commit, published=args.resume)
     if args.resume:
         require(main_sha == head, "Update main before resuming")
-        subprocess.run(["git", "merge-base", "--is-ancestor", commit, head], check=True)
-        changed = git("diff", "--name-only", commit, head, "--", "cmd", "internal",
-                      "go.mod", "go.sum", "Dockerfile.prod", "scripts/deploy.sh")
-        require(not changed, "Application code changed after the requested tag")
+        verify_workflow_update(commit, head)
     else:
         subprocess.run(["git", "merge-base", "--is-ancestor", main_sha, head], check=True)
         if args.dry_run:
@@ -168,7 +195,7 @@ def main():
             require(not release["draft"] and not release["prerelease"], "Review the existing draft or prerelease")
             print(release["html_url"])
             return
-    deploy(tag, commit)
+    deploy(tag, commit, head)
     check_remote(tag, commit, published=True)
     subprocess.run(["gh", "release", "create", tag, "--repo", REPO, "--verify-tag",
                     "--latest", "--title", tag, "--notes-file", "-"], input=notes+"\n", text=True, check=True)

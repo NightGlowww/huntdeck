@@ -130,6 +130,38 @@ class ReleaseTest(unittest.TestCase):
         self.invoke("--resume")
         self.assertEqual(self.calls, ["workflow", "release"])
 
+    def test_ci_ref_resolved_to_commit_by_checkout(self):
+        self.invoke()
+        # actions/checkout can end with +<sha>:refs/tags/<tag>. This
+        # changes the runner's ref but leaves the remote tag annotated.
+        self.git("update-ref", "refs/tags/v1.0.1", self.sha)
+        self.assertEqual(self.git("cat-file", "-t", "refs/tags/v1.0.1"), "commit")
+        self.invoke("--verify-ci")
+        self.git("update-ref", "refs/tags/v1.0.1", "HEAD^")
+        with self.assertRaisesRegex(SystemExit, "match"):
+            self.invoke("--verify-ci")
+
+    def test_ci_rejects_a_lightweight_origin_tag(self):
+        self.invoke("--tag-only")
+        self.git("push", "-q", "origin", "main", self.sha + ":refs/tags/v1.0.1")
+        with self.assertRaisesRegex(SystemExit, "annotated"):
+            self.invoke("--verify-ci")
+
+    def test_workflow_repair_respects_tagged_runtime(self):
+        self.invoke()
+        Path("scripts").mkdir()
+        Path("scripts/release.py").write_text("# workflow fix")
+        self.git("add", "scripts/release.py")
+        self.git("commit", "-qm", "workflow fix")
+        self.git("push", "-q", "origin", "main")
+        self.invoke("--verify-ci")
+        Path("runtime.go").write_text("package main")
+        self.git("add", "runtime.go")
+        self.git("commit", "-qm", "different code")
+        self.git("push", "-q", "origin", "main")
+        with self.assertRaisesRegex(SystemExit, "changed"):
+            self.invoke("--verify-ci")
+
     def test_verify_ci_rejects_a_different_main(self):
         self.invoke("--tag-only")
         with self.assertRaisesRegex(SystemExit, "origin/main"):
