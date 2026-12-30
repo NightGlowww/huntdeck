@@ -96,12 +96,6 @@ html[lang="zh"] .qkind { font-family: var(--sans); letter-spacing: 0; text-trans
 .score-meaning dt { font-weight: 650; color: var(--text); }
 .score-meaning dd { margin: 4px 0 0; color: var(--muted); line-height: 1.5; }
 .qlist .qtarget-link { min-width: 0; overflow-wrap: anywhere; }
-.qlist .q-prepare { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; margin-top: 7px; padding: 3px 10px;
-  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--border)); border-radius: var(--radius-ctrl);
-  background: var(--accent-weak); color: var(--accent); font-weight: 600; text-decoration: none;
-  transition: background-color .14s ease, border-color .14s ease, color .14s ease; }
-.qlist .q-prepare:hover { background: var(--accent); border-color: var(--accent); color: var(--on-accent); text-decoration: none; }
-.qlist .q-prepare .i { width: 13px; height: 13px; }
 .score-evidence { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 10px 16px; border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--surface-2) 60%, var(--surface)); color: var(--text-2); font-size: calc(12px * var(--fs, 1)); }
 .score-evidence p { flex-basis: 100%; margin: 0; color: var(--muted); }
 .score-cohorts { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 0; margin: 6px 0 0; list-style: none; color: var(--muted); font-size: calc(11px * var(--fs, 1)); }
@@ -112,7 +106,6 @@ html[lang="zh"] .qkind { font-family: var(--sans); letter-spacing: 0; text-trans
   .ranking-evidence > summary { min-height: 44px; gap: 4px 8px; font-size: calc(12.5px * var(--fs, 1)); }
   .board-status { margin-bottom: 8px; padding: 7px 12px; font-size: calc(11.5px * var(--fs, 1)); line-height: 1.4; }
   .score-meaning { grid-template-columns: minmax(0, 1fr); }
-  .qlist .q-prepare { min-height: 44px; padding: 8px 14px; max-width: 100%; font-size: calc(13px * var(--fs, 1)); }
   .qlist .qtarget { display: flex; align-items: flex-start; gap: 6px; width: 100%; }
   .qlist .qtarget-link { flex: 1 1 auto; align-items: flex-start; min-width: 0; }
   .queue-selection .link { min-height: 36px; display: inline-flex; align-items: center; }

@@ -1,0 +1,77 @@
+/* Keep the policy index below the sticky program tabs. Scripted layouts
+   measure both bars. These defaults also leave room for a native jump. */
+.polgrid {
+  --toc-top: calc(120px + var(--db-h));
+  --policy-margin: 56px;
+  display: grid; grid-template-columns: clamp(272px, 20vw, 326px) minmax(0, 1fr);
+  gap: clamp(18px, 1.5vw, 26px); align-items: start;
+}
+.polgrid > .panel { margin-top: 0; }
+.polgrid > aside { grid-column: 2; }
+@media (min-width: 1501px) {
+  .polgrid:not(.wide) { grid-template-columns: clamp(290px, 20vw, 326px) minmax(0, 1fr) clamp(320px, 21vw, 390px); }
+  .polgrid > aside { grid-column: auto; }
+}
+.toc {
+  position: sticky; top: var(--toc-top); display: flex; flex-direction: column;
+  max-height: calc(100dvh - var(--toc-top) - 20px);
+}
+.toc-heading { flex: none; padding: 14px 20px; }
+.toc-heading h2, .toc-toggle { gap: 10px; }
+.toc-heading .i, .toc-toggle .i:first-child { width: 18px; height: 18px; color: var(--accent); }
+.toc-list {
+  display: flex; flex-direction: column; padding: 12px; overflow-y: auto;
+  scrollbar-width: thin; scrollbar-color: var(--border-2) transparent;
+}
+.toc-list a {
+  display: flex; align-items: center; position: relative; flex: none; min-width: 0; min-height: 38px;
+  padding: 8px 12px; border-radius: var(--radius-ctrl); overflow-wrap: anywhere;
+  font-size: calc(14px * var(--fs, 1)); line-height: 1.45; color: var(--text-2);
+}
+.toc-list a.t1 { font-weight: 640; color: var(--text); font-size: calc(14.5px * var(--fs, 1)); }
+.toc-list a.t1:not(:first-child) { margin-top: 12px; }
+.toc-list a:not(.t1) { margin-left: 12px; padding-left: 18px; border-radius: 0 7px 7px 0; }
+.toc-list a.t3 { padding-left: 34px; color: var(--muted); font-size: calc(13px * var(--fs, 1)); }
+.toc-list a:not(.t1)::before, .toc-list a[aria-current]::before {
+  content: ""; position: absolute; left: 0; inset-block: 0; width: 1px; background: var(--border);
+}
+.toc-list a:hover { background: var(--row-hover); color: var(--text); }
+.toc-list a[aria-current] { font-weight: 600; background: var(--accent-weak); color: var(--accent); }
+.toc-list a[aria-current]::before { inset-block: 3px; width: 3px; left: -1px; border-radius: 3px; background: var(--accent); }
+.toc-list a:focus-visible { outline-offset: -2px; }
+.polgrid :is(.prose[id], .prose .md [id]) { scroll-margin-top: var(--policy-margin); }
+.polgrid .prose > .md { max-width: 84ch; font-size: calc(15px * var(--fs, 1)); line-height: 1.7; }
+.polgrid .md h3 { font-size: calc(17px * var(--fs, 1)); padding-bottom: .45em; }
+.polgrid .md h4 { font-size: calc(15.5px * var(--fs, 1)); }
+.polgrid .md h5 { font-size: calc(14px * var(--fs, 1)); }
+@media (pointer: coarse), (max-width: 1000px) {
+  .toc-list a { min-height: 44px; }
+}
+@media (max-width: 1000px) {
+  .polgrid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .polgrid > aside { grid-column: auto; }
+  /* Without scripts the full native list stays in the page. */
+  .toc { position: static; max-height: min(380px, 60dvh); }
+  .toc:has(> .toc-toggle:not([hidden])) {
+    position: sticky; top: var(--toc-top); z-index: 2; max-height: none; overflow: visible;
+  }
+  .toc.toc-pinned { border-top-color: transparent; border-radius: 0 0 var(--radius) var(--radius); }
+  .toc-toggle:not([hidden]) + .toc-heading, .toc-toggle[aria-expanded="false"]:not([hidden]) ~ .toc-list { display: none; }
+  .toc .toc-toggle {
+    display: flex; width: 100%; min-height: 46px; height: auto; justify-content: flex-start;
+    padding: 10px 14px; gap: 9px; border: 0; border-radius: inherit; box-shadow: none;
+    background: var(--surface); color: var(--text); font-size: calc(14px * var(--fs, 1));
+  }
+  .toc .toc-toggle:hover:not(:disabled) { background: var(--row-hover); color: var(--text); }
+  .toc-current { padding-left: 10px; border-left: 1px solid var(--border-2); color: var(--accent);
+    font-size: calc(13px * var(--fs, 1)); font-weight: 520; overflow: hidden; text-overflow: ellipsis; }
+  .toc-toggle .i:last-child { margin-left: auto; color: var(--muted); }
+  .toc-toggle[aria-expanded="true"] .i:last-child { transform: rotate(180deg); }
+  .toc-toggle:focus-visible { outline-offset: -3px; }
+  .toc-toggle:not([hidden]) ~ .toc-list {
+    position: absolute; top: calc(100% + 6px); inset-inline: -1px; z-index: 1;
+    max-height: clamp(88px, calc(100dvh - var(--toc-bottom) - 90px - env(safe-area-inset-bottom, 0px)), 55dvh);
+    overscroll-behavior: contain;
+    border: 1px solid var(--border-2); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-pop);
+  }
+}

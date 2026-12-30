@@ -2,10 +2,16 @@
    list; beside them the bounty table, if it has one (Before you test is on
    the Overview and Scope). */}}
 {{define "program-policy"}}{{with .Data}}{{$bounty := and .P.PublicStats (or .P.OffersBounty .P.PublicStats.Rewards)}}
-{{if .Docs}}<div class="polgrid{{if not $bounty}} wide{{end}}">
+{{if .Docs}}
+<script src="{{static "policy-toc.js"}}" defer></script>
+<div class="polgrid{{if not $bounty}} wide{{end}}">
   <nav class="panel toc" aria-label="{{T "Contents"}}">
-    <div class="panel-head"><h2>{{T "Contents"}}</h2></div>
-    <div class="toc-list" data-toc>
+    <button type="button" class="toc-toggle" hidden aria-expanded="false" aria-controls="policy-contents">
+      <svg class="i" aria-hidden="true"><use href="#i-list"/></svg>{{T "Contents"}}
+      <span class="toc-current"></span><svg class="i" aria-hidden="true"><use href="#i-chev-down"/></svg>
+    </button>
+    <div class="panel-head toc-heading"><h2><svg class="i" aria-hidden="true"><use href="#i-list"/></svg>{{T "Contents"}}</h2></div>
+    <div class="toc-list" id="policy-contents">
     {{range .Docs}}
       <a class="t1" href="#{{.ID}}">{{T .Title}}</a>
       {{range .TOC}}<a class="{{if le .Level 2}}t2{{else}}t3{{end}}" href="#{{.ID}}">{{.Text}}</a>{{end}}

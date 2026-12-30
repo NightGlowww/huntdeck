@@ -64,6 +64,17 @@ or Escape closes the panel without clearing the filters. You can change
 **Compact tables** in the column menu or appearance settings. This preference
 applies to the browser, independently of text size and the columns you chose.
 
+### Policy contents
+
+On the **Policy** tab, the contents list follows the current heading below
+the project tabs. On narrow screens, **Contents** shows the current heading
+and opens the chapter list. Choosing a chapter closes the list. Escape
+returns focus to **Contents**. Without JavaScript, the links stay in the page.
+
+Following a section link, going back or moving forward within one document
+keeps the loaded content and form state. Changing the path or query still
+loads the requested page.
+
 ### Project inbox
 
 Open **Projects & scope → Project inbox**. Choose **Deploy on Cloudflare**
@@ -314,8 +325,10 @@ record has the same information. The page scrolls as a single document.
 | Clear filters | remove all selected filters |
 
 Click a target to open its exact current scope entry, retaining a return link to
-the filtered queue. **Prepare handoff** opens a project/target-scoped preview;
-opening it creates no tasks, and submission cannot silently become a global batch.
+the filtered queue. **Handoff preview** sits beside **Score details** at the
+end of an eligible row. It opens the selected program and target for review.
+Opening the preview creates no tasks. Submission cannot silently become a global batch.
+
 The program header shows a single Signal notice when a submission may use a
 trial report. It distinguishes a missing past-year score from one below the
 minimum, including a minimum of zero. Closed, paused and removed programs

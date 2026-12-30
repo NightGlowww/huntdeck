@@ -84,7 +84,22 @@
 .qlist .qtarget .qkind { font-weight: 510; color: var(--muted); }
 .qlist .qscore { color: var(--accent); font-weight: 640; font-size: calc(15px * var(--fs, 1)); }
 .qlist .qmeter { height: 5px; }
-.qlist .q-notes { display: flex; align-items: center; gap: 12px; justify-content: space-between; min-width: 0; }
+/* Keep the target and copy control together. Row actions share the trailing
+   edge even when the label count varies or the score has no breakdown. */
+.qlist .q-notes { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; min-width: 0; }
+.qlist .q-actions { display: flex; align-items: center; margin-inline-start: auto; gap: 10px; }
+.qlist .q-actions:not(:has(a, button:not([hidden]))) { display: none; }
+.qlist .q-prepare {
+  display: inline-flex; align-items: center; justify-content: center; white-space: nowrap;
+  min-height: 34px; padding: 5px 6px; border-radius: var(--radius-ctrl);
+  color: var(--muted); font: 500 calc(12.5px * var(--fs, 1))/1.4 var(--sans);
+}
+.qlist .q-prepare:is(:hover, :focus-visible) { background: var(--accent-weak); color: var(--accent); }
+.qlist .q-prepare + .q-disclosure { position: relative; }
+.qlist .q-prepare + .q-disclosure::before {
+  content: ""; position: absolute; inset-inline-start: -6px; width: 1px; height: 14px; background: var(--border-2);
+}
+.qlist .q-notes .qtags { flex: 1 1 135px; }
 .qlist .qtags { gap: 5px 6px; }
 .qlist .qtag {
   height: auto; min-height: 23px; padding: 2px 7px; border-radius: 5px; border: none;
@@ -148,7 +163,7 @@
 @media (max-width: 1180px) {
   .q-toolbar .q-picker summary { padding-inline: 8px; }
   .q-picker summary .i:first-child { display: none; }
-  .qlist .q-notes { gap: 4px; }
+  .qlist .q-notes { column-gap: 6px; }
 }
 @media (max-width: 900px) {
   .qlist tr { scroll-margin-top: 78px; }
@@ -159,13 +174,11 @@
   .q-options a { min-height: 44px; }
   .q-results .q-toolbar { padding: 14px; }
   .qlist .q-notes { gap: 4px 12px; }
-  .qlist .qtags { flex: 1; }
   .qlist .qtag { font-size: calc(11.5px * var(--fs, 1)); min-height: 21px; padding: 2px 6px; }
   table.cards.qlist tbody tr[data-href] { align-items: center; gap: 7px 14px; }
   table.cards.qlist td.c-target { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
   table.cards.qlist td.c-target .qtarget { min-width: min(100%, 136px); flex: 1 1 136px; width: auto; align-items: center; }
   table.cards.qlist td.c-target .qtarget-link { align-items: baseline; min-width: 0; }
-  table.cards.qlist td.c-target .q-prepare { margin-top: 0; padding-inline: 9px; }
   table.cards.qlist td.c-target .qtarget-link code { overflow-wrap: anywhere; white-space: normal; }
   table.cards.qlist td.c-prog .link { font-size: calc(14px * var(--fs, 1)); }
   table.cards.qlist td.c-qscore[data-label] .qscore-wrap { padding: 0; border: 0; background: transparent; }
@@ -174,7 +187,7 @@
   table.cards.qlist td.c-wide[data-label] { padding: 0; border-top: 0; }
   table.cards.qlist tr.q-detail-row { padding: 0; display: block; }
   table.cards.qlist tr.q-detail-row > td:nth-child(n) { display: block; width: 100%; margin: 0; }
-  .qlist .q-disclosure, .qlist .why-score > summary { min-height: 44px; margin: 0; }
+  .qlist .q-disclosure, .qlist .why-score > summary, .qlist .q-prepare { min-height: 44px; margin: 0; }
   .q-breakdown { padding: 13px 14px; }
   .qlist .qtarget { min-width: 0; margin: 0; }
 }
@@ -195,24 +208,24 @@
   .q-results .q-toolbar { padding: 12px; }
 }
 @media (max-width: 600px) {
+  .qlist .q-actions { max-width: 100%; justify-content: flex-end; gap: 0 14px; }
+  .qlist .q-prepare { min-width: 0; white-space: normal; line-height: 1.25; text-align: center; }
+  .qlist .q-prepare + .q-disclosure::before { inset-inline-start: -8px; }
   :lang(en) .q-picker .q-wide-label { display: none; }
   :lang(en) .q-picker .q-short-label { display: inline; }
-  :lang(en) .qlist .q-notes { flex-wrap: wrap; }
-  :lang(en) .qlist .q-notes .qtags { flex: 1 1 155px; }
 }
 @media (max-width: 365px) {
   .q-picker .q-wide-label { display: none; }
   .q-picker .q-short-label { display: inline; }
-  .q-filters { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 5px; }
+  .q-filters { display: grid; grid-template-columns: repeat(3, auto); gap: 5px; }
   .q-picker > summary { height: 100%; padding-inline: 3px; overflow-wrap: anywhere; }
   .q-filters .chip.clear { grid-column: 1 / -1; justify-self: end; }
-  .qlist .q-notes { flex-wrap: wrap; }
   .qlist .q-disclosure { padding-inline: 2px; }
   .q-breakdown .factors li { grid-template-columns: minmax(0,1fr) auto; }
   .q-breakdown .fdata { grid-row: 2; grid-column: 1 / -1; }
 }
 @media (pointer: coarse) {
-  .q-view > *, .q-picker > summary, .q-options a, .qlist .q-disclosure { min-height: 44px; }
+  .q-view > *, .q-picker > summary, .q-options a, .qlist .q-disclosure, .qlist .q-prepare { min-height: 44px; }
   .qlist button.icon-btn.qcopy { width: 44px; height: 44px; }
   .qlist button.icon-btn.qcopy::after { content: none; }
 }

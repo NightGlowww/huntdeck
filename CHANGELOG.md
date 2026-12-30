@@ -8,6 +8,15 @@ start) stay compatible within a major version.
 
 ## [Unreleased]
 
+### Changed
+
+- **Policy contents (SEC-879)** use a wider index with clearer heading levels and a marker for the current section. On smaller screens, a compact chapter menu follows the reader.
+- **Queue rows (SEC-878)** keep the target and copy control together. Eligible rows show a quiet **Handoff preview** link next to **Score details**.
+
+### Fixed
+
+- The project tabs no longer cover the policy index or the heading selected from it. Moving between sections on the same page preserves keyboard focus and avoids reloading the document.
+
 ## [2.20.1] - 2026-12-30
 
 ### Changed

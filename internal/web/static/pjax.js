@@ -9,6 +9,7 @@
   const PREFETCH_MAX = 16;
   const HOVER_DELAY = 65;
 
+  let renderedURL = location.href;
   let pageAbort = new AbortController();
   let navFetchAbort = null;
   let navSeq = 0;
@@ -337,6 +338,7 @@
       if (replace) history.replaceState({ pjax: true }, "", historyURL);
       else if (push) history.pushState({ pjax: true }, "", historyURL);
 
+      renderedURL = location.href;
       syncSidebar(nextDoc, finalURL);
 
       // Snapshot mounts registered before any unseen page script loads, so a
@@ -471,6 +473,13 @@
 
   // Back / forward browser navigation.
   window.addEventListener("popstate", () => {
+    // Native fragment jumps also fire popstate. Keep the mounted document
+    // and its focus when only the fragment changed, including Back/Forward.
+    if (renderedURL !== location.href && normURL(renderedURL) === normURL(location.href)) {
+      renderedURL = location.href;
+      navFetchAbort?.abort();
+      return;
+    }
     if (isEligibleURL(new URL(location.href))) {
       navigate(location.href, { push: false });
     }
