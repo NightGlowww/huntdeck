@@ -8,6 +8,8 @@ start) stay compatible within a major version.
 
 ## [Unreleased]
 
+## [2.21.0] - 2026-12-30
+
 ### Added
 
 - **Access records (SEC-896)** let you compare one queue item with an existing HAR file in your browser. You can keep the response status and time in the current tab. The file stays on your device.
@@ -1419,7 +1421,8 @@ The first public release.
   it begins with months of history for the public programs
   (`HUNTDECK_SEED_URL=off` to start empty).
 
-[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.20.2...HEAD
+[Unreleased]: https://github.com/NightGlowww/huntdeck/compare/v2.21.0...HEAD
+[2.21.0]: https://github.com/NightGlowww/huntdeck/compare/v2.20.2...v2.21.0
 [2.20.2]: https://github.com/NightGlowww/huntdeck/compare/v2.20.1...v2.20.2
 [2.20.1]: https://github.com/NightGlowww/huntdeck/compare/v2.20.0...v2.20.1
 [2.20.0]: https://github.com/NightGlowww/huntdeck/compare/v2.19.2...v2.20.0
