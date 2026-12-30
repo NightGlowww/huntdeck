@@ -86,7 +86,15 @@
 {{with .Filter.Program}}<div class="note-bar decision-selection queue-selection"><span>{{T "Selected program"}}: <code>{{.}}</code></span><a class="link" href="{{$.Data.ProgramClearURL}}">{{T "Clear program selection"}}</a></div>{{end}}
 <section class="panel queue-panel q-results">
   <div class="panel-head q-toolbar">
-    <div class="q-total"><h2>{{T "Recommended targets"}}</h2><span>{{TF "%d of %d targets" (len .Rows) .Total}}</span><span>{{T "Network access unverified"}}</span></div>
+    <div class="q-total">
+      <h2>{{T "Recommended targets"}}</h2><span>{{TF "%d of %d targets" (len .Rows) .Total}}</span>
+      {{if .Rows}}
+        <span data-access-fallback>{{T "Network access unverified"}}</span>
+        {{if not readOnly}}<button type="button" class="q-access-open" data-access-open hidden aria-haspopup="dialog" aria-controls="access-record">
+          <svg class="i" aria-hidden="true"><use href="#i-globe"/></svg>{{T "Check access record"}}<span class="count" hidden></span>
+        </button>{{end}}
+      {{end}}
+    </div>
     {{if .Chips}}{{template "queue-filters" .}}{{end}}
   </div>
   {{if and (not .Rows) .Pager.Beyond}}
@@ -107,7 +115,7 @@
     <thead><tr><th class="c-prog">{{T "Program"}}</th><th>{{T "Target"}}</th><th class="c-qscore">{{T "Score"}}</th><th>{{T "Why"}}</th></tr></thead>
     <tbody>
     {{range $i, $item := .Rows}}
-      <tr data-href="{{.ScopeURL}}">
+      <tr data-href="{{.ScopeURL}}"{{if not readOnly}} data-access-record-id="{{.AccessRecordID}}" data-access-kind="{{.Kind}}"{{end}}>
         <td class="c-prog"><a class="link" href="{{.ProgramURL}}">{{or .Name .Handle}}</a><span class="muted small prog-platform">{{platformLabel .Platform}}</span></td>
         <td class="c-target"><div class="qtarget"><a class="qtarget-link" href="{{.ScopeURL}}" title="{{T "View this target in its current scope"}}"><span class="qkind">{{template "kind-name" .Kind}}</span><code class="mono small">{{.Value}}</code></a><button type="button" class="icon-btn qcopy" data-copy-text="{{.Value}}" title="{{T "Copy"}}: {{.Value}}" aria-label="{{T "Copy"}}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg></button></div>
           {{if and .ManualOnly (not .ManualTagged)}}<span class="qtag tag-warn">{{T "Manual testing only"}}</span>{{end}}
@@ -162,6 +170,8 @@
   </div>
   {{end}}
 </section>
+
+{{if and .Rows (not readOnly)}}{{template "queue-access" .}}{{end}}
 
 {{if .GatedUnknown}}<p class="board-status muted small">{{T "How many targets are blocked could not be read just now."}}</p>{{end}}
 {{if .Gated}}

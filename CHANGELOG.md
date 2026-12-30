@@ -8,6 +8,10 @@ start) stay compatible within a major version.
 
 ## [Unreleased]
 
+### Added
+
+- **Access records (SEC-896)** let you compare one queue item with an existing HAR file in your browser. You can keep the response status and time in the current tab. The file stays on your device.
+
 ### Fixed
 
 - **Policy sidebar (SEC-895)** keeps the bounty table level with the contents list on wide screens. Long asset tables scroll independently and retain their column headings.

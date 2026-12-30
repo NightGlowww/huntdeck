@@ -1,0 +1,47 @@
+{{/* The file input is intentionally outside any form. No archive is submitted. */}}
+{{define "queue-access"}}
+<script src="{{static "queue-access.js"}}" defer></script>
+<dialog class="q-access" id="access-record" aria-labelledby="access-title" aria-describedby="access-local">
+  <header>
+    <h2 id="access-title"><svg class="i" aria-hidden="true"><use href="#i-globe"/></svg>{{T "Check access record"}}</h2>
+    <button class="icon-btn" type="button" data-access-close aria-label="{{T "Close"}}"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg></button>
+  </header>
+  <div class="qa-fields">
+    <label for="qa-target">{{T "Target on this page"}}</label>
+    <select id="qa-target" aria-describedby="qa-address qa-scope" autofocus>
+      <option value="">{{T "Select a target"}}</option>
+    </select>
+    <code id="qa-address" hidden></code>
+    <div id="qa-scope" class="qa-sub" aria-live="polite"></div>
+    <div data-qa-saved hidden>
+      <div class="qa-saved-head"><strong>{{T "Saved in this tab"}}</strong>
+        <button class="link" type="button" data-qa-remove>{{T "Remove record"}}</button>
+      </div>
+      <div data-qa-summary></div>
+    </div>
+    <div class="qa-file">
+      <input id="qa-file" type="file" accept=".har,application/json" hidden>
+      <button class="secondary" type="button" data-qa-pick aria-describedby="access-local" disabled>
+        <svg class="i" aria-hidden="true"><use href="#i-file"/></svg>{{T "Choose HAR file"}}
+      </button>
+      <span class="qa-sub">{{T "Up to 16 MB"}}</span>
+    </div>
+    <p class="qa-sub" id="access-local">{{T "The browser checks one target locally. The file stays on this device."}}</p>
+    <div class="qa-message" role="status" hidden></div>
+    <div class="qa-preview" hidden>
+      <label for="qa-environment">{{T "Network used for this recording"}}</label>
+      <select id="qa-environment">
+        <option value="unknown">{{T "Unspecified"}}</option>
+        <option value="local">{{T "My usual network"}}</option>
+        <option value="other">{{T "Another network"}}</option>
+      </select>
+    </div>
+    <p class="qa-sub">{{T "A past response cannot confirm current access or login."}}</p>
+    <p class="qa-storage-error" data-qa-storage-error hidden role="alert">{{T "This tab cannot update the saved summary."}}</p>
+  </div>
+  <footer>
+    <button type="button" class="secondary" data-access-close>{{T "Close"}}</button>
+    <button type="button" data-qa-save disabled>{{T "Save summary in this tab"}}</button>
+  </footer>
+</dialog>
+{{end}}

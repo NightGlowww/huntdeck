@@ -131,4 +131,18 @@ func TestQueueReadinessSource(t *testing.T) {
 	if strings.Contains(page, "Ready to test") || !strings.Contains(page, "Network access unverified") {
 		t.Fatal("misleading readiness label")
 	}
+	if !strings.Contains(page, "data-access-open") || !strings.Contains(page, "queue-access.js") ||
+		!strings.Contains(page, `type="file"`) || !strings.Contains(page, "data-access-record-id=") {
+		t.Fatal("missing personal, browser-only access record review")
+	}
+	demo := newTestEnv(t, func(d *Deps) { d.ReadOnly = true })
+	if err := demo.store.RefreshHuntQueue(t.Context(), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	_, copyPage := demo.do(demo.client(), "GET", "/queue", nil, nil)
+	if !strings.Contains(copyPage, "Network access unverified") ||
+		strings.Contains(copyPage, "data-access-open") || strings.Contains(copyPage, "queue-access.js") ||
+		strings.Contains(copyPage, "data-access-record-id=") {
+		t.Fatal("public copy exposed the personal record UI or hid the unknown state")
+	}
 }

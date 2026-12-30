@@ -1,6 +1,8 @@
 package web
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"net/http"
 	"net/url"
 	"slices"
@@ -87,6 +89,13 @@ type queueRowView struct {
 	LossName string
 	LossPct  int
 	Gate     string // rendered reason for a gated row
+}
+
+// AccessRecordID scopes session storage to one row without writing raw
+// project names, target URLs or query strings to the browser store.
+func (r *queueRowView) AccessRecordID() string {
+	digest := sha256.Sum256([]byte(strings.Join([]string{r.Platform, r.Handle, r.Kind, r.Value}, "\x00")))
+	return hex.EncodeToString(digest[:])
 }
 
 // queuePage shows evidence-based target priorities, not a return forecast.

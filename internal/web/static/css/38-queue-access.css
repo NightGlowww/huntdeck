@@ -1,0 +1,65 @@
+/* An optional, tab-local observation. Keep it visually distinct from scores. */
+.q-total .q-access-open, .q-results .qa-record {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 30px; height: auto;
+  padding: 3px 6px; background: transparent; color: var(--accent); font-size: inherit;
+  font-weight: 540; box-shadow: none; border: 0; border-radius: var(--radius-badge);
+}
+.q-access-open .i { width: 15px; height: 15px; }
+.q-total .q-access-open:hover:not(:disabled), .q-results .qa-record:hover:not(:disabled) {
+  color: var(--accent); background: var(--accent-weak);
+}
+.q-access-open .count { background: var(--accent-weak); color: var(--accent); }
+.q-results .qa-record {
+  min-height: 24px; max-width: 100%; white-space: normal; overflow-wrap: anywhere; font-size: calc(12px * var(--fs, 1)); background: var(--surface-2);
+  color: var(--text-2); border: 1px solid var(--border); font-variant-numeric: tabular-nums;
+}
+.q-access {
+  width: min(470px, calc(100vw - 28px)); max-width: none; max-height: calc(100dvh - 36px);
+  margin: auto; padding: 0; overflow-y: auto; overscroll-behavior: contain;
+  border: 1px solid var(--border-2); border-radius: var(--radius-lg); box-shadow: var(--shadow-pop);
+  background: var(--surface); color: var(--text); font-size: calc(14px * var(--fs, 1));
+}
+.q-access[open] { display: flex; flex-direction: column; overflow: hidden; }
+.q-access header, .q-access footer { flex: none; }
+.q-access::backdrop { background: rgb(5 12 24 / .42); backdrop-filter: blur(3px); }
+.q-access header, .q-access footer, .q-access h2, .qa-file, .qa-saved-head {
+  display: flex; gap: 10px; align-items: center;
+}
+.q-access header { justify-content: space-between; padding: 12px 16px 12px 22px; border-bottom: 1px solid var(--border); }
+.q-access h2 { font-size: calc(17px * var(--fs, 1)); line-height: 1.4; }
+.q-access h2 .i { color: var(--accent); width: 19px; height: 19px; }
+.q-access .icon-btn { width: 36px; height: 36px; flex-shrink: 0; }
+.qa-fields { padding: 20px 22px; overflow-y: auto; scroll-padding: 12px; }
+.qa-fields label { display: block; margin: 0 0 6px; font-weight: 600; font-size: calc(13px * var(--fs, 1)); }
+.qa-fields select { width: 100%; height: 38px; min-width: 0; text-overflow: ellipsis; }
+#qa-address { display: block; padding: 7px 9px; margin-top: 8px; overflow-wrap: anywhere; }
+.qa-sub { color: var(--muted); font-size: calc(12.5px * var(--fs, 1)); line-height: 1.5; margin: 7px 0 0; }
+.qa-file { margin-top: 18px; flex-wrap: wrap; }
+.qa-file .qa-sub { margin: 0; }
+.qa-file button, .q-access footer button { min-height: 36px; height: auto; padding-block: 7px; white-space: normal; }
+.qa-message, .q-access [data-qa-saved] {
+  padding: 12px 14px; margin-top: 16px; border-radius: var(--radius-ctrl); overflow-wrap: anywhere;
+  background: var(--surface-2); border: 1px solid var(--border);
+}
+.qa-saved-head { justify-content: space-between; margin-bottom: 7px; font-size: calc(12.5px * var(--fs, 1)); }
+.qa-saved-head .link { color: var(--bad); white-space: normal; }
+.qa-message { background: var(--accent-weak); border-color: var(--accent-edge); }
+.qa-message.qa-error { background: var(--warn-weak); color: var(--warn); border-color: transparent; }
+.qa-message > span, [data-qa-summary] > span {
+  display: block; margin-top: 4px; color: var(--text-2); font-size: calc(12.5px * var(--fs, 1));
+}
+.qa-preview { margin: 14px 0; }
+.qa-storage-error { margin: 10px 0 0; color: var(--bad); font-size: calc(13px * var(--fs, 1)); }
+.q-access footer { justify-content: flex-end; flex-wrap: wrap; padding: 14px 22px; border-top: 1px solid var(--border); }
+@media (max-width: 700px), (pointer: coarse) {
+  .q-total .q-access-open, .q-results .qa-record, .q-access :is(header, footer, .qa-fields) button, .qa-fields select { min-height: 44px; }
+  .q-access .icon-btn { width: 44px; }
+  .qa-fields select { font-size: max(16px, calc(14px * var(--fs, 1))); }
+}
+@media (max-width: 480px) {
+  .q-access header { padding: 8px 8px 8px 16px; }
+  .qa-fields { padding: 16px; }
+  .q-access footer { padding: 12px 16px; flex-wrap: nowrap; }
+  .q-access footer [data-qa-save] { flex: 1; }
+  .q-access h2 { font-size: calc(15px * var(--fs, 1)); }
+}

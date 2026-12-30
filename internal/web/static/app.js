@@ -326,6 +326,15 @@ function askInPage(message, action, destructive = false) {
   });
 }
 
+const queueAccessPrefix = "huntdeck.access-record.v1.";
+// Remove local summaries on sign-out, including from pages outside the queue.
+document.addEventListener("submit", event => {
+  if (!event.target.matches('form[action="/logout"]')) return;
+  try {
+    for (const key of Object.keys(sessionStorage)) if (key.startsWith(queueAccessPrefix)) sessionStorage.removeItem(key);
+  } catch { /* storage unavailable */ }
+});
+
 // Wait for the submit event to finish: JS-handled forms manage their own
 // state, and native submissions still need the clicked button's value.
 const pendingForms = new Map();

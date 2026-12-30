@@ -306,6 +306,27 @@ The queue shows up to fifty results per page. The header switches between
 are grouped in the list toolbar. **Ranking overview** contains the coverage
 and score definitions.
 
+**Check access record** compares a single item on the current page with a
+browser HTTP archive (HAR, up to 16 MiB). The browser reads the file locally.
+For domains it matches the exact host on the default HTTP or HTTPS port.
+For URLs it matches the complete normalized address, including the query
+and excluding the fragment. Apps, wildcards and address ranges have no
+single web address to match.
+
+The latest matching request shows its time, protocol and HTTP status.
+An HTTP refusal and a missing response have separate labels. Cached results,
+invalid times and conflicting observations cannot replace an earlier entry.
+An archive documents a past response only. It cannot establish current
+network access, a successful login, or the authenticity of the recording.
+
+Saving is optional. This tab retains only the time, protocol, status and
+selected network label under a per-program, per-item identifier. Choose
+the HAR badge to review or remove the summary. Signing out clears these
+records in the current tab. No file or observation is sent to HuntDeck.
+Rankings, filters, handoffs and the API's nullable `egress_verified` field
+remain independent of the browser's records. Read-only copies and pages
+without JavaScript retain the unverified label.
+
 **Score details** expands a separate row across the full table. Wide screens
 use two columns and narrow screens stack the values. Each entry retains its
 inputs, effects, evidence flags and sample counts. Press Escape on the focused
