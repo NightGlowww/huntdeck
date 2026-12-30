@@ -6,6 +6,7 @@
 <section class="panel ptable-bounty">
   <div class="panel-head"><h2>{{T "Bounty table"}}</h2>{{if gt (len .Rewards) 1}}<span class="aside"><a class="link" href="#by-asset">{{T "By asset"}}</a></span>{{end}}</div>
   {{if .Rewards}}
+  <div class="bounty-body">
   <table class="bounty-sev">
     <tbody>
     {{range .SeverityRanges}}{{$r := .}}
@@ -35,6 +36,7 @@
     </div>
   </details>
   {{end}}
+  </div>
   {{else}}<div class="empty-state small">{{T "No bounty table published."}}</div>{{end}}
 </section>
 {{end}}{{end}}{{end}}

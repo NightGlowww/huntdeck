@@ -1,8 +1,9 @@
-/* Keep the policy index below the sticky program tabs. Scripted layouts
+/* Keep both policy sidebars below the sticky program tabs. Scripted layouts
    measure both bars. These defaults also leave room for a native jump. */
 .polgrid {
   --toc-top: calc(120px + var(--db-h));
   --policy-margin: 56px;
+  --policy-side-height: calc(100dvh - var(--toc-top) - 20px);
   display: grid; grid-template-columns: clamp(272px, 20vw, 326px) minmax(0, 1fr);
   gap: clamp(18px, 1.5vw, 26px); align-items: start;
 }
@@ -10,11 +11,18 @@
 .polgrid > aside { grid-column: 2; }
 @media (min-width: 1501px) {
   .polgrid:not(.wide) { grid-template-columns: clamp(290px, 20vw, 326px) minmax(0, 1fr) clamp(320px, 21vw, 390px); }
-  .polgrid > aside { grid-column: auto; }
+  /* The aside shares a row with the article. Give long tables one scroll
+     area below their title, including horizontally scrollable asset rows. */
+  .polgrid > aside { grid-column: auto; position: sticky; top: var(--toc-top); }
+  .polgrid .ptable-bounty { display: flex; flex-direction: column; max-height: var(--policy-side-height); }
+  .polgrid .ptable-bounty > .panel-head { flex: none; }
+  .polgrid .bounty-body { overflow: auto; scrollbar-width: thin; scrollbar-color: var(--border-2) transparent; }
+  .polgrid .by-asset > .table-wrap { overflow: visible; }
+  .polgrid .by-asset th { position: sticky; top: 0; z-index: 1; background: var(--table-head); }
 }
 .toc {
   position: sticky; top: var(--toc-top); display: flex; flex-direction: column;
-  max-height: calc(100dvh - var(--toc-top) - 20px);
+  max-height: var(--policy-side-height);
 }
 .toc-heading { flex: none; padding: 14px 20px; }
 .toc-heading h2, .toc-toggle { gap: 10px; }

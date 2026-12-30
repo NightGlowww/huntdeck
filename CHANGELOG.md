@@ -8,6 +8,10 @@ start) stay compatible within a major version.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Policy sidebar (SEC-895)** keeps the bounty table level with the contents list on wide screens. Long asset tables scroll independently and retain their column headings.
+
 ## [2.20.2] - 2026-12-30
 
 ### Changed
